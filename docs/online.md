@@ -14,12 +14,13 @@ and iOS work the same way, with no plugin.
   `stars`, `t`. Board ids: `daily_2026-11-14`, `weekly_W2915`, `season_S2`
   (the UTC date and week, so every player is on the same board and it resets at UTC midnight for everyone; the week starts Monday, the season with the Battle Pass). The phone writes its own row
   after each win, name change or new avatar, and reads the top 50.
-- **Snowball Fight Top Throwers:** one board per team per weekend,
-  `snowball_W2970_red` / `snowball_W2970_green` (the weekend's week index;
+- **Snowball Fight Top Throwers:** one board per team per Monday-to-Friday
+  fight, `snowball_M2970_red` / `snowball_M2970_green` (the week index; the
+  weekend fights of earlier versions used `W`;
   red is Team Gingerbread, green Team Snowman), `stars` holding the snowballs
   thrown. The phone writes its row at most once a minute while it pops pieces,
   at once after a Giant Snowball and when the event screen opens. When the
-  weekend ends the board is placed like the others (`pending_board_results`,
+  fight ends the board is placed like the others (`pending_board_results`,
   period `snowball`): each team's top 3 get 5,000 / 3,000 / 2,000 coins
   (`TSSnowball.TOP_COINS`), on a board of at least 10 players, collected on Home.
   No rule change was needed (the rules take any board id).

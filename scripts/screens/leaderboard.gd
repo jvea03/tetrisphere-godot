@@ -56,6 +56,10 @@ func build() -> void:
 		_refresh()
 		_fetch())
 	content.add_child(_tabs)
+	if TSProfile.star_multiplier() > 1:
+		var double := TSUI.pill("%dx Stars Weekend!" % TSProfile.star_multiplier(), TSUI.BUTTER, 22)
+		double.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		content.add_child(double)
 	_countdown = TSUI.label("", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	content.add_child(_countdown)
 	_banner = TSUI.card(TSUI.BUTTER, 20, 12, 2)

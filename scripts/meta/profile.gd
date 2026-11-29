@@ -64,6 +64,7 @@ static func use_test_profile(level := 1) -> void:
 	rocks_unlocked = true
 	rock_count = 2
 	last_level = level
+	TSTunables.apply({"weekend_star_multiplier": 1})   # so a test's stars don't depend on the day it runs
 
 ## Preset avatar ring colours to choose from on the Profile card.
 const AVATAR_COLORS := [
@@ -2506,15 +2507,16 @@ static func add_stars(lives_remaining: int, bonus: int = 0, difficulty: int = 0)
 		save()
 		return 0
 	add_battle_pass_xp(earned)
-	add_lifetime("stars", earned)
+	add_lifetime("stars", earned)   # lifetime stats count each star once
+	var counted := earned * star_multiplier()
 	if TSNav.leaderboards_open():
 		settle_boards()
-		daily_star_total += earned
-		period_star_total["weekly"] += earned
-		period_star_total["season"] += earned
+		daily_star_total += counted
+		period_star_total["weekly"] += counted
+		period_star_total["season"] += counted
 		push_boards()
 	save()
-	return earned
+	return counted
 
 
 ## The board a period is on now (its Online id).
@@ -2873,11 +2875,27 @@ static func battle_pass_open() -> bool:
 	return TSNav.features_unlocked() and battle_pass_seconds_remaining() > 0
 
 
+## How many times a star counts toward the leaderboards and the Battle Pass
+## now: on Saturday and Sunday (local time) the "weekend_star_multiplier"
+## tunable's 2 (1 turns it off; never more than MAX_STAR_MULTIPLIER).
+const MAX_STAR_MULTIPLIER := 5
+
+
+static func star_multiplier() -> int:
+	@warning_ignore("integer_division")
+	var weekday := (TSClock.local_unix() / 86400 + 3) % 7   # Monday is 0
+	if weekday < 5:
+		return 1
+	return clampi(TSTunables.get_int("weekend_star_multiplier"), 1, MAX_STAR_MULTIPLIER)
+
+
+## Stars for the pass, doubled at weekends (star_multiplier). Returns what was
+## credited.
 static func add_battle_pass_xp(amount: int) -> int:
 	if not battle_pass_open():
 		return 0
 	_roll_battle_pass()
-	var credited: int = maxi(amount, 0)
+	var credited: int = maxi(amount, 0) * star_multiplier()
 	battle_pass_xp += credited
 	return credited
 
@@ -2990,9 +3008,10 @@ static func season_banner() -> Texture2D:
 	return load(path) if ResourceLoader.exists(path) else load("res://icons/battle_pass_banner.png")
 
 
-## The season running now, from 1 (BATTLE_PASS_CALENDAR).
-static func battle_pass_season_number() -> int:
-	var now := int(TSClock.now())
+## The season running now (or `at`, in TSClock seconds), from 1
+## (BATTLE_PASS_CALENDAR).
+static func battle_pass_season_number(at := -1) -> int:
+	var now := at if at >= 0 else int(TSClock.now())
 	var starts := _season_starts()
 	var n := 1
 	for i in starts.size():

@@ -1,5 +1,5 @@
 # Visual QA for the Snowball Fight: the date held on a Christmas-season
-# Saturday (2026-12-05), then `screen` (the event, 520 snowballs thrown, the
+# Wednesday (2026-12-09), then `screen` (the event, 520 snowballs thrown, the
 # first milestone claimed), `top` (its Top Throwers tab, filled with the
 # editor's made-up players), `result` (last weekend's result shown on top) or
 # `home` (its tile on Home), saved to OUT after WAIT seconds. Run with:
@@ -41,4 +41,4 @@ func _process(_delta: float) -> void:
 
 
 func _hold_date() -> void:
-	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-12-05T14:00:00") - Time.get_unix_time_from_system()
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-12-09T20:00:00") - Time.get_unix_time_from_system()

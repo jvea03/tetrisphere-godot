@@ -12,6 +12,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_card = args[0] if args.size() > 0 else "pause"
 	TSProfile.use_test_profile(12)
+	if args.has("double"):
+		TSTunables.apply({"weekend_star_multiplier": 2})   # on a Saturday or Sunday, the 2x stars line
 	TSProfile.coin_count = 3200
 	if OS.get_environment("OUT") != "":
 		# OUT=folder: saves <card>.png there a few seconds in, and quits.

@@ -2908,6 +2908,8 @@ func _show_win_card() -> void:
 	box.add_child(rewards)
 	if is_first_attempt and _win_features:
 		box.add_child(TSUI.label(("+%d first-try bonus stars" if _win_first else "First try! +%d bonus stars") % FIRST_ATTEMPT_STAR_BONUS, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
+	if _win_features and TSProfile.star_multiplier() > 1:
+		box.add_child(TSUI.label("%dx Stars Weekend!" % TSProfile.star_multiplier(), 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	if _win_bonus != "":
 		box.add_child(TSUI.label(_win_bonus, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	if _streak_level() and TSProfile.win_streak > 0:

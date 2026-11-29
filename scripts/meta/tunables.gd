@@ -28,6 +28,7 @@ const DEFAULTS := {
 	"social_enabled": false, # Leaderboards + Clubs are simulated on the device: "Coming soon" until they are real (the editor still shows them)
 	"bots_fill_to": 20, # computer players top a Daily, Weekly or Season board up to this many (TSBots); 0 = none
 	"piece_budget_extra": 0, # pieces added to every level's counter (TSLevels.piece_budget)
+	"weekend_star_multiplier": 2, # stars toward the leaderboards and Battle Pass count this many times on Saturday and Sunday; 1 = off
 }
 ## The most a file can set a number to (anything above is cut to this), so a
 ## slipped digit can't make a level unwinnable or a booster free.
