@@ -23,6 +23,14 @@ const OFFERS := [
 		"enabled": true,
 	},
 	{
+		"id": "christmas_2026",
+		"name": "Christmas Feast",
+		"product_id": "egg_popup_christmas_2026",
+		"price": "$4.99", "orig_price": "$19.99",
+		"trigger": "dates", "start": "2026-12-21", "end": "2026-12-27", "min_level": 7,
+		"enabled": true,
+	},
+	{
 		"id": "starter_sprinkle",
 		"name": "Starter Sprinkle",
 		"product_id": "egg_popup_starter_sprinkle",

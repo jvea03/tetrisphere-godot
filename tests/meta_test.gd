@@ -462,13 +462,28 @@ func _test_purchases() -> void:
 	_check("earned coins are not boosted without a pass", boosted == 1000)
 	TSProfile.no_ads = true
 	_check("the No Ads pass boosts earned coins by %d%%" % TSProfile.no_ads_coin_bonus_percent(), TSProfile.boost_earned_coins(1000) == 1000 + 10 * TSProfile.no_ads_coin_bonus_percent())
-	TSSales.fired = {}
+	_test_holiday_sales()
+	# The dated sales are marked as had, so one running today doesn't go first.
+	TSSales.fired = {"hatch_day_2026": true, "christmas_2026": true}
 	TSSales.active_id = ""
 	TSProfile.last_level = 8
 	_check("the level-8 sale starts on its own", TSSales.roll() and TSSales.current()["id"] == "starter_sprinkle")
 	billing.purchase("egg_popup_starter_sprinkle")
 	_check("buying it ends it", TSSales.current().is_empty())
 	billing.queue_free()
+
+
+## The Christmas Feast: Christmas week, for what the Hatch Day Feast was.
+func _test_holiday_sales() -> void:
+	var xmas := TSSales.offer("christmas_2026")
+	var hatch := TSSales.offer("hatch_day_2026")
+	TSSales.fired = {}
+	for day: Array in [["2026-12-20", false], ["2026-12-21", true], ["2026-12-25", true], ["2026-12-27", true], ["2026-12-28", false]]:
+		var noon := TSSales._local_unix(day[0], false) + 12 * 3600
+		_check("the Christmas Feast is %s on %s" % ["on" if day[1] else "off", day[0]], TSSales.is_due(xmas, noon, 7) == day[1])
+	_check("from level 7", not TSSales.is_due(xmas, TSSales._local_unix("2026-12-25", false), 6))
+	_check("it sells what the Hatch Day Feast did, at its price", TSSales.contents(xmas) == TSSales.contents(hatch)
+		and xmas["price"] == hatch["price"] and xmas["orig_price"] == hatch["orig_price"] and xmas["min_level"] == hatch["min_level"])
 
 
 func _test_levels() -> void:

@@ -43,6 +43,7 @@ app id `4973493136794668328`, developer account "The Little Guy Games".
 | `egg_member_time` | one-time, non-consumable | $3.99 | Time Saver | 1,000 time skips, 50 a day, 10% faster builds and chests. |
 | `egg_battle_pass` | one-time, consumable | $4.99 | Battle Pass | Unlock this season's premium rewards. |
 | `egg_popup_hatch_day_2026` | one-time, consumable | $4.99 | Hatch Day Feast | 130,000 coins and 30 bombs. |
+| `egg_popup_christmas_2026` | one-time, consumable | $4.99 | Christmas Feast | 130,000 coins and 30 bombs. |
 | `egg_popup_starter_sprinkle` | one-time, consumable | $0.99 | Starter Sprinkle | 25,000 coins and 9 bombs. |
 | `egg_popup_flash_sale` | one-time, consumable | $4.99 | Flash Sale | 75,000 coins and 15 bombs. |
 

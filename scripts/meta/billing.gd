@@ -46,6 +46,7 @@ const PRODUCTS := {
 	"egg_battle_pass": {"battle_pass": true, "consumable": true}, # one season; consumed so next season can buy again
 	# Pop-up sales (TSSales.OFFERS) -- Home only, never in the Shop.
 	"egg_popup_hatch_day_2026": {"coins": 130000, "bomb": 30, "skips": 60, "consumable": true},
+	"egg_popup_christmas_2026": {"coins": 130000, "bomb": 30, "skips": 60, "consumable": true},
 	"egg_popup_starter_sprinkle": {"coins": 25000, "bomb": 9, "skips": 20, "consumable": true},
 	"egg_popup_flash_sale": {"coins": 75000, "bomb": 15, "skips": 40, "consumable": true},
 }

@@ -45,6 +45,7 @@ PRODUCTS = [
     ("egg_member_time", N, "3.99", "Time Saver", "1,000 skips, 50 a day, faster builds.", MEMBERS),
     ("egg_battle_pass", C, "4.99", "Battle Pass", "Unlock this season's premium rewards.", SHOP),
     ("egg_popup_hatch_day_2026", C, "4.99", "Hatch Day Feast", "130,000 coins and 30 bombs.", HOME),
+    ("egg_popup_christmas_2026", C, "4.99", "Christmas Feast", "130,000 coins and 30 bombs.", HOME),
     ("egg_popup_starter_sprinkle", C, "0.99", "Starter Sprinkle", "25,000 coins and 9 bombs.", HOME),
     ("egg_popup_flash_sale", C, "4.99", "Flash Sale", "75,000 coins and 15 bombs.", HOME),
 ]
