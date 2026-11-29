@@ -273,6 +273,37 @@ Release name: `1.3.3 (11) – Leaderboards & stickers`
     Thanks for playing!
     </en-US>
 
+## Christmas listing (1–29 December)
+
+The season's dress for the default listing; the all-year text above and the
+all-year images stay as they are, to switch back to when the season ends
+(29 December).
+
+**Full description:** the all-year one with this block after its first
+paragraph. After 25 December, drop the mailbox-gifts line.
+
+    🎄 CHRISTMAS IS HERE!
+    • Your critters' planet is covered in snow – tap the presents for surprises
+    • Pick a team and join the Snowball Fight
+    • A festive Battle Pass with Christmas critters, from Santa to the Frost Queen
+    • 12 Days of Christmas: a gift in your mailbox every day, 14–25 December
+
+**Short description and title:** unchanged.
+
+**Feature graphic:** `store/feature_christmas_1024x500.png`.
+
+**Phone screenshots:** `store/screenshots_christmas/01.png` to `08.png`.
+
+Rebuild: render the raw screens into `store/screenshots_christmas_src/` with
+tools/store_shot (all with `--date=2026-12-09 --planet=christmas
+--size=1080x1920 --release`): `game --level=14 --drops=3` (game),
+`win --level=8 --wait=4` (win), `home --built --bare --zoom=0.7 --wait=3`
+(camp_out), `snowball --level=30 --wait=2.5` (snow),
+`battle_pass --premium --wait=2.5` (pass, with no price showing),
+`collection --collected=40 --wait=2.5` (collection),
+`game --level=50 --drops=2` (vines), `game --level=37 --drops=2` (night);
+then run `res://tools/make_christmas_store.tscn`.
+
 ## Other ASO levers
 
 - **Category and tags**: Game → Puzzle. Tags: Puzzle, Block puzzle, Match 3,
