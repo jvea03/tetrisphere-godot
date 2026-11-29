@@ -173,7 +173,7 @@ Release name: `1.3.2 (10) – Faster start`
 
 ## Release notes for version code 16 (1.3.9)
 
-What's new since 1.3.7 (15). 413 of 500 characters. The App Store's What's New can use the same text.
+What's new since 1.3.7 (15). 298 of 500 characters. The App Store's What's New can use the same text.
 
 Release name: `1.3.9 (16) – Christmas update`
 
@@ -185,7 +185,6 @@ Release name: `1.3.9 (16) – Christmas update`
     • 12 Days of Christmas: mailbox gifts, Dec 14–25
     • Pick a leaderboard name that's all your own
     • Livelier leaderboards
-    • Balance changes: fewer pieces past level 50, longer builds from Camp Lv 3, and Battle Pass tiers need more stars
     • Profile screen fix and other improvements
     </en-US>
 
