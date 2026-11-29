@@ -62,6 +62,142 @@
       },
       "from": "2026-11-30",
       "until": "2026-12-02"
+    },
+    {
+      "id": "xmas-2026-day-1",
+      "title": "12 Days of Christmas: Day 1",
+      "body": "The countdown to Christmas is on! Open a gift every day, starting with coins and a Bomb.",
+      "rewards": {
+        "coins": 1000,
+        "bomb": 1
+      },
+      "from": "2026-12-14",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-2",
+      "title": "12 Days of Christmas: Day 2",
+      "body": "Day two: materials for your camp, plus a couple of Rocks.",
+      "rewards": {
+        "materials": 300,
+        "rocks": 2
+      },
+      "from": "2026-12-15",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-3",
+      "title": "12 Days of Christmas: Day 3",
+      "body": "Day three: a few Bombs to help free more critters.",
+      "rewards": {
+        "bomb": 3,
+        "coins": 500
+      },
+      "from": "2026-12-16",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-4",
+      "title": "12 Days of Christmas: Day 4",
+      "body": "Day four: coins and some Any Pieces for those tricky spots.",
+      "rewards": {
+        "coins": 1500,
+        "swap": 2
+      },
+      "from": "2026-12-17",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-5",
+      "title": "12 Days of Christmas: Day 5",
+      "body": "Day five: five golden rings? Close enough. Enjoy 5,000 coins!",
+      "rewards": {
+        "coins": 5000
+      },
+      "from": "2026-12-18",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-6",
+      "title": "12 Days of Christmas: Day 6",
+      "body": "Day six: more materials to build with, and Bombs to match.",
+      "rewards": {
+        "materials": 600,
+        "bomb": 2
+      },
+      "from": "2026-12-19",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-7",
+      "title": "12 Days of Christmas: Day 7",
+      "body": "Day seven: a stocking full of Rocks and Any Pieces.",
+      "rewards": {
+        "rocks": 4,
+        "swap": 3
+      },
+      "from": "2026-12-20",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-8",
+      "title": "12 Days of Christmas: Day 8",
+      "body": "Day eight: coins and materials to keep your camp cozy.",
+      "rewards": {
+        "coins": 2000,
+        "materials": 400
+      },
+      "from": "2026-12-21",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-9",
+      "title": "12 Days of Christmas: Day 9",
+      "body": "Day nine: a little of every booster, wrapped with a bow.",
+      "rewards": {
+        "bomb": 3,
+        "swap": 3,
+        "rocks": 3
+      },
+      "from": "2026-12-22",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-10",
+      "title": "12 Days of Christmas: Day 10",
+      "body": "Day ten: a big load of materials, with coins on top.",
+      "rewards": {
+        "materials": 1000,
+        "coins": 1000
+      },
+      "from": "2026-12-23",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-11",
+      "title": "12 Days of Christmas: Day 11",
+      "body": "Christmas Eve: coins, Bombs and Rocks before the big day.",
+      "rewards": {
+        "coins": 3000,
+        "bomb": 3,
+        "rocks": 3
+      },
+      "from": "2026-12-24",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "xmas-2026-day-12",
+      "title": "12 Days of Christmas: Day 12",
+      "body": "Merry Christmas! The biggest gift of all. Thank you for playing Egg Escape!",
+      "rewards": {
+        "coins": 5000,
+        "materials": 1000,
+        "bomb": 5,
+        "swap": 5,
+        "rocks": 5
+      },
+      "from": "2026-12-25",
+      "until": "2026-12-31"
     }
   ]
 }
