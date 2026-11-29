@@ -1040,9 +1040,10 @@ static func _fill_parts() -> void:
 ## (CAMP_WAVES), with the ship last.
 const PART_MATERIALS := [44, 88, 132, 176]   # +10% (was 40, 80, 120, 160)
 const SHIP_MATERIALS := 220   # +10% (was 200)
-## Build time for a step, in seconds: this times the level it builds up to.
-const PART_BUILD_SECONDS := [30, 120, 300, 600]
-const SHIP_BUILD_SECONDS := 1200
+## Build time for a step, in seconds: this times the level it builds up to, by
+## wave (Camp Lv 1 to 4), with the ship last.
+const PART_BUILD_SECONDS := [30, 120, 360, 720]   # Camp Lv 3 and 4 +20% (were 300, 600)
+const SHIP_BUILD_SECONDS := 1440   # +20% (was 1200)
 ## Finishing a build early: coins a minute of what is left (at least one minute's).
 const BUILD_SKIP_COINS_PER_MINUTE := 20
 ## Materials a win pays (the Daily Egg pays more).
