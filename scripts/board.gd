@@ -122,8 +122,9 @@ var _vine_cut := false    # a vine was cut during this resolve
 ## bomb, a rock -- just makes it chime. A slide can't smash one.
 var prisms := {}          # blocker id -> the piece kind (colour) that breaks it
 ## Fog (TSLevels.has_fog): clouds of 2x2 cells hiding the colour of what is
-## under them. A pop beside a fogged cell blows that cell clear; a bomb or rock
-## that touches a cloud blows the whole cloud away.
+## under them. A piece dropped onto a cloud blows away the cells it covers, so
+## it stays in view; a pop beside a fogged cell blows that cell clear; a bomb
+## or rock that touches a cloud blows the whole cloud away.
 var fog := {}             # Vector2i cell -> its cloud's number
 var _matching := false    # breaking pieces by a match just now (only that breaks a prism)
 var _blast := false       # breaking pieces by a bomb or rock just now (it clears whole clouds)
@@ -1462,6 +1463,8 @@ func place_and_resolve(offsets: Array, at: Vector2i, kind: int, depth: int = -1)
 	var id := _add_plate(kind, footprint_cells(offsets, at), depth)
 	_wild_id = id if wild else HOLE
 	var fx: Array = []
+	for cell in footprint_cells(offsets, at):
+		_clear_fog(cell, 1, fx)   # off whatever it lands on, so the piece isn't swallowed
 	var res := _chain([id], fx, 1)
 	_wild_id = HOLE
 	res["fx"] = fx

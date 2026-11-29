@@ -973,6 +973,17 @@ func _test_fog() -> void:
 
 	_test_fog_aim()
 
+	# A drop onto a cloud: that part blows away and the piece stays in view.
+	b = _empty_board()
+	_flat(b, 0, 2)
+	for c in [Vector2i(0, 3), Vector2i(1, 3), Vector2i(0, 4), Vector2i(1, 4)]:
+		b.fog[c] = 0
+	var onto := b.place_and_resolve(TSBoard.SHAPES[UP]["offsets"], Vector2i(0, 3), UP)
+	var dropped := b.top_piece(0, 3)
+	var wisps := (onto["fx"] as Array).filter(func(e: Array) -> bool: return e.size() > 5 and str(e[5]) == "fog")
+	_check("a piece dropped onto fog blows away the cells it covers, and only those", int(onto["chain"]) == 0 and not b.fog.has(Vector2i(0, 3)) and not b.fog.has(Vector2i(0, 4)) and b.fog.has(Vector2i(1, 3)) and b.fog.has(Vector2i(1, 4)))
+	_check("with a wisp from each, and the piece in plain view", wisps.size() == 2 and dropped != TSBoard.HOLE and not b.hidden_by_fog(dropped))
+
 	var lvl := TSLevels.FOG_FROM_LEVEL
 	_check("fog arrives at level %d and comes every third level, a breather first" % lvl, TSLevels.rules_for_level(lvl).has("fog") and not TSLevels.rules_for_level(lvl - 3).has("fog") and TSLevels.rules_for_level(lvl + 3).has("fog") and TSLevels.difficulty_for_level(lvl) <= 1)
 	var ball := TSBoard.new()
