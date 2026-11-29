@@ -5,6 +5,10 @@ same day): the description, keywords and an 8-shot set below. The description,
 keywords and screenshots belong to a version and go to review with it; promotional
 text is not versioned and can change any time, with no review.
 
+1.3.9 (created 28 Nov 2026): the leaderboards line of the description now reads
+"Climb the daily, weekly and season leaderboards" (was "Race real players on…"),
+and What's New is the 1.3.9 Christmas notes from store/aso.md.
+
 Live today (1.0 and 1.3.4): name "Egg Escape: Puzzle Break" (24/30), subtitle
 "Spin the egg, free critters" (27/30). Both are fine and stay.
 
@@ -18,9 +22,16 @@ Once 1.3.4 is released (and until 1 Dec, when the Christmas planet arrives):
 
     NEW: race real players on daily, weekly and season leaderboards, and send them stickers! Christmas lands on the critters' planet on 1 December.
 
-From 1 Dec (the Christmas season, BATTLE_PASS_CALENDAR):
+Since 1.3.9 boards with few players are topped up with computer players
+(docs/online.md), so no listing text says "real players" any more.
 
-    Christmas is here! Snowy camp, presents to tap, Santa and the Frost Queen in the Battle Pass, and real-player leaderboards. Can you rescue every critter?
+Set on 28 Nov 2026 on 1.3.8 (live), until 1.3.9 is released:
+
+    Christmas lands on the critters' planet on 1 December! Climb the daily, weekly and season leaderboards and send rivals fun stickers.
+
+On 1.3.9 (set 28 Nov 2026; shows once 1.3.9 is released):
+
+    Christmas has landed on the critters' planet! Snowball Fights, double-star weekends and 12 Days of Christmas gifts, Dec 14–25.
 
 ## Keywords (100 max)
 
@@ -70,7 +81,7 @@ purchases line kept from the live iOS text. About 2,000 characters.
     • Every season, fly to a new themed planet: autumn, Christmas, New Year and Valentine's
 
     CLIMB THE LEADERBOARDS
-    • Race real players on daily, weekly and season leaderboards
+    • Climb the daily, weekly and season leaderboards
     • Cheer on rivals (or tease them!) with fun stickers
     • Finish in the top 3 to win coins
 
