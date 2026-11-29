@@ -171,11 +171,29 @@ Release name: `1.3.2 (10) – Faster start`
     Thanks for playing!
     </en-US>
 
-## Release notes for version code 16 (1.3.7)
+## Release notes for version code 16 (1.3.9)
+
+What's new since 1.3.7 (15). 413 of 500 characters. The App Store's What's New can use the same text.
+
+Release name: `1.3.9 (16) – Christmas update`
+
+    <en-US>
+    Happy holidays!
+
+    • Christmas Snowball Fights now run Monday to Friday
+    • Double stars every weekend for the leaderboards and Battle Pass
+    • 12 Days of Christmas: mailbox gifts, Dec 14–25
+    • Pick a leaderboard name that's all your own
+    • Livelier leaderboards
+    • Balance changes: fewer pieces past level 50, longer builds from Camp Lv 3, and Battle Pass tiers need more stars
+    • Profile screen fix and other improvements
+    </en-US>
+
+## Release notes for version code 15 (1.3.7)
 
 What's new since 1.3.6. Short, because most of it is behind the scenes. The App Store's What's New can use the same text.
 
-Release name: `1.3.7 (16) – Fresh start fix`
+Release name: `1.3.7 (15) – Fresh start fix`
 
     <en-US>
     • New players now start on the current season's planet
