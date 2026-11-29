@@ -294,6 +294,9 @@ paragraph. After 25 December, drop the mailbox-gifts line.
 
 **Phone screenshots:** `store/screenshots_christmas/01.png` to `08.png`.
 
+**7-inch and 10-inch tablet screenshots:** the raw screens below, in the
+order game, win, camp_out, snow, pass, collection, vines, night.
+
 Rebuild: render the raw screens into `store/screenshots_christmas_src/` with
 tools/store_shot (all with `--date=2026-12-09 --planet=christmas
 --size=1080x1920 --release`): `game --level=14 --drops=3` (game),
