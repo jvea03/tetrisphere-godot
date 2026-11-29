@@ -120,7 +120,7 @@ iPad screenshot is a 2.3.3 rejection). Upload: `tools/asc.py screenshots`.
 | 1 | Spin the egg, set critters free! | `game` part dug, a bright level |
 | 2 | Match 3 to crack the shell | `game` mid-chain, more dug |
 | 3 | Rescue over 80 cute critters | `win` card with a rare critter |
-| 4 | Race real players | `leaderboard` (the editor's fake board: made-up names, a sticker card) |
+| 4 | Climb the ranks & send stickers (was "Race real players" until 1.3.9) | `leaderboard` (the editor's fake board: made-up names, a sticker card) |
 | 5 | Collect them all | `collection` `--collected=40` |
 | 6 | Build your camp, fix the ship | `home` `--built` (`--planet=christmas` from 1 Dec) |
 | 7 | A new Battle Pass every season | `battle_pass` (Christmas from 1 Dec) |
