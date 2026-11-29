@@ -1577,13 +1577,14 @@ func _show_aim() -> void:
 	var shown := board.wild_kind(current_offsets(), cursor, _current_depth()) if cur_type == TSBoard.WILD else cur_type
 	if cur_type == TSBoard.WILD and _near_fog(cols):
 		shown = TSBoard.WILD   # it would give away the colours hidden under the fog
-	# Fog hides what is under it, the aim's glow included.
+	# Fog hides what is under it, the aim's glow included: near a cloud the
+	# footprint is plain unless it is a miss whatever the hidden colours are.
 	if aim_combo > 0 and not _near_fog(cols):
 		_ghost_root.add_child(view.make_plate(shown, cols, depths, 0.85, 0.45))
 		if _aim_help():
 			_light_match(board.match_preview(current_offsets(), cursor, cur_type, _current_depth()))
 			_show_aim_bubble(cols, "match")
-	elif _near_fog(cols):
+	elif _near_fog(cols) and board.could_match(current_offsets(), cursor, cur_type, _current_depth()):
 		_ghost_root.add_child(view.make_plate(shown, cols, depths, 0.45, 0.0))
 	else:
 		# A miss: the footprint goes grey, an X across it.

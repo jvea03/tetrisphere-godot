@@ -902,6 +902,52 @@ func _test_prisms() -> void:
 	_check("generated prisms: the level's count, in colours it deals, no two alike touching", ok == 3)
 
 
+# The aim near fog: a drop that can't match whatever the clouds hide is known to
+# be a miss (the game shows its X); one the hidden colours might decide is not,
+# whichever way it would really go.
+func _test_fog_aim() -> void:
+	var flat_shape: Array = TSBoard.SHAPES[FLAT]["offsets"]
+	var b := _empty_board()
+	var near := _flat(b, 0, 2)
+	var far := _upright(b, 8, 2)
+	for r in range(2, 6):
+		b.fog[Vector2i(8, r)] = 0
+	var at := Vector2i(0, 3)   # on layer 0, against the flat below it only
+	_check("a piece wholly under fog is hidden, one in view is not", b.hidden_by_fog(far) and not b.hidden_by_fog(near))
+	_check("one piece to touch and nothing hidden within reach: a certain miss", not b.could_match(flat_shape, at, FLAT, 0))
+	_check("of another colour too, and for the Any Piece", not b.could_match(flat_shape, at, UP, 0) and not b.could_match(flat_shape, at, TSBoard.WILD, 0))
+	var beside := Vector2i(0, 2)
+	b = _empty_board()
+	_flat(b, 4, 2)
+	var cloaked := _upright(b, 8, 2)
+	for r in range(2, 6):
+		b.fog[Vector2i(8, r)] = 0
+	_check("a hidden piece in the group might be the colour: unsure, though it is a miss", b.could_match(flat_shape, beside, FLAT, 0) and b.combo_preview(flat_shape, beside, FLAT, 0) == 0)
+	b.fog.erase(Vector2i(8, 2))
+	_check("with a cell of it in view its colour counts: a certain miss", not b.hidden_by_fog(cloaked) and not b.could_match(flat_shape, beside, FLAT, 0))
+	b = _empty_board()
+	_flat(b, 0, 2)
+	_flat(b, 4, 2)
+	b.fog[Vector2i(4, 2)] = 0
+	_check("a real match is never called a certain miss", b.combo_preview(flat_shape, Vector2i(0, 3), FLAT, 0) > 0 and b.could_match(flat_shape, Vector2i(0, 3), FLAT, 0))
+	var sound := true
+	var ruled_out := 0
+	for level in [200, 203, 206, 209, 212]:
+		var egg := TSBoard.new()
+		egg.generate(TSLevels.seed_for_level(level), TSLevels.rules_for_level(level))
+		for c in TSBoard.COLS:
+			for r in TSBoard.ROWS:
+				for kind in [0, 1, 2, TSBoard.WILD]:
+					var shape: Array = TSBoard.SHAPES[kind]["offsets"]
+					if not egg.footprint_valid(shape, Vector2i(c, r)):
+						continue
+					var d := egg.landing_depth(shape, Vector2i(c, r))
+					if not egg.could_match(shape, Vector2i(c, r), kind, d):
+						ruled_out += 1
+						sound = sound and egg.combo_preview(shape, Vector2i(c, r), kind, d) == 0
+	_check("on generated fog eggs, no spot ruled out ever matches (%d ruled out)" % ruled_out, sound and ruled_out > 0)
+
+
 # Fog: hides colours; a pop beside a fogged cell clears it, a bomb clears the
 # whole cloud.
 func _test_fog() -> void:
@@ -924,6 +970,8 @@ func _test_fog() -> void:
 	var back := TSBoard.new()
 	back.load_dict(b.to_dict())
 	_check("fog survives saving and copying", back.fog == b.fog and b.clone().fog == b.fog)
+
+	_test_fog_aim()
 
 	var lvl := TSLevels.FOG_FROM_LEVEL
 	_check("fog arrives at level %d and comes every third level, a breather first" % lvl, TSLevels.rules_for_level(lvl).has("fog") and not TSLevels.rules_for_level(lvl - 3).has("fog") and TSLevels.rules_for_level(lvl + 3).has("fog") and TSLevels.difficulty_for_level(lvl) <= 1)

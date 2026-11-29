@@ -916,11 +916,16 @@ func _component(id: int, limit: int = 1 << 20) -> Array:
 # The same-type pieces a `kind` piece lying on `cols` in layer d would share a
 # face with, found without placing it.
 func _contacts(kind: int, cols: Array, d: int) -> Array:
+	return _touching(cols, d).filter(func(p: int) -> bool: return int(plate_kind[p]) == kind)
+
+
+## Every piece a piece lying on `cols` in layer d would share a face with.
+func _touching(cols: Array, d: int) -> Array:
 	var found := {}
 	for col in cols:
 		var v: Vector2i = col
 		for p in [_occupant(v.x, v.y, d - 1), _occupant(v.x, v.y, d + 1)]:
-			if p != HOLE and int(plate_kind[p]) == kind:
+			if p != HOLE:
 				found[p] = true
 		for dir in DIRS:
 			var dv: Vector2i = dir
@@ -928,7 +933,7 @@ func _contacts(kind: int, cols: Array, d: int) -> Array:
 			if not in_rows(n.y) or cols.has(n):
 				continue
 			var p := _occupant(n.x, n.y, d)
-			if p != HOLE and int(plate_kind[p]) == kind:
+			if p != HOLE:
 				found[p] = true
 	return found.keys()
 
@@ -1190,6 +1195,53 @@ func match_preview(offsets: Array, at: Vector2i, kind: int, depth: int) -> Array
 		for g in _component(p):
 			seen[g] = true
 	return seen.keys() if seen.size() + 1 >= MIN_MATCH else []
+
+
+## Whether the player can't know piece `id`'s colour: it lies under fog and no
+## cell of it shows outside the clouds.
+func hidden_by_fog(id: int) -> bool:
+	var under := false
+	for col in plate_cols[id]:
+		var v: Vector2i = col
+		if fog.has(v):
+			under = true
+			continue
+		var stack: Array = cells[v.x][v.y]
+		var covered := false
+		for d in range(stack.find(id) + 1, stack.size()):
+			covered = covered or int(stack[d]) != HOLE
+		if not covered:
+			return false   # this cell of it is in plain view
+	return under
+
+
+## Whether a drop there could match for all the player can see: each piece
+## hidden by fog taken to be whatever colour helps the drop most. False is a
+## miss however the hidden colours fall, so the aim can say so without giving
+## them away.
+func could_match(offsets: Array, at: Vector2i, kind: int, depth: int) -> bool:
+	var cols := footprint_cells(offsets, at)
+	var kinds: Array = [kind]
+	if kind == WILD:
+		kinds = range(SHAPES.size()).filter(func(k: int) -> bool: return k != WILD and not is_obstacle(k))
+	var hidden := {}
+	for id in plate_kind:
+		if hidden_by_fog(id):
+			hidden[id] = true
+	for k in kinds:
+		var counts := func(p: int) -> bool: return hidden.has(p) or int(plate_kind[p]) == int(k)
+		var pending: Array = _touching(cols, depth).filter(counts)
+		var seen := {}
+		for p in pending:
+			seen[p] = true
+		while not pending.is_empty():
+			for n in _neighbors(pending.pop_back()):
+				if not seen.has(n) and counts.call(n):
+					seen[n] = true
+					pending.append(n)
+		if seen.size() + 1 >= MIN_MATCH:
+			return true
+	return false
 
 
 # What the Any Piece (WILD) becomes when it lands on `at` in layer `depth`:
