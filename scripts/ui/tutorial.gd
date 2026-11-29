@@ -8,8 +8,10 @@ extends Control
 ## and lets taps through only inside the hole -- the screen calls
 ## gate_passed() once the player has done the thing (a step's optional "id"
 ## lets it check which, with on_step). "rect" may be a Callable, re-read when
-## its step shows. A gated step offers Skip after GATE_SKIP_SECONDS, so a
-## lesson the player cannot complete never traps them behind the dark panels.
+## its step shows. A step's own "next" names its button, and its "action" runs
+## when that button is pressed (with no Skip beside it). A gated step offers
+## Skip after GATE_SKIP_SECONDS, so a lesson the player cannot complete never
+## traps them behind the dark panels.
 
 signal finished
 
@@ -54,7 +56,7 @@ func _init() -> void:
 	row.add_child(_skip)
 	row.add_child(_next)
 	_skip.pressed.connect(_finish)
-	_next.pressed.connect(_advance)
+	_next.pressed.connect(_on_next)
 	gui_input.connect(func(e: InputEvent):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
 			_advance())
@@ -78,6 +80,14 @@ func gate_passed() -> void:
 ## can tell which action a gated step is waiting for.
 func on_step(id: String) -> bool:
 	return visible and step_index < steps.size() and steps[step_index].get("id", "") == id
+
+
+## The button, not just a tap on the dark: the step's "action" goes with it.
+func _on_next() -> void:
+	var action: Variant = steps[step_index].get("action") if step_index < steps.size() else null
+	_advance()
+	if action is Callable:
+		(action as Callable).call()
 
 
 func _advance() -> void:
@@ -112,10 +122,10 @@ func _show_step() -> void:
 	_masks[3].position = Vector2(hole.end.x, hole.position.y)
 	_masks[3].size = Vector2(maxf(vp.x - hole.end.x, 0.0), hole.size.y)
 	_text.text = step["text"]
-	_next.text = "Got it!" if step_index == steps.size() - 1 else "Next"
+	_next.text = step.get("next", "Got it!" if step_index == steps.size() - 1 else "Next")
 	var gated: bool = step.get("gate", false)
 	_next.visible = not gated
-	_skip.visible = not gated
+	_skip.visible = not gated and not step.has("action")
 	if gated:
 		var shown := step_index
 		get_tree().create_timer(GATE_SKIP_SECONDS).timeout.connect(func():
