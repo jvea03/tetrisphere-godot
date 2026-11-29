@@ -72,6 +72,19 @@ func _test_week() -> void:
 		_check("%s: 5 stars count %d on the pass and boards, 5 in the stats" % [day[0], 5 * day[1]],
 			got == 5 * day[1] and TSProfile.battle_pass_xp - pass_before == 5 * day[1]
 			and TSProfile.my_board_stars("daily") - daily == 5 * day[1] and TSProfile.lifetime_of("stars") - life_before == 5)
+	# A quest's stars count as on the day it was finished, not the day collected.
+	TSProfile.quest_weekly = {}
+	_noon("2026-12-11")
+	TSProfile.record_quest_event("win", 30)
+	var week := TSProfile._period_key("weekly")
+	_noon("2026-12-12")
+	_check("a Friday quest collected on Saturday counts once", TSProfile.claim_quest(week, 2) == int(TSProfile.WEEKLY_QUESTS[2]["points"]))
+	TSProfile.record_quest_event("booster", 10)
+	var row: Dictionary = TSProfile.weekly_quest_groups()[0]["rows"][3]
+	_noon("2026-12-14")
+	var twice := int(TSProfile.WEEKLY_QUESTS[3]["points"]) * 2
+	_check("a Saturday quest shows and pays double on Monday", int(row["stars"]) == twice and TSProfile.claim_quest(week, 3) == twice)
+
 	_noon("2026-12-12")
 	TSTunables.apply({"weekend_star_multiplier": 1})
 	_check("the setting turns it off", TSProfile.star_multiplier() == 1)

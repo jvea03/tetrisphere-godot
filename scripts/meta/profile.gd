@@ -2890,13 +2890,13 @@ static func star_multiplier() -> int:
 	return clampi(TSTunables.get_int("weekend_star_multiplier"), 1, MAX_STAR_MULTIPLIER)
 
 
-## Stars for the pass, doubled at weekends (star_multiplier). Returns what was
-## credited.
-static func add_battle_pass_xp(amount: int) -> int:
+## Stars for the pass, counted `times` over (0: as stars earned now count,
+## star_multiplier). Returns what was credited.
+static func add_battle_pass_xp(amount: int, times := 0) -> int:
 	if not battle_pass_open():
 		return 0
 	_roll_battle_pass()
-	var credited: int = maxi(amount, 0) * star_multiplier()
+	var credited: int = maxi(amount, 0) * (times if times > 0 else star_multiplier())
 	battle_pass_xp += credited
 	return credited
 
@@ -3243,6 +3243,11 @@ static var quest_daily_date: String = ""
 static var quest_daily_progress: Dictionary = {}
 static var quest_daily_done: Array = []
 static var quest_daily_claimed: Array = []
+## Quests finished on a double-star day: index -> how many times their stars
+## count, whenever they are collected (the weekly sets keep theirs in
+## "boost"). A quest finished on a weekday counts once, even collected at a
+## weekend.
+static var quest_daily_boost: Dictionary = {}
 static var quest_weekly: Dictionary = {}
 
 
@@ -3257,6 +3262,7 @@ static func _roll_quests() -> void:
 		quest_daily_progress = {}
 		quest_daily_done = []
 		quest_daily_claimed = []
+		quest_daily_boost = {}
 	_pad_quest_flags(quest_daily_done, quest_daily_claimed, DAILY_QUESTS.size())
 	var week := _period_key("weekly")
 	if not quest_weekly.has(week):
@@ -3303,11 +3309,13 @@ static func record_quest_event(stat: String, amount: int = 1) -> Array:
 	_roll_quests()
 	var completed: Array = []
 	quest_daily_progress[stat] = int(quest_daily_progress.get(stat, 0)) + amount
-	completed += _complete_quests(DAILY_QUESTS, quest_daily_progress, quest_daily_done)
+	completed += _complete_quests(DAILY_QUESTS, quest_daily_progress, quest_daily_done, quest_daily_boost)
 	for key in quest_weekly:
 		var week: Dictionary = quest_weekly[key]
 		week["progress"][stat] = int(week["progress"].get(stat, 0)) + amount
-		completed += _complete_quests(WEEKLY_QUESTS, week["progress"], week["done"])
+		if not week.has("boost"):
+			week["boost"] = {}
+		completed += _complete_quests(WEEKLY_QUESTS, week["progress"], week["done"], week["boost"])
 	TSHunt.record_event(stat, amount)
 	if stat == "clear":
 		TSSnowball.note_pieces(amount)
@@ -3315,7 +3323,7 @@ static func record_quest_event(stat: String, amount: int = 1) -> Array:
 	return completed
 
 
-static func _complete_quests(defs: Array, progress: Dictionary, done: Array) -> Array:
+static func _complete_quests(defs: Array, progress: Dictionary, done: Array, boost: Dictionary) -> Array:
 	var completed: Array = []
 	for i in defs.size():
 		if done[i]:
@@ -3323,6 +3331,8 @@ static func _complete_quests(defs: Array, progress: Dictionary, done: Array) -> 
 		var q: Dictionary = defs[i]
 		if int(progress.get(q["stat"], 0)) >= int(q["target"]):
 			done[i] = true
+			if star_multiplier() > 1:
+				boost[i] = star_multiplier()
 			completed.append(q)
 	return completed
 
@@ -3337,7 +3347,8 @@ static func claim_quest(week_key: String, index: int) -> int:
 	if index < 0 or index >= done.size() or not done[index] or claimed[index]:
 		return -1
 	claimed[index] = true
-	var credited := add_battle_pass_xp(int(defs[index]["points"]))   # stars only: no materials
+	var boost: Dictionary = quest_daily_boost if week_key == "" else quest_weekly.get(week_key, {}).get("boost", {})
+	var credited := add_battle_pass_xp(int(defs[index]["points"]), int(boost.get(index, 1)))   # stars only: no materials
 	save()
 	return credited
 
@@ -3392,7 +3403,7 @@ static func has_unclaimed_weekly_quests() -> bool:
 
 static func daily_quest_rows() -> Array:
 	_roll_quests()
-	return _quest_rows(DAILY_QUESTS, quest_daily_progress, quest_daily_done, quest_daily_claimed, "")
+	return _quest_rows(DAILY_QUESTS, quest_daily_progress, quest_daily_done, quest_daily_claimed, "", quest_daily_boost)
 
 
 static func weekly_quest_groups() -> Array:
@@ -3406,12 +3417,12 @@ static func weekly_quest_groups() -> Array:
 		groups.append({
 			"week_key": key,
 			"weeks_ago": this_week - _quest_week_number(key),
-			"rows": _quest_rows(WEEKLY_QUESTS, week["progress"], week["done"], week["claimed"], key),
+			"rows": _quest_rows(WEEKLY_QUESTS, week["progress"], week["done"], week["claimed"], key, week.get("boost", {})),
 		})
 	return groups
 
 
-static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed: Array, week_key: String) -> Array:
+static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed: Array, week_key: String, boost: Dictionary) -> Array:
 	var rows: Array = []
 	for i in defs.size():
 		var q: Dictionary = defs[i].duplicate()
@@ -3420,6 +3431,8 @@ static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed:
 		q["claimed"] = bool(claimed[i])
 		q["index"] = i
 		q["week_key"] = week_key
+		# What it pays: as counted when it was finished, or as finishing it now would.
+		q["stars"] = int(q["points"]) * (int(boost.get(i, 1)) if q["done"] else star_multiplier())
 		rows.append(q)
 	return rows
 
@@ -3621,6 +3634,7 @@ static func ensure_loaded() -> void:
 	quest_daily_progress = g.call("quest_daily_progress", {})
 	quest_daily_done = g.call("quest_daily_done", [])
 	quest_daily_claimed = g.call("quest_daily_claimed", [])
+	quest_daily_boost = g.call("quest_daily_boost", {})
 	quest_weekly = g.call("quest_weekly", {})
 	TSChests.from_save(g.call("chests", {}))
 	TSHunt.from_save(g.call("hunt", {}))
@@ -3762,6 +3776,7 @@ static func save() -> void:
 	s.call("quest_daily_progress", quest_daily_progress)
 	s.call("quest_daily_done", quest_daily_done)
 	s.call("quest_daily_claimed", quest_daily_claimed)
+	s.call("quest_daily_boost", quest_daily_boost)
 	s.call("quest_weekly", quest_weekly)
 	s.call("chests", TSChests.to_save())
 	s.call("hunt", TSHunt.to_save())

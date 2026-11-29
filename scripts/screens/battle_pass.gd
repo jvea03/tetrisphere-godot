@@ -609,7 +609,7 @@ func _quest_row(q: Dictionary) -> Control:
 	row.add_child(name_lbl)
 	var pts := TSUI.hbox(4)
 	pts.add_child(TSIcon.make("star", 30))
-	pts.add_child(TSUI.label("+%d" % (int(q["points"]) * (1 if claimed else TSProfile.star_multiplier())), 22))
+	pts.add_child(TSUI.label("+%d" % int(q["stars"]), 22))
 	row.add_child(pts)
 	if done and not claimed:
 		var b := TSUI.button("Collect", TSUI.GREEN, 22, Vector2(130, 56), 4)

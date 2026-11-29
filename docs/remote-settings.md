@@ -47,7 +47,7 @@ cache), and remember it offline. Needs a build with this feature (1.3.3 on).
 | `bomb_buy_count`, `swap_buy_count`, `rocks_buy_count` | 3, 3, 2 | Boosters per mid-game coin buy |
 | `bomb_pack_cost`, `swap_pack_cost`, `rocks_pack_cost` | 4000, 3000, 6000 | Shop x5 prices (mid-game buys are pro rata) |
 | `piece_budget_extra` | 0 | Pieces added to every level's counter |
-| `weekend_star_multiplier` | 2 | How many times a star counts toward the leaderboards and Battle Pass on Saturday and Sunday (local time), up to 5; 1 turns it off. Builds made after 28 Nov 2026 |
+| `weekend_star_multiplier` | 2 | How many times a star counts toward the leaderboards and Battle Pass on Saturday and Sunday (local time), up to 5; 1 turns it off. A quest's stars count as on the day it was finished. Builds made after 28 Nov 2026 |
 | `social_enabled` | false | `true`/`false`. Leaderboards and Clubs are simulated on the phone; leave this off |
 
 ## Trying a change safely
