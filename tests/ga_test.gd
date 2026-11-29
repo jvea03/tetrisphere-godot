@@ -35,6 +35,23 @@ func _last(category: String) -> Dictionary:
 	return list[-1] if not list.is_empty() else {}
 
 
+## Google's test phones and emulators report nothing, whatever the switches say.
+func _test_test_devices() -> void:
+	TSPrivacyRegion.override = 0
+	TSProfile.analytics_consent = "yes"
+	TSProfile.analytics_enabled = true
+	TSAnalytics.test_device_override = 1
+	GA.set_opt_out(true)
+	GA.enable_after_consent()
+	_check("a test device runs no GameAnalytics", not GA.enabled)
+	_check("nor Firebase and Meta", not TSAnalytics._allowed())
+	TSAnalytics.test_device_override = 0
+	GA.enable_after_consent()
+	_check("the same settings on a player's phone do", GA.enabled and TSAnalytics._allowed())
+	TSAnalytics.test_device_override = -1
+	_check("without the Android plugin no device is a test device", not TSAnalytics.is_test_device())
+
+
 func _run() -> void:
 	_check("off on a test's throwaway profile", not GA.enabled)
 
@@ -128,6 +145,7 @@ func _run() -> void:
 	TSPrivacyRegion.override = 1
 	_check("the kill switch: no question asked", not TSPrivacyRegion.needs_prompt())
 	TSTunables.apply({"analytics_enabled": true})
+	_test_test_devices()
 
 	_check("os versions the server refuses go as 0", GA.clean_os_version("18.1") == "18.1" and GA.clean_os_version("36.S918BXXU5CXK1") == "0")
 	_check("the region comes from the locale's country", TSPrivacyRegion.country_of("en_GB") == "GB" and TSPrivacyRegion.country_of("zh_Hans_CN") == "CN" and TSPrivacyRegion.country_of("fr") == "")

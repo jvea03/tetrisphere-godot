@@ -107,9 +107,27 @@ static func event(name: String, params := {}) -> void:
 	_to_ga(name, params)
 
 
-## Firebase may run: the kill switch, the Settings switch and the consent.
+## Firebase may run: a player's phone, the kill switch, the Settings switch and
+## the consent.
 static func _allowed() -> bool:
-	return TSTunables.get_bool("analytics_enabled") and TSPrivacyRegion.analytics_allowed()
+	return not is_test_device() and TSTunables.get_bool("analytics_enabled") and TSPrivacyRegion.analytics_allowed()
+
+
+static var test_device_override := -1   # tests: 0 a player's phone, 1 a test device; -1 asks the plugin
+static var _test_device := -1
+
+
+## Google's automated test phones (Play's pre-launch report and the runs on each
+## new version) and Android emulators aren't players, so nothing is reported from
+## them: not to Firebase, Meta or GameAnalytics. The Android plugin knows them
+## (isTestDevice) and has already stopped Firebase's own events on one.
+static func is_test_device() -> bool:
+	if test_device_override >= 0:
+		return test_device_override == 1
+	if _test_device < 0:
+		var p: Object = Engine.get_singleton("EggAnalytics") if Engine.has_singleton("EggAnalytics") else null
+		_test_device = 1 if p != null and p.has_method("isTestDevice") and bool(p.isTestDevice()) else 0
+	return _test_device == 1
 
 
 ## The GameAnalytics autoload, or null (looked up rather than named, so this

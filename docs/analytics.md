@@ -117,6 +117,19 @@ mid-run it stops logging the game's events, and from the next launch it does not
 start at all (the plugin has no way to stop Firebase's own automatic events in the
 same run).
 
+## Google's test devices
+Google runs each new version on its own machines (Play's pre-launch report and
+review). Unfiltered they count as new players: in the 30 days to 29 Nov 2026,
+"OnePlus8Pro" was 19 of 170 GameAnalytics users, and the only source of the
+shader link errors. From Android code 17, the EggAnalytics plugin's
+`testDevice` names them (the `firebase.test.lab` setting, the model
+"OnePlus8Pro", or an `sdk_gphone...` emulator): Firebase collection is switched
+off as the app opens, and the game sends nothing to Firebase, Meta or
+GameAnalytics (`TSAnalytics.is_test_device`). Firebase may still catch an event
+from the first moments of a new device's first run. To test analytics itself,
+use a real phone. Older builds still report from these devices: filter the
+model out when reading them.
+
 ## Store forms
 - **App Store Connect -> App Privacy:** Usage Data -> Product Interaction, and
   Diagnostics -> Other Diagnostic Data (the error events), for Analytics, not linked

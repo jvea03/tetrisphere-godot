@@ -103,10 +103,12 @@ func _begin() -> void:
 
 
 ## Whether analytics may run for this player right now: a phone (or a forced
-## test), the kill switch, the real save, the Settings switch and, where the
+## test) that isn't one of Google's test devices, the kill switch, the real save, the Settings switch and, where the
 ## law asks first, a yes.
 func _allowed() -> bool:
 	if _platform() == "" or not TSTunables.get_bool("analytics_enabled"):
+		return false
+	if TSAnalytics.is_test_device():
 		return false
 	if _forced_platform == "" and not TSProfile.persist:
 		return false # a test's throwaway profile

@@ -2,7 +2,10 @@ package com.jvea.egganalytics;
 
 import android.app.Activity;
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.view.View;
 
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
@@ -21,7 +24,8 @@ import java.util.Map;
  * players who actually play. There is no google-services.json (the Gradle
  * build template stays as Godot installs it): the project's IDs are string
  * resources (res/values/firebase.xml), which Analytics itself needs, and
- * start() initializes Firebase with them if it isn't already.
+ * start() initializes Firebase with them if it isn't already. Google's test
+ * devices and emulators report nothing (testDevice).
  */
 public class EggAnalytics extends GodotPlugin {
     private FirebaseAnalytics analytics;
@@ -33,6 +37,38 @@ public class EggAnalytics extends GodotPlugin {
     @Override
     public String getPluginName() {
         return "EggAnalytics";
+    }
+
+    /**
+     * Google's automated test phones and Android emulators, which aren't
+     * players: Test Lab (Play's pre-launch report) sets "firebase.test.lab";
+     * the "OnePlus8Pro" machines that try each new version call themselves
+     * that (a real OnePlus 8 Pro is "IN20..."); "sdk_gphone..." is the
+     * Android emulator.
+     */
+    private static boolean testDevice(Context c) {
+        return "true".equals(Settings.System.getString(c.getContentResolver(), "firebase.test.lab"))
+                || "OnePlus8Pro".equals(Build.MODEL)
+                || (Build.MODEL != null && Build.MODEL.startsWith("sdk_gphone"));
+    }
+
+    /** For the game, which then sends nothing to anyone (scripts/meta/analytics.gd). */
+    @UsedByGodot
+    public boolean isTestDevice() {
+        Activity a = getActivity();
+        return a != null && testDevice(a);
+    }
+
+    /**
+     * Firebase sends its own first_open and sessions without the game asking,
+     * so a test device is switched off here, as the app opens.
+     */
+    @Override
+    public View onMainCreate(Activity activity) {
+        if (testDevice(activity)) {
+            FirebaseAnalytics.getInstance(activity.getApplicationContext()).setAnalyticsCollectionEnabled(false);
+        }
+        return super.onMainCreate(activity);
     }
 
     @UsedByGodot
