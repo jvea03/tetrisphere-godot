@@ -20,19 +20,19 @@ func _go_to(date: String) -> void:
 	TSClock.preview_shift = Time.get_unix_time_from_datetime_string(date + "T12:00:00") - (TSClock.now() - TSClock.preview_shift)
 
 
-## From the Christmas season the tiers ask 20% more stars than before it; stars
+## From the Christmas season the tiers ask half as many stars again; stars
 ## banked in it at the old cost keep their tier and their share of the next one.
 func _test_dearer_tiers() -> void:
 	var top := TSProfile.BATTLE_PASS_TIER_COUNT
-	var now := TSProfile.battle_pass_stars_for_tier(top, 120)
+	var now := TSProfile.battle_pass_stars_for_tier(top, 150)
 	var was := TSProfile.battle_pass_stars_for_tier(top, 100)
 	_go_to("2026-11-28")
 	_check("the autumn pass asks what it did (%d stars)" % TSProfile.battle_pass_stars_for_tier(top),
 		TSProfile.battle_pass_season_number() == 1 and TSProfile.battle_pass_stars_for_tier(top) == was and TSProfile.battle_pass_tier_cost(2) == 30)
 	_go_to("2026-12-10")
-	_check("all %d tiers from Christmas: %d stars, 20%% over %d" % [top, now, was],
+	_check("all %d tiers from Christmas: %d stars, 50%% over %d" % [top, now, was],
 		TSProfile.battle_pass_season_number() == 2 and TSProfile.battle_pass_stars_for_tier(top) == now
-		and was == 1276 and absi(now - roundi(was * 1.2)) <= 3 and TSProfile.battle_pass_tier_cost(2) == 36)
+		and was == 1276 and absi(now - roundi(was * 1.5)) <= 8 and TSProfile.battle_pass_tier_cost(2) == 45)
 	TSProfile._roll_battle_pass()
 	TSProfile.battle_pass_xp = TSProfile.battle_pass_stars_for_tier(16)
 	TSProfile.battle_pass_purchased = false
@@ -48,20 +48,20 @@ func _test_dearer_tiers() -> void:
 	var season_3 := TSProfile.battle_pass_season_number()
 	TSClock.preview_shift = 0.0
 	_check("and every season after", season_3 == 3 and TSProfile.battle_pass_star_percent(1) == 100
-		and range(2, 12).all(func(n: int) -> bool: return TSProfile.battle_pass_star_percent(n) == 120))
+		and range(2, 12).all(func(n: int) -> bool: return TSProfile.battle_pass_star_percent(n) == 150))
 	var kept := true
 	var order := true
 	var last := 0
 	for xp in range(1, was + 120):
-		var moved := TSProfile._rescaled_pass_xp(xp, 100, 120)
+		var moved := TSProfile._rescaled_pass_xp(xp, 100, 150)
 		var old_tier := range(1, top + 1).filter(func(t: int) -> bool: return xp >= TSProfile.battle_pass_stars_for_tier(t, 100)).size()
-		var new_tier := range(1, top + 1).filter(func(t: int) -> bool: return moved >= TSProfile.battle_pass_stars_for_tier(t, 120)).size()
+		var new_tier := range(1, top + 1).filter(func(t: int) -> bool: return moved >= TSProfile.battle_pass_stars_for_tier(t, 150)).size()
 		kept = kept and new_tier == old_tier
 		order = order and moved >= last
 		last = moved
 	_check("stars banked before keep their tier, and more never count for less", kept and order)
-	_check("past the last tier the stars over it stay (the Bonus Chests)", TSProfile._rescaled_pass_xp(was + 75, 100, 120) == now + 75)
-	_check("stars banked at the season's own cost are left alone", TSProfile._rescaled_pass_xp(500, 120, 120) == 500)
+	_check("past the last tier the stars over it stay (the Bonus Chests)", TSProfile._rescaled_pass_xp(was + 75, 100, 150) == now + 75)
+	_check("stars banked at the season's own cost are left alone", TSProfile._rescaled_pass_xp(500, 150, 150) == 500)
 
 
 func _ready() -> void:

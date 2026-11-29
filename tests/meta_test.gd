@@ -470,7 +470,30 @@ func _test_purchases() -> void:
 	_check("the level-8 sale starts on its own", TSSales.roll() and TSSales.current()["id"] == "starter_sprinkle")
 	billing.purchase("egg_popup_starter_sprinkle")
 	_check("buying it ends it", TSSales.current().is_empty())
+	_test_unlisted_sale()
 	billing.queue_free()
+
+
+## No sale starts while the store hasn't listed its product, and it isn't used
+## up: it starts once the store has it.
+func _test_unlisted_sale() -> void:
+	var store: Node = Engine.get_main_loop().root.get_node("Billing")
+	TSSales.fired = {"hatch_day_2026": true, "christmas_2026": true}
+	TSSales.active_id = ""
+	store.simulated = false
+	_check("no sale until the store lists its product", not TSSales.roll() and TSSales.current().is_empty()
+		and not TSSales.fired.has("starter_sprinkle"))
+	store._on_product_details({"response_code": 0, "product_details": [{"product_id": "egg_popup_flash_sale"}]})
+	_check("another product listed doesn't start it", not TSSales.roll())
+	store._on_product_details({"response_code": 0, "product_details": [{"product_id": "egg_popup_starter_sprinkle"}]})
+	_check("it starts once Google Play lists it", TSSales.roll() and TSSales.current()["id"] == "starter_sprinkle")
+	store._on_store_event({"type": "product_info", "result": "ok", "ids": ["egg_popup_christmas_2026"], "localized_prices": ["$4.99"]})
+	_check("as does one the App Store lists", store.listed("egg_popup_christmas_2026") and not store.listed("egg_popup_hatch_day_2026"))
+	store.simulated = true
+	store._listed = {}
+	store._prices = {}
+	store._details_known = false
+	TSSales.active_id = ""
 
 
 ## The Christmas Feast: Christmas week, for what the Hatch Day Feast was.

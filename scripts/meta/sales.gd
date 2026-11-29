@@ -4,7 +4,9 @@ extends RefCounted
 ## Pop-up sales (Duckdoku's PopupSales): time-limited offers that open over
 ## Home by themselves when their trigger fires, then wait as an icon in
 ## Home's left column with a countdown until bought or run out. Not in the
-## Shop. One offer runs at a time; "enabled": false offers never start.
+## Shop. One offer runs at a time; "enabled": false offers never start, and
+## none starts until the store lists its product (Billing.listed), so a sale
+## nobody could buy is never shown; it starts later if the store has it by then.
 ##
 ## Triggers, checked in order on each roll():
 ##  - "dates":      once, between local 00:00 on `start` and 23:59:59 on `end`
@@ -111,7 +113,7 @@ static func roll() -> bool:
 	if active_id != "":
 		return false
 	for o in OFFERS:
-		if is_due(o, _now(), TSProfile.last_level):
+		if is_due(o, _now(), TSProfile.last_level) and Billing.listed(str(o["product_id"])):
 			_start(o)
 			return true
 	return false

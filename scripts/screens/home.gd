@@ -122,6 +122,7 @@ func build() -> void:
 	var results := not walkthrough and not pass_left and not season_done and not TSProfile.pending_board_prizes.is_empty()
 	var sale_up := not TSSales.current().is_empty() and not TSSales.popup_shown
 	_setup_sale(walkthrough or results or pass_left or season_done)
+	Billing.prices_updated.connect(_on_store_answered)
 	if season_done:
 		_open_season_complete.call_deferred()
 	elif pass_left:
@@ -1221,6 +1222,13 @@ func _setup_sale(walkthrough: bool) -> void:
 	_refresh_sale_icon()
 	if not TSSales.current().is_empty() and not TSSales.popup_shown and not walkthrough:
 		_open_sale.call_deferred()
+
+
+## The store's products arrived after Home opened: a sale that waited for them
+## starts, its tile showing now and its pop-up on the next visit.
+func _on_store_answered() -> void:
+	if TSSales.roll():
+		_refresh_sale_icon()
 
 
 ## Asks for a rating on the way back from a win, a few levels apart, with
