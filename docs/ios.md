@@ -70,6 +70,7 @@ and do declare tracking. The ATT alert itself comes from the AdMob **IDFA explai
    `egg_popup_hatch_day_2026` must be live before that sale (26 Nov).
    `egg_popup_christmas_2026` (added 28 Nov 2026) must be approved before the
    Christmas Feast (21-27 Dec): re-run `tools/asc_iaps.py` and submit it.
+   Created and submitted with 1.3.9 (build 17) on 28 Nov 2026.
 4. **Listing**: filled in 7 Oct 2026 by `tools/asc_listing.py` (re-runnable):
    description, keywords, subtitle, promo text, categories (Games > Puzzle,
    Casual), age rating 4+ (ads are the only "yes"), copyright, manual release,
