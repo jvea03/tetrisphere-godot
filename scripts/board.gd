@@ -126,6 +126,15 @@ var prisms := {}          # blocker id -> the piece kind (colour) that breaks it
 ## it stays in view; a pop beside a fogged cell blows that cell clear; a bomb
 ## or rock that touches a cloud blows the whole cloud away.
 var fog := {}             # Vector2i cell -> its cloud's number
+## Blast pieces (TSLevels.is_blast): ordinary pieces with a fuse, in every layer
+## of a Blast Egg. However one is broken -- a match, a bomb, a rock or another
+## blast -- it goes off on the next beat of the chain and breaks everything
+## within a cell of it, across, along and a layer up and down (blast_area). A
+## blast that catches another blast piece sets that one off in turn, and what
+## loses its support falls and can match: one good drop can rip down through
+## the shell. Each wave counts as a step of the chain.
+var charged := {}         # piece id -> true
+var _blasts_due: Array = []   # [cells, depth] of blast pieces broken this wave, going off next
 var _matching := false    # breaking pieces by a match just now (only that breaks a prism)
 var _blast := false       # breaking pieces by a bomb or rock just now (it clears whole clouds)
 var _wild_id := HOLE      # the Any Piece just dropped, which counts as every colour
@@ -192,6 +201,7 @@ func generate(seed_value: int, level: Dictionary) -> void:
 	_place_locks(int(level.get("locks", 0)))
 	_place_prisms(int(level.get("prisms", 0)))
 	_place_fog(int(level.get("fog", 0)))
+	_place_charges(float(level.get("charges", 0.0)))
 
 	initial_blocks = count_blocks()
 	cleared_blocks = 0
@@ -557,6 +567,37 @@ func _place_prisms(count: int) -> void:
 		colour += 1
 
 
+## Blast pieces, after everything else (so other eggs are unchanged): each
+## piece of the level's own kinds, in any layer, gets a fuse with chance `share`.
+func _place_charges(share: float) -> void:
+	charged.clear()
+	if share <= 0.0:
+		return
+	var ids: Array = plate_kind.keys()
+	ids.sort()
+	for id in ids:
+		if not is_obstacle(int(plate_kind[id])) and _rng.randf() < share:
+			charged[id] = true
+
+
+## What a blast piece that lay on `cols` in layer `depth` breaks when it goes
+## off: every piece within one cell of it, across and along, in its own layer
+## and the ones just above and below.
+func blast_area(cols: Array, depth: int) -> Array:
+	var found := {}
+	for col in cols:
+		var v: Vector2i = col
+		for dc in range(-1, 2):
+			for dr in range(-1, 2):
+				if not in_rows(v.y + dr):
+					continue
+				for dd in range(-1, 2):
+					var p := _occupant(wrap_col(v.x + dc), v.y + dr, depth + dd)
+					if p != HOLE:
+						found[p] = true
+	return found.keys()
+
+
 ## Fog, last: `clouds` 2x2 patches of the surface, away from the caps where
 ## they can be and apart from each other, never over the key.
 func _place_fog(clouds: int) -> void:
@@ -850,6 +891,7 @@ func _remove_plate(id: int) -> void:
 	vined.erase(id)
 	locked.erase(id)
 	prisms.erase(id)
+	charged.erase(id)
 
 
 # A hole with nothing above it is just open space; drop it from the stack.
@@ -1095,14 +1137,17 @@ func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
 					if in_rows(v.y + dv.y):
 						_clear_fog(Vector2i(wrap_col(v.x + dv.x), v.y + dv.y), step, fx)
 	for p in doomed:
+		if charged.has(p):
+			_blasts_due.append([(plate_cols[p] as Array).duplicate(), depth_of(p)])
 		_remove_plate(p)
 	cleared_blocks += removed
 	return removed
 
 
-# The chain: explode what matches among `seeds`, let gravity settle, check the
-# pieces that fell, repeat until nothing new matches. `step` is the fx step of
-# the first explosion.
+# The chain: explode what matches among `seeds` -- and what the blast pieces
+# broken last wave blow up -- let gravity settle, check the pieces that fell,
+# repeat until nothing new matches or goes off. `step` is the fx step of the
+# first explosion.
 func _chain(seeds: Array, fx: Array, step: int) -> Dictionary:
 	var chain := 0
 	var removed := 0
@@ -1111,9 +1156,17 @@ func _chain(seeds: Array, fx: Array, step: int) -> Dictionary:
 	while guard < 256:
 		guard += 1
 		var doomed := _matches(seeds)
+		var blasts := _blasts_due.duplicate()
+		_blasts_due.clear()
+		for b in blasts:
+			for p in blast_area(b[0], int(b[1])):
+				doomed[p] = true
 		if doomed.is_empty():
 			break
 		chain += 1
+		for b in blasts:   # the bang, from the middle of each blast piece
+			var at: Vector2i = (b[0] as Array)[(b[0] as Array).size() / 2]
+			fx.append([at.x, at.y, int(b[1]), BLOCKER, step + chain - 1, "blast"])
 		for p in doomed:
 			if not is_obstacle(int(plate_kind[p])) and (not vined.has(p) or _vine_pops.has(p)):
 				pieces += 1
@@ -1793,6 +1846,8 @@ func to_dict() -> Dictionary:
 		for id in prisms:
 			tints[str(id)] = int(prisms[id])
 		out["prisms"] = tints
+	if not charged.is_empty():
+		out["charged"] = charged.keys()
 	if not fog.is_empty():
 		var clouds := {}
 		for c in fog:
@@ -1811,6 +1866,8 @@ func load_dict(data: Dictionary) -> void:
 	geodes.clear()
 	prisms.clear()
 	fog.clear()
+	charged.clear()
+	_blasts_due.clear()
 	vined.clear()
 	locked.clear()
 	key_piece = HOLE
@@ -1862,6 +1919,9 @@ func load_dict(data: Dictionary) -> void:
 	for id_str in tints:
 		if plate_kind.has(int(id_str)):
 			prisms[int(id_str)] = int(tints[id_str])
+	for id in data.get("charged", []):
+		if plate_kind.has(int(id)):
+			charged[int(id)] = true
 	var clouds: Dictionary = data.get("fog", {})
 	for k in clouds:
 		var xy: PackedStringArray = str(k).split(",")
@@ -1887,6 +1947,7 @@ func clone() -> TSBoard:
 	b.key_piece = key_piece
 	b.prisms = prisms.duplicate()
 	b.fog = fog.duplicate()
+	b.charged = charged.duplicate()
 	b.cells = []
 	for c in COLS:
 		var column: Array = []

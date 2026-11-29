@@ -677,6 +677,8 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	drops = 0
 	play_seconds = 0.0
 	TSAnalytics.level_start(current_level, _analytics_kind())
+	if not board.charged.is_empty() and TSProfile.blast_tutorial_seen:
+		_blast_note()
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
 		_pieces_pending = TSProfile.win_streak_pieces()   # the streak's tier 2 on: shown flying in with its rocks
@@ -3737,6 +3739,8 @@ func _maybe_start_tutorials() -> void:
 		_start_lock_tutorial()
 	elif not board.prisms.is_empty() and not TSProfile.prism_tutorial_seen:
 		_start_blocker_card(board.prisms.keys()[0], func() -> void: TSProfile.prism_tutorial_seen = true, "Prism stones! Only a match of the prism's own colour, popped right next to it, breaks it -- bombs and rocks just bounce off. The Any Piece counts as every colour.")
+	elif not board.charged.is_empty() and not TSProfile.blast_tutorial_seen:
+		_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "Blast Egg! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain!")
 	elif not board.fog.is_empty() and not TSProfile.fog_tutorial_seen:
 		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud.")
 	elif TSProfile.swaps_unlocked and not TSProfile.swap_tutorial_seen:
@@ -3850,6 +3854,26 @@ func _start_blocker_card(id: int, seen: Callable, text: String) -> void:
 		seen.call()
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([{"rect": func() -> Rect2: return _piece_rect(id), "text": text}])
+
+
+## A blast piece on the surface for the Blast Egg card to point at (any one if
+## none shows).
+func _shown_blast_piece() -> int:
+	var ids: Array = board.charged.keys()
+	ids.sort()
+	for id in ids:
+		var v: Vector2i = board.plate_cols[id][0]
+		if board.top_piece(v.x, v.y) == id:
+			return id
+	return ids[0]
+
+
+## Every Blast Egg after the first says what it is, under the hearts.
+func _blast_note() -> void:
+	for _i in 3:
+		await get_tree().process_frame
+	if is_inside_tree() and state == State.PLAYING and not board.charged.is_empty():
+		_hearts_note("Blast Egg! Pop the bombs for big chains")
 
 
 ## Level 1's walkthrough: the ball, the gestures, the pieces, the aim, the hearts.
@@ -4183,6 +4207,9 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 		sound = "shatter"
 	elif event == "fog":
 		sound = "puff"
+	elif event == "blast":
+		sound = "bomb"
+		colour = TSBoardView.BLAST_SPARK
 		colour = TSBoardView.FOG_PUFF
 	elif event == "vine":
 		sound = "snip"
@@ -4232,6 +4259,11 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 			"puff":    # wisps of cloud drifting off
 				for k in 3:
 					_fx.puff(p + Vector2(randf_range(-20.0, 20.0), randf_range(-12.0, 12.0)), Color(1, 1, 1, 0.8), 18.0, 0.6, Vector2(randf_range(-40.0, 40.0), -50.0))
+			"bomb":    # a blast piece going off
+				_fx.ring(p, Color(1.0, 0.72, 0.3), 16.0, 200.0, 0.4)
+				_fx.burst(p, FUSE_SPARKS + [Color(1.0, 0.35, 0.25)], 16, 620.0, 0.55, 6.0, 700.0)
+				_fx.puff(p, Color(0.55, 0.5, 0.6), 24.0, 0.7, Vector2(0.0, -60.0))
+				_shake_screen(0.22)
 			"unlock":  # the padlock springing open
 				_fx.burst(p, [TSBoardView.LOCK_GOLD, Color(1.0, 0.95, 0.7), Color.WHITE], 9, 420.0, 0.6, 9.0, 300.0, true)
 				_fx.ring(p, Color(TSBoardView.LOCK_GOLD, 0.9), 10.0, 80.0, 0.35)

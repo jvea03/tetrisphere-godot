@@ -53,6 +53,7 @@ static func use_test_profile(level := 1) -> void:
 	lock_tutorial_seen = true
 	prism_tutorial_seen = true
 	fog_tutorial_seen = true
+	blast_tutorial_seen = true
 	bomb_tutorial_seen = true
 	slide_tutorial_seen = true
 	bombs_unlocked = true
@@ -357,6 +358,7 @@ static var vine_tutorial_seen: bool = false # the creeping-vines card, once, on 
 static var lock_tutorial_seen: bool = false # the lock-and-key card, once, on the first egg with padlocks
 static var prism_tutorial_seen: bool = false # the prism card, once, on the first egg with prisms
 static var fog_tutorial_seen: bool = false # the fog card, once, on the first egg with fog
+static var blast_tutorial_seen: bool = false # the Blast Egg card, once, on the first one
 static var bomb_tutorial_seen: bool = false # the bomb walkthrough, once, when bombs arrive
 static var slide_tutorial_seen: bool = false # the sliding walkthrough, once, at level 2
 static var club_intro_seen: bool = false
@@ -1969,6 +1971,7 @@ static func replay_tips() -> void:
 	lock_tutorial_seen = false
 	prism_tutorial_seen = false
 	fog_tutorial_seen = false
+	blast_tutorial_seen = false
 	pieces_intro_seen = false
 	streak_intro_seen = false
 	challenge_intro_seen = false
@@ -3513,6 +3516,7 @@ static func ensure_loaded() -> void:
 	lock_tutorial_seen = bool(g.call("lock_tutorial_seen", false))
 	prism_tutorial_seen = bool(g.call("prism_tutorial_seen", false))
 	fog_tutorial_seen = bool(g.call("fog_tutorial_seen", false))
+	blast_tutorial_seen = bool(g.call("blast_tutorial_seen", false))
 	bomb_tutorial_seen = bool(g.call("bomb_tutorial_seen", false))
 	slide_tutorial_seen = bool(g.call("slide_tutorial_seen", false))
 	club_intro_seen = bool(g.call("club_intro_seen", false))
@@ -3692,6 +3696,7 @@ static func save() -> void:
 	s.call("lock_tutorial_seen", lock_tutorial_seen)
 	s.call("prism_tutorial_seen", prism_tutorial_seen)
 	s.call("fog_tutorial_seen", fog_tutorial_seen)
+	s.call("blast_tutorial_seen", blast_tutorial_seen)
 	s.call("bomb_tutorial_seen", bomb_tutorial_seen)
 	s.call("slide_tutorial_seen", slide_tutorial_seen)
 	s.call("club_intro_seen", club_intro_seen)

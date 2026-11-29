@@ -33,6 +33,7 @@ func _ready() -> void:
 	_test_locks()
 	_test_prisms()
 	_test_fog()
+	_test_blast()
 	_test_pieces_stay_whole()
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
@@ -946,6 +947,55 @@ func _test_fog_aim() -> void:
 						ruled_out += 1
 						sound = sound and egg.combo_preview(shape, Vector2i(c, r), kind, d) == 0
 	_check("on generated fog eggs, no spot ruled out ever matches (%d ruled out)" % ruled_out, sound and ruled_out > 0)
+
+
+# Blast Eggs: a blast piece that breaks goes off on the next beat, breaking
+# what is round it (the layer below too); one caught in a blast goes off in
+# turn; each wave is a step of the chain.
+func _test_blast() -> void:
+	var flat_shape: Array = TSBoard.SHAPES[FLAT]["offsets"]
+	var b := _empty_board()
+	_flat(b, 0, 2)
+	var fuse := _flat(b, 4, 2)
+	var near := _upright(b, 8, 3)        # one cell from the fuse's end, not in the match
+	var far := _upright(b, 14, 2)        # out of reach
+	b.charged[fuse] = true
+	var single := b.clone()
+	var res := b.place_and_resolve(flat_shape, Vector2i(0, 3), FLAT)
+	var bangs := (res["fx"] as Array).filter(func(e: Array) -> bool: return e.size() > 5 and str(e[5]) == "blast")
+	_check("a blast piece in a match goes off on the next beat: chain 2", int(res["chain"]) == 2 and not b.plate_kind.has(near) and b.plate_kind.has(far) and bangs.size() == 1 and int(bangs[0][4]) == 2)
+	_check("copies and saves keep the fuses", single.charged.has(fuse) and single.clone().charged.has(fuse))
+	var back := TSBoard.new()
+	back.load_dict(single.to_dict())
+	_check("...through to_dict and back", back.charged.has(fuse) and back.charged.size() == 1)
+	single.charged[near] = true
+	var next := _flat(single, 9, 6)      # within a cell of the second fuse only
+	res = single.place_and_resolve(flat_shape, Vector2i(0, 3), FLAT)
+	_check("a blast that catches another blast piece sets it off: chain 3", int(res["chain"]) == 3 and not single.plate_kind.has(next) and single.plate_kind.has(far))
+	var deep := _empty_board()
+	var under := _flat(deep, 4, 2)
+	var top := _flat(deep, 4, 2, 1)
+	deep.charged[top] = true
+	deep.detonate(Vector2i(5, 2), 0)
+	_check("a bomb sets one off too, and it breaks the layer below", not deep.plate_kind.has(top) and not deep.plate_kind.has(under))
+
+	var lvl := TSLevels.BLAST_FROM_LEVEL
+	_check("Blast Eggs on every 10th level from %d" % lvl, TSLevels.is_blast(lvl) and TSLevels.is_blast(30) and not TSLevels.is_blast(25) and not TSLevels.is_blast(10))
+	var never := true
+	for n in range(1, 700):
+		if TSLevels.is_blast(n) and (TSLevels.difficulty_for_level(n) == TSLevels.DIFF_EXTREME or TSLevels.is_debut(n)):
+			never = false
+	_check("never an Extreme level or a blocker's first egg", never and not TSLevels.is_blast(70) and not TSLevels.is_blast(50))
+	_check("never a challenge", not TSLevels.challenge_rules(40).has("charges") and not TSLevels.challenge_rules(80).has("charges"))
+	var r := TSLevels.rules_for_level(30)
+	var egg := TSBoard.new()
+	egg.generate(TSLevels.seed_for_level(30), r)
+	var share := float(egg.charged.size()) / float(egg.plate_kind.keys().filter(func(id: int) -> bool: return not TSBoard.is_obstacle(int(egg.plate_kind[id]))).size())
+	_check("a Blast Egg is %d deep with fuses on about one coloured piece in ten (%.2f), and nothing else" % [TSLevels.BLAST_DEPTH, share], egg.shell_depth == TSLevels.BLAST_DEPTH and share > 0.05 and share < 0.15 \
+		and egg.ties.is_empty() and egg.fog.is_empty() and not r.has("terrain") and TSLevels.baked_board(20).is_empty())
+	var plain := TSBoard.new()
+	plain.generate(TSLevels.seed_for_level(31), TSLevels.rules_for_level(31))
+	_check("other eggs have no fuses", plain.charged.is_empty() and plain.shell_depth == 3)
 
 
 # Fog: hides colours; a pop beside a fogged cell clears it, a bomb clears the

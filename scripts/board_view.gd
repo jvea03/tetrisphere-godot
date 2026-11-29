@@ -112,6 +112,9 @@ const KEY_GLINT := Color(1.0, 0.93, 0.62)
 const PRISM_GLASS := 0.55
 const FOG_GREY := Color(0.9, 0.91, 0.95)
 const FOG_PUFF := Color(0.98, 0.98, 1.0)
+## A blast piece (TSBoard.charged): a little round bomb on it, a spark on top.
+const BLAST_BOMB := Color(0.3, 0.26, 0.36)
+const BLAST_SPARK := Color(1.0, 0.62, 0.22)
 ## Tie-down chains (see _build_tie_wires): steel links, each a torus
 ## stretched along the chain, every other one turned a quarter round.
 const CHAIN_COLOR := Color(0.68, 0.72, 0.8)
@@ -586,6 +589,9 @@ func rebuild() -> void:
 				if board.prisms.has(p) and open:
 					studs.append([TYPE_COLORS[int(board.prisms[p])], Color(c, r, d + ARMOR_STUD_RISE, shade)])
 					pips.append([Color.WHITE, Color(c - 0.12, r - 0.12, d + ARMOR_STUD_RISE * 2.0, shade)])
+				if board.charged.has(p) and open:
+					studs.append([BLAST_BOMB, Color(c, r, d + ARMOR_STUD_RISE, shade)])
+					pips.append([BLAST_SPARK, Color(c + 0.14, r + 0.14, d + ARMOR_STUD_RISE * 2.0, shade)])
 				if board.locked.has(p) and open:
 					studs.append([LOCK_GOLD, Color(c, r, d + ARMOR_STUD_RISE, shade)])
 					pips.append([LOCK_HOLE, Color(c, r, d + ARMOR_STUD_RISE * 2.0, shade)])
@@ -727,9 +733,10 @@ func spawn_clear_fx(fx: Array) -> void:
 			colour = VINE_LEAF      # the vine flies off; the piece stays
 		elif event == "unlock":
 			colour = LOCK_GOLD      # the padlock flies off; a plain blocker stays
-		elif event in ["locked", "prism", "fog"]:
+		elif event in ["locked", "prism", "fog", "blast"]:
 			# A padlock or a prism shrugs the hit off, or a wisp of fog blows
-			# away: nothing breaks -- it only clinks, chimes or puffs.
+			# away, or a blast piece goes off (what it breaks has its own
+			# entries): nothing breaks here -- it only clinks, chimes, puffs or bangs.
 			var at := _fx_root.to_global(xf.origin)
 			var out := (at - global_position).normalized()
 			var wait := create_tween()
