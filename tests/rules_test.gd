@@ -949,7 +949,7 @@ func _test_fog_aim() -> void:
 	_check("on generated fog eggs, no spot ruled out ever matches (%d ruled out)" % ruled_out, sound and ruled_out > 0)
 
 
-# Blast Eggs: a blast piece that breaks goes off on the next beat, breaking
+# Bombs (a blocker) and explosives levels: a bomb piece that breaks goes off on the next beat, breaking
 # what is round it (the layer below too); one caught in a blast goes off in
 # turn; each wave is a step of the chain.
 func _test_blast() -> void:
@@ -980,22 +980,39 @@ func _test_blast() -> void:
 	_check("a bomb sets one off too, and it breaks the layer below", not deep.plate_kind.has(top) and not deep.plate_kind.has(under))
 
 	var lvl := TSLevels.BLAST_FROM_LEVEL
-	_check("Blast Eggs on every 10th level from %d" % lvl, TSLevels.is_blast(lvl) and TSLevels.is_blast(30) and not TSLevels.is_blast(25) and not TSLevels.is_blast(10))
+	_check("bombs arrive at level %d and come every third level, its first a breather" % lvl, TSLevels.rules_for_level(lvl).has("charges") and TSLevels.rules_for_level(lvl + 3).has("charges") and not TSLevels.rules_for_level(lvl - 3).has("charges") and TSLevels.difficulty_for_level(lvl) <= 1)
+	var bombed := TSBoard.new()
+	bombed.generate(TSLevels.seed_for_level(lvl + 3), TSLevels.rules_for_level(lvl + 3))
+	var share := float(bombed.charged.size()) / float(bombed.plate_kind.keys().filter(func(id: int) -> bool: return not TSBoard.is_obstacle(int(bombed.plate_kind[id]))).size())
+	_check("an egg with bombs has them on about one coloured piece in ten (%.2f)" % share, share > 0.04 and share < 0.16)
+
+	var ex := TSLevels.EXPLOSIVE_FROM_LEVEL
+	_check("explosives levels on every 10th level from %d" % ex, TSLevels.is_explosive(ex) and TSLevels.is_explosive(30) and not TSLevels.is_explosive(25) and not TSLevels.is_explosive(10))
 	var never := true
 	for n in range(1, 700):
-		if TSLevels.is_blast(n) and (TSLevels.difficulty_for_level(n) == TSLevels.DIFF_EXTREME or TSLevels.is_debut(n)):
+		if TSLevels.is_explosive(n) and (TSLevels.difficulty_for_level(n) == TSLevels.DIFF_EXTREME or TSLevels.is_debut(n)):
 			never = false
-	_check("never an Extreme level or a blocker's first egg", never and not TSLevels.is_blast(70) and not TSLevels.is_blast(50))
-	_check("never a challenge", not TSLevels.challenge_rules(40).has("charges") and not TSLevels.challenge_rules(80).has("charges"))
+	_check("never an Extreme level or a blocker's first egg", never and not TSLevels.is_explosive(70) and not TSLevels.is_explosive(50) and not TSLevels.is_explosive(250))
+	_check("never a challenge", int(TSLevels.challenge_rules(40)["seed_group_max"]) != TSLevels.EXPLOSIVE_GROUP and TSLevels.challenge_rules(40).get("shell_depth", 3) == 3)
 	var r := TSLevels.rules_for_level(30)
 	var egg := TSBoard.new()
 	egg.generate(TSLevels.seed_for_level(30), r)
-	var share := float(egg.charged.size()) / float(egg.plate_kind.keys().filter(func(id: int) -> bool: return not TSBoard.is_obstacle(int(egg.plate_kind[id]))).size())
-	_check("a Blast Egg is %d deep with fuses on about one coloured piece in ten (%.2f), and nothing else" % [TSLevels.BLAST_DEPTH, share], egg.shell_depth == TSLevels.BLAST_DEPTH and share > 0.05 and share < 0.15 \
-		and egg.ties.is_empty() and egg.fog.is_empty() and not r.has("terrain") and TSLevels.baked_board(20).is_empty())
+	var kinds := {}
+	for id in egg.plate_kind:
+		if not TSBoard.is_obstacle(int(egg.plate_kind[id])):
+			kinds[int(egg.plate_kind[id])] = true
+	_check("an explosives level is %d deep in %d colours, with no other blockers or landscape" % [TSLevels.EXPLOSIVE_DEPTH, TSLevels.EXPLOSIVE_COLOURS], egg.shell_depth == TSLevels.EXPLOSIVE_DEPTH and kinds.size() == TSLevels.EXPLOSIVE_COLOURS and r["pieces"].size() == TSLevels.EXPLOSIVE_COLOURS \
+		and egg.ties.is_empty() and egg.charged.is_empty() and not r.has("terrain") and TSLevels.baked_board(20).is_empty())
+	_check("the next explosives level has other colours", TSLevels.explosive_colours(30) != TSLevels.explosive_colours(40))
+	var both := -1
+	for n in range(TSLevels.BLAST_FROM_LEVEL, 700):
+		if TSLevels.is_explosive(n) and TSLevels.has_blasts(n):
+			both = n
+			break
+	_check("one that falls on a bombs level has bombs too (level %d)" % both, both > 0 and TSLevels.rules_for_level(both).has("charges"))
 	var plain := TSBoard.new()
 	plain.generate(TSLevels.seed_for_level(31), TSLevels.rules_for_level(31))
-	_check("other eggs have no fuses", plain.charged.is_empty() and plain.shell_depth == 3)
+	_check("other eggs have no bombs and three layers", plain.charged.is_empty() and plain.shell_depth == 3)
 
 
 # Fog: hides colours; a pop beside a fogged cell clears it, a bomb clears the

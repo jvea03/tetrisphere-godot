@@ -528,8 +528,8 @@ func _test_levels() -> void:
 	var sigs := {}
 	var baked_count := 0
 	for lvl in range(1, 51):
-		if TSLevels.is_blast(lvl):
-			baked = baked and TSLevels.baked_board(lvl).is_empty()   # Blast Eggs are generated
+		if TSLevels.is_explosive(lvl):
+			baked = baked and TSLevels.baked_board(lvl).is_empty()   # explosives levels are generated
 			continue
 		baked_count += 1
 		var data := TSLevels.baked_board(lvl)
@@ -537,7 +537,7 @@ func _test_levels() -> void:
 		var ball := TSBoard.new()
 		ball.load_dict(data)
 		sigs[ball.surface_signature()] = true
-	_check("levels 1-50 are baked but the Blast Eggs, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 47)
+	_check("levels 1-50 are baked but the explosives levels, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 47)
 	_check("51 on are generated", TSLevels.baked_board(51).is_empty())
 	var b := TSBoard.new()
 	b.load_dict(TSLevels.baked_board(12))
@@ -562,7 +562,7 @@ func _test_levels() -> void:
 	_check("Expert and Extreme add the plus on top", TSLevels.rules_for_tier(3)["pieces"] == [TSBoard.I_FLAT, TSBoard.I_UPRIGHT, TSBoard.O, TSBoard.PLUS] and TSLevels.rules_for_tier(4)["pieces"] == TSLevels.rules_for_tier(3)["pieces"])
 	var own_pieces := true
 	for lvl in range(1, TSLevels.LEVEL_PLAN.size() + 1):
-		if TSLevels.is_blast(lvl):
+		if TSLevels.is_explosive(lvl):
 			continue   # generated
 		var ball := TSBoard.new()
 		ball.load_dict(TSLevels.baked_board(lvl))
@@ -595,7 +595,7 @@ func _test_levels() -> void:
 	var seen_t := false
 	for lvl in range(1, 71):
 		var tier := TSLevels.difficulty_for_level(lvl)
-		if not TSLevels.TIER_MIX.has(tier):
+		if not TSLevels.TIER_MIX.has(tier) or TSLevels.is_explosive(lvl):
 			continue
 		var mix: Array = TSLevels.rules_for_level(lvl)["pieces"]
 		var distinct := {}
@@ -606,7 +606,7 @@ func _test_levels() -> void:
 		last_mix[tier] = mix
 		seen_l = seen_l or mix.has(TSBoard.L)
 		seen_t = seen_t or mix.has(TSBoard.T)
-	_check("Hard levels mix 3 of the %d pieces, Expert and Extreme 4, never the same mix twice running" % TSLevels.PIECE_POOL.size(), mixes_ok and seen_l and seen_t)
+	_check("Hard levels mix 3 of the %d pieces, Expert and Extreme 4 (explosives levels 3), never the same mix twice running" % TSLevels.PIECE_POOL.size(), mixes_ok and seen_l and seen_t)
 	var first := TSBoard.new()
 	first.load_dict(TSLevels.baked_board(1))
 	var two_deep := first.shell_depth == 2 and first.largest_group() <= 2

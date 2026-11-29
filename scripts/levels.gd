@@ -107,18 +107,25 @@ const PRISM_COUNT := [2, 2, 2, 3, 3]
 ## clouds. It only hides colours, so it may share an egg with other blockers.
 const FOG_FROM_LEVEL := 200
 const FOG_COUNT := [1, 1, 1, 2, 2]
-## Blast Eggs (TSBoard.charged): every BLAST_EVERY levels from BLAST_FROM_LEVEL,
-## except a blocker's first egg and an Extreme level (and never a challenge):
-## a shell BLAST_DEPTH deep where about one piece in ten (BLAST_SHARE) has a
-## fuse and blows up what is round it when it breaks, setting off the next.
-## Tuned with tests/sim.gd: about as winnable as other eggs of their tier, a
-## little kinder on the whole, with long chains (up to 10 or more) common. No
-## other blockers and no landscape: the
-## blasts are the egg's twist. Not baked (levels 20, 30 and 40 are generated).
-const BLAST_FROM_LEVEL := 20
-const BLAST_EVERY := 10
-const BLAST_DEPTH := 5
+## Bombs (TSBoard.charged), a blocker: from BLAST_FROM_LEVEL on every third
+## level, about one coloured piece in ten (BLAST_SHARE), in any layer, carries
+## a little bomb that blows up what is round it when it breaks, setting off the
+## next. Like fog it may share an egg with other blockers.
+const BLAST_FROM_LEVEL := 250
 const BLAST_SHARE := 0.1
+## Explosives levels: every EXPLOSIVE_EVERY levels from EXPLOSIVE_FROM_LEVEL,
+## except a blocker's first egg and an Extreme level (and never a challenge).
+## Fewer colours (EXPLOSIVE_COLOURS of the pieces, never two of the five-cell
+## ones without the square) and a deeper shell (EXPLOSIVE_DEPTH), where the
+## generator may build bigger same-colour groups (EXPLOSIVE_GROUP), so a match
+## reaches down through the layers, the pieces above fall, and fall into the
+## next match: chains. No other blockers but bombs (when the level has them)
+## and no landscape. Not baked (levels 20, 30 and 40 are generated).
+const EXPLOSIVE_FROM_LEVEL := 20
+const EXPLOSIVE_EVERY := 10
+const EXPLOSIVE_DEPTH := 5
+const EXPLOSIVE_COLOURS := 3
+const EXPLOSIVE_GROUP := 4
 ## A blocker's first egg (VINE_FROM_LEVEL, LOCK_FROM_LEVEL) is its lesson:
 ## INTRO_COUNT of it, and a deal that helps INTRO_BIAS more than the tier's.
 const INTRO_COUNT := 2
@@ -191,8 +198,8 @@ static func tier_name(level: int) -> String:
 ## in SEED_SHIFT takes the seed that many steps on: its first egg played as a
 ## wall, far below its tier's win rate (chosen with `tests/sim.gd -- probe`).
 static func seed_for_level(level: int) -> int:
-	if is_blast(level):
-		return shifted_seed(level, int(BLAST_SHIFT.get(level, 0)))
+	if is_explosive(level):
+		return shifted_seed(level, int(EXPLOSIVE_SHIFT.get(level, 0)))
 	return shifted_seed(level, int(SEED_SHIFT.get(level, 0)))
 
 
@@ -207,12 +214,12 @@ static func shifted_seed(level: int, shift: int) -> int:
 	return base_seed(level) if shift == 0 else hash("tetrisphere_level_%d_egg_%d" % [level, shift])
 
 
-## Which egg each Blast Egg plays (as SEED_SHIFT does for the others): of nine
-## tried, the one the casual sim bot wins nearest 40% of the time without
-## winning in a drop or two (`tests/sim.gd -- probe 30,40 8 24`), from 17%
-## to 50%. Level 20, the first, is the kindest it had. Blast Eggs past 660
-## play their own egg.
-const BLAST_SHIFT := {20: 6, 30: 5, 40: 4, 60: 3, 80: 0, 120: 6, 140: 3, 160: 6, 180: 6, 220: 0, 240: 5, 260: 5, 280: 4, 300: 0, 320: 8, 340: 4, 360: 5, 380: 7, 400: 2, 420: 3, 440: 8, 460: 3, 480: 7, 500: 4, 520: 6, 540: 7, 560: 3, 580: 8, 600: 3, 620: 0, 640: 5, 660: 6}
+## Which egg each explosives level plays (as SEED_SHIFT does for the others):
+## of nine tried (`tests/sim.gd -- probe 30,40 8 24`), the one the casual sim
+## bot wins nearest 45% of the time without winning in a drop or two. Most
+## land at 38-58%; a few (60, 180, 340, 400, 520, 560, 580, 640) had nothing
+## harder than 63-79%, so they play as treats. Past 660, a level plays its own egg.
+const EXPLOSIVE_SHIFT := {20: 7, 30: 5, 40: 0, 60: 2, 80: 3, 120: 4, 140: 4, 160: 5, 180: 4, 220: 5, 240: 3, 260: 5, 280: 3, 300: 0, 320: 1, 340: 8, 360: 4, 380: 4, 400: 0, 420: 3, 440: 1, 460: 4, 480: 4, 500: 1, 520: 1, 540: 0, 560: 0, 580: 5, 600: 4, 620: 2, 640: 5, 660: 1}
 
 
 const SEED_SHIFT := {
@@ -237,7 +244,7 @@ static func baked_board(level: int) -> Dictionary:
 			var parsed: Variant = JSON.parse_string(f.get_as_text())
 			if parsed is Dictionary:
 				_bank = parsed
-	return {} if is_blast(level) else _bank.get(str(level), {})
+	return {} if is_explosive(level) else _bank.get(str(level), {})
 
 
 ## The Daily Egg: a level picked from today's date, never a Beginner or an
@@ -323,6 +330,14 @@ static func _combos(k: int, from := 0) -> Array:
 		for rest in _combos(k - 1, i + 1):
 			out.append([PIECE_POOL[i]] + rest)
 	return out
+
+
+## An explosives level's colours: EXPLOSIVE_COLOURS of PIECE_POOL, the next
+## combination in turn on each one (never a heavy mix), so no two in a row match.
+static func explosive_colours(level: int) -> Array:
+	var combos := _combos(EXPLOSIVE_COLOURS).filter(func(c: Array) -> bool: return not heavy_mix(c))
+	@warning_ignore("integer_division")
+	return combos[posmod(level / EXPLOSIVE_EVERY, combos.size())]
 
 
 ## The pieces a Hard, Expert or Extreme level is built from.
@@ -472,17 +487,22 @@ static func rules_for_level(level: int) -> Dictionary:
 	if step > 0:
 		rules["blocker_share"] = float(rules["blocker_share"]) + RAMP_GREY * step
 		rules["armor_share"] = minf(float(rules["armor_share"]) + RAMP_ARMOR * step, 0.9)
-	if is_blast(level):
+	if has_blasts(level):
+		rules["charges"] = BLAST_SHARE
+	if is_explosive(level):
 		for k in ["ties", "tie_layers", "geodes", "vines", "locks", "prisms", "fog"]:
 			rules.erase(k)
-		# Five layers are the challenge: none of the late ramp's extra grey and armour.
-		var base := rules_for_tier(difficulty_for_level(level))
+		# The depth is the challenge: none of the late ramp's extra grey and armour.
+		var tier := difficulty_for_level(level)
+		var base := rules_for_tier(tier)
+		rules = _with_pieces(rules, explosive_colours(level))
+		rules["mix"] = SEARCH_MIX
+		rules["generator"] = "search"
 		rules["blocker_share"] = base["blocker_share"]
 		rules["armor_share"] = base["armor_share"]
-		rules["shell_depth"] = BLAST_DEPTH
-		rules["charges"] = BLAST_SHARE
-		if level == BLAST_FROM_LEVEL:   # the first, a gentler one: its lesson
-			rules["common_bias"] = minf(float(rules["common_bias"]) + INTRO_BIAS, 0.95)
+		rules["escape_size"] = int(DIFFICULTIES[tier]["escape_size"])
+		rules["shell_depth"] = EXPLOSIVE_DEPTH
+		rules["seed_group_max"] = EXPLOSIVE_GROUP
 		return rules
 	return _with_terrain(rules, terrain_for_level(level), difficulty_for_level(level), step)
 
@@ -705,11 +725,16 @@ static func has_fog(level: int) -> bool:
 	return level >= FOG_FROM_LEVEL and (level - FOG_FROM_LEVEL) % 3 == 0
 
 
-## Whether this level is a Blast Egg (see BLAST_FROM_LEVEL).
-static func is_blast(level: int) -> bool:
-	return level >= BLAST_FROM_LEVEL and level % BLAST_EVERY == 0 and not is_debut(level) and difficulty_for_level(level) != DIFF_EXTREME
+## Whether this level's egg has bombs (see BLAST_FROM_LEVEL).
+static func has_blasts(level: int) -> bool:
+	return level >= BLAST_FROM_LEVEL and (level - BLAST_FROM_LEVEL) % 3 == 0
+
+
+## Whether this level is an explosives level (see EXPLOSIVE_FROM_LEVEL).
+static func is_explosive(level: int) -> bool:
+	return level >= EXPLOSIVE_FROM_LEVEL and level % EXPLOSIVE_EVERY == 0 and not is_debut(level) and difficulty_for_level(level) != DIFF_EXTREME
 
 
 ## A new blocker's first egg: a breather (see difficulty_for_level).
 static func is_debut(level: int) -> bool:
-	return level in [VINE_FROM_LEVEL, LOCK_FROM_LEVEL, PRISM_FROM_LEVEL, FOG_FROM_LEVEL]
+	return level in [VINE_FROM_LEVEL, LOCK_FROM_LEVEL, PRISM_FROM_LEVEL, FOG_FROM_LEVEL, BLAST_FROM_LEVEL]

@@ -677,8 +677,8 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	drops = 0
 	play_seconds = 0.0
 	TSAnalytics.level_start(current_level, _analytics_kind())
-	if not board.charged.is_empty() and TSProfile.blast_tutorial_seen:
-		_blast_note()
+	if TSLevels.is_explosive(current_level) and not is_challenge:
+		_explosive_note()
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
 		_pieces_pending = TSProfile.win_streak_pieces()   # the streak's tier 2 on: shown flying in with its rocks
@@ -3740,7 +3740,7 @@ func _maybe_start_tutorials() -> void:
 	elif not board.prisms.is_empty() and not TSProfile.prism_tutorial_seen:
 		_start_blocker_card(board.prisms.keys()[0], func() -> void: TSProfile.prism_tutorial_seen = true, "Prism stones! Only a match of the prism's own colour, popped right next to it, breaks it -- bombs and rocks just bounce off. The Any Piece counts as every colour.")
 	elif not board.charged.is_empty() and not TSProfile.blast_tutorial_seen:
-		_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "Blast Egg! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain!")
+		_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "Bombs! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain!")
 	elif not board.fog.is_empty() and not TSProfile.fog_tutorial_seen:
 		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud.")
 	elif TSProfile.swaps_unlocked and not TSProfile.swap_tutorial_seen:
@@ -3856,7 +3856,7 @@ func _start_blocker_card(id: int, seen: Callable, text: String) -> void:
 	_tutorial.start([{"rect": func() -> Rect2: return _piece_rect(id), "text": text}])
 
 
-## A blast piece on the surface for the Blast Egg card to point at (any one if
+## A bomb piece on the surface for the bombs card to point at (any one if
 ## none shows).
 func _shown_blast_piece() -> int:
 	var ids: Array = board.charged.keys()
@@ -3868,12 +3868,12 @@ func _shown_blast_piece() -> int:
 	return ids[0]
 
 
-## Every Blast Egg after the first says what it is, under the hearts.
-func _blast_note() -> void:
+## An explosives level (TSLevels.is_explosive) says what it is, under the hearts.
+func _explosive_note() -> void:
 	for _i in 3:
 		await get_tree().process_frame
-	if is_inside_tree() and state == State.PLAYING and not board.charged.is_empty():
-		_hearts_note("Blast Egg! Pop the bombs for big chains")
+	if is_inside_tree() and state == State.PLAYING:
+		_hearts_note("Explosives level! Just 3 colours and a deep shell: dig down for big chains")
 
 
 ## Level 1's walkthrough: the ball, the gestures, the pieces, the aim, the hearts.

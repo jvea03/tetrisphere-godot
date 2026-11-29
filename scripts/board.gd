@@ -126,8 +126,8 @@ var prisms := {}          # blocker id -> the piece kind (colour) that breaks it
 ## it stays in view; a pop beside a fogged cell blows that cell clear; a bomb
 ## or rock that touches a cloud blows the whole cloud away.
 var fog := {}             # Vector2i cell -> its cloud's number
-## Blast pieces (TSLevels.is_blast): ordinary pieces with a fuse, in every layer
-## of a Blast Egg. However one is broken -- a match, a bomb, a rock or another
+## Bombs (TSLevels.has_blasts): ordinary pieces with a little bomb, in any layer
+## of their eggs. However one is broken -- a match, a bomb, a rock or another
 ## blast -- it goes off on the next beat of the chain and breaks everything
 ## within a cell of it, across, along and a layer up and down (blast_area). A
 ## blast that catches another blast piece sets that one off in turn, and what
