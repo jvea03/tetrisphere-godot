@@ -757,7 +757,7 @@ func _test_vines() -> void:
 	# The schedule, and a generated egg.
 	var lvl := TSLevels.VINE_FROM_LEVEL
 	var rules := TSLevels.rules_for_level(lvl)
-	_check("vines arrive at level %d and come every third level" % lvl, rules.has("vines") and not TSLevels.rules_for_level(lvl - 1).has("vines") and not TSLevels.rules_for_level(lvl + 1).has("vines") and TSLevels.rules_for_level(lvl + 3).has("vines"))
+	_check("vines arrive at level %d and come every 5th level" % lvl, rules.has("vines") and not TSLevels.rules_for_level(lvl - 1).has("vines") and not TSLevels.rules_for_level(lvl + 2).has("vines") and TSLevels.rules_for_level(lvl + 1).has("vines") and TSLevels.rules_for_level(lvl + 6).has("vines"))
 	_check("...in place of tie-downs", not rules.has("ties"))
 	var ball := TSBoard.new()
 	var baked := TSLevels.baked_board(lvl)
@@ -816,9 +816,9 @@ func _test_locks() -> void:
 	# The schedule, and a generated egg: the key a layer down, no padlock above it.
 	var lvl := TSLevels.LOCK_FROM_LEVEL
 	var rules := TSLevels.rules_for_level(lvl)
-	_check("padlocks arrive at level %d and come every third level, never with vines" % lvl, rules.has("locks") and not rules.has("vines") and not TSLevels.rules_for_level(lvl - 3).has("locks") and not TSLevels.rules_for_level(lvl + 1).has("locks") and TSLevels.rules_for_level(lvl + 3).has("locks"))
+	_check("padlocks arrive at level %d and come every 5th level, never with vines" % lvl, rules.has("locks") and not rules.has("vines") and not TSLevels.rules_for_level(lvl - 3).has("locks") and not TSLevels.rules_for_level(lvl + 1).has("locks") and TSLevels.rules_for_level(lvl + 2).has("locks") and TSLevels.rules_for_level(lvl + 7).has("locks"))
 	var fair := 0
-	for l in [lvl, lvl + 3, lvl + 6, lvl + 9, lvl + 12]:
+	for l in [lvl, lvl + 2, lvl + 7, lvl + 12, lvl + 17]:
 		var ball := TSBoard.new()
 		var r := TSLevels.rules_for_level(l)
 		ball.generate(TSLevels.seed_for_level(l), r)
@@ -887,9 +887,9 @@ func _test_prisms() -> void:
 	_check("prisms survive saving and copying", back.prisms == b.prisms and b.clone().prisms == b.prisms)
 
 	var lvl := TSLevels.PRISM_FROM_LEVEL
-	_check("prisms arrive at level %d and come every third level, a breather first" % lvl, TSLevels.rules_for_level(lvl).has("prisms") and not TSLevels.rules_for_level(lvl - 3).has("prisms") and TSLevels.rules_for_level(lvl + 3).has("prisms") and TSLevels.difficulty_for_level(lvl) <= 1)
+	_check("prisms arrive at level %d and come every 5th level, a breather first" % lvl, TSLevels.rules_for_level(lvl).has("prisms") and not TSLevels.rules_for_level(lvl - 2).has("prisms") and not TSLevels.rules_for_level(lvl + 1).has("prisms") and TSLevels.rules_for_level(lvl + 3).has("prisms") and TSLevels.rules_for_level(lvl + 8).has("prisms") and TSLevels.difficulty_for_level(lvl) <= 1)
 	var ok := 0
-	for l in [lvl, lvl + 3, lvl + 6]:
+	for l in [lvl, lvl + 3, lvl + 8]:
 		var r := TSLevels.rules_for_level(l)
 		var ball := TSBoard.new()
 		ball.generate(TSLevels.seed_for_level(l), r)
@@ -987,7 +987,37 @@ func _test_blast() -> void:
 	_check("an egg with bombs has them on about one coloured piece in ten (%.2f)" % share, share > 0.04 and share < 0.16)
 
 	var ex := TSLevels.EXPLOSIVE_FROM_LEVEL
-	_check("explosives levels on every 10th level from %d" % ex, TSLevels.is_explosive(ex) and TSLevels.is_explosive(30) and not TSLevels.is_explosive(25) and not TSLevels.is_explosive(10))
+	var ex_share := 0
+	for n in range(251, 701):
+		if TSLevels.is_explosive(n):
+			ex_share += 1
+	_check("explosives levels on every 5th level from %d (%d of levels 251-700)" % [ex, ex_share], TSLevels.is_explosive(ex) and TSLevels.is_explosive(25) and TSLevels.is_explosive(30) and not TSLevels.is_explosive(21) and not TSLevels.is_explosive(10) and ex_share >= 85 and ex_share <= 95)
+	var moved := true
+	var ties_kept := true
+	for n in range(50, 701, TSLevels.BLOCKER_EVERY):
+		if TSLevels.difficulty_for_level(n) == TSLevels.DIFF_EXTREME and not TSLevels.is_debut(n):
+			moved = moved and TSLevels.is_explosive(n - 1) and TSLevels.rules_for_level(n).has("ties")
+	for n in range(50, 701):
+		var main := 0
+		for k in ["ties", "vines", "locks", "prisms"]:
+			if TSLevels.rules_for_level(n).has(k):
+				main += 1
+		if TSLevels.is_explosive(n) or TSLevels.is_debut(n):
+			ties_kept = ties_kept and main <= 1
+		else:
+			ties_kept = ties_kept and main == 1
+	_check("an Extreme level's turn moves to the level before, and it plays tie-downs", moved)
+	_check("from level 50 every other level has one of tie-downs, vines, padlocks or prisms", ties_kept)
+	var counts := {}
+	for n in range(50, 400):
+		var tr := TSLevels.rules_for_level(n)
+		var tier := TSLevels.difficulty_for_level(n)
+		if not tr.has("ties") or counts.has(tier):
+			continue
+		var tied := TSBoard.new()
+		tied.generate(TSLevels.seed_for_level(n), tr)
+		counts[tier] = tied.ties.size() == int(TSLevels.TIE_COUNT_MAIN[tier])
+	_check("from level 50 the eggs get their tie-downs, up to five on Extreme (%s)" % [counts], counts.size() == 4 and not counts.values().has(false) and int(TSLevels.TIE_COUNT_MAIN.max()) == 5)
 	var never := true
 	for n in range(1, 700):
 		if TSLevels.is_explosive(n) and (TSLevels.difficulty_for_level(n) == TSLevels.DIFF_EXTREME or TSLevels.is_debut(n)):

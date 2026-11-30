@@ -537,7 +537,7 @@ func _test_levels() -> void:
 		var ball := TSBoard.new()
 		ball.load_dict(data)
 		sigs[ball.surface_signature()] = true
-	_check("levels 1-50 are baked but the explosives levels, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 47)
+	_check("levels 1-50 are baked but the explosives levels, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 44)
 	_check("51 on are generated", TSLevels.baked_board(51).is_empty())
 	var b := TSBoard.new()
 	b.load_dict(TSLevels.baked_board(12))

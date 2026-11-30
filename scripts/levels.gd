@@ -79,50 +79,65 @@ const SEARCH_MIX := -1.0   # see rules_for_tier; below -1 changes nothing
 const ARMOR_SHARE := [0.0, 0.5, 0.3, 0.45, 0.2]   # tuned with the 5-cell L and T in the mix
 ## Tie-downs (TSBoard.TIE): 1x1 stakes of one to three layers, every one of
 ## which must be broken before the critter can escape. They arrive at
-## TIE_FROM_LEVEL and are on every other level from there (the even ones);
-## per tier, how many a level has and the most layers each may have.
+## TIE_FROM_LEVEL, on every other level (the even ones) up to VINE_FROM_LEVEL;
+## from there they are one of the main kinds of level, on every one in the
+## BLOCKER_EVERY rotation that has no vines, padlocks or prisms (TIE_SLOT, and
+## a newer blocker's slot until it arrives). Per tier, how many a level has and
+## the most layers each may have.
 const TIE_FROM_LEVEL := 10
 const TIE_COUNT := [1, 2, 2, 2, 2]
+## From VINE_FROM_LEVEL, where tie-downs are a main kind of level: more of
+## them, up to five on an Extreme egg.
+const TIE_COUNT_MAIN := [2, 3, 4, 4, 5]
 const TIE_LAYERS := [2, 2, 2, 2, 3]
 ## Geodes (TSBoard.GEODE): 1x2 stones that take three hits and fire a rock as
 ## they crack open. From GEODE_FROM_LEVEL on the odd levels (tie-downs have
 ## the even ones), GEODE_COUNT[tier] to an egg.
 const GEODE_FROM_LEVEL := 13
 const GEODE_COUNT := [1, 1, 2, 2, 2]
-## Creeping vines (TSBoard.vined): from VINE_FROM_LEVEL, on every third level,
+## The main blockers take turns, one level in BLOCKER_EVERY each, by the
+## level's remainder: explosives levels on 0, vines on VINE_SLOT, padlocks on
+## LOCK_SLOT, prisms on PRISM_SLOT and tie-downs on TIE_SLOT. A new blocker
+## arrives every BLOCKER_GAP levels from VINE_FROM_LEVEL, its first egg a
+## breather; until then its slot plays tie-downs.
+const BLOCKER_EVERY := 5
+const BLOCKER_GAP := 20
+const VINE_SLOT := 1
+const LOCK_SLOT := 2
+const PRISM_SLOT := 3
+const TIE_SLOT := 4
+## Creeping vines (TSBoard.vined): from VINE_FROM_LEVEL, on VINE_SLOT,
 ## VINE_COUNT[tier] pieces start wrapped -- and spread if left alone.
 const VINE_FROM_LEVEL := 50
 const VINE_COUNT := [2, 2, 2, 3, 3]
-## Lock & key (TSBoard.locked, key_piece): from LOCK_FROM_LEVEL, on every
-## third level (never a vine level), LOCK_COUNT[tier] padlocked blockers and
-## one buried key.
-const LOCK_FROM_LEVEL := 100
+## Lock & key (TSBoard.locked, key_piece): from LOCK_FROM_LEVEL, on LOCK_SLOT
+## (never a vine level), LOCK_COUNT[tier] padlocked blockers and one buried key.
+const LOCK_FROM_LEVEL := VINE_FROM_LEVEL + BLOCKER_GAP
 const LOCK_COUNT := [3, 3, 3, 4, 4]
-## Prism stones (TSBoard.prisms): from PRISM_FROM_LEVEL on every third level
+## Prism stones (TSBoard.prisms): from PRISM_FROM_LEVEL on PRISM_SLOT
 ## (one of their own: never with vines or padlocks), PRISM_COUNT[tier] of them,
 ## in place of tie-downs.
-const PRISM_FROM_LEVEL := 150
+const PRISM_FROM_LEVEL := LOCK_FROM_LEVEL + BLOCKER_GAP
 const PRISM_COUNT := [2, 2, 2, 3, 3]
 ## Fog (TSBoard.fog): from FOG_FROM_LEVEL on every third level, FOG_COUNT[tier]
 ## clouds. It only hides colours, so it may share an egg with other blockers.
-const FOG_FROM_LEVEL := 200
+const FOG_FROM_LEVEL := PRISM_FROM_LEVEL + BLOCKER_GAP
 const FOG_COUNT := [1, 1, 1, 2, 2]
 ## Bombs (TSBoard.charged), a blocker: from BLAST_FROM_LEVEL on every third
 ## level, about one coloured piece in ten (BLAST_SHARE), in any layer, carries
 ## a little bomb that blows up what is round it when it breaks, setting off the
 ## next. Like fog it may share an egg with other blockers.
-const BLAST_FROM_LEVEL := 250
+const BLAST_FROM_LEVEL := FOG_FROM_LEVEL + BLOCKER_GAP
 const BLAST_SHARE := 0.1
-## Explosives levels: every EXPLOSIVE_EVERY levels from EXPLOSIVE_FROM_LEVEL,
+## Explosives levels: every BLOCKER_EVERY levels from EXPLOSIVE_FROM_LEVEL,
 ## except a blocker's first egg and an Extreme level (and never a challenge).
 ## Fewer colours (EXPLOSIVE_COLOURS of the pieces, never two of the five-cell
 ## ones without the square) and a deeper shell (EXPLOSIVE_DEPTH), where the
 ## generator may build bigger same-colour groups (EXPLOSIVE_GROUP), so a match
 ## reaches down through the layers, the pieces above fall, and fall into the
 ## next match: chains. No other blockers but bombs (when the level has them)
-## and no landscape. Not baked (levels 20, 30 and 40 are generated).
+## and no landscape. Not baked (levels 20 to 45 are generated).
 const EXPLOSIVE_FROM_LEVEL := 20
-const EXPLOSIVE_EVERY := 10
 const EXPLOSIVE_DEPTH := 5
 const EXPLOSIVE_COLOURS := 3
 const EXPLOSIVE_GROUP := 4
@@ -229,9 +244,7 @@ const SEED_SHIFT := {
 	17: 12, 20: 2, 22: 6, 25: 2, 27: 4, 39: 2, 101: 2, # Hard: the first stretch (15-27) smoothed -- 22 and 25 softened from Expert and Extreme; 39; 101 (from Extreme)
 	34: 3, 42: 1, 58: 6, 63: 6, 64: 2,                 # Hard
 	54: 5, 60: 4, 46: 8,                               # Expert (46 softened from Extreme)
-	100: 6,                                            # lock & key's first egg (Intermediate: see difficulty_for_level)
-	200: 10,                                           # fog's first egg (a breather; the sim sees through fog, so it is kinder still)
-	61: 2, 70: 3,                                      # Extreme
+	61: 2,                                             # Extreme
 }
 
 
@@ -337,7 +350,7 @@ static func _combos(k: int, from := 0) -> Array:
 static func explosive_colours(level: int) -> Array:
 	var combos := _combos(EXPLOSIVE_COLOURS).filter(func(c: Array) -> bool: return not heavy_mix(c))
 	@warning_ignore("integer_division")
-	return combos[posmod(level / EXPLOSIVE_EVERY, combos.size())]
+	return combos[posmod(level / BLOCKER_EVERY, combos.size())]
 
 
 ## The pieces a Hard, Expert or Extreme level is built from.
@@ -436,7 +449,7 @@ static func rules_for_level(level: int) -> Dictionary:
 		rules["geodes"] = GEODE_COUNT[difficulty_for_level(level)]
 	if has_ties(level):
 		var tier := difficulty_for_level(level)
-		rules["ties"] = TIE_COUNT[tier]
+		rules["ties"] = TIE_COUNT_MAIN[tier] if level >= VINE_FROM_LEVEL else TIE_COUNT[tier]
 		rules["tie_layers"] = TIE_LAYERS[tier]
 	# Vines and padlocks are a level's challenge in place of tie-downs.
 	if has_vines(level):
@@ -467,11 +480,13 @@ static func rules_for_level(level: int) -> Dictionary:
 		rules = _with_pieces(rules, beginner_pair(level))
 	# Two or more five-cell pieces and no square to fill the gaps between them
 	# leave few ways to match: such a heavy mix digs a hole one size smaller,
-	# and is challenge enough without tie-downs on top.
+	# and was challenge enough without tie-downs on top -- before vines, that
+	# is; from there tie-downs are a main kind of level and stay.
 	if heavy_mix(rules["pieces"]):
 		rules["escape_size"] = int(DIFFICULTIES[difficulty_for_level(level)]["escape_size"]) - 1
-		rules.erase("ties")
-		rules.erase("tie_layers")
+		if level < VINE_FROM_LEVEL:
+			rules.erase("ties")
+			rules.erase("tie_layers")
 	# Past the baked fifty, the slow ramp (ramp_step).
 	var step := ramp_step(level)
 	rules["common_bias"] = float(DIFFICULTIES[difficulty_for_level(level)]["common_bias"]) - RAMP_BIAS * step
@@ -685,7 +700,13 @@ const LEVELS := [
 
 ## Whether this level's egg has tie-downs (see TIE_FROM_LEVEL).
 static func has_ties(level: int) -> bool:
-	return level >= TIE_FROM_LEVEL and level % 2 == 0
+	if level < TIE_FROM_LEVEL:
+		return false
+	if level < VINE_FROM_LEVEL:
+		return level % 2 == 0
+	if is_debut(level) or is_explosive(level):
+		return false
+	return not (has_vines(level) or has_locks(level) or has_prisms(level))
 
 
 ## A mix with two or more five-cell pieces (plus, L, T) and no O square:
@@ -707,17 +728,17 @@ static func has_geodes(level: int) -> bool:
 
 ## Whether this level's egg has creeping vines (see VINE_FROM_LEVEL).
 static func has_vines(level: int) -> bool:
-	return level >= VINE_FROM_LEVEL and (level - VINE_FROM_LEVEL) % 3 == 0
+	return _in_slot(level, VINE_FROM_LEVEL, VINE_SLOT)
 
 
 ## Whether this level's egg has padlocks and a key (see LOCK_FROM_LEVEL).
 static func has_locks(level: int) -> bool:
-	return level >= LOCK_FROM_LEVEL and (level - LOCK_FROM_LEVEL) % 3 == 0
+	return _in_slot(level, LOCK_FROM_LEVEL, LOCK_SLOT)
 
 
 ## Whether this level's egg has prism stones (see PRISM_FROM_LEVEL).
 static func has_prisms(level: int) -> bool:
-	return level >= PRISM_FROM_LEVEL and (level - PRISM_FROM_LEVEL) % 3 == 0
+	return _in_slot(level, PRISM_FROM_LEVEL, PRISM_SLOT)
 
 
 ## Whether this level's egg has fog (see FOG_FROM_LEVEL).
@@ -732,7 +753,19 @@ static func has_blasts(level: int) -> bool:
 
 ## Whether this level is an explosives level (see EXPLOSIVE_FROM_LEVEL).
 static func is_explosive(level: int) -> bool:
-	return level >= EXPLOSIVE_FROM_LEVEL and level % EXPLOSIVE_EVERY == 0 and not is_debut(level) and difficulty_for_level(level) != DIFF_EXTREME
+	if level < EXPLOSIVE_FROM_LEVEL - 1 or is_debut(level) or difficulty_for_level(level) == DIFF_EXTREME:
+		return false
+	if level % BLOCKER_EVERY == 0:
+		return level >= EXPLOSIVE_FROM_LEVEL
+	# An Extreme level's turn moves to the level before it (which plays
+	# tie-downs then, as the Extreme one does in its place).
+	var next := level + 1
+	return next % BLOCKER_EVERY == 0 and next >= EXPLOSIVE_FROM_LEVEL and not is_debut(next) and difficulty_for_level(next) == DIFF_EXTREME
+
+
+## A main blocker's levels: its first egg, then its slot of the rotation.
+static func _in_slot(level: int, from: int, slot: int) -> bool:
+	return level == from or (level > from and level % BLOCKER_EVERY == slot)
 
 
 ## A new blocker's first egg: a breather (see difficulty_for_level).
