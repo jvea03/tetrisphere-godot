@@ -87,8 +87,11 @@ const ARMOR_SHARE := [0.0, 0.5, 0.3, 0.45, 0.2]   # tuned with the 5-cell L and 
 const TIE_FROM_LEVEL := 10
 const TIE_COUNT := [1, 2, 2, 2, 2]
 ## From VINE_FROM_LEVEL, where tie-downs are a main kind of level: more of
-## them, up to five on an Extreme egg.
-const TIE_COUNT_MAIN := [2, 3, 4, 4, 5]
+## them, up to five on an Extreme egg, each one layer deep (TIE_LAYERS_MAIN):
+## at two or three layers, four or five of them made a wall (1-4% wins for the
+## casual sim bot on Expert and Extreme, against 27% and 17% without them).
+const TIE_COUNT_MAIN := [2, 3, 3, 3, 5]
+const TIE_LAYERS_MAIN := 1
 const TIE_LAYERS := [2, 2, 2, 2, 3]
 ## Geodes (TSBoard.GEODE): 1x2 stones that take three hits and fire a rock as
 ## they crack open. From GEODE_FROM_LEVEL on the odd levels (tie-downs have
@@ -231,10 +234,10 @@ static func shifted_seed(level: int, shift: int) -> int:
 
 ## Which egg each explosives level plays (as SEED_SHIFT does for the others):
 ## of nine tried (`tests/sim.gd -- probe 30,40 8 24`), the one the casual sim
-## bot wins nearest 45% of the time without winning in a drop or two. Most
-## land at 38-58%; a few (60, 180, 340, 400, 520, 560, 580, 640) had nothing
-## harder than 63-79%, so they play as treats. Past 660, a level plays its own egg.
-const EXPLOSIVE_SHIFT := {20: 7, 30: 5, 40: 0, 60: 2, 80: 3, 120: 4, 140: 4, 160: 5, 180: 4, 220: 5, 240: 3, 260: 5, 280: 3, 300: 0, 320: 1, 340: 8, 360: 4, 380: 4, 400: 0, 420: 3, 440: 1, 460: 4, 480: 4, 500: 1, 520: 1, 540: 0, 560: 0, 580: 5, 600: 4, 620: 2, 640: 5, 660: 1}
+## bot wins nearest 45% of the time, its wins taking three drops or more. Half
+## land at 46-54%; 18 (20, 30, 160, 220, 280 among them) had nothing harder
+## than 63-83%, so they play as treats. Past 660, a level plays its own egg.
+const EXPLOSIVE_SHIFT := {20: 2, 25: 1, 30: 8, 35: 0, 40: 6, 45: 3, 55: 2, 60: 2, 65: 0, 75: 1, 80: 2, 85: 8, 95: 3, 100: 2, 105: 4, 115: 5, 120: 4, 125: 2, 135: 3, 140: 7, 145: 5, 149: 2, 155: 6, 160: 8, 165: 4, 169: 7, 175: 0, 180: 2, 185: 1, 189: 6, 195: 3, 200: 5, 205: 0, 209: 6, 215: 2, 220: 4, 225: 2, 229: 2, 235: 1, 240: 3, 245: 1, 249: 3, 255: 7, 260: 5, 265: 3, 269: 0, 275: 6, 280: 6, 285: 6, 289: 5, 295: 3, 300: 2, 305: 5, 309: 4, 315: 8, 320: 7, 325: 3, 329: 1, 335: 0, 340: 2, 345: 3, 349: 5, 355: 3, 360: 4, 365: 2, 369: 4, 375: 6, 380: 2, 385: 0, 389: 4, 395: 5, 400: 2, 405: 3, 409: 4, 415: 8, 420: 7, 425: 2, 429: 4, 435: 1, 440: 2, 445: 0, 449: 4, 455: 7, 460: 2, 465: 3, 469: 0, 475: 0, 480: 8, 485: 7, 489: 3, 495: 1, 500: 3, 505: 5, 509: 4, 515: 8, 520: 1, 525: 4, 529: 0, 535: 2, 540: 3, 545: 6, 549: 0, 555: 1, 560: 1, 565: 2, 569: 4, 575: 7, 580: 4, 585: 0, 589: 3, 595: 7, 600: 6, 605: 2, 609: 0, 615: 4, 620: 5, 625: 2, 629: 3, 635: 2, 640: 3, 645: 5, 649: 1, 655: 5, 660: 1}
 
 
 const SEED_SHIFT := {
@@ -450,7 +453,7 @@ static func rules_for_level(level: int) -> Dictionary:
 	if has_ties(level):
 		var tier := difficulty_for_level(level)
 		rules["ties"] = TIE_COUNT_MAIN[tier] if level >= VINE_FROM_LEVEL else TIE_COUNT[tier]
-		rules["tie_layers"] = TIE_LAYERS[tier]
+		rules["tie_layers"] = TIE_LAYERS_MAIN if level >= VINE_FROM_LEVEL else TIE_LAYERS[tier]
 	# Vines and padlocks are a level's challenge in place of tie-downs.
 	if has_vines(level):
 		rules["vines"] = VINE_COUNT[difficulty_for_level(level)]
