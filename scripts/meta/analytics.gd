@@ -193,6 +193,9 @@ static func _to_ga(name: String, params: Dictionary) -> void:
 			g.progression("Complete" if str(params.get("success", "0")) == "1" else "Fail", kind, "Level_%03d" % int(params.get("level", "0")), int(params.get("hearts_left", 0)))
 			g.design("Level:Seconds:" + kind, int(params.get("seconds", 0)))
 			g.design("Level:Drops:" + kind, int(params.get("drops", 0)))
+			if params.has("pieces_left"):
+				# A win's spare pieces, level by level (and summed up per kind).
+				g.design("Win:PiecesLeft:%s:Level_%03d" % [kind, int(params.get("level", "0"))], int(params["pieces_left"]))
 		"intro_end":
 			g.design("FirstRun:Intro:" + str(params.get("how", "")).capitalize(), int(params.get("seconds", 0)))
 		"level_loaded":
@@ -253,11 +256,15 @@ static func level_start(level: int, kind: String) -> void:
 
 
 ## A level won or lost (Firebase's level_end), with how long it took (play
-## time, cards and pauses aside), the pieces dropped and the hearts left;
-## and the first level won (tutorial_complete: past the first lesson).
-static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops := 0, hearts := 0) -> void:
-	event("level_end", {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind, "success": "1" if won else "0",
-		"seconds": roundi(seconds), "drops": drops, "hearts_left": hearts})
+## time, cards and pauses aside), the pieces dropped, the hearts left and --
+## on a win with a piece counter -- the pieces left on it (pieces_left, -1 for
+## none); and the first level won (tutorial_complete: past the first lesson).
+static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops := 0, hearts := 0, pieces_left := -1) -> void:
+	var params := {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind, "success": "1" if won else "0",
+		"seconds": roundi(seconds), "drops": drops, "hearts_left": hearts}
+	if won and pieces_left >= 0:
+		params["pieces_left"] = pieces_left
+	event("level_end", params)
 	if won and kind == "level":
 		if level == 1:
 			event("tutorial_complete")

@@ -69,6 +69,7 @@ have them). The recipe, for another platform:
 | Session | `user`, `Session:Start`, session end | Retention, session length |
 | Levels | `Start/Complete/Fail : Level / Daily / Challenge : Level_012` (attempt number; hearts left as score) | Win rate and attempts by level |
 | Levels | `Level:Seconds:<kind>`, `Level:Drops:<kind>` | Time and pieces a level takes |
+| Wins | `Win:PiecesLeft:<kind>:Level_NNN` | Pieces left on the counter at a win (levels with a counter only); Firebase's `level_end` carries it as `pieces_left` |
 | First run | `FirstRun:Intro:Start`, `FirstRun:Intro:Skip/Tap/Auto` (seconds), `FirstRun:Level1Loaded` (seconds), `Tutorial:Level1:Done` | Players lost before level 1 |
 | Ads | `Ad:Rewarded:Earned/Skipped`, `Ad:Interstitial:Shown/Closed/NoFill:<Level/Home>`, `Ad:Interstitial:Due/Owed/BoughtOff/SkipPass/Abandoned`, `...:OwedDropped:NoAds`, `...:OwedDeferred:Busy` | The ad funnel (same names as Duckdoku) |
 | Money | `business` `IAP:<product>` in USD cents (`PRICE_CENTS`) | Revenue and best sellers |

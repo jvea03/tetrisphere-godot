@@ -2561,7 +2561,7 @@ func _update_creature() -> void:
 # celebration, so leaving mid-animation cannot lose them (as in Duckdoku).
 func _win() -> void:
 	state = State.WON
-	TSAnalytics.level_end(current_level, true, _analytics_kind(), play_seconds, drops, lives)
+	TSAnalytics.level_end(current_level, true, _analytics_kind(), play_seconds, drops, lives, maxi(pieces_left, 0) if _has_piece_limit() else -1)
 	if not TSSession.has_saved_game:
 		TSSession.forget()
 	_creature.react(TSCreature.Mood.HAPPY, 9999.0)
