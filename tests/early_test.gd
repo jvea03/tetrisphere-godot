@@ -40,8 +40,14 @@ func _live_buttons() -> Array:
 
 func _run() -> void:
 	_check("opening on level 2 goes straight into the egg", OPENING._straight_in())
-	TSProfile.last_level = TSNav.COLLECTION_UNLOCK_LEVEL
-	_check("from level %d, Home" % TSNav.COLLECTION_UNLOCK_LEVEL, not OPENING._straight_in())
+	TSProfile.last_level = 10
+	_check("and still at level 10, so Play Next is the whole early run", OPENING._straight_in())
+	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL
+	_check("from level %d, Home" % TSNav.FEATURES_UNLOCK_LEVEL, not OPENING._straight_in())
+	TSProfile.unlock_floor = TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
+	TSProfile.last_level = TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
+	_check("an older save still opens on Home from the old collection level", not OPENING._straight_in())
+	TSProfile.unlock_floor = 0
 	TSProfile.last_level = 2
 
 	_debug_win()
@@ -53,11 +59,11 @@ func _run() -> void:
 	_check("which starts level 3", current_level == 3 and state == State.PLAYING)
 
 	_close_cards()
-	TSProfile.last_level = 6
-	_start_level(6)
+	TSProfile.last_level = TSNav.COLLECTION_UNLOCK_LEVEL
+	_start_level(TSNav.COLLECTION_UNLOCK_LEVEL)
 	_debug_win()
 	await get_tree().create_timer(3.0).timeout
-	_check("from level 5 on, the close and the coins ad are back", _live_buttons().size() >= 3)
+	_check("once the Collection is open, the close and the coins ad are back", _live_buttons().size() >= 3)
 
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)

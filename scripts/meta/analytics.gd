@@ -204,6 +204,13 @@ static func _to_ga(name: String, params: Dictionary) -> void:
 			g.design("FirstRun:Intro:" + str(params.get("how", "")).capitalize(), int(params.get("seconds", 0)))
 		"level_loaded":
 			g.design("FirstRun:Level1Loaded", float(params.get("seconds", 0.0)))
+		"tutorial_step", "tutorial_skip":
+			# "Tutorial:L1:Aim" / "Tutorial:Skip:L1:Aim", value the step index.
+			var step_name := str(params.get("name", "card"))
+			if step_name == "":
+				step_name = "card"
+			var head := "Tutorial:Skip" if name == "tutorial_skip" else "Tutorial"
+			g.design("%s:L%s:%s" % [head, str(params.get("level", "0")), step_name.capitalize()], int(params.get("step", 0)))
 		_:
 			if GA_NAMES.has(name):
 				g.design(GA_NAMES[name], params.get("level", null))
@@ -246,6 +253,20 @@ static func level_loaded() -> void:
 		return
 	event("level_loaded", {"seconds": snappedf((Time.get_ticks_msec() - _load_began) / 1000.0, 0.1)})
 	_load_began = -1
+
+
+## A walkthrough step shown (tutorial_step): step is its index, name its id
+## ("aim", "drop", "slide", or "card"), level the egg it is on. Both go to
+## Firebase and to GameAnalytics, so the hands-on lesson can be compared with
+## the old card lesson. level_start, level_end and tutorial_complete are unchanged.
+static func tutorial_step(index: int, step_name: String, level: int) -> void:
+	event("tutorial_step", {"step": index, "name": step_name, "level": str(level)})
+
+
+## Skip on a walkthrough step. The button is the one the walkthrough already
+## has (immediately on a card, after a few seconds on a gated step).
+static func tutorial_skip(index: int, step_name: String, level: int) -> void:
+	event("tutorial_skip", {"step": index, "name": step_name, "level": str(level)})
 
 
 ## An egg begun (Firebase's level_start), fresh or retried: a player who

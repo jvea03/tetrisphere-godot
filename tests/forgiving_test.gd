@@ -31,6 +31,13 @@ func _check(label: String, cond: bool) -> void:
 		_failures += 1
 
 
+func _last_analytics(name: String) -> Dictionary:
+	for i in range(TSAnalytics.recent.size() - 1, -1, -1):
+		if TSAnalytics.recent[i][0] == name:
+			return TSAnalytics.recent[i][1]
+	return {}
+
+
 ## How many pieces a drop at the aim would pop (the drop included).
 func _aimed() -> int:
 	return board.combo_preview(current_offsets(), cursor, cur_type, board.landing_depth(current_offsets(), cursor))
@@ -51,15 +58,46 @@ func _run() -> void:
 	_check("the game starts on level 1", current_level == 1 and state == State.PLAYING)
 	_check("the arrow is up before the first drop, over a match", _pointer != null and _pointer.visible and _aimed() >= TSBoard.MIN_MATCH)
 	TSProfile.tutorial_seen = false
+	TSAnalytics.recent.clear()
 	_start_level(1)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_check("not while the walkthrough is up", _tutorial.visible and not _pointer.visible)
-	_tutorial._finish()
+	for _i in 4:
+		await get_tree().process_frame
+	var started := 0
+	var aim_step := {}
+	for e in TSAnalytics.recent:
+		if e[0] == "level_start" and e[1].get("level") == "1":
+			started += 1
+		if e[0] == "tutorial_step" and e[1].get("name") == "aim":
+			aim_step = e[1]
+	_check("level 1 still sends level_start once", started == 1 and _last_analytics("level_start").get("level") == "1")
+	_check("the lesson is hands-on: aim, arrow up over the glow", _tutorial.on_step("aim") and _pointer != null and _pointer.visible and _lesson_aim.x >= 0)
+	_check("and reports tutorial_step (aim, level 1)", aim_step.get("name") == "aim" and aim_step.get("step") == 0 and aim_step.get("level") == "1")
+	var cells: Array = board.footprint_cells(current_offsets(), _lesson_aim)
+	var at: Vector2 = _screen_of_cell(cells[cells.size() / 2])
+	_tap(at)
 	for _i in 3:
 		await get_tree().process_frame
-	_check("but as soon as it ends", _pointer.visible and _aimed() >= TSBoard.MIN_MATCH)
+	_check("tapping the glow moves on to the drop", _tutorial.on_step("drop") and _covers_lesson())
+	_last_tap_ms = -100000
+	_tap(at)
+	_tap(at)
+	for _i in 4:
+		await get_tree().process_frame
+	_check("a double-tap pop ends the lesson", not _tutorial.visible and TSProfile.tutorial_seen and _popped)
+	_check("tutorial_complete still fires only when level 1 is won", (state == State.WON) == (not _last_analytics("tutorial_complete").is_empty()))
+	# Skip, on a fresh egg: the walkthrough's own Skip, reported, and the lesson counts as seen.
+	TSAnalytics.recent.clear()
+	TSProfile.tutorial_seen = false
+	_close_cards()
+	_start_level(1)
+	for _i in 4:
+		await get_tree().process_frame
+	_tutorial._finish(true)
+	for _i in 3:
+		await get_tree().process_frame
+	var skipped := _last_analytics("tutorial_skip")
+	_check("skip reports tutorial_skip and marks the lesson seen", skipped.get("name") == "aim" and skipped.get("level") == "1" and TSProfile.tutorial_seen)
+	_check("and the arrow is up once the lesson is skipped", _pointer.visible and _aimed() >= TSBoard.MIN_MATCH)
 	for _i in 5:
 		_missed()
 	_check("five misses on level 1 cost no heart", lives == LIVES and lose_reason == "")
@@ -120,6 +158,7 @@ func _run() -> void:
 	_start_level(2)
 	for _i in 3:
 		await get_tree().process_frame
+	_check("level 2 plays a two-layer egg", board.shell_depth == 2)
 	_check("level 2 has no arrow before a miss", not _pointer.visible)
 	_aim_at_miss()
 	_drop()

@@ -53,11 +53,14 @@ func _advance() -> void:
 	SceneFlow.go("res://scenes/loading.tscn")
 
 
-## Still on the first few levels (before the Collection opens): straight back
-## into the next egg, not Home. In 1.3.1, new players who came back landed on
-## Home and some left again without starting one.
+## Still before Home's features: straight back into the next egg, not Home, so
+## Play Next is the whole early game. A save that already had the Collection
+## (and so already opened on Home) still does. In 1.3.1, new players who came
+## back landed on Home and some left again without starting one.
 static func _straight_in() -> bool:
-	return TSProfile.last_level < TSNav.COLLECTION_UNLOCK_LEVEL
+	if TSProfile.unlock_floor >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL:
+		return TSProfile.last_level < TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
+	return not TSNav.features_unlocked()
 
 
 ## A brand-new player, before level 1, who has not seen the crash cutscene.

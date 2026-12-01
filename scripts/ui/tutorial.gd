@@ -14,6 +14,11 @@ extends Control
 ## traps them behind the dark panels.
 
 signal finished
+signal step_shown(index: int, id: String)
+
+## Set by _finish: true when Skip ended the walkthrough, false when the last
+## step was done. Read from the finished handler.
+var ended_by_skip := false
 
 const PAD := 12.0
 const GAP := 18.0
@@ -55,7 +60,7 @@ func _init() -> void:
 	_next = TSUI.button("Next", TSUI.PINK, 22, Vector2(140, 56), 4)
 	row.add_child(_skip)
 	row.add_child(_next)
-	_skip.pressed.connect(_finish)
+	_skip.pressed.connect(func() -> void: _finish(true))
 	_next.pressed.connect(_on_next)
 	gui_input.connect(func(e: InputEvent):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
@@ -67,6 +72,7 @@ func start(p_steps: Array) -> void:
 		return
 	steps = p_steps
 	step_index = 0
+	ended_by_skip = false
 	visible = true
 	_show_step()
 
@@ -101,7 +107,8 @@ func _advance() -> void:
 		_show_step()
 
 
-func _finish() -> void:
+func _finish(by_skip := false) -> void:
+	ended_by_skip = by_skip
 	visible = false
 	finished.emit()
 
@@ -140,3 +147,4 @@ func _show_step() -> void:
 	var below := hole.end.y + GAP
 	var above := hole.position.y - GAP - _caption.size.y
 	_caption.position = Vector2(x, below if below + _caption.size.y <= vp.y - 16.0 else maxf(above, 16.0))
+	step_shown.emit(step_index, str(step.get("id", "")))

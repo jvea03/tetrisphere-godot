@@ -2,7 +2,7 @@
 # each drop spends one (a bomb doesn't); run out and a heart buys one more,
 # dealt at random; with no heart to spend the egg is lost, and a continue or
 # the heart ad brings CONTINUE_PIECES more. Challenges have their clock
-# instead, and levels 1-5 have none. Past level 50 a 5-win streak takes a
+# instead, and the first levels have none. Past level 50 a 5-win streak takes a
 # piece off, 7 two, 9 three, 11 four. Run with:
 #   Godot.exe --headless --path . res://tests/piece_counter_test.tscn
 extends "res://scripts/game.gd"

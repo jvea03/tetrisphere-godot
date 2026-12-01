@@ -64,6 +64,10 @@ static func use_test_profile(level := 1) -> void:
 	swap_count = 3
 	rocks_unlocked = true
 	rock_count = 2
+	# A test player past the old gates has what that progress used to open.
+	# A test of the new gates sets unlock_floor back to 0.
+	unlock_floor = level if level >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL else 0
+	piece_counter_legacy = false
 	last_level = level
 	TSTunables.apply({"weekend_star_multiplier": 1})   # so a test's stars don't depend on the day it runs
 
@@ -281,10 +285,15 @@ const BOOSTER_NAMES := {   # title, one, many
 	"swap": ["Any Piece", "Any Piece", "Any Pieces"],   # id kept from when it was the Swap, so saves carry over
 	"rocks": ["Rocks", "rock shot", "rock shots"],
 }
-const SWAP_UNLOCK_LEVEL := 4
+const SWAP_UNLOCK_LEVEL := 6   # a few eggs after bombs, on its own
 const SWAP_UNLOCK_GRANT := 3
-const ROCKS_UNLOCK_LEVEL := 8
+const ROCKS_UNLOCK_LEVEL := 13  # after the piece counter and the first tie-downs
 const ROCKS_UNLOCK_GRANT := 2
+## Where these used to arrive. A save that had already reached them keeps the
+## booster (the unlocked flag); these are only for a save that passed the old
+## level without the flag.
+const LEGACY_SWAP_UNLOCK_LEVEL := 4
+const LEGACY_ROCKS_UNLOCK_LEVEL := 8
 
 static var swap_count: int = 0
 static var swaps_unlocked: bool = false
@@ -349,6 +358,16 @@ static func booster_buy_cost(id: String) -> int:
 	@warning_ignore("integer_division")
 	return booster_pack_cost(id) * booster_buy_count(id) / BOMB_PACK_AMOUNT
 
+
+## How far an older save had got when these gates moved. 0 for a new player
+## and for a save written by this cadence. collection/features/daily stay open
+## when this is past the old gate (TSNav.LEGACY_*), even though last_level is
+## still short of the new one.
+const UNLOCK_CADENCE := 2
+static var unlock_floor: int = 0
+## True when this save already played with the piece counter from level 6.
+## New players meet it later (TSLevels.UNLIMITED_PIECES_THROUGH).
+static var piece_counter_legacy: bool = false
 
 static var tutorial_seen: bool = false # the Level 1 walkthrough, once ever
 static var intro_seen: bool = false # the crash cutscene, once, before level 1
@@ -1931,7 +1950,7 @@ const DAILY_LOGIN_REWARD_COINS := 100
 const STREAK_MILESTONE_REWARD_COINS := 500
 
 # -- win streak ----------------------------------------------------------------
-# Levels won in a row, from level 7 (TSNav.FEATURES_UNLOCK_LEVEL) on, once
+# Levels won in a row, from TSNav.FEATURES_UNLOCK_LEVEL on, once
 # the feature opens (TSNav.WIN_STREAK_OPEN_DATE, November 4). Three tiers,
 # at WIN_STREAK_TIERS wins in a row: from 2, each level starts with a rock
 # thrown at it (game.gd); from 4, also WIN_STREAK_PIECES more on the piece
@@ -1993,7 +2012,11 @@ static func mark_challenge_played(after: int) -> void:
 
 
 static func win_streak_counts(level_number: int) -> bool:
-	return level_number >= TSNav.FEATURES_UNLOCK_LEVEL and TSNav.win_streak_open()
+	if not TSNav.win_streak_open():
+		return false
+	# A save that already had the streak keeps counting from the old level.
+	var from := TSNav.LEGACY_FEATURES_UNLOCK_LEVEL if unlock_floor >= TSNav.LEGACY_FEATURES_UNLOCK_LEVEL else TSNav.FEATURES_UNLOCK_LEVEL
+	return level_number >= from
 
 
 static func add_win_streak() -> void:
@@ -3645,7 +3668,28 @@ static func ensure_loaded() -> void:
 	TSHunt.from_save(g.call("hunt", {}))
 	TSSnowball.from_save(g.call("snowball", {}))
 	TSSales.from_save(g.call("sales", {}))
+	var cadence := int(g.call("unlock_cadence", 0))
+	if cadence >= UNLOCK_CADENCE:
+		unlock_floor = int(g.call("unlock_floor", 0))
+		piece_counter_legacy = bool(g.call("piece_counter_legacy", false))
+	else:
+		_migrate_unlocks()
 	TSSession.restore()   # a ball left in play last time
+
+
+## An older save keeps every gate it had already passed. Boosters are flags,
+## so a player who was handed them stays handed them; one who passed the old
+## level without the flag (a save from before the flag) is handed them now.
+## Nothing already open is closed.
+static func _migrate_unlocks() -> void:
+	unlock_floor = last_level
+	piece_counter_legacy = last_level > TSLevels.LEGACY_UNLIMITED_PIECES_THROUGH
+	if last_level >= BOMB_UNLOCK_LEVEL and not bombs_unlocked:
+		add_boosters("bomb", BOMB_UNLOCK_GRANT)
+	if last_level >= LEGACY_SWAP_UNLOCK_LEVEL and not swaps_unlocked:
+		add_boosters("swap", SWAP_UNLOCK_GRANT)
+	if last_level >= LEGACY_ROCKS_UNLOCK_LEVEL and not rocks_unlocked:
+		add_boosters("rocks", ROCKS_UNLOCK_GRANT)
 
 
 static func save() -> void:
@@ -3788,6 +3832,9 @@ static func save() -> void:
 	s.call("hunt", TSHunt.to_save())
 	s.call("snowball", TSSnowball.to_save())
 	s.call("sales", TSSales.to_save())
+	s.call("unlock_cadence", UNLOCK_CADENCE)
+	s.call("unlock_floor", unlock_floor)
+	s.call("piece_counter_legacy", piece_counter_legacy)
 	s.call("save_version", SAVE_VERSION)
 	_write_save(cfg)
 

@@ -38,7 +38,7 @@ const OFFERS := [
 		"product_id": "egg_popup_starter_sprinkle",
 		"price": "$0.99", "orig_price": "$4.99",
 		"hours": 48,
-		"trigger": "level", "level": 8,
+		"trigger": "level", "level": 16,   # on its own, after Rocks; was 8, beside Rocks
 		"enabled": true,
 	},
 	{
@@ -128,7 +128,12 @@ static func is_due(o: Dictionary, now: int, level: int) -> bool:
 			return level >= int(o.get("min_level", 0)) and not fired.has(id) \
 				and now >= _local_unix(str(o["start"]), false) and now <= _local_unix(str(o["end"]), true)
 		"level":
-			return level >= int(o["level"]) and not fired.has(id)
+			# The Starter Sprinkle used to open at 8. A save that had already
+			# reached 8 can still be offered it; a new player waits for 16.
+			var need := int(o["level"])
+			if id == "starter_sprinkle" and TSProfile.unlock_floor >= 8:
+				need = 8
+			return level >= need and not fired.has(id)
 		"every_days":
 			var since: int = now - int(last_started.get(id, 0))
 			return level >= int(o["min_level"]) and since >= int(o["every"]) * 86400

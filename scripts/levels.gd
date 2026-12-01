@@ -471,7 +471,10 @@ static func rules_for_level(level: int) -> Dictionary:
 		rules["fog"] = FOG_COUNT[difficulty_for_level(level)]
 	# Level 1, the walkthrough's egg: a thin shell (two layers, not three) with
 	# a 3x3 hole to open -- a few drops of practice before the critter is out,
-	# where a 2x2 hole in it went in a drop.
+	# where a 2x2 hole in it went in a drop. Level 2, the sliding lesson, is
+	# the same thin shell with the small hole, and a deal that almost always
+	# hands over the piece the board has most of: the baked egg is still three
+	# deep (the bank is shared), and the game peels it to this depth.
 	if level == 1:
 		rules["shell_depth"] = 2
 		rules["escape_size"] = 3
@@ -522,6 +525,11 @@ static func rules_for_level(level: int) -> Dictionary:
 		rules["shell_depth"] = EXPLOSIVE_DEPTH
 		rules["seed_group_max"] = EXPLOSIVE_GROUP
 		return rules
+	# After the tier's bias, so the lesson's deal is not written back over.
+	if level == 2:
+		rules["shell_depth"] = 2
+		rules["escape_size"] = 2
+		rules["common_bias"] = 0.95
 	return _with_terrain(rules, terrain_for_level(level), difficulty_for_level(level), step)
 
 
@@ -554,7 +562,8 @@ static func _with_terrain(rules: Dictionary, terrain: String, tier: int, step :=
 const PIECE_BUDGETS := "res://levels/piece_budgets.json"
 const PIECE_BUDGET_LAST := 660
 const MIN_PIECE_BUDGET := 10
-const UNLIMITED_PIECES_THROUGH := 5   # levels 1-5 have no counter (a budget of 0), while the basics sink in
+const UNLIMITED_PIECES_THROUGH := 8   # levels 1-8 have no counter (a budget of 0); it arrives at 9, after the Any Piece
+const LEGACY_UNLIMITED_PIECES_THROUGH := 5   # saves that already had the counter keep it from level 6
 const EARLY_PIECES_THROUGH := 30   # levels 6-30 get EARLY_PIECES on top of their budget, as the counter is new
 const EARLY_PIECES := 2
 const LATE_CUT_AFTER := 50
@@ -569,7 +578,8 @@ static var _budgets: Dictionary = {}
 
 
 static func piece_budget(level: int, daily := false) -> int:
-	if level <= UNLIMITED_PIECES_THROUGH:
+	var through := LEGACY_UNLIMITED_PIECES_THROUGH if TSProfile.piece_counter_legacy else UNLIMITED_PIECES_THROUGH
+	if level <= through:
 		return 0
 	if _budgets.is_empty():
 		var f := FileAccess.open(PIECE_BUDGETS, FileAccess.READ)
