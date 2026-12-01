@@ -91,11 +91,53 @@ func _test_week() -> void:
 	_hold(WEDNESDAY)
 
 
+## Joining balances the teams: the smaller board wins, a tie or no answer
+## keeps the coin flip, and a player who has thrown already stays put.
+func _test_balance() -> void:
+	var clock := TSClock.offset
+	_noon("2026-12-14")
+	var sizes := {}   # filled in place: the counter below holds this one dictionary
+	TSSnowball.count_players = func(b: String, done: Callable) -> void:
+		done.call(int(sizes.get(b.right(b.length() - b.rfind("_") - 1), -1)))
+	for case: Array in [[{"red": 9, "green": 4}, "green", "joins the smaller team (Snowman)"], [{"red": 2, "green": 7}, "red", "joins the smaller team (Gingerbread)"]]:
+		sizes.clear()
+		sizes.merge(case[0])
+		TSSnowball.week = -1
+		TSSnowball.result = {}
+		TSSnowball.roll()
+		_check("a new player %s" % case[2], TSSnowball.team == case[1] and TSSnowball.thrown == 0)
+	var kept := 0
+	for i in 20:
+		sizes.clear()
+		if i % 2 == 0:
+			sizes.merge({"red": 5, "green": 5})
+		TSSnowball.week = -1
+		TSSnowball.result = {}
+		TSSnowball.roll()
+		kept += 1 if TSSnowball.team == "red" else 0
+	_check("a tie or no answer keeps the coin flip (%d of 20 red)" % kept, kept > 2 and kept < 18)
+	sizes = {"red": 1, "green": 50}
+	TSSnowball.team = "green"
+	TSSnowball.thrown = 3
+	TSSnowball._join_smaller(TSSnowball.week, sizes)
+	_check("but never once they've thrown", TSSnowball.team == "green")
+	TSSnowball._join_smaller(TSSnowball.week - 1, sizes)
+	TSSnowball.thrown = 0
+	TSSnowball._join_smaller(TSSnowball.week - 1, sizes)
+	_check("nor from last week's count", TSSnowball.team == "green")
+	TSSnowball.count_players = Callable()
+	TSSnowball.week = -1
+	TSSnowball.result = {}
+	TSSnowball.thrown = 0
+	TSClock.offset = clock
+
+
 func _ready() -> void:
 	TSProfile.use_test_profile(20)
 	set_process(false)
 	_hold(WEDNESDAY)
 	_test_week()
+	_test_balance()
 	set_process(true)
 	TSProfile.planet_season = TSProfile.battle_pass_season_number()
 	TSSnowball.blast_at = 0.0

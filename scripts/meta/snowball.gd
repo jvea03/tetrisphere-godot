@@ -122,7 +122,8 @@ static func fraction() -> float:
 # -- joining and throwing ------------------------------------------------------------
 
 ## Settles a finished fight (its result waits to be shown) and joins this
-## week's -- on a team picked at random, kept all week.
+## week's -- on a team picked at random, then balanced (_balance), and kept
+## all week.
 static func roll() -> void:
 	var now_week := _week_now()
 	if week >= 0 and (week != now_week or (_weekday() >= LENGTH_DAYS and not force_live)):
@@ -132,6 +133,40 @@ static func roll() -> void:
 		team = TEAMS[randi() % 2]
 		thrown = 0
 		claimed = []
+		TSProfile.save()
+		_balance()
+
+
+## Teams are kept even: a player who has just joined (by the coin flip, so
+## there's a team at once) asks how many players are on each team's Top
+## Throwers board this week, and -- if both counts come back, differ, and they
+## haven't thrown a snowball yet -- moves to the smaller team. A tie, or no
+## answer (offline, boards closed), keeps the coin flip. `count_players` is
+## Online.board_size(board, done) unless a test swaps it.
+static var count_players: Callable
+
+
+static func _balance() -> void:
+	var w := week
+	var counts := {}
+	var ask: Callable = count_players if count_players.is_valid() else Callable(Online, "board_size")
+	for t: String in TEAMS:
+		ask.call(board(t), func(n: int) -> void:
+			counts[t] = n
+			if counts.size() == TEAMS.size():
+				_join_smaller(w, counts))
+
+
+static func _join_smaller(w: int, counts: Dictionary) -> void:
+	if w != week or thrown > 0 or team == "":
+		return
+	var red := int(counts.get("red", -1))
+	var green := int(counts.get("green", -1))
+	if red < 0 or green < 0 or red == green:
+		return
+	var smaller := "red" if red < green else "green"
+	if smaller != team:
+		team = smaller
 		TSProfile.save()
 
 

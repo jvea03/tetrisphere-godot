@@ -102,6 +102,10 @@ func _process(delta: float) -> void:
 	_tick += delta
 	if _tick >= 1.0 and TSSnowball.is_live():
 		_tick = 0.0
+		if _field != null and _field.mine != TSSnowball.team:
+			# Moved to the smaller team just after joining (TSSnowball._balance).
+			SceneFlow.go("res://scenes/snowball.tscn")
+			return
 		_refresh_score()
 		_refresh_blast()
 
