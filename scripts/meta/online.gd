@@ -166,6 +166,28 @@ func board_size(board: String, done: Callable) -> void:
 		done.call(int(n.get("integerValue", "0"))))
 
 
+## The sum of a board's stars (a Snowball Fight team's score). done(n), or
+## done(-1) if it couldn't ask.
+func board_sum(board: String, done: Callable) -> void:
+	if not enabled():
+		done.call(-1)
+		return
+	if fake():
+		var n := 0
+		for e: Dictionary in _fake_rows(board):
+			n += int(e["stars"])
+		done.call(n)
+		return
+	var query := {"structuredAggregationQuery": {"structuredQuery": {"from": [{"collectionId": "entries"}]}, "aggregations": [{"alias": "s", "sum": {"field": {"fieldPath": "stars"}}}]}}
+	_call("POST", "%s/boards/%s:runAggregationQuery" % [DOCS, board], query, func(ok: bool, data: Variant) -> void:
+		if not ok or not data is Array or (data as Array).is_empty():
+			done.call(-1)
+			return
+		var res: Dictionary = (data as Array)[0].get("result", {})
+		var s: Dictionary = (res.get("aggregateFields", {}) as Dictionary).get("s", {})
+		done.call(int(s.get("integerValue", s.get("doubleValue", 0)))))
+
+
 ## A finished board's place for `stars`: 1 + how many rows have more. Calls
 ## done(place), or done(0) if it couldn't ask.
 func place_on(board: String, stars: int, done: Callable) -> void:

@@ -11,9 +11,9 @@ extends RefCounted
 ## the season ends before Friday has no fight. (Weekends are for double stars:
 ## TSProfile.star_multiplier.)
 ##
-## The other players' throws are simulated for now (a steady, seeded climb
-## per fight, each team surging at its own moments, so the lead changes
-## hands); the player's own throws are added to their team's.
+## A team's score is what its real players threw: the sum of its Top
+## Throwers board this week (refresh_totals), with the player's own throws
+## counted as they are now rather than as their row last said.
 ##
 ## Snowballs come from every piece popped in a level, and from the Giant
 ## Snowball the event screen offers every six hours (blast).
@@ -22,7 +22,6 @@ const LENGTH_DAYS := 5                   # Monday to Friday (_weekday: Monday is
 const TEAMS := ["red", "green"]
 const TEAM_NAMES := {"red": "Team Gingerbread", "green": "Team Snowman"}
 const TEAM_COLORS := {"red": Color(1.0, 0.46, 0.48), "green": Color(0.42, 0.8, 0.5)}
-const CROWD := 1_200_000                 # roughly what each team throws in a fight, without the player
 ## The player's own milestones: {at, coins} or {at, bombs}.
 const MILESTONES := [
 	{"at": 150, "coins": 500},
@@ -54,10 +53,21 @@ static var result := {}
 static var force_live := false
 ## When the last Giant Snowball was thrown (TSClock seconds); 0 never.
 static var blast_at := 0.0
+## Each team's score as last asked (board id -> snowballs: the sum of its
+## board), kept in the save so a fight settled offline has the last known one.
+static var totals := {}
+## What the player's own row on their board said when last written online.
+static var row := 0
+## Online.board_sum(board, done) unless a test swaps it.
+static var sum_players: Callable
+const TOTALS_EVERY := 30.0               # seconds between asking for the scores
+static var _totals_at := -1.0e9
+static var _settling := false
 
 
 static func to_save() -> Dictionary:
-	return {"week": week, "team": team, "thrown": thrown, "claimed": claimed.duplicate(), "result": result.duplicate(), "blast_at": blast_at}
+	return {"week": week, "team": team, "thrown": thrown, "claimed": claimed.duplicate(), "result": result.duplicate(), "blast_at": blast_at,
+		"totals": totals.duplicate(), "row": row}
 
 
 static func from_save(data: Dictionary) -> void:
@@ -67,6 +77,8 @@ static func from_save(data: Dictionary) -> void:
 	claimed = (data.get("claimed", []) as Array).duplicate()
 	result = (data.get("result", {}) as Dictionary).duplicate()
 	blast_at = float(data.get("blast_at", 0.0))
+	totals = (data.get("totals", {}) as Dictionary).duplicate()
+	row = int(data.get("row", 0))
 
 
 # -- the calendar ------------------------------------------------------------------
@@ -127,14 +139,26 @@ static func fraction() -> float:
 static func roll() -> void:
 	var now_week := _week_now()
 	if week >= 0 and (week != now_week or (_weekday() >= LENGTH_DAYS and not force_live)):
-		_settle()
+		# The final scores first (the last known ones if they can't be had).
+		if _settling:
+			return
+		_settling = true
+		refresh_totals(true, func() -> void:
+			_settling = false
+			if week >= 0:
+				_settle()
+				roll())
+		return
 	if is_live() and week != now_week:
 		week = now_week
 		team = TEAMS[randi() % 2]
 		thrown = 0
+		row = 0
+		totals = {}
 		claimed = []
 		TSProfile.save()
 		_balance()
+	refresh_totals()   # the scores, at most every TOTALS_EVERY seconds
 
 
 ## Teams are kept even: a player who has just joined (by the coin flip, so
@@ -208,6 +232,8 @@ static func push_board(now := false) -> void:
 		return
 	_pushed_at = t
 	Online.push(board(team), mini(thrown, 100000))
+	if Online.enabled() and not Online.fake():
+		row = mini(thrown, 100000)
 
 
 ## A team's top throwers this week, best first: the board's rows (minus
@@ -249,16 +275,35 @@ static func blast(taps: int) -> int:
 	return n
 
 
-## What a team has thrown so far (the crowd's, plus the player's for theirs).
-static func team_total(t: String, at := -1.0) -> int:
-	var f := fraction() if at < 0.0 else at
-	var seed_v := hash("%d:%s" % [week, t])
-	var size := CROWD * (0.92 + 0.16 * float(seed_v % 1000) / 1000.0)
-	@warning_ignore("integer_division")
-	var phase := float((seed_v / 1000) % 628) / 100.0
-	# A steady climb with a surge or two of its own; never goes backwards.
-	var curve := f + 0.03 * (sin(f * TAU * 2.0 + phase) - sin(phase))
-	return int(size * maxf(curve, 0.0)) + (thrown if t == team else 0)
+## Asks for both teams' scores (at most every TOTALS_EVERY seconds, unless
+## `force`), then done() -- also when they can't be had, keeping the last.
+static func refresh_totals(force := false, done := Callable()) -> void:
+	var now := Time.get_unix_time_from_system()
+	if week < 0 or (not force and now - _totals_at < TOTALS_EVERY):
+		if done.is_valid():
+			done.call()
+		return
+	_totals_at = now
+	var w := week
+	var left := [TEAMS.size()]
+	var ask: Callable = sum_players if sum_players.is_valid() else Callable(Online, "board_sum")
+	for t: String in TEAMS:
+		var b := board(t)
+		ask.call(b, func(n: int) -> void:
+			if n >= 0 and w == week:
+				totals[b] = n
+			left[0] -= 1
+			if left[0] == 0 and done.is_valid():
+				done.call())
+
+
+## What a team has thrown this week: its board's sum, with the player's own
+## throws as they are now in place of what their row last said.
+static func team_total(t: String) -> int:
+	var n := int(totals.get(board(t), 0))
+	if t == team:
+		n = maxi(n - row, 0) + thrown
+	return n
 
 
 static func rival() -> String:
@@ -317,8 +362,8 @@ static func _pay(m: Dictionary) -> String:
 ## if they threw enough, and any milestones they left unclaimed. Paid now;
 ## `result` keeps it to show.
 static func _settle() -> void:
-	var mine := team_total(team, 1.0)
-	var theirs := team_total(rival(), 1.0)
+	var mine := team_total(team)
+	var theirs := team_total(rival())
 	var won := mine >= theirs
 	var coins := 0
 	var bombs := 0
@@ -345,6 +390,8 @@ static func _settle() -> void:
 	week = -1
 	team = ""
 	thrown = 0
+	row = 0
+	totals = {}
 	claimed = []
 	TSProfile.save()
 

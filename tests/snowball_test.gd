@@ -132,12 +132,53 @@ func _test_balance() -> void:
 	TSClock.offset = clock
 
 
+## The score is the real players': each team's board summed, the player's
+## own throws counted as they are now; the last known score settles the
+## fight when no answer comes.
+func _test_totals() -> void:
+	var clock := TSClock.offset
+	_noon("2026-12-14")
+	var sums := {}   # filled in place: the counter below holds this one dictionary
+	TSSnowball.sum_players = func(b: String, done: Callable) -> void:
+		done.call(int(sums.get(b.right(b.length() - b.rfind("_") - 1), -1)))
+	TSSnowball.week = -1
+	TSSnowball.result = {}
+	TSSnowball.roll()
+	TSSnowball.team = "red"
+	sums.merge({"red": 900, "green": 1200})
+	TSSnowball.refresh_totals(true)
+	_check("each team's score is its board's sum (%d v %d)" % [TSSnowball.team_total("red"), TSSnowball.team_total("green")], TSSnowball.team_total("red") == 900 and TSSnowball.team_total("green") == 1200 and not TSSnowball.winning())
+	TSSnowball.row = 300
+	TSSnowball.thrown = 450
+	_check("the player's throws count as they are now, not as their row last said", TSSnowball.team_total("red") == 1050)
+	sums.clear()
+	TSSnowball.refresh_totals(true)
+	_check("no answer keeps the last score", TSSnowball.team_total("green") == 1200)
+	var saved := TSSnowball.to_save()
+	TSSnowball.totals = {}
+	TSSnowball.from_save(saved)
+	_check("and the save keeps it", TSSnowball.team_total("green") == 1200 and TSSnowball.row == 300)
+	sums.merge({"red": 2000, "green": 1500})
+	_noon("2026-12-19")
+	TSSnowball.roll()
+	_check("the fight settles on the final scores (%s)" % TSSnowball.result, bool(TSSnowball.result.get("won", false)) and int(TSSnowball.result.get("mine", 0)) == 2150 and int(TSSnowball.result.get("theirs", 0)) == 1500)
+	TSSnowball.sum_players = Callable()
+	TSSnowball.count_players = Callable()
+	TSSnowball.week = -1
+	TSSnowball.result = {}
+	TSSnowball.thrown = 0
+	TSSnowball.row = 0
+	TSSnowball.totals = {}
+	TSClock.offset = clock
+
+
 func _ready() -> void:
 	TSProfile.use_test_profile(20)
 	set_process(false)
 	_hold(WEDNESDAY)
 	_test_week()
 	_test_balance()
+	_test_totals()
 	set_process(true)
 	TSProfile.planet_season = TSProfile.battle_pass_season_number()
 	TSSnowball.blast_at = 0.0
