@@ -94,6 +94,14 @@ func _run() -> void:
 	_check("every event carries the platform and who sees ads", GA._queue.all(func(e: Dictionary) -> bool: return e["platform"] == "android" and e["custom_01"] in ["free", "payer", "noads"]))
 
 	# The economy: coins and materials in and out, as resource events.
+	# Held on 15 Nov 2026 (autumn), whatever today is. The build events name
+	# a part by its own name; the check uses part_name, which is that name on
+	# the autumn camp and a season's work site otherwise (a Yule Log Fire once
+	# Christmas has started).
+	var was_clock := TSClock.offset
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-11-15T12:00:00") - Time.get_unix_time_from_system()
+	TSProfile.planet_season = 0
+	TSProfile.planet_theme = "autumn"
 	TSProfile.coin_count = 10000000
 	TSProfile.materials = 1000000
 	var critter := -1
@@ -120,6 +128,7 @@ func _run() -> void:
 	var before := _events("resource").size()
 	TSProfile.add_stars(2)
 	_check("a win's coins are a source", _events("resource").size() > before and _has("resource", "Source:Coins:Level:Win"))
+	TSClock.offset = was_clock
 
 	# The UK and nearby: nothing until a yes.
 	GA.set_opt_out(true)

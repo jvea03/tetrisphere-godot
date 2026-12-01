@@ -43,6 +43,10 @@ static func _ready_plugin() -> Object:
 ## allowed, the same rule as Firebase: it is told on every change, and on every
 ## event as a backstop. On iOS the advertising ID also needs a yes on the tracking
 ## prompt, so a change in that answer is passed on too. Never starts the plugin itself.
+## On Android, setMeta returns at once. The plugin waits until after the next
+## frame, then initializes the SDK on a background thread, and still logs the
+## install and the app activation once that finishes. logMetaEvent holds its
+## event until that init finishes.
 static var _meta_on := false
 static var _meta_att := false
 
