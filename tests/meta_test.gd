@@ -327,6 +327,13 @@ func _test_building() -> void:
 
 
 func _test_collection() -> void:
+	# Held in the autumn season (season 1), whatever today is: the planet,
+	# its camp names and the pass rewards checked here are the autumn ones,
+	# and the voyage below flies on to Christmas and New Year's.
+	var was_season_clock := TSClock.offset
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-11-15T12:00:00") - Time.get_unix_time_from_system()
+	TSProfile.planet_season = 0
+	TSProfile.planet_theme = "autumn"
 	TSProfile.coin_count = 1000000
 	TSProfile.materials = 1000000
 	var lvl := TSProfile.collection_level()
@@ -413,6 +420,7 @@ func _test_collection() -> void:
 	_check("club mates and rivals are never held-back critters", not npc_hidden)
 	TSProfile.set_avatar_critter(5)
 	_check("an owned critter becomes the avatar", TSProfile.avatar() == 5)
+	TSClock.offset = was_season_clock
 
 
 func _test_clubs() -> void:
