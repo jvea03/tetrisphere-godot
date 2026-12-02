@@ -373,6 +373,7 @@ var _glide_to = null            # an offset the world is gliding to, or null
 var _builder_icons := {}        # part -> the TSIcon of the critter building it
 
 var _offset := Vector2.ZERO     # where the world sits on screen
+const SKY_ABOVE := 120.0         # how far past the world's top the view may rise: more sky
 const ZOOM := 0.78              # the world as Home opens: drawn a little small, so more of the camp shows
 const ZOOM_MIN := 0.7           # the furthest a pinch zooms out
 const ZOOM_MAX := 1.6           # and the closest it zooms in
@@ -553,8 +554,8 @@ func _area_layer(area: Rect2, painter: Callable, depth: float) -> Control:
 func _make_scenery() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	while _stars.size() < 120:
-		var p := Vector2(rng.randf_range(10.0, W - 10.0), rng.randf_range(10.0, 300.0))
+	while _stars.size() < 160:   # up into the sky past the top (SKY_ABOVE) too
+		var p := Vector2(rng.randf_range(10.0, W - 10.0), rng.randf_range(10.0 - SKY_ABOVE, 300.0))
 		if p.y < _horizon(p.x) - 24.0 and p.distance_to(PLANET) > 110.0 and p.distance_to(MOON) > 60.0:
 			_stars.append([p, rng.randf_range(3.0, 8.0), rng.randf() * TAU])
 	# The meadow's clutter and trees keep clear of everything built or worked at.
@@ -620,7 +621,7 @@ func _depth_scale(y: float) -> float:
 func _home_view() -> void:
 	var view := _view_size()
 	# Centred on the ship as it stands (tall when it is upright on the pad).
-	_offset = Vector2(view.x * 0.56, view.y * (0.39 if _stage < 2 else 0.33)) - (_ship_at + Vector2(-10.0, -10.0)) * _zoom
+	_offset = Vector2(view.x * 0.56, view.y * (0.42 if _stage < 2 else 0.36)) - (_ship_at + Vector2(-10.0, -10.0)) * _zoom
 	_clamp_offset()
 
 
@@ -636,7 +637,7 @@ func _visible_world() -> Rect2:
 func _clamp_offset() -> void:
 	var view := _view_size()
 	_offset.x = clampf(_offset.x, view.x - W * _zoom, 0.0)
-	_offset.y = clampf(_offset.y, view.y - H * _zoom, 0.0)
+	_offset.y = clampf(_offset.y, view.y - H * _zoom, SKY_ABOVE * _zoom)
 
 
 ## Any input at all, menus' included (it isn't taken): the full frame rate.
@@ -914,7 +915,8 @@ func _side_of(p: Vector2, inner: Rect2) -> Vector2:
 
 ## One node. Ready to start: a plus on a disc -- green when the coins,
 ## materials and a free critter are all there, grey when not (its card has
-## the price). Under way: a ring filling round a clock, the time left below,
+## the price) -- on a pale halo so it stands out from the ship and the
+## ground behind, a green one sending out a ring every second or so. Under way: a ring filling round a clock, the time left below,
 ## its builder beside it (_sync_builders). Done: a bouncing green tick to
 ## collect it.
 func _draw_node(i: int, p: Vector2) -> void:
@@ -949,6 +951,10 @@ func _draw_node(i: int, p: Vector2) -> void:
 	var can := TSProfile.part_build_block(i) == ""
 	r = NODE_R * (1.0 + 0.06 * sin(_t * 5.0) if can else 1.0)
 	_ellipse(ci, p + Vector2(0.0, r + 6.0), r * 0.8, 7.0, SHADOW, false)
+	if can:
+		var ping := fmod(_t + float(i) * 0.37, 1.3) / 1.3
+		ci.draw_arc(p, r + 6.0 + ping * 26.0, 0.0, TAU, 40, Color(1.0, 1.0, 0.85, 0.85 * (1.0 - ping)), 6.0 - 3.0 * ping, true)
+	ci.draw_circle(p, r + 12.0, Color(1.0, 1.0, 0.92, 0.55), true, -1.0, true)
 	ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
 	ci.draw_circle(p, r, Color(0.56, 0.87, 0.58) if can else Color(0.86, 0.84, 0.86), true, -1.0, true)
 	ci.draw_arc(p + Vector2(-4.0, -5.0), r * 0.62, PI * 1.05, PI * 1.55, 10, Color(1, 1, 1, 0.55), 4.0, true)
@@ -1449,7 +1455,7 @@ func _draw_sky() -> void:
 	var ci := _sky_layer
 	var top: Color = _sky["top"]
 	var low: Color = _sky["bottom"]
-	ci.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(W, 0), Vector2(W, 420), Vector2(0, 420)]),
+	ci.draw_polygon(PackedVector2Array([Vector2(0, -SKY_ABOVE), Vector2(W, -SKY_ABOVE), Vector2(W, 420), Vector2(0, 420)]),
 		PackedColorArray([top, top, low, low]))
 
 
