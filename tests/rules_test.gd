@@ -34,6 +34,7 @@ func _ready() -> void:
 	_test_prisms()
 	_test_fog()
 	_test_blast()
+	_test_boss()
 	_test_pieces_stay_whole()
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
@@ -1002,12 +1003,12 @@ func _test_blast() -> void:
 		for k in ["ties", "vines", "locks", "prisms"]:
 			if TSLevels.rules_for_level(n).has(k):
 				main += 1
-		if TSLevels.is_explosive(n) or TSLevels.is_debut(n):
+		if TSLevels.is_explosive(n) or TSLevels.is_debut(n) or TSLevels.is_boss(n):
 			ties_kept = ties_kept and main <= 1
 		else:
 			ties_kept = ties_kept and main == 1
 	_check("an Extreme level's turn moves to the level before, and it plays tie-downs", moved)
-	_check("from level 50 every other level has one of tie-downs, vines, padlocks or prisms", ties_kept)
+	_check("from level 50 every other level (not explosives, a debut or a boss) has one of tie-downs, vines, padlocks or prisms", ties_kept)
 	var counts := {}
 	for n in range(50, 400):
 		var tr := TSLevels.rules_for_level(n)
@@ -1088,3 +1089,57 @@ func _test_fog() -> void:
 	ball.generate(TSLevels.seed_for_level(lvl + 3), r)
 	var key_ok := ball.key_piece == TSBoard.HOLE or not (ball.plate_cols[ball.key_piece] as Array).any(func(c) -> bool: return ball.fog.has(c))
 	_check("a generated egg gets its clouds (2x2 each), never over the key", ball.fog.size() == int(r["fog"]) * 4 and key_ok)
+
+
+## The Shell Keeper (TSLevels.is_boss, TSBoard.boss_turn): level 100's egg has
+## its weak spots showing and its health; a pop beside a spot hits it (a bomb
+## twice as hard) and the spot stays; it acts every BOSS_EVERY drops, rubble
+## then a hop, and angry every BOSS_RAGE_EVERY with a vine; it saves, loads and
+## clones; beaten, the egg is won and it acts no more; a slide stops at a spot.
+func _test_boss() -> void:
+	_check("level 100 is a boss level and nothing else; 99 and 101 aren't", TSLevels.is_boss(100) and not TSLevels.is_explosive(100) and not TSLevels.has_ties(100) and not TSLevels.is_boss(99) and not TSLevels.is_boss(101))
+	_check("the boss plays its own piece budget", TSLevels.piece_budget(100) == TSLevels.BOSS_PIECES)
+	var b := TSBoard.new()
+	b.generate(TSLevels.seed_for_level(100), TSLevels.rules_for_level(100))
+	var showing: bool = b.boss_spots.size() == TSLevels.BOSS_SPOTS
+	for id in b.boss_spots:
+		var v: Vector2i = b.plate_cols[id][0]
+		showing = showing and b.top_piece(v.x, v.y) == id
+	_check("the Keeper's weak spots all show on the shell", showing)
+	_check("it starts at full health, the egg not won and no match ready-made", b.boss_hp == TSLevels.BOSS_HP and b.boss_max == TSLevels.BOSS_HP and not b.has_escape(3) and b.largest_group() < TSBoard.MIN_MATCH)
+	var spot: int = b.boss_spots.keys()[0]
+	var fx: Array = []
+	b._destroy({spot: true}, 1, fx)
+	var one: bool = b.boss_hp == TSLevels.BOSS_HP - 1 and b.plate_kind.has(spot) and fx.size() == 1 and fx[0][5] == "boss"
+	b._blast = true
+	b._destroy({spot: true}, 1, fx)
+	b._blast = false
+	_check("a hit on a weak spot costs the Keeper 1 health (a bomb 2), and the spot stays", one and b.boss_hp == TSLevels.BOSS_HP - 3)
+	var acts := []
+	for k in TSBoard.BOSS_EVERY * 2:
+		var a := b.boss_turn()
+		if not a.is_empty():
+			acts.append(a["act"])
+	_check("it acts every %d drops, rubble then a hop, keeping its weak spots" % TSBoard.BOSS_EVERY, acts == ["rubble", "hop"] and b.boss_spots.size() == TSLevels.BOSS_SPOTS)
+	b.boss_hp = TSLevels.BOSS_HP / 2
+	b.boss_clock = 0
+	var angry := {}
+	for k in TSBoard.BOSS_RAGE_EVERY:
+		angry = b.boss_turn()
+	_check("angry (half health), it acts every %d drops and wraps a piece in a vine" % TSBoard.BOSS_RAGE_EVERY, angry.has("vine") and b.vined.has(int(angry["vine"])))
+	var c := TSBoard.new()
+	c.load_dict(b.to_dict())
+	var k2 := b.clone()
+	_check("the Keeper saves, loads and clones", c.boss_hp == b.boss_hp and c.boss_max == b.boss_max and c.boss_spots == b.boss_spots and k2.boss_hp == b.boss_hp and k2.boss_spots == b.boss_spots)
+	# A slide into a weak spot is stopped, as by armour.
+	var stops := true
+	for id in b.boss_spots:
+		var v: Vector2i = b.plate_cols[id][0]
+		for dir in TSBoard.DIRS:
+			var dv: Vector2i = dir
+			var n := b.top_piece(v.x - dv.x, v.y - dv.y)
+			if n != TSBoard.HOLE and b.depth_of(n) == b.depth_of(id) and b.slide_preview(n, dv) > 0:
+				stops = false
+	_check("a slide can't smash a weak spot", stops)
+	b.boss_hp = 0
+	_check("beaten, the egg is won (hole or no hole) and the Keeper acts no more", b.has_escape(3) and b.boss_turn().is_empty())

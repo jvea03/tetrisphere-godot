@@ -112,6 +112,10 @@ const KEY_GLINT := Color(1.0, 0.93, 0.62)
 const PRISM_GLASS := 0.55
 const FOG_GREY := Color(0.9, 0.91, 0.95)
 const FOG_PUFF := Color(0.98, 0.98, 1.0)
+## The Shell Keeper's weak spots (TSBoard.boss_spots): a glowing coral eye on
+## the grey, a white glint in it.
+const BOSS_SPOT := Color(1.0, 0.36, 0.42)
+const BOSS_GLINT := Color(1.0, 0.95, 0.9)
 ## A blast piece (TSBoard.charged): a little round bomb on it, a spark on top.
 const BLAST_BOMB := Color(0.3, 0.26, 0.36)
 const BLAST_SPARK := Color(1.0, 0.62, 0.22)
@@ -592,6 +596,9 @@ func rebuild() -> void:
 				if board.charged.has(p) and open:
 					studs.append([BLAST_BOMB, Color(c, r, d + ARMOR_STUD_RISE, shade)])
 					pips.append([BLAST_SPARK, Color(c + 0.14, r + 0.14, d + ARMOR_STUD_RISE * 2.0, shade)])
+				if board.boss_spots.has(p) and open:
+					studs.append([BOSS_SPOT, Color(c, r, d + ARMOR_STUD_RISE, shade)])
+					pips.append([BOSS_GLINT, Color(c - 0.1, r - 0.1, d + ARMOR_STUD_RISE * 2.0, shade)])
 				if board.locked.has(p) and open:
 					studs.append([LOCK_GOLD, Color(c, r, d + ARMOR_STUD_RISE, shade)])
 					pips.append([LOCK_HOLE, Color(c, r, d + ARMOR_STUD_RISE * 2.0, shade)])
@@ -733,7 +740,7 @@ func spawn_clear_fx(fx: Array) -> void:
 			colour = VINE_LEAF      # the vine flies off; the piece stays
 		elif event == "unlock":
 			colour = LOCK_GOLD      # the padlock flies off; a plain blocker stays
-		elif event in ["locked", "prism", "fog", "blast"]:
+		elif event in ["locked", "prism", "fog", "blast", "boss"]:
 			# A padlock or a prism shrugs the hit off, or a wisp of fog blows
 			# away, or a blast piece goes off (what it breaks has its own
 			# entries): nothing breaks here -- it only clinks, chimes, puffs or bangs.

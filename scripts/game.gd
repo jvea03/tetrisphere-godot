@@ -165,6 +165,8 @@ var _pointer_at := Vector2i(-1, -1)   # the aim it points at; it goes once the a
 var _point_note := ""   # a miss on level 1 or 2: said as the arrow points the next piece
 var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
 var _tie_label: Label
+var _boss_bar: Control           # the Shell Keeper's health and its next turn, on a boss level
+var _boss_raged := false         # the note that it is angry was shown this ball
 var _ties_seen := -1            # tie-downs standing at the last HUD refresh (-1: a new ball)
 var _level_ties := 0            # how many this ball started with
 var _hud: Control
@@ -368,6 +370,15 @@ func _build_hud() -> void:
 	_timer_label = TSUI.label("", 24, TSUI.INK)
 	timer_row.add_child(_timer_label)
 	streak_at.add_child(_timer_pill)
+	# The Shell Keeper's bar on a boss level: its face, its health, its next turn.
+	var boss_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-BOSS_BAR.x * 0.5, _top + 104.0))
+	_boss_bar = Control.new()
+	_boss_bar.size = BOSS_BAR
+	_boss_bar.pivot_offset = BOSS_BAR * 0.5
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.visible = false
+	_boss_bar.draw.connect(_draw_boss_bar)
+	boss_at.add_child(_boss_bar)
 	var pause_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-96.0, _top - 4.0))
 	_pause_btn = TSUI.icon_button("pause", 76, TSUI.CARD)
 	_pause_btn.pressed.connect(_open_pause)
@@ -679,6 +690,9 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	TSAnalytics.level_start(current_level, _analytics_kind())
 	if TSLevels.is_explosive(current_level) and not is_challenge:
 		_explosive_note()
+	_boss_raged = false
+	if board.boss_max > 0:
+		_boss_note()
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
 		_pieces_pending = TSProfile.win_streak_pieces()   # the streak's tier 2 on: shown flying in with its rocks
@@ -1104,6 +1118,9 @@ func _drop() -> void:
 		var grew := int(res.get("vine_grew", TSBoard.HOLE))
 		if grew != TSBoard.HOLE:
 			_vines_spread(grew)
+		var act: Dictionary = res.get("boss", {})
+		if not act.is_empty():
+			_boss_acted(act)
 		if wild:
 			# The Any Piece lands: a burst of every colour where it becomes one.
 			_fx.burst(landing_at, TSFxLayer.RAINBOW, 24, 620.0, 0.7, 9.0, 0.0, true)
@@ -1153,7 +1170,11 @@ func _missed() -> void:
 func _hearts_note(text: String) -> void:
 	if is_instance_valid(_hearts_note_label):
 		_hearts_note_label.queue_free()
-	_hearts_note_label = _note_at(text, Vector2(_hearts_rect().get_center().x - 320.0, _hearts_rect().end.y + 6.0), 640.0)
+	# On a boss level the Keeper's bar sits under the hearts: the note goes under it.
+	var y := _hearts_rect().end.y + 6.0
+	if _boss_bar != null and _boss_bar.visible:
+		y = _boss_bar.get_global_rect().end.y + 6.0
+	_hearts_note_label = _note_at(text, Vector2(_hearts_rect().get_center().x - 320.0, y), 640.0)
 
 
 ## Level 1, before the first drop (_point_first), after every drop and after a
@@ -1867,6 +1888,7 @@ func _draw_piece(box: Control, kind: int, offsets: Array, px: float) -> Vector2:
 
 func _refresh_hud() -> void:
 	_note_ties()
+	_refresh_boss()
 	_refresh_bomb_button()
 	for i in _hearts.size():
 		_hearts[i].color = HEART_ALIVE if i < lives else HEART_LOST
@@ -4214,6 +4236,10 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 	elif event == "vine":
 		sound = "snip"
 		colour = TSBoardView.VINE_LEAF
+	elif event == "boss":
+		sound = "clang"
+		colour = TSBoardView.BOSS_SPOT
+		_boss_bump()
 	elif event == "locked":
 		sound = "clink"
 		colour = TSBoardView.LOCK_GOLD
@@ -4332,3 +4358,101 @@ func _near_fog(cols: Array) -> bool:
 			if board.fog.has(Vector2i(board.wrap_col(v.x + dv.x), v.y + dv.y)):
 				return true
 	return false
+
+
+# -- the Shell Keeper (TSLevels.is_boss) ----------------------------------------
+
+const BOSS_BAR := Vector2(380.0, 64.0)
+const BOSS_SHELL := Color(0.93, 0.47, 0.4)
+
+
+## A boss level's opening note: what the Keeper is and how to beat it.
+func _boss_note() -> void:
+	for _i in 3:
+		await get_tree().process_frame
+	if is_inside_tree() and state == State.PLAYING:
+		_hearts_note("Boss level! Pop pieces next to the glowing weak spots")
+
+
+## Shows the Keeper's bar on a boss level, and says so once it turns angry.
+func _refresh_boss() -> void:
+	if _boss_bar == null:
+		return
+	_boss_bar.visible = board.boss_max > 0 and state == State.PLAYING
+	_boss_bar.queue_redraw()
+	if _boss_bar.visible and board.boss_raging() and board.boss_hp > 0 and not _boss_raged:
+		_boss_raged = true
+		_hearts_note("The Keeper is angry! A turn every %d drops" % TSBoard.BOSS_RAGE_EVERY)
+
+
+## The bar jolts: a weak spot was hit, or the Keeper acted.
+func _boss_bump() -> void:
+	if _boss_bar == null or not _boss_bar.visible:
+		return
+	_boss_bar.queue_redraw()
+	var tw := _boss_bar.create_tween()
+	tw.tween_property(_boss_bar, "scale", Vector2.ONE * 1.08, 0.06)
+	tw.tween_property(_boss_bar, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The Keeper's turn (TSBoard.boss_turn), played a beat after the drop: a
+## thud, a puff of grey where its rubble landed (or where a weak spot went),
+## and a note of what it did.
+func _boss_acted(act: Dictionary) -> void:
+	get_tree().create_timer(0.45).timeout.connect(func() -> void:
+		if not is_inside_tree() or state != State.PLAYING:
+			return
+		TSSfx.play("knock" if act["act"] == "rubble" else "tink")
+		TSHaptics.medium()
+		for cell_v in act["cells"]:
+			var cell: Vector2i = cell_v
+			var top := float(maxi(board.height(cell.x, cell.y) - 1, 0))
+			var at := _camera.unproject_position(view.to_global(TSBoardView.cell_transform(cell.x, cell.y, top).origin))
+			_fx.burst(at, [TSBoardView.ARMOR_COLOR, TSBoardView.BOSS_SPOT], 10, 300.0, 0.6, 8.0, 300.0)
+		var text := "Rubble on the shell!" if act["act"] == "rubble" else "A weak spot moved!"
+		if act.has("vine"):
+			text += " And a vine!"
+		_hearts_note(text)
+		if act.has("vine"):
+			_vines_spread(int(act["vine"]))
+		_boss_bump())
+
+
+## The Keeper's bar: its face on the left (scowling once it's angry), its
+## name over its health, and how many drops until its next turn.
+func _draw_boss_bar() -> void:
+	var c := _boss_bar
+	var font := TSToon.hand_font()
+	c.draw_style_box(TSUI.sb(TSUI.CARD, 20, 3, 2, 6), Rect2(Vector2.ZERO, BOSS_BAR))
+	# The face: a round shell with claws and eyes on stalks.
+	var f := Vector2(40.0, BOSS_BAR.y * 0.5 + 2.0)
+	for side in [-1.0, 1.0]:
+		var claw := f + Vector2(side * 24.0, 8.0)
+		c.draw_circle(claw, 9.0, TSToon.INK, true, -1.0, true)
+		c.draw_circle(claw, 6.5, BOSS_SHELL.darkened(0.12), true, -1.0, true)
+	c.draw_circle(f, 21.0, TSToon.INK, true, -1.0, true)
+	c.draw_circle(f, 18.0, BOSS_SHELL, true, -1.0, true)
+	var angry := board.boss_raging()
+	for side in [-1.0, 1.0]:
+		var eye := f + Vector2(side * 8.0, -8.0)
+		c.draw_circle(eye, 6.5, TSToon.INK, true, -1.0, true)
+		c.draw_circle(eye, 4.5, Color.WHITE, true, -1.0, true)
+		c.draw_circle(eye + Vector2(0.0, 1.0), 2.2, TSToon.INK, true, -1.0, true)
+		if angry:
+			c.draw_line(eye + Vector2(-side * 7.0, -9.0), eye + Vector2(side * 5.0, -5.0), TSToon.INK, 3.0, true)
+	c.draw_arc(f + Vector2(0.0, 9.0 if angry else 4.0), 6.0, PI * 1.15 if angry else PI * 0.15, PI * 1.85 if angry else PI * 0.85, 10, TSToon.INK, 2.5, true)
+	# The name and its health.
+	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
+	c.draw_string(font, Vector2(bar.position.x, 26.0), "SHELL KEEPER", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	var hp_text := "%d/%d" % [board.boss_hp, board.boss_max]
+	c.draw_string(font, Vector2(bar.end.x - font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 26.0), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TSUI.MUTED)
+	c.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 9, 2, 0, 0), bar)
+	var frac := float(board.boss_hp) / float(maxi(board.boss_max, 1))
+	if frac > 0.0:
+		c.draw_style_box(TSUI.sb(TSBoardView.BOSS_SPOT, 9, 2, 0, 0), Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 18.0), bar.size.y)))
+	# Its next turn: the drops to go, over "drops".
+	var due := str(board.boss_due())
+	var right := BOSS_BAR.x - 46.0
+	c.draw_string(font, Vector2(right - font.get_string_size(due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x * 0.5, 36.0), due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, TSUI.CORAL if board.boss_due() == 1 else TSUI.INK)
+	var word := "turn in"
+	c.draw_string(font, Vector2(right - font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 54.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TSUI.MUTED)
