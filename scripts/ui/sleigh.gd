@@ -8,7 +8,9 @@ extends Control
 ##
 ## On its own (Home) it flies across `area` -- a Callable giving the stretch
 ## of sky in its parent's coordinates, Rect2() when none is in view -- moving
-## itself. With `steer` off (a level, where it is drawn into a texture) it only
+## itself. The stretch is taken once, as a pass begins, so the sleigh flies
+## through the sky in the world: panning or zooming Home carries it along
+## with the rest of the scenery rather than leaving it fixed on the screen. With `steer` off (a level, where it is drawn into a texture) it only
 ## keeps time: the host reads `flying`, `progress` and `flip` and places it.
 
 const SIZE := Vector2(520.0, 170.0)
@@ -24,6 +26,7 @@ var flying := false
 var progress := 0.0                       # 0..1 across, while flying
 var flip := false                         # flying right to left
 var _wait := 0.0
+var _sky := Rect2()                      # this pass's stretch of sky (steer)
 var _t := 0.0
 var _painted := -1.0
 var _rng := RandomNumberGenerator.new()
@@ -50,9 +53,11 @@ func _process(delta: float) -> void:
 		_wait -= delta
 		if _wait > 0.0:
 			return
-		if steer and (not area.is_valid() or (area.call() as Rect2).size.x <= 0.0):
-			_wait = 3.0   # no sky in view: look again soon
-			return
+		if steer:
+			_sky = area.call() if area.is_valid() else Rect2()
+			if _sky.size.x <= 0.0:
+				_wait = 3.0   # no sky in view: look again soon
+				return
 		flying = true
 		progress = 0.0
 		flip = _rng.randf() < 0.5
@@ -66,7 +71,7 @@ func _process(delta: float) -> void:
 			visible = false
 		return
 	if steer:
-		var sky: Rect2 = area.call()
+		var sky := _sky
 		var k := clampf(sky.size.x / 1100.0, 0.5, 1.0)
 		scale = Vector2(-k if flip else k, k)
 		var u := 1.0 - progress if flip else progress
