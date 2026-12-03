@@ -4441,6 +4441,11 @@ func _draw_boss_bar() -> void:
 	c.draw_circle(f, 18.0, TSBoardView.WOLF_FUR, true, -1.0, true)
 	c.draw_circle(f + Vector2(0.0, 9.0), 9.0, Color(0.86, 0.86, 0.92), true, -1.0, true)   # the muzzle
 	c.draw_circle(f + Vector2(0.0, 5.0), 3.5, TSToon.INK, true, -1.0, true)                # the nose
+	for side in [-1.0, 1.0]:   # two fangs under the muzzle
+		var fang := PackedVector2Array([f + Vector2(side * 2.5, 14.0), f + Vector2(side * 8.5, 14.0), f + Vector2(side * 5.5, 22.0)])
+		c.draw_colored_polygon(fang, Color.WHITE)
+		fang.append(fang[0])
+		c.draw_polyline(fang, TSToon.INK, 1.6, true)
 	for side in [-1.0, 1.0]:
 		var eye := f + Vector2(side * 8.0, -5.0)
 		c.draw_circle(eye, 5.0, TSToon.INK, true, -1.0, true)

@@ -901,6 +901,22 @@ func _build_boss_face(cap_r: float) -> void:
 			var dir := (paw.basis.y * 0.85 + paw.basis.z * 0.5 + paw.basis.x * off * 0.15).normalized()
 			var b := Basis(dir.cross(paw.basis.z).normalized(), dir, paw.basis.z)
 			_cone(Transform3D(b, paw.origin + paw.basis.x * off * 0.38 + paw.basis.y * 0.28 + dir * 0.36), 0.14, 0.72, claw)
+	# Its jaws: teeth hanging from the top cap's rim over the shell, two big
+	# fangs among them, and a row pointing up from the bottom rim -- the shell
+	# caught between them.
+	var tooth := make_material(WOLF_CLAW, 1.0)
+	for k in 7:
+		var th := (float(k) - 3.0) * 0.13
+		var fang := k == 2 or k == 4
+		var top := _facing(th, 1.03, cap_r, 0.26, 0.0)
+		var down := Basis(-top.basis.x, -top.basis.y, top.basis.z)
+		var h := 0.75 if fang else 0.42
+		_cone(Transform3D(down, top.origin + down.y * h * 0.5), 0.17 if fang else 0.12, h, tooth)
+	for k in 6:
+		var th := (float(k) - 2.5) * 0.13
+		var low := _facing(th, -1.03, cap_r, 0.26, 0.0)
+		var h := 0.55 if k == 1 or k == 4 else 0.38
+		_cone(Transform3D(low.basis, low.origin + low.basis.y * h * 0.5), 0.12, h, tooth)
 	set_boss_angry(board.boss_raging())
 
 
