@@ -2607,31 +2607,29 @@ func _win() -> void:
 		out = Vector3(sin(_cam_theta), 0.0, cos(_cam_theta))
 		TSSfx.play("unlock")
 		TSHaptics.medium()
-		view.open_jaws()
+		# All at once: its jaws swing open, the shell bursts apart and it goes
+		# in a poof -- what's left of it shrinking away once the jaws are open,
+		# under the cloud -- and the critter (out of sight till now) pops out.
+		view.open_jaws(BOSS_JAWS_SECONDS)
 		_refresh_boss()
-		_creature.visible = false   # out of sight until the poof
-		# ...and the shell bursts apart as they swing open, the critter in view.
-		get_tree().create_timer(0.35).timeout.connect(func() -> void:
-			if not is_inside_tree():
-				return
-			var fx := board.shatter()
-			view.rebuild()
-			_refresh_piece()   # no aim left on an empty egg
-			view.spawn_clear_fx(fx)
-			TSSfx.play("shatter")
-			TSHaptics.medium())
+		_creature.visible = false
+		var fx := board.shatter()
+		view.rebuild()
+		_refresh_piece()   # no aim left on an empty egg
+		view.spawn_clear_fx(fx)
+		TSSfx.play("shatter")
+		_boss_poof()
 	else:
 		_face(Vector2(float(at.x) + float(k - 1) * 0.5, float(at.y) + float(k - 1) * 0.5))
 
 	# The score: a fanfare over ducked music, a wind-up as the critter crouches,
 	# a whoosh as it shoots out of the egg (and the popper as the card lands).
 	_escape_tween = _creature.create_tween()
-	_escape_tween.tween_interval(1.0 if boss else 0.5)   # the jaws open first
+	_escape_tween.tween_interval(0.25 if boss else 0.5)
 	if boss:
-		# ...then the Keeper goes in a poof, and the critter pops out of it.
+		# The critter pops out of the poof.
 		var full := _creature.scale
 		_escape_tween.tween_callback(func() -> void:
-			_boss_poof()
 			_creature.scale = full * 0.05
 			_creature.visible = true)
 		_escape_tween.tween_property(_creature, "scale", full * 1.3, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -4399,6 +4397,7 @@ func _near_fog(cols: Array) -> bool:
 
 const BOSS_BAR := Vector2(380.0, 64.0)
 const BOSS_SHELL := Color(0.93, 0.47, 0.4)
+const BOSS_JAWS_SECONDS := 0.4   # the beaten Keeper's jaws swinging open, under its poof
 
 
 ## A boss level's opening note: what the Keeper is and how to beat it.
@@ -4505,7 +4504,7 @@ func _draw_boss_bar() -> void:
 ## The beaten Keeper goes in a poof: its caps and face shrink away under a
 ## big white cloud, with a ring and a puff of sound.
 func _boss_poof() -> void:
-	view.poof_egg()
+	view.poof_egg(0.18, BOSS_JAWS_SECONDS)   # once the jaws are open
 	var at := _camera.unproject_position(view.global_position)
 	_fx.burst(at, [Color.WHITE, TSBoardView.FOG_PUFF, Color(0.9, 0.9, 0.96)], 70, 900.0, 1.0, 60.0, 0.0)
 	_fx.ring(at, Color.WHITE, 60.0, 620.0, 0.55)

@@ -958,12 +958,13 @@ func open_jaws(seconds := 0.6) -> void:
 ## Gone in a poof: the beaten Keeper -- its caps and face -- shrinks away to
 ## nothing in `seconds` (the game puffs a cloud over it). The next egg's
 ## caps are built afresh (reset_caps).
-func poof_egg(seconds := 0.18) -> void:
+func poof_egg(seconds := 0.18, delay := 0.0) -> void:
 	var parts: Array = _caps.duplicate()
 	if boss_face != null:
 		parts.append(boss_face)
 	for part: Node3D in parts:
 		var tw := part.create_tween()
+		tw.tween_interval(delay)
 		tw.tween_property(part, "scale", Vector3.ONE * 0.01, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		tw.tween_callback(part.hide)
 
