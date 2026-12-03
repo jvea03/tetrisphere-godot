@@ -1075,6 +1075,12 @@ func spot_hit(at: Vector3, outward: Vector3) -> void:
 func knock_out() -> void:
 	if boss_face == null:
 		return
+	if _hurt_tween != null and _hurt_tween.is_valid():
+		_hurt_tween.kill()   # no wince finishing over the knockout
+		for k in mini(_eye_parts.size(), _eye_scales.size()):
+			(_eye_parts[k] as Node3D).scale = _eye_scales[k]
+		boss_face.rotation.z = 0.0
+		_upper_jaw.position = Vector3.ZERO
 	for p: Node3D in _eye_parts:
 		p.visible = false
 	for x: Node3D in _x_eyes:

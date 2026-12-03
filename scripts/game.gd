@@ -3340,15 +3340,17 @@ func _on_next_pressed() -> void:
 		_play_after(current_level)
 
 
-## What follows level `n`: the challenge or boss fight waiting there, if there is one, else
-## level n + 1. (After a challenge, its own n: the level it sits behind.)
+## What follows level `n`: the challenge waiting there, if there is one;
+## else a boss fight not yet beaten (wherever it sits: one must be won to go
+## on); else level n + 1 -- or, after a challenge or fight, the player's next
+## level (one that waited behind them sits further back than that).
 func _play_after(n: int) -> void:
 	if not is_challenge and TSProfile.challenge_due() == n:
 		_start_challenge(n)
-	elif not is_boss_fight and TSProfile.boss_due() == n:
-		_start_boss_fight(n)
+	elif not is_boss_fight and TSProfile.boss_due() >= 0:
+		_start_boss_fight(TSProfile.boss_due())
 	else:
-		_start_level(n + 1)
+		_start_level(TSProfile.last_level if is_challenge else n + 1)
 
 
 func _refresh_lose_card() -> void:
@@ -3641,9 +3643,22 @@ func _fill_boss_lose(box: VBoxContainer) -> void:
 		wallet.add_child(TSIcon.make("coin", 26))
 		wallet.add_child(TSUI.label("You have %s" % TSProfile.fmt_coins(TSProfile.coin_count), 20, TSUI.MUTED))
 		box.add_child(wallet)
+		if not lose_ad_used and not TSProfile.is_payer and not TSProfile.no_ads:
+			var ad := TSUI.button("", TSUI.SKY, 26, Vector2(0, 76))
+			ad.name = "WatchAd"
+			var ad_tag := TextureRect.new()
+			ad_tag.texture = TSUI.AD_ICON
+			ad_tag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ad_tag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ad_tag.custom_minimum_size = Vector2(64, 40)
+			_fill_button(ad, _icon_row([TSUI.label("Watch", 28), ad_tag, TSIcon.make("heart", 38), TSUI.label("x1", 28)]))
+			ad.pressed.connect(func(): _open_ad("life"))
+			box.add_child(ad)
+	if _streak_lost > 0:
+		box.add_child(TSUI.label("Your %d-win streak ended" % _streak_lost, 22, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER))
 	if is_boss_fight:
-		box.add_child(TSUI.wrap(TSUI.label("Beat the Keeper to go on to Level %d." % (current_level + 1), 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
-	var again := TSUI.button("Try Again", TSUI.SKY if not overload else TSUI.GREEN, 26 if not overload else 30, Vector2(0, 70 if not overload else 84))
+		box.add_child(TSUI.wrap(TSUI.label("Beat the Keeper to go on to Level %d." % TSProfile.last_level, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	var again := TSUI.button("Try Again", TSUI.GREY if not overload else TSUI.GREEN, 26 if not overload else 30, Vector2(0, 70 if not overload else 84))
 	again.pressed.connect(func():
 		TSUI.conceal(_lose_card["root"])
 		if not is_boss_fight:
@@ -4523,6 +4538,7 @@ func _fly_sleigh() -> void:
 ## A boss egg's sky flickers with lightning now and then while it's played:
 ## the sky flashes pale, twice, and fades back.
 var _storm_next := 4.0
+var _storm_tween: Tween
 func _storm(delta: float) -> void:
 	if board == null or board.boss_max <= 0 or state != State.PLAYING:
 		return
@@ -4532,7 +4548,10 @@ func _storm(delta: float) -> void:
 	_storm_next = randf_range(6.0, 13.0)
 	var top: Color = TSToon.BOSS_SKY["top"]
 	var flash := Color(0.95, 0.85, 0.95)
+	if _storm_tween != null:
+		_storm_tween.kill()
 	var tw := create_tween()
+	_storm_tween = tw
 	for k in 2:
 		tw.tween_method(func(c: Color) -> void: _sky_mat.set_shader_parameter("paper", c), flash, top, 0.12 if k == 0 else 0.45)
 		if k == 0:
@@ -4540,6 +4559,8 @@ func _storm(delta: float) -> void:
 
 
 func _apply_sky() -> void:
+	if _storm_tween != null:
+		_storm_tween.kill()   # a flash mid-fade would leave its colour on the next sky
 	var sky := TSToon.sky_for_level(current_level)
 	if board.boss_max > 0:
 		sky = TSToon.BOSS_SKY   # a stormy red night, with lightning (_storm)
