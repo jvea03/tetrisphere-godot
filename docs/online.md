@@ -33,10 +33,14 @@ and iOS work the same way, with no plugin.
   can be sent, so there is no free text.
 - **Invite a friend** (in the Inbox): each player gets a 6-character friend
   code, registered as `invite_codes/{code}` = `{uid}` the first time they open
-  Invite Friends. A player before level 10 can enter a friend's code once:
-  that writes `invited/{their uid}` = `{inviter, code}` (create-only, so a
-  player counts for one inviter; the rules check the code is the inviter's)
-  and they get a welcome gift (1,000 coins + 1 bomb). As they win levels their
+  Invite Friends. A new player -- before level 10 and in their first week
+  (`TSProfile.first_play_date`; the rules also check the account signed up
+  within 7 days, from its sign-in token's `auth_time`) -- can enter a friend's
+  code once, one per phone: one commit writes `invited/{their uid}` =
+  `{inviter, code, device}` and `invite_devices/{device}` = `{uid}` (both
+  create-only, so a player counts for one inviter and a phone for one code;
+  `device` is a SHA-256 of the phone's id -- ANDROID_ID / identifierForVendor
+  -- never the id itself; the rules check the code is the inviter's), and they get a welcome gift (1,000 coins + 1 bomb). As they win levels their
   game writes `invites/{inviter}/friends/{uid}` = `{name, avatar, level}` (level
   up to 10, only upwards). The inviter's game reads that list; each friend at
   level 10 counts, and five reward tiers (1-5 friends,

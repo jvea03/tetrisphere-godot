@@ -345,7 +345,11 @@ func _claim_code(tries: int, done: Callable) -> void:
 
 
 ## Enters a friend's code. done("ok"), or done("own" | "unknown" | "used" |
-## "unavailable").
+## "new_only" | "device" | "unavailable"). Only a new player can: an account
+## first online in the last INVITE_NEW_DAYS days (the rules check its sign-in
+## token's auth_time), on a phone no code was entered on before (a hash of the
+## phone's id, invite_devices/{hash}); the code's mark and the phone's are
+## written together.
 func redeem_invite(code: String, done: Callable) -> void:
 	if code == TSProfile.invite_code:
 		done.call("own")
@@ -369,16 +373,65 @@ func redeem_invite(code: String, done: Callable) -> void:
 		if inviter == uid:
 			done.call("own")
 			return
-		var mark := {"inviter": inviter, "code": code, "t": int(Time.get_unix_time_from_system())}
-		_call("POST", "%s/invited?documentId=%s" % [DOCS, uid_placeholder()], {"fields": to_fields(mark)}, func(ok: bool, _d: Variant) -> void:
-			if not ok:
-				done.call("used" if last_error.contains(" 409 ") else "unavailable")
+		if account_age_days() > TSProfile.INVITE_NEW_DAYS:
+			done.call("new_only")
+			return
+		_call("GET", "%s/invited/%s" % [DOCS, uid_placeholder()], null, func(have: bool, _d: Variant) -> void:
+			if have:
+				done.call("used")
 				return
-			TSProfile.invited_by = inviter
-			TSProfile.invite_level_sent = 0
-			TSProfile.save()
-			push_invite_level()
-			done.call("ok")))
+			if not last_error.contains(" 404 "):
+				done.call("unavailable")
+				return
+			var device := device_key()
+			if device == "":
+				device = ("eggescape-invite-uid:" + uid).sha256_text()   # no id from this phone: at least one per account
+			_call("GET", "%s/invite_devices/%s" % [DOCS, device], null, func(seen: bool, _d2: Variant) -> void:
+				if seen:
+					done.call("device")
+					return
+				if not last_error.contains(" 404 "):
+					done.call("unavailable")
+					return
+				var t := int(Time.get_unix_time_from_system())
+				var root := "projects/%s/databases/(default)/documents" % PROJECT
+				var writes := [
+					{"update": {"name": "%s/invited/{uid}" % root, "fields": to_fields({"inviter": inviter, "code": code, "device": device, "t": t})},
+						"currentDocument": {"exists": false}},
+					{"update": {"name": "%s/invite_devices/%s" % [root, device], "fields": to_fields({"uid": "{uid}", "t": t})},
+						"currentDocument": {"exists": false}},
+				]
+				_call("POST", "%s:commit" % DOCS, {"writes": writes}, func(ok: bool, _d3: Variant) -> void:
+					if not ok:
+						done.call("unavailable")
+						return
+					TSProfile.invited_by = inviter
+					TSProfile.invite_level_sent = 0
+					TSProfile.save()
+					push_invite_level()
+					done.call("ok")))))
+
+
+## This phone, for "one friend code per phone": a hash of its id (Android's
+## ANDROID_ID, iOS's identifierForVendor), never the id itself.
+static func device_key() -> String:
+	var id := OS.get_unique_id()
+	return ("eggescape-invite:" + id).sha256_text() if id != "" else ""
+
+
+## How many days since this account first went online, from its sign-in
+## token (0 if there's no token yet).
+func account_age_days() -> float:
+	var parts := _id_token.split(".")
+	if parts.size() < 2:
+		return 0.0
+	var b64 := parts[1].replace("-", "+").replace("_", "/")
+	while b64.length() % 4 != 0:
+		b64 += "="
+	var claims: Variant = JSON.parse_string(Marshalls.base64_to_utf8(b64))
+	if not claims is Dictionary or not (claims as Dictionary).has("auth_time"):
+		return 0.0
+	return (Time.get_unix_time_from_system() - float(claims["auth_time"])) / 86400.0
 
 
 ## Tells this player's inviter how far they've got, up to level 10.

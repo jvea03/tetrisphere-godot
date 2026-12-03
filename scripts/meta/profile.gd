@@ -2406,6 +2406,10 @@ const INVITE_TIERS := [
 	{"friends": 5, "rewards": {"coins": 15000, "materials": 1000, "bomb": 3, "swap": 3, "rocks": 3}},
 ]
 const INVITE_WELCOME := {"coins": 1000, "bomb": 1}   # for entering a friend's code
+const INVITE_NEW_DAYS := 7   # a code can be entered in a player's first week only (the rules check it too)
+## The day this player first played on this phone ("2026-12-03"). Saves from
+## before it was kept read as long ago.
+static var first_play_date := ""
 static var invite_code := ""         # this player's friend code ("" till made online)
 static var invited_by := ""          # the inviter's player id, once a code is entered
 static var invite_level_sent := 0    # the level last told to the inviter (up to 10)
@@ -2417,9 +2421,18 @@ static func invite_friends_done() -> int:
 	return invite_friends.filter(func(f: Dictionary) -> bool: return int(f.get("level", 0)) >= INVITE_FRIEND_LEVEL).size()
 
 
-## A friend's code can be entered once, before level 10 (they climb to 10 after).
+## A friend's code can be entered once, by a new player: before level 10
+## (they climb to 10 after) and in their first week.
 static func can_enter_invite_code() -> bool:
-	return invited_by == "" and last_level < INVITE_FRIEND_LEVEL
+	return invited_by == "" and last_level < INVITE_FRIEND_LEVEL and days_since_first_play() < INVITE_NEW_DAYS
+
+
+static func days_since_first_play() -> int:
+	if first_play_date == "":
+		return 1 << 20
+	var then := Time.get_unix_time_from_datetime_string(first_play_date)
+	var today := Time.get_unix_time_from_datetime_string(TSClock.date_string())
+	return int(round(float(today - then) / 86400.0))
 ## Boards this player's row was written to online. Only these can pay a prize:
 ## a board from before the online leaderboards (the simulated ones, or the
 ## local day and week before the switch to UTC) has nobody on it online, and
@@ -3650,6 +3663,7 @@ static func ensure_loaded() -> void:
 	var cfg := _read_save() if persist else null
 	if cfg == null:
 		planet_theme = season_theme()   # a new player starts on this season's planet
+		first_play_date = TSClock.date_string()
 		return
 	var g := func(key: String, default: Variant) -> Variant: return cfg.get_value("profile", key, default)
 	player_name = str(g.call("name", DEFAULT_NAME))
@@ -3813,6 +3827,7 @@ static func ensure_loaded() -> void:
 	stickers_owned = (g.call("stickers_owned", []) as Array).filter(func(id: Variant) -> bool: return TSStickers.ALL.has(str(id)))
 	blocked_players = (g.call("blocked_players", []) as Array).duplicate()
 	invite_code = str(g.call("invite_code", ""))
+	first_play_date = str(g.call("first_play_date", ""))   # none kept: a save from before, so not a new player
 	invited_by = str(g.call("invited_by", ""))
 	invite_level_sent = int(g.call("invite_level_sent", 0))
 	invite_friends = (g.call("invite_friends", []) as Array).duplicate(true)
@@ -4004,6 +4019,7 @@ static func save() -> void:
 	s.call("battle_pass_auto_claimed", battle_pass_auto_claimed)
 	s.call("blocked_players", blocked_players)
 	s.call("invite_code", invite_code)
+	s.call("first_play_date", first_play_date)
 	s.call("invited_by", invited_by)
 	s.call("invite_level_sent", invite_level_sent)
 	s.call("invite_friends", invite_friends)

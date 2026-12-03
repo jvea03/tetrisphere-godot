@@ -220,16 +220,33 @@ service cloud.firestore {
     }
 
     // The one code a player entered (so they count for one inviter only),
-    // and only a code that is the inviter's.
+    // only a code that is the inviter's, only by a new player (an account
+    // first signed in within 7 days: its token's auth_time), and only on a
+    // phone no code was entered on before (written in the same commit).
     match /invited/{friend} {
       allow read: if signedIn() && request.auth.uid == friend;
       allow create: if signedIn() && request.auth.uid == friend
-        && request.resource.data.keys().hasOnly(['inviter', 'code', 't'])
+        && request.resource.data.keys().hasOnly(['inviter', 'code', 'device', 't'])
         && request.resource.data.inviter != friend
         && request.resource.data.code is string
         && get(/databases/$(database)/documents/invite_codes/$(request.resource.data.code)).data.uid == request.resource.data.inviter
+        && request.resource.data.device is string
+        && getAfter(/databases/$(database)/documents/invite_devices/$(request.resource.data.device)).data.uid == friend
+        && request.time < timestamp.value(request.auth.token.auth_time * 1000) + duration.value(7, 'd')
         && request.resource.data.t is int;
       allow update, delete: if false;
+    }
+
+    // Phones a friend code was entered on: the id is a hash of the phone's
+    // id. One code per phone.
+    match /invite_devices/{device} {
+      allow get: if signedIn();
+      allow create: if signedIn() && device.size() == 64
+        && request.resource.data.keys().hasOnly(['uid', 't'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/invited/$(request.auth.uid)).data.device == device
+        && request.resource.data.t is int;
+      allow list, update, delete: if false;
     }
 
     // An invited friend's progress, written by the friend (only towards the

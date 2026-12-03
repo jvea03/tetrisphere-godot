@@ -1,7 +1,8 @@
 # Invite a friend (TSProfile.INVITE_*, TSInbox.invite_gifts, Online's invite
 # section): codes are tidied and checked; a friend counts at level 10; each
 # of the five tiers comes to the Inbox once its friends are in, and pays once;
-# entering a code gives the welcome gift, only before level 10 and only once.
+# entering a code gives the welcome gift, only for a new player (before level
+# 10, in their first week) and only once; the phone is known by a hash.
 # Run with:
 #   Godot.exe --headless --path . res://tests/invite_test.tscn
 extends Node
@@ -51,7 +52,17 @@ func _ready() -> void:
 
 	TSProfile.invited_by = ""
 	TSProfile.last_level = 9
-	_check("a player before level 10 with no code yet may enter one", TSProfile.can_enter_invite_code())
+	TSProfile.first_play_date = TSClock.date_string()
+	_check("a new player (first played today) before level 10 with no code yet may enter one", TSProfile.can_enter_invite_code())
+	TSProfile.first_play_date = Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(TSClock.date_string()) - 6 * 86400)
+	_check("still on their sixth day", TSProfile.can_enter_invite_code())
+	TSProfile.first_play_date = Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(TSClock.date_string()) - 7 * 86400)
+	_check("not from their eighth day (a week on)", not TSProfile.can_enter_invite_code())
+	TSProfile.first_play_date = ""
+	_check("nor a save from before first-play dates were kept", not TSProfile.can_enter_invite_code())
+	TSProfile.first_play_date = TSClock.date_string()
+	var key: String = OnlineScript.device_key()
+	_check("the phone is known by a hash of its id, the same every time, never the id", key.length() == 64 and key == OnlineScript.device_key() and not key.contains(OS.get_unique_id()))
 	TSProfile.last_level = 10
 	_check("not at level 10", not TSProfile.can_enter_invite_code())
 	TSProfile.last_level = 4

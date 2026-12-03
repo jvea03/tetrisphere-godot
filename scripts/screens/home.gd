@@ -1717,7 +1717,8 @@ func _fill_invite() -> void:
 				if not is_inside_tree():
 					return
 				_invite_note = {"ok": "", "own": "That's your own code!", "unknown": "That code wasn't found. Check it and try again.",
-					"used": "You've already entered a friend's code.", "unavailable": "Couldn't connect. Try again when you're online."}.get(result, "")
+					"used": "You've already entered a friend's code.", "new_only": "Friend codes are for new players, in their first week.",
+					"device": "A friend's code was already entered on this phone.", "unavailable": "Couldn't connect. Try again when you're online."}.get(result, "")
 				if result == "ok":
 					TSAnalytics.event("invite_redeem")
 					_refresh_inbox()
