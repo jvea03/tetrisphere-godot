@@ -599,7 +599,7 @@ func _on_mine_ad() -> void:
 		TSSfx.play("coin")
 		_refresh_materials()
 		TSFX.pop_coin_change(self, materials_pill, n)
-		TSFX.sparkle_burst(self, materials_pill))
+		TSFX.sparkle_burst(self, materials_pill), "mine_double")
 
 
 ## A node was tapped: a finished build is collected on the spot; anything else
@@ -801,7 +801,7 @@ func _on_build_ad() -> void:
 			TSUI.conceal(_part["root"])
 			_finish_build(i)
 		elif _part["root"].visible:
-			_fill_part_card())
+			_fill_part_card(), "camp_speedup")
 
 ## A finished build, collected from its node: the part goes up a level.
 func _finish_build(i: int) -> void:
@@ -1137,7 +1137,7 @@ func _on_chest_ad() -> void:
 		TSSfx.play("coin")
 		TSFX.sparkle_burst(self, _skip["ad"])
 		_refresh_chest_tray()
-		_refresh_skip())
+		_refresh_skip(), "chest_speedup")
 
 
 func _on_skip_confirmed() -> void:

@@ -19,7 +19,8 @@ static func text(what: String) -> String:
 
 
 ## host: the screen a "didn't finish" note shows over.
-static func watch(host: Control, button: Button, grant: Callable, shown: Callable = Callable()) -> void:
+## placement: a short stable name for analytics ("win_double", "chest_speedup").
+static func watch(host: Control, button: Button, grant: Callable, shown: Callable = Callable(), placement: String = "") -> void:
 	if TSProfile.no_ads:
 		grant.call()
 		if shown.is_valid():
@@ -43,4 +44,4 @@ static func watch(host: Control, button: Button, grant: Callable, shown: Callabl
 		button.disabled = false
 		button.text = idle
 		TSUI.note(host, button, "The ad didn't finish -- no reward this time."), CONNECT_ONE_SHOT)
-	ads.show_rewarded()
+	ads.show_rewarded(placement)
