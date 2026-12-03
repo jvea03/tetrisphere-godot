@@ -87,6 +87,9 @@ const TIE := 11
 const TIE_MAX_LAYERS := 3
 const GEODE := 12
 const GEODE_HITS := 3
+const BOSS_EVERY := 4        # drops between the Shell Keeper's turns
+const BOSS_RAGE_EVERY := 3   # once it is down to half its health
+const BOSS_RUBBLE := 3       # grey blockers it throws onto the shell in a turn
 const VINE_GROW_EVERY := 3   # drops that cut no vine before the vines spread by one piece
 
 # cells[col][row] -> Array of piece ids, deepest first. A HOLE marks an empty
@@ -135,6 +138,19 @@ var fog := {}             # Vector2i cell -> its cloud's number
 ## the shell. Each wave counts as a step of the chain.
 var charged := {}         # piece id -> true
 var _blasts_due: Array = []   # [cells, depth] of blast pieces broken this wave, going off next
+## The Shell Keeper (TSLevels.is_boss): a boss wrapped round the egg, with
+## `boss_hp` of `boss_max` health and glowing weak spots -- grey blockers
+## nothing breaks. A pop beside a weak spot hits the Keeper (a bomb or rock
+## hits twice as hard); at 0 it lets go and the critter is free (has_escape),
+## hole or no hole. Every BOSS_EVERY drops (BOSS_RAGE_EVERY once it is down to
+## half) it takes a turn (boss_turn): rubble -- BOSS_RUBBLE grey blockers on
+## top of the shell -- or one weak spot hopping elsewhere, in turn; angry, it
+## also wraps a piece in a vine, which spreads as vines do.
+var boss_spots := {}       # weak spot (blocker) id -> true
+var boss_hp := 0
+var boss_max := 0          # 0: no Keeper on this egg
+var boss_clock := 0        # drops since its last turn
+var boss_moves := 0        # turns taken
 var _matching := false    # breaking pieces by a match just now (only that breaks a prism)
 var _blast := false       # breaking pieces by a bomb or rock just now (it clears whole clouds)
 var _wild_id := HOLE      # the Any Piece just dropped, which counts as every colour
@@ -202,6 +218,7 @@ func generate(seed_value: int, level: Dictionary) -> void:
 	_place_prisms(int(level.get("prisms", 0)))
 	_place_fog(int(level.get("fog", 0)))
 	_place_charges(float(level.get("charges", 0.0)))
+	_place_boss(int(level.get("boss_spots", 0)), int(level.get("boss_hp", 0)))
 
 	initial_blocks = count_blocks()
 	cleared_blocks = 0
@@ -565,6 +582,164 @@ func _place_prisms(count: int) -> void:
 			continue
 		prisms[pick] = kind
 		colour += 1
+
+
+## The Shell Keeper, last of all (so every other egg is unchanged): `hp`
+## health and `count` weak spots, spread round the egg (_new_weak_spot).
+func _place_boss(count: int, hp: int) -> void:
+	boss_spots.clear()
+	boss_max = maxi(hp, 0)
+	boss_hp = boss_max
+	boss_clock = 0
+	boss_moves = 0
+	if boss_max == 0:
+		return
+	for k in count:
+		_new_weak_spot()
+
+
+## A new weak spot as far as can be from the others: a plain grey blocker
+## showing on the shell (away from the caps if it can) becomes one -- or, with
+## none free, a new blocker set on top of the shell there. Returns its id.
+func _new_weak_spot() -> int:
+	var free: Array = []
+	for id in plate_kind:
+		if int(plate_kind[id]) == BLOCKER and _plain_blocker(id):
+			var v: Vector2i = plate_cols[id][0]
+			if top_piece(v.x, v.y) == id and v.y >= 1 and v.y <= ROWS - 2:
+				free.append(v)
+	var options: Array = free
+	if options.is_empty():
+		for c in COLS:
+			for r in range(1, ROWS - 1):
+				if height(c, r) < MAX_STACK - 1:
+					options.append(Vector2i(c, r))
+	var at := _far_from_spots(options)
+	if at.x < 0:
+		return HOLE
+	var id := top_piece(at.x, at.y)
+	if not free.has(at):
+		id = _add_plate(BLOCKER, [at], height(at.x, at.y))
+	boss_spots[id] = true
+	return id
+
+
+## A plain grey blocker: nothing on it (armour, a vine, a padlock, a prism, a
+## weak spot) and nothing in it.
+func _plain_blocker(id: int) -> bool:
+	return not (armored.has(id) or vined.has(id) or locked.has(id) or prisms.has(id) or charged.has(id) or boss_spots.has(id))
+
+
+## Of `options` (cells), one farthest from every weak spot -- a random one of
+## the farthest. (-1, -1) if there are none.
+func _far_from_spots(options: Array) -> Vector2i:
+	if options.is_empty():
+		return Vector2i(-1, -1)
+	var best: Array = []
+	var best_gap := -1
+	for o in options:
+		var v: Vector2i = o
+		var gap := 999
+		for id in boss_spots:
+			var w: Vector2i = plate_cols[id][0]
+			gap = mini(gap, absi(wrap_col(v.x - w.x + COLS / 2) - COLS / 2) + absi(v.y - w.y))
+		if gap > best_gap:
+			best_gap = gap
+			best = [v]
+		elif gap == best_gap:
+			best.append(v)
+	return best[_rng.randi_range(0, best.size() - 1)]
+
+
+## The Keeper beaten, its jaws open and the whole shell bursts apart: every
+## block goes, outward in waves from the middle rows (the fx step), and the
+## egg is left empty. Returns the fx, for the view to play.
+func shatter() -> Array:
+	var fx: Array = []
+	for c in COLS:
+		for r in ROWS:
+			var stack: Array = cells[c][r]
+			for d in stack.size():
+				var p := int(stack[d])
+				if p == HOLE:
+					continue
+				var kind := int(prisms[p]) if prisms.has(p) else int(plate_kind[p])
+				fx.append([c, r, d, kind, 1 + absi(2 * r - (ROWS - 1)) / 3])
+			stack.clear()
+	plate_kind.clear()
+	plate_cols.clear()
+	for dict in [armored, ties, geodes, vined, locked, prisms, charged, boss_spots, fog]:
+		(dict as Dictionary).clear()
+	key_piece = HOLE
+	return fx
+
+
+## Whether the Keeper is angry: down to half its health or less.
+func boss_raging() -> bool:
+	return boss_max > 0 and boss_hp * 2 <= boss_max
+
+
+## Drops between the Keeper's turns now.
+func boss_every() -> int:
+	return BOSS_RAGE_EVERY if boss_raging() else BOSS_EVERY
+
+
+## Drops until the Keeper's next turn (1: after the next drop).
+func boss_due() -> int:
+	return maxi(boss_every() - boss_clock, 1)
+
+
+## After a drop: the Keeper's clock ticks, and on its turn it acts. Returns
+## {} when it didn't; else {"act": "rubble", "cells": where the blockers
+## landed} or {"act": "hop", "cells": [from, to]}, and "vine": the piece it
+## wrapped, when angry.
+func boss_turn() -> Dictionary:
+	if boss_max <= 0 or boss_hp <= 0:
+		return {}
+	boss_clock += 1
+	if boss_clock < boss_every():
+		return {}
+	boss_clock = 0
+	boss_moves += 1
+	var out := {"cells": []}
+	if boss_moves % 2 == 1 or boss_spots.is_empty():
+		out["act"] = "rubble"
+		var open: Array = []
+		for c in COLS:
+			for r in ROWS:
+				var top := top_piece(c, r)
+				if height(c, r) < MAX_STACK - 2 and not boss_spots.has(top):
+					open.append(Vector2i(c, r))
+		for k in BOSS_RUBBLE:
+			if open.is_empty():
+				break
+			var at: Vector2i = open[_rng.randi_range(0, open.size() - 1)]
+			open.erase(at)
+			_add_plate(BLOCKER, [at], height(at.x, at.y))
+			out["cells"].append(at)
+	else:
+		out["act"] = "hop"
+		var ids: Array = boss_spots.keys()
+		ids.sort()
+		var from: int = ids[_rng.randi_range(0, ids.size() - 1)]
+		boss_spots.erase(from)   # a plain blocker now
+		var to := _new_weak_spot()
+		out["cells"] = [plate_cols[from][0], plate_cols[to][0] if to != HOLE else plate_cols[from][0]]
+		if to == HOLE:
+			boss_spots[from] = true
+	if boss_raging():
+		var pieces: Array = []
+		for c in COLS:
+			for r in ROWS:
+				var p := top_piece(c, r)
+				if p != HOLE and not is_obstacle(int(plate_kind[p])) and not vined.has(p) and p != key_piece:
+					pieces.append(p)
+		if not pieces.is_empty():
+			pieces.sort()
+			var v: int = pieces[_rng.randi_range(0, pieces.size() - 1)]
+			vined[v] = true
+			out["vine"] = v
+	return out
 
 
 ## Blast pieces, after everything else (so other eggs are unchanged): each
@@ -1060,6 +1235,14 @@ func _matches(seeds: Array) -> Dictionary:
 # only takes a hit carries a sixth field: "armor" (its armour knocked off) or
 # "hit" (a tie-down's layer, a geode's chip); a plain break has none.
 func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
+	# A Shell Keeper's weak spot never breaks: the Keeper takes the hit ("boss").
+	for p in doomed.keys():
+		if boss_spots.has(p):
+			doomed.erase(p)
+			if boss_hp > 0:
+				boss_hp = maxi(boss_hp - (2 if _blast else 1), 0)
+			var bv: Vector2i = plate_cols[p][0]
+			fx.append([bv.x, bv.y, (cells[bv.x][bv.y] as Array).find(p), BLOCKER, step, "boss"])
 	var removed := 0
 	# A vine takes the hit first, whatever it wraps: it is cut ("vine" in the
 	# fx, in the colour of what it held) and the piece stays -- unless the
@@ -1474,7 +1657,7 @@ func slide_preview(id: int, dir: Vector2i) -> int:
 		var p := _occupant(n.x, n.y, d)
 		if p == HOLE or p == id:
 			continue
-		if int(plate_kind[p]) != BLOCKER or armored.has(p) or vined.has(p) or locked.has(p) or prisms.has(p):   # pieces, armour, vines, padlocks and prisms stop a slide
+		if int(plate_kind[p]) != BLOCKER or armored.has(p) or vined.has(p) or locked.has(p) or prisms.has(p) or boss_spots.has(p):   # pieces, armour, vines, padlocks and prisms stop a slide
 			return -1
 		smash += 1
 	return smash
@@ -1540,6 +1723,7 @@ func place_and_resolve(offsets: Array, at: Vector2i, kind: int, depth: int = -1)
 	res["overload"] = _overloaded()
 	res["geode_shots"] = _geode_breaks.duplicate()   # a rock from each geode that cracked open
 	res["vine_grew"] = _grow_vines()   # a piece the vines spread onto, or HOLE
+	res["boss"] = boss_turn()
 	return res
 
 
@@ -1819,6 +2003,8 @@ func best_escape_patch(k: int) -> Dictionary:
 
 
 func has_escape(k: int) -> bool:
+	if boss_max > 0:
+		return boss_hp <= 0   # the Keeper beaten: the critter is free
 	return ties.is_empty() and has_escape_hole(k)
 
 
@@ -1864,6 +2050,8 @@ func to_dict() -> Dictionary:
 		out["prisms"] = tints
 	if not charged.is_empty():
 		out["charged"] = charged.keys()
+	if boss_max > 0:
+		out["boss"] = {"spots": boss_spots.keys(), "hp": boss_hp, "max": boss_max, "clock": boss_clock, "moves": boss_moves}
 	if not fog.is_empty():
 		var clouds := {}
 		for c in fog:
@@ -1938,6 +2126,15 @@ func load_dict(data: Dictionary) -> void:
 	for id in data.get("charged", []):
 		if plate_kind.has(int(id)):
 			charged[int(id)] = true
+	boss_spots.clear()
+	var boss: Dictionary = data.get("boss", {})
+	for id in boss.get("spots", []):
+		if plate_kind.has(int(id)):
+			boss_spots[int(id)] = true
+	boss_hp = int(boss.get("hp", 0))
+	boss_max = int(boss.get("max", 0))
+	boss_clock = int(boss.get("clock", 0))
+	boss_moves = int(boss.get("moves", 0))
 	var clouds: Dictionary = data.get("fog", {})
 	for k in clouds:
 		var xy: PackedStringArray = str(k).split(",")
@@ -1964,6 +2161,11 @@ func clone() -> TSBoard:
 	b.prisms = prisms.duplicate()
 	b.fog = fog.duplicate()
 	b.charged = charged.duplicate()
+	b.boss_spots = boss_spots.duplicate()
+	b.boss_hp = boss_hp
+	b.boss_max = boss_max
+	b.boss_clock = boss_clock
+	b.boss_moves = boss_moves
 	b.cells = []
 	for c in COLS:
 		var column: Array = []

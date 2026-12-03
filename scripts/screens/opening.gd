@@ -58,6 +58,8 @@ func _advance() -> void:
 ## (and so already opened on Home) still does. In 1.3.1, new players who came
 ## back landed on Home and some left again without starting one.
 static func _straight_in() -> bool:
+	if TSProfile.test_level > 0:   # a level test (`-- fresh level=N`)
+		return true
 	if TSProfile.unlock_floor >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL:
 		return TSProfile.last_level < TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
 	return not TSNav.features_unlocked()

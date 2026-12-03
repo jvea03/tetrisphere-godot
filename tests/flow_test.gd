@@ -234,7 +234,7 @@ func _run() -> void:
 	_check("a win pays coins", TSProfile.coin_count > before)
 	_check("and moves the level on", TSProfile.last_level == level_before + 1)
 	_check("and banks chest progress", TSChests.win_progress == (chest_before + 1) % TSChests.WINS_PER_CHEST or TSChests.free_slot() != 0)
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
 	_check("the win card shows once the critter is out", _win_card["root"].visible)
 
 	# the Daily Egg

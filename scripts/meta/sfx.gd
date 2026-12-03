@@ -175,6 +175,21 @@ static func play(name: String, pitch: float = 1.0) -> void:
 	player.play()
 
 
+## The sounds are synthesised, each the first time it plays -- up to 65 ms of
+## work (a few times that on a cheap phone), a stall in the middle of play (the
+## win fanfare, the shatter). So they're made ahead, one a frame from the
+## start (SceneFlow calls this), while the splash and loading screen show.
+const WARM := ["click", "drop", "pop", "pop1", "pop2", "match", "chain", "aim", "crack", "shimmer",
+	"miss", "tink", "clink", "win", "shatter", "popper", "magic", "whoosh", "windup", "ding", "tick",
+	"coin", "rainbow", "clang", "knock", "snap", "snip", "sprout", "unlock", "prism", "puff",
+	"rock_launch", "rock_fly", "rock_hit", "bomb", "lose", "heartbreak", "groan", "revive", "upgrade"]
+static var _warmed := 0
+static func warm_next() -> void:
+	if _warmed < WARM.size():
+		_stream(WARM[_warmed])
+		_warmed += 1
+
+
 static func ensure_buses() -> void:
 	for bus_name in [MUSIC_BUS, SFX_BUS]:
 		if AudioServer.get_bus_index(bus_name) == -1:

@@ -51,6 +51,7 @@ var _settings: Dictionary
 const PRIVACY_URL := "https://jvea03.github.io/duckdoku-privacy/egg-escape.html"
 const EXTREME_RED := Color(0.86, 0.22, 0.3)   # PLAY on an Extreme level
 const CHALLENGE_PURPLE := Color(0.56, 0.38, 0.86)   # PLAY with a challenge level waiting
+const BOSS_RED := Color(0.7, 0.2, 0.3)   # FIGHT! with a boss waiting (the boss sky's crimson)
 const STORE_URL := "https://play.google.com/store/apps/details?id=com.jvea.eggescape"
 var _review: Dictionary   # the rating ask, and the one-time reminders ask
 var _inbox: Dictionary
@@ -598,7 +599,7 @@ func _on_mine_ad() -> void:
 		TSSfx.play("coin")
 		_refresh_materials()
 		TSFX.pop_coin_change(self, materials_pill, n)
-		TSFX.sparkle_burst(self, materials_pill))
+		TSFX.sparkle_burst(self, materials_pill), "mine_double")
 
 
 ## A node was tapped: a finished build is collected on the spot; anything else
@@ -800,7 +801,7 @@ func _on_build_ad() -> void:
 			TSUI.conceal(_part["root"])
 			_finish_build(i)
 		elif _part["root"].visible:
-			_fill_part_card())
+			_fill_part_card(), "camp_speedup")
 
 ## A finished build, collected from its node: the part goes up a level.
 func _finish_build(i: int) -> void:
@@ -933,6 +934,21 @@ func _refresh_chest_tray() -> void:
 		(s["band"] as Label).text = band
 
 
+## The Keeper's face glaring off FIGHT!'s left end, bobbing, with a scowl.
+func _keeper_badge() -> void:
+	var badge := Control.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size = Vector2(120, 124)
+	badge.position = Vector2(12, 0)
+	var born := Time.get_ticks_msec()
+	badge.draw.connect(func() -> void:
+		var t := float(Time.get_ticks_msec() - born) / 1000.0
+		TSBoardView.draw_keeper_face(badge, Vector2(48, 66 + sin(t * 3.0) * 3.0), 1.7, "angry", sin(t * 1.5) * 0.08))
+	play_btn.add_child(badge)
+	var tick := badge.create_tween().set_loops()
+	tick.tween_method(func(_v: float) -> void: badge.queue_redraw(), 0.0, 1.0, 1.0)
+
+
 ## A tilted tag on PLAY's top-right corner (EXTREME).
 func _play_tag(text: String) -> void:
 	var tag := TSUI.pill(text, TSUI.INK, 22, Color.WHITE)
@@ -957,7 +973,7 @@ func _build_play() -> void:
 	plate_row.add_child(level_label)
 	# The win streak beside the level, once it has started -- not beside a
 	# challenge, which neither counts for it nor breaks it.
-	var challenge_next := TSProfile.challenge_due() >= 0 or (TSSession.has_saved_game and bool(TSSession.state.get("challenge", false)))
+	var challenge_next := TSProfile.challenge_due() >= 0 or TSProfile.boss_due() >= 0 or (TSSession.has_saved_game and bool(TSSession.state.get("challenge", false)))
 	if TSProfile.win_streak > 0 and TSProfile.win_streak_counts(TSProfile.last_level) and not challenge_next:
 		plate_row.add_child(TSIcon.make("flame", 34))
 		plate_row.add_child(TSUI.label(str(TSProfile.win_streak), 28, TSUI.CORAL))
@@ -994,7 +1010,17 @@ func _build_play() -> void:
 	# A challenge waiting (or parked) before the next level: "Challenge" above
 	# a purple PLAY. An Extreme level says so too: deep red, EXTREME.
 	var challenge := bool(TSSession.state.get("challenge", false)) if resuming else TSProfile.challenge_due() >= 0
-	if challenge:
+	# A boss fight waiting (or parked) -- the game starts a challenge first if
+	# both are due -- and level 11, the Keeper's lesson: "Boss Fight" (or
+	# "Boss Level") over a deep red FIGHT!, said once.
+	var boss := bool(TSSession.state.get("boss_fight", false)) if resuming else (not challenge and TSProfile.boss_due() >= 0)
+	if boss or (not challenge and TSLevels.is_boss(level)):
+		level_label.text = "Boss Fight" if boss else "Boss Level"
+		TSUI.restyle(play_btn, BOSS_RED, 10)
+		if not resuming:
+			play_btn.text = "FIGHT!"
+		_keeper_badge()
+	elif challenge:
 		level_label.text = "Challenge"
 		TSUI.restyle(play_btn, CHALLENGE_PURPLE, 10)
 	elif TSLevels.difficulty_for_level(level) >= TSLevels.DIFF_EXTREME:
@@ -1111,7 +1137,7 @@ func _on_chest_ad() -> void:
 		TSSfx.play("coin")
 		TSFX.sparkle_burst(self, _skip["ad"])
 		_refresh_chest_tray()
-		_refresh_skip())
+		_refresh_skip(), "chest_speedup")
 
 
 func _on_skip_confirmed() -> void:

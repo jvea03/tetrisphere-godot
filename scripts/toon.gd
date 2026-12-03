@@ -346,6 +346,18 @@ const SKIES := [
 ]
 
 
+## The boss's sky (a boss fight, or level 11's Keeper): a stormy red night --
+## embers for stars and a blood moon -- with lightning now and then
+## (game.gd's _storm). A challenge's: a violet dusk, gold sparks and a big
+## low sun, the arena's lights.
+const BOSS_SKY := {"name": "Boss", "top": Color(0.2, 0.08, 0.16), "bottom": Color(0.5, 0.16, 0.22), "grad": 0.15,
+	"dots": Color(1.0, 0.45, 0.32), "stars": 1.0, "orb": Color(0.95, 0.3, 0.28, 1.0), "orb_uv": Vector2(0.84, 0.21), "crescent": 0.0,
+	"light": Color(1.0, 0.9, 0.92), "ambient": Color(1.0, 0.82, 0.86), "world": Color(0.62, 0.42, 0.5)}
+const CHALLENGE_SKY := {"name": "Challenge", "top": Color(0.36, 0.26, 0.62), "bottom": Color(0.98, 0.62, 0.55), "grad": 0.1,
+	"dots": Color(1.0, 0.84, 0.4), "stars": 1.0, "orb": Color(1.0, 0.78, 0.4, 0.9), "orb_uv": Vector2(0.84, 0.21), "crescent": 0.0,
+	"light": Color(1.0, 0.95, 0.92), "ambient": Color(0.95, 0.88, 1.0), "world": Color(0.82, 0.7, 0.9)}
+
+
 ## The sky for a level: levels 1-10 morning, 11-20 day, 21-30 sunset, 31-40
 ## night, 41-50 dawn, then morning again from 51.
 static func sky_for_level(level: int) -> Dictionary:

@@ -93,7 +93,7 @@ func _set_up() -> void:
 			_hearts_note("Too high here: drop it somewhere else!")
 		"win2", "win6", "win7":
 			_debug_win()
-			wait = 4.5   # the escape, the card, then the coins counting up
+			wait = 7.5   # the escape, the card, then the coins counting up
 	await get_tree().create_timer(wait).timeout
 	await RenderingServer.frame_post_draw
 	var path := OS.get_environment("OUT").path_join(_shot + ".png")

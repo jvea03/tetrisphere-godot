@@ -41,11 +41,12 @@ func _run() -> void:
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TSLevels.PIECE_BUDGETS))
 	var raw := func(l: int) -> int: return maxi(TSLevels.MIN_PIECE_BUDGET, int(table[str(l)]))
 	_check("levels 6-%d get %d pieces more, those after up to %d none" % [TSLevels.EARLY_PIECES_THROUGH, TSLevels.EARLY_PIECES, TSLevels.LATE_CUT_AFTER],
-		range(TSLevels.UNLIMITED_PIECES_THROUGH + 1, TSLevels.EARLY_PIECES_THROUGH + 1).all(func(l): return TSLevels.piece_budget(l) == raw.call(l) + TSLevels.EARLY_PIECES)
-		and range(TSLevels.EARLY_PIECES_THROUGH + 1, TSLevels.LATE_CUT_AFTER + 1).all(func(l): return TSLevels.piece_budget(l) == raw.call(l)))
+		range(TSLevels.UNLIMITED_PIECES_THROUGH + 1, TSLevels.EARLY_PIECES_THROUGH + 1).all(func(l): return TSLevels.is_boss(l) or TSLevels.piece_budget(l) == raw.call(l) + TSLevels.EARLY_PIECES)
+		and range(TSLevels.EARLY_PIECES_THROUGH + 1, TSLevels.LATE_CUT_AFTER + 1).all(func(l): return TSLevels.is_boss(l) or TSLevels.piece_budget(l) == raw.call(l)))
+	_check("the boss level (11) deals its own lesson budget", TSLevels.BOSS_LEVELS.all(func(l): return TSLevels.piece_budget(l) == TSLevels.BOSS_LESSON_PIECES + TSTunables.get_int("piece_budget_extra")))
 	var cut := func(l: int) -> int: return maxi(TSLevels.MIN_PIECE_BUDGET, roundi(int(table[str(l)]) * 0.85))
 	_check("past level %d, 15%% fewer, to the nearest piece (the Daily Egg keeps them all)" % TSLevels.LATE_CUT_AFTER,
-		range(TSLevels.LATE_CUT_AFTER + 1, TSLevels.PIECE_BUDGET_LAST + 1).all(func(l): return TSLevels.piece_budget(l) == cut.call(l) and TSLevels.piece_budget(l, true) == raw.call(l)))
+		range(TSLevels.LATE_CUT_AFTER + 1, TSLevels.PIECE_BUDGET_LAST + 1).all(func(l): return TSLevels.is_boss(l) or TSLevels.piece_budget(l) == cut.call(l) and TSLevels.piece_budget(l, true) == raw.call(l)))
 
 	_start_level(3)
 	_refresh_hud()

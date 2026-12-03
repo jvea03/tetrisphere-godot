@@ -37,10 +37,10 @@ const LOSE_COINS := 1000
 ## button for BLAST_SECONDS; it throws BLAST_MIN to BLAST_MAX snowballs for
 ## their team, more the faster they tap (BLAST_TAPS taps for the most).
 const BLAST_COOLDOWN := 6 * 3600
-const BLAST_SECONDS := 5.0
+const BLAST_SECONDS := 3.0
 const BLAST_MIN := 5
 const BLAST_MAX := 15
-const BLAST_TAPS := 30
+const BLAST_TAPS := 18   # 6 taps a second over BLAST_SECONDS
 
 static var week := -1                    # the week joined (TSProfile's week index); -1 none
 static var team := ""
@@ -205,10 +205,12 @@ static func note_pieces(n: int) -> void:
 
 # -- top throwers ------------------------------------------------------------------
 # Each team has its own online board each week, "snowball_M<week>_<team>"
-# ("M" for the Monday fights; the weekend ones before them used "W"),
-# on Online's boards (a row's "stars" are the snowballs thrown; firestore.rules
-# takes any board, up to 100,000), so the Top Throwers tab can show either
-# team's best without a team field on the row.
+# ("M" for these Monday-to-Friday fights). firestore.rules allows that write
+# from Sunday 10:00 UTC through Saturday 13:00 UTC — Monday to Friday in every
+# timezone from UTC+14 to UTC-12, plus an hour of slack — up to the phone's
+# own 100,000 clamp. A snowball_W row, from the weekend fights before this, is
+# rejected. The Top Throwers tab can show either team's best without a team
+# field on the row.
 
 const PUSH_EVERY := 60.0                 # seconds between row writes while playing
 ## Coins for each team's top three throwers, paid once the fight's over

@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_clubs()
 	_test_hunt()
 	_test_purchases()
+	_test_no_ads_price()
 	_test_levels()
 	_test_boosters()
 	_test_level_music()
@@ -518,6 +519,43 @@ func _test_holiday_sales() -> void:
 		and xmas["price"] == hatch["price"] and xmas["orig_price"] == hatch["orig_price"] and xmas["min_level"] == hatch["min_level"])
 
 
+## The No Ads pass is $4.99 until 6 Dec 2026 00:00 UTC, then $7.99. The pin is
+## the unix clock, not TSClock: the collection checks hold that on 15 Nov.
+func _test_no_ads_price() -> void:
+	var at := Time.get_unix_time_from_datetime_dict({
+		"year": 2026, "month": 12, "day": 6, "hour": 0, "minute": 0, "second": 0,
+	})
+	_check("6 Dec 2026 00:00 UTC is the day the price rises", int(float(at) / 86400.0) == TSProfile.NO_ADS_PRICE_UP_DAY)
+	var was := TSProfile.no_ads_price_unix
+	var store: Node = Engine.get_main_loop().root.get_node("Billing")
+	var had_price: bool = bool(store._prices.has(Billing.NO_ADS))
+	var saved_price: String = str(store._prices.get(Billing.NO_ADS, ""))
+	store._prices.erase(Billing.NO_ADS)
+	var shop: Node = load("res://scripts/screens/shop.gd").new()
+	TSProfile.no_ads_price_unix = float(at) - 1.0
+	_check("before that UTC day the pass is $4.99, in analytics and on the Shop",
+		TSProfile.no_ads_price_cents() == 499 and TSProfile.no_ads_price_label() == "$4.99"
+		and GA.price_cents(Billing.NO_ADS) == 499
+		and shop._price({"product_id": Billing.NO_ADS, "price": "$4.99"}) == "$4.99")
+	TSProfile.no_ads_price_unix = float(at)
+	_check("from 6 Dec 2026 00:00 UTC it is $7.99",
+		TSProfile.no_ads_price_cents() == 799 and TSProfile.no_ads_price_label() == "$7.99"
+		and GA.price_cents(Billing.NO_ADS) == 799
+		and shop._price({"product_id": Billing.NO_ADS, "price": "$4.99"}) == "$7.99")
+	store._prices[Billing.NO_ADS] = "7,99 €"
+	_check("a live store price wins over the fallback", shop._price({"product_id": Billing.NO_ADS, "price": "$4.99"}) == "7,99 €")
+	store._prices.erase(Billing.NO_ADS)
+	if had_price:
+		store._prices[Billing.NO_ADS] = saved_price
+	_check("another pack keeps its catalog price",
+		shop._price({"product_id": "egg_coins_5000", "price": "$0.99"}) == "$0.99" and GA.price_cents("egg_coins_5000") == 99)
+	TSProfile.no_ads_price_unix = -1.0
+	var today := 799 if int(Time.get_unix_time_from_system() / 86400.0) >= TSProfile.NO_ADS_PRICE_UP_DAY else 499
+	_check("with no pin, the price follows the device's UTC day", TSProfile.no_ads_price_cents() == today)
+	TSProfile.no_ads_price_unix = was
+	shop.free()
+
+
 func _test_levels() -> void:
 	# Duckdoku's curve, spot-checked against its level design sheet -- but for
 	# the loop's Extremes at 56 and 61, which play as Expert (one Extreme a loop).
@@ -537,8 +575,8 @@ func _test_levels() -> void:
 	var sigs := {}
 	var baked_count := 0
 	for lvl in range(1, 51):
-		if TSLevels.is_explosive(lvl):
-			baked = baked and TSLevels.baked_board(lvl).is_empty()   # explosives levels are generated
+		if TSLevels.is_explosive(lvl) or TSLevels.is_boss(lvl):
+			baked = baked and TSLevels.baked_board(lvl).is_empty()   # explosives levels and the Keeper's are generated
 			continue
 		baked_count += 1
 		var data := TSLevels.baked_board(lvl)
@@ -546,7 +584,7 @@ func _test_levels() -> void:
 		var ball := TSBoard.new()
 		ball.load_dict(data)
 		sigs[ball.surface_signature()] = true
-	_check("levels 1-50 are baked but the explosives levels, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 44)
+	_check("levels 1-50 are baked but the explosives levels and the boss, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 43)
 	_check("51 on are generated", TSLevels.baked_board(51).is_empty())
 	var b := TSBoard.new()
 	b.load_dict(TSLevels.baked_board(12))
@@ -571,7 +609,7 @@ func _test_levels() -> void:
 	_check("Expert and Extreme add the plus on top", TSLevels.rules_for_tier(3)["pieces"] == [TSBoard.I_FLAT, TSBoard.I_UPRIGHT, TSBoard.O, TSBoard.PLUS] and TSLevels.rules_for_tier(4)["pieces"] == TSLevels.rules_for_tier(3)["pieces"])
 	var own_pieces := true
 	for lvl in range(1, TSLevels.LEVEL_PLAN.size() + 1):
-		if TSLevels.is_explosive(lvl):
+		if TSLevels.is_explosive(lvl) or TSLevels.is_boss(lvl):
 			continue   # generated
 		var ball := TSBoard.new()
 		ball.load_dict(TSLevels.baked_board(lvl))
@@ -588,8 +626,8 @@ func _test_levels() -> void:
 	var pairs_ok := true
 	var last_pair: Array = []
 	for lvl in range(TSLevels.BEGINNER_MIX_FROM, TSLevels.LEVEL_PLAN.size() + 1):
-		if TSLevels.difficulty_for_level(lvl) != 0:
-			continue
+		if TSLevels.difficulty_for_level(lvl) != 0 or TSLevels.is_boss(lvl):
+			continue   # (the Keeper's lesson is no ordinary egg)
 		var pair: Array = TSLevels.rules_for_level(lvl)["pieces"]
 		pairs_ok = pairs_ok and pair.size() == 2 and pair != last_pair
 		last_pair = pair
@@ -767,13 +805,12 @@ func _test_clock() -> void:
 
 
 # Leaderboards and the win streak open on their dates (the editor has them on
-# regardless); teams
-# stay "coming soon".
+# regardless); so do Clubs, on January 7, 2027.
 func _test_soon() -> void:
 	_check("leaderboards stay shut the day before November 11 and open on it",
 		not TSNav.leaderboards_open_on("2026-11-10") and TSNav.leaderboards_open_on("2026-11-11") and TSNav.leaderboards_open_on("2027-01-02"))
-	_check("teams stay shut, with no opening date",
-		not TSNav.clubs_open_on("2026-12-09") and not TSNav.clubs_open_on("2027-06-01"))
+	_check("Clubs stay shut the day before January 7 and open on it",
+		not TSNav.clubs_open_on("2027-01-06") and TSNav.clubs_open_on("2027-01-07") and TSNav.clubs_open_on("2027-06-01"))
 	_check("the win streak stays off the day before November 4 and starts on it",
 		not TSNav.win_streak_open_on("2026-11-03") and TSNav.win_streak_open_on("2026-11-04") and TSNav.win_streak_open_on("2027-01-02"))
 	var released := TSNav.as_released

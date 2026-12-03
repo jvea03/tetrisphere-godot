@@ -45,6 +45,9 @@ static func use_test_profile(level := 1) -> void:
 	notify_asked = true
 	challenge_done_through = 1 << 30   # no challenge levels unless a test asks for one
 	challenge_intro_seen = true
+	boss_done_through = 1 << 30   # nor boss fights
+	boss_tutorial_seen = true
+	boss_fight_intro_seen = true
 	pieces_intro_seen = true
 	streak_intro_seen = true
 	tie_tutorial_seen = true
@@ -146,8 +149,9 @@ static func ad_skip_build(i: int) -> bool:
 	return true
 
 
-## The Shop's No Ads pass: every "watch an ad" step is skipped and its reward
-## granted outright, and earned coins get a bonus on top (boost_earned_coins).
+## The Shop's No Ads pass ($4.99, $7.99 from 6 Dec 2026): every "watch an ad"
+## step is skipped and its reward granted outright, and earned coins get a
+## bonus on top (boost_earned_coins).
 static var no_ads: bool = false
 const NO_ADS_PASS_COINS := 40000 # bundled into the pass
 ## True once any real-money purchase has gone through. Payers are never
@@ -161,6 +165,12 @@ static var interstitial_win_count: int = 0
 ## counted as a valuable player (TSAnalytics.valuable_player: level 10 won or
 ## the 3rd rewarded ad), which Google Ads can bid on.
 static var rewarded_earned_count: int = 0
+## Interstitials that actually went on screen, ever (not a no-fill). With
+## rewarded_earned_count, reported beside each purchase. See docs/analytics.md.
+static var interstitials_shown_count: int = 0
+## Real-money purchases granted. A save from before this field loads as 0;
+## record_purchase() then treats an existing payer's next buy as not their first.
+static var purchase_count: int = 0
 static var valuable_player_sent: bool = false
 ## A watched double-coins ad whose win had no interstitial due buys off the
 ## next one that comes due (game.gd _take_interstitial_skip).
@@ -183,7 +193,48 @@ static func no_ads_coin_bonus_percent() -> int:
 
 
 static func record_purchase() -> void:
+	# Already a payer, but the count was never stored (a save from before it
+	# existed). This buy is not their first.
+	if is_payer and purchase_count == 0:
+		purchase_count = 1
+	purchase_count += 1
 	is_payer = true
+
+
+## An interstitial went on screen. Counted whether or not analytics is on, so
+## a later purchase still knows how many this player had seen.
+static func note_interstitial_shown() -> void:
+	interstitials_shown_count += 1
+	save()
+
+
+## The purchase just granted (record_purchase already ran) is this player's
+## first. A report that never went through a grant counts as a first buy only
+## when they have never paid.
+static func purchase_was_first() -> bool:
+	if purchase_count == 1:
+		return true
+	return purchase_count == 0 and not is_payer
+
+
+## The No Ads pass price: $4.99 until the Christmas season starts (UTC day
+## 20793, 6 Dec 2026), then $7.99. The stores hold the real price (the Shop
+## shows theirs); this is for analytics and the Shop label before they answer.
+const NO_ADS_PRICE_UP_DAY := 20793
+## Tests pin the unix time (seconds) the price is read from. Negative uses the
+## device clock, Time.get_unix_time_from_system(), so the day is UTC, the same
+## instant the consoles' price change is measured from.
+static var no_ads_price_unix := -1.0
+
+
+static func no_ads_price_cents() -> int:
+	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else Time.get_unix_time_from_system()
+	return 799 if int(unix / 86400.0) >= NO_ADS_PRICE_UP_DAY else 499
+
+
+## "$4.99" or "$7.99": the label shown before the store has answered.
+static func no_ads_price_label() -> String:
+	return "$%.2f" % (no_ads_price_cents() / 100.0)
 
 
 ## Grants the No Ads pass and its coin bundle (bought, not earned, so no bonus).
@@ -1966,6 +2017,10 @@ static var win_streak_best: int = 0
 # Challenge levels (TSLevels.CHALLENGE_*): the newest one played, won or lost.
 static var challenge_done_through: int = 0
 static var challenge_intro_seen: bool = false
+# Boss fights (TSLevels.BOSS_FIGHT_*): the newest one beaten (each must be, to go on).
+static var boss_done_through: int = 0
+static var boss_tutorial_seen: bool = false     # the Keeper's walkthrough (level 11, or the first fight)
+static var boss_fight_intro_seen: bool = false  # the first boss fight's card: it must be beaten
 static var pieces_intro_seen: bool = false   # the piece counter's card, once
 static var streak_intro_seen: bool = false   # the win streak's card, once, as its pill first shows
 static var starter_chest_given: bool = false   # Home's walkthrough's free chest: never twice, even on a replay
@@ -1994,6 +2049,8 @@ static func replay_tips() -> void:
 	pieces_intro_seen = false
 	streak_intro_seen = false
 	challenge_intro_seen = false
+	boss_tutorial_seen = false
+	boss_fight_intro_seen = false
 	starter_chest_given = true
 	save()
 
@@ -2003,6 +2060,19 @@ static func replay_tips() -> void:
 static func challenge_due() -> int:
 	var slot := TSLevels.challenge_slot_at(last_level - 1)
 	return slot if slot > challenge_done_through else -1
+
+
+## The boss fight waiting before the next level -- the newest one behind the
+## player not yet beaten -- or -1.
+static func boss_due() -> int:
+	var slot := TSLevels.boss_fight_slot_at(last_level - 1)
+	return slot if slot > boss_done_through else -1
+
+
+## A boss fight is done once it is won (lost, it waits: the next level is behind it).
+static func mark_boss_beaten(after: int) -> void:
+	boss_done_through = maxi(boss_done_through, after)
+	save()
 
 
 ## A challenge counts as played the moment it starts, so quitting can't buy a retry.
@@ -3467,6 +3537,35 @@ static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed:
 # -- saving -----------------------------------------------------------------------
 
 ## Idempotent -- safe to call from every screen's _ready().
+## `-- fresh level=N` (the editor's build only): the level being tested, 0 if none.
+static var test_level := 0
+## Every one-time lesson, card and callout, marked seen for a level test.
+static func _mark_all_seen() -> void:
+	tutorial_seen = true
+	intro_seen = true
+	slide_tutorial_seen = true
+	swap_tutorial_seen = true
+	rocks_tutorial_seen = true
+	tie_tutorial_seen = true
+	geode_tutorial_seen = true
+	vine_tutorial_seen = true
+	lock_tutorial_seen = true
+	prism_tutorial_seen = true
+	fog_tutorial_seen = true
+	blast_tutorial_seen = true
+	bomb_tutorial_seen = true
+	club_intro_seen = true
+	collection_tutorial_seen = true
+	daily_callout_seen = true
+	ship_story_seen = true
+	camp_callout_seen = true
+	home_tutorial_seen = true
+	challenge_intro_seen = true
+	pieces_intro_seen = true
+	streak_intro_seen = true
+	# (not the Keeper's walkthrough: a level-11 or boss-fight test shows it)
+
+
 static func ensure_loaded() -> void:
 	if _loaded:
 		return
@@ -3477,13 +3576,25 @@ static func ensure_loaded() -> void:
 	if OS.has_feature("editor") and OS.get_cmdline_user_args().has("fresh"):
 		persist = false
 		print("[TSProfile] fresh start: nothing is loaded or saved")
-		# `-- fresh level=13`: start on that level, its lessons still to see.
+		# `-- fresh level=100`: a test of that level -- straight into it (no
+		# Home, no challenge before it) with every lesson, card and callout
+		# already seen.
 		for a: String in OS.get_cmdline_user_args():
 			if a.begins_with("level="):
 				last_level = maxi(int(a.trim_prefix("level=")), 1)
-				tutorial_seen = last_level > 1
-				intro_seen = last_level > 1
-				slide_tutorial_seen = last_level > 2
+				test_level = last_level
+				challenge_done_through = last_level
+				boss_done_through = last_level
+				_mark_all_seen()
+			# `-- fresh boss=25`: the boss fight after level 25, straight in (as a player who has met the Keeper before).
+			elif a.begins_with("boss="):
+				var after := maxi(int(a.trim_prefix("boss=")), TSLevels.BOSS_FIGHT_FIRST_AFTER)
+				last_level = after + 1
+				challenge_done_through = last_level
+				boss_done_through = after - 1
+				_mark_all_seen()
+				boss_tutorial_seen = true   # the fight itself, not the lesson a first-time player gets
+				boss_fight_intro_seen = true
 	var cfg := _read_save() if persist else null
 	if cfg == null:
 		planet_theme = season_theme()   # a new player starts on this season's planet
@@ -3516,6 +3627,8 @@ static func ensure_loaded() -> void:
 	interstitial_owed = bool(g.call("interstitial_owed", false))
 	interstitial_win_count = int(g.call("interstitial_win_count", 0))
 	rewarded_earned_count = int(g.call("rewarded_earned_count", 0))
+	interstitials_shown_count = int(g.call("interstitials_shown_count", 0))
+	purchase_count = int(g.call("purchase_count", 0))
 	valuable_player_sent = bool(g.call("valuable_player_sent", false))
 	interstitial_skip = bool(g.call("interstitial_skip", false))
 	analytics_enabled = bool(g.call("analytics_enabled", true))
@@ -3607,6 +3720,9 @@ static func ensure_loaded() -> void:
 	win_streak_best = maxi(win_streak, int(g.call("win_streak_best", 0)))
 	challenge_done_through = int(g.call("challenge_done_through", 0))
 	challenge_intro_seen = bool(g.call("challenge_intro_seen", false))
+	boss_done_through = int(g.call("boss_done_through", 0))
+	boss_tutorial_seen = bool(g.call("boss_tutorial_seen", false))
+	boss_fight_intro_seen = bool(g.call("boss_fight_intro_seen", false))
 	pieces_intro_seen = bool(g.call("pieces_intro_seen", false))
 	streak_intro_seen = bool(g.call("streak_intro_seen", false))
 	starter_chest_given = bool(g.call("starter_chest_given", false))
@@ -3719,6 +3835,8 @@ static func save() -> void:
 	s.call("interstitial_owed", interstitial_owed)
 	s.call("interstitial_win_count", interstitial_win_count)
 	s.call("rewarded_earned_count", rewarded_earned_count)
+	s.call("interstitials_shown_count", interstitials_shown_count)
+	s.call("purchase_count", purchase_count)
 	s.call("valuable_player_sent", valuable_player_sent)
 	s.call("interstitial_skip", interstitial_skip)
 	s.call("interstitial_open", interstitial_open)
@@ -3785,6 +3903,9 @@ static func save() -> void:
 	s.call("win_streak_best", win_streak_best)
 	s.call("challenge_done_through", challenge_done_through)
 	s.call("challenge_intro_seen", challenge_intro_seen)
+	s.call("boss_done_through", boss_done_through)
+	s.call("boss_tutorial_seen", boss_tutorial_seen)
+	s.call("boss_fight_intro_seen", boss_fight_intro_seen)
 	s.call("pieces_intro_seen", pieces_intro_seen)
 	s.call("streak_intro_seen", streak_intro_seen)
 	s.call("starter_chest_given", starter_chest_given)

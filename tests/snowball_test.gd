@@ -187,8 +187,8 @@ func _ready() -> void:
 	TSSnowball.team = "red"
 	TSSnowball.thrown = 0
 	_check("a Giant Snowball is ready to start with", TSSnowball.blast_ready())
-	_check("one tap throws 5 (%d)" % TSSnowball.blast_amount(1), TSSnowball.blast_amount(1) == 5)
-	_check("15 taps throw 10 (%d)" % TSSnowball.blast_amount(15), TSSnowball.blast_amount(15) == 10)
+	_check("no taps throw 5 (%d), one 6 (%d)" % [TSSnowball.blast_amount(0), TSSnowball.blast_amount(1)], TSSnowball.blast_amount(0) == 5 and TSSnowball.blast_amount(1) == 6)
+	_check("9 taps throw 10 (%d), 18 the most (%d)" % [TSSnowball.blast_amount(9), TSSnowball.blast_amount(18)], TSSnowball.blast_amount(9) == 10 and TSSnowball.blast_amount(18) == TSSnowball.BLAST_MAX)
 	_check("30 taps or more throw 15", TSSnowball.blast_amount(30) == 15 and TSSnowball.blast_amount(80) == 15)
 	var mine_before := TSSnowball.team_total("red")
 	var n := TSSnowball.blast(30)
@@ -247,11 +247,11 @@ func _ready() -> void:
 	_check("the snowball in the button grows (%.2f) and it counts down MASH! (%s)" % [screen._blast_ball.grow, screen._blast_label.text], screen._blast_ball.grow > 0.6 and screen._blast_label.text.begins_with("MASH!"))
 	await get_tree().create_timer(TSSnowball.BLAST_SECONDS + 0.2).timeout
 	_check("after the mashing it's in the air", not field._giant.is_empty())
-	_check("and threw 12 snowballs (%d)" % (TSSnowball.thrown - thrown_before), TSSnowball.thrown - thrown_before == TSSnowball.blast_amount(20))
+	_check("and threw what 20 taps throw (%d)" % (TSSnowball.thrown - thrown_before), TSSnowball.thrown - thrown_before == TSSnowball.blast_amount(20))
 	await get_tree().create_timer(field.GIANT_FLIGHT).timeout
 	var out := (field._squads[false] as Array).filter(func(m: Dictionary) -> bool: return m.has("out")).size()
 	_check("it knocks all three snowmen out of their fort (%d)" % out, out == 3)
-	_check("and says what it threw", screen._toast.visible and screen._toast_text.text.contains("+12"))
+	_check("and says what it threw", screen._toast.visible and screen._toast_text.text.contains("+%d" % TSSnowball.blast_amount(20)))
 	_check("the button waits six hours (%s)" % screen._blast_label.text, btn.disabled and screen._blast_label.text.begins_with("Ready in"))
 	await get_tree().create_timer(field.KNOCKED + field.SPAWN + 0.3).timeout
 	out = (field._squads[false] as Array).filter(func(m: Dictionary) -> bool: return m.has("out") or m.has("spawn")).size()
