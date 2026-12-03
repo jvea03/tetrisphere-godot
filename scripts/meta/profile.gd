@@ -3444,6 +3444,34 @@ static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed:
 # -- saving -----------------------------------------------------------------------
 
 ## Idempotent -- safe to call from every screen's _ready().
+## `-- fresh level=N` (the editor's build only): the level being tested, 0 if none.
+static var test_level := 0
+## Every one-time lesson, card and callout, marked seen for a level test.
+static func _mark_all_seen() -> void:
+	tutorial_seen = true
+	intro_seen = true
+	slide_tutorial_seen = true
+	swap_tutorial_seen = true
+	rocks_tutorial_seen = true
+	tie_tutorial_seen = true
+	geode_tutorial_seen = true
+	vine_tutorial_seen = true
+	lock_tutorial_seen = true
+	prism_tutorial_seen = true
+	fog_tutorial_seen = true
+	blast_tutorial_seen = true
+	bomb_tutorial_seen = true
+	club_intro_seen = true
+	collection_tutorial_seen = true
+	daily_callout_seen = true
+	ship_story_seen = true
+	camp_callout_seen = true
+	home_tutorial_seen = true
+	challenge_intro_seen = true
+	pieces_intro_seen = true
+	streak_intro_seen = true
+
+
 static func ensure_loaded() -> void:
 	if _loaded:
 		return
@@ -3454,13 +3482,15 @@ static func ensure_loaded() -> void:
 	if OS.has_feature("editor") and OS.get_cmdline_user_args().has("fresh"):
 		persist = false
 		print("[TSProfile] fresh start: nothing is loaded or saved")
-		# `-- fresh level=13`: start on that level, its lessons still to see.
+		# `-- fresh level=100`: a test of that level -- straight into it (no
+		# Home, no challenge before it) with every lesson, card and callout
+		# already seen.
 		for a: String in OS.get_cmdline_user_args():
 			if a.begins_with("level="):
 				last_level = maxi(int(a.trim_prefix("level=")), 1)
-				tutorial_seen = last_level > 1
-				intro_seen = last_level > 1
-				slide_tutorial_seen = last_level > 2
+				test_level = last_level
+				challenge_done_through = last_level
+				_mark_all_seen()
 	var cfg := _read_save() if persist else null
 	if cfg == null:
 		planet_theme = season_theme()   # a new player starts on this season's planet

@@ -57,7 +57,7 @@ func _advance() -> void:
 ## into the next egg, not Home. In 1.3.1, new players who came back landed on
 ## Home and some left again without starting one.
 static func _straight_in() -> bool:
-	return TSProfile.last_level < TSNav.COLLECTION_UNLOCK_LEVEL
+	return TSProfile.last_level < TSNav.COLLECTION_UNLOCK_LEVEL or TSProfile.test_level > 0   # a level test (`-- fresh level=N`) too
 
 
 ## A brand-new player, before level 1, who has not seen the crash cutscene.
