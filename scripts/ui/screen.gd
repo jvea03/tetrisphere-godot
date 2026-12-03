@@ -126,6 +126,14 @@ func _build_nav() -> void:
 		v.add_child(ic)
 		v.add_child(TSUI.label(tab["label"], 19 if active else 17, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 		row.add_child(b)
+		if tab["id"] == "clubs" and TSNav.CLUBS_BETA and TSNav.clubs_open():
+			var beta := TSNav.beta_tag()
+			beta.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			beta.offset_left = -62.0
+			beta.offset_right = -2.0
+			beta.offset_top = -8.0
+			beta.rotation = 0.12
+			b.add_child(beta)
 		if active:
 			continue
 		var dir := signi(i - mine)

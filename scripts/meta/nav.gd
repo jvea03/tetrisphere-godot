@@ -86,6 +86,16 @@ static func gate(btn: BaseButton, unlocked: bool, unlock_level: int, screen: Con
 		btn.pressed.connect(func(): TSUI.note(screen, btn, "Unlocks at level %d" % unlock_level))
 
 
+## Clubs open as a beta (their teams are simulated on the phone): a BETA tag
+## on their tab and beside their title.
+const CLUBS_BETA := true
+
+static func beta_tag(size := 15) -> PanelContainer:
+	var tag := TSUI.pill("BETA", TSUI.SKY, size, TSUI.INK)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tag
+
+
 ## As gate, for a feature not open yet: the tab dimmed under a `tag_text` tag
 ## ("SOON", or the date), and a tap says `soon`.
 static func gate_soon(btn: BaseButton, open: bool, unlocked: bool, unlock_level: int, soon: String, tag_text: String, screen: Control, go: Callable) -> void:
