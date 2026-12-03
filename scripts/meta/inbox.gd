@@ -61,10 +61,30 @@ static func active() -> Array:
 	for m: Dictionary in messages:
 		if not TSProfile.inbox_done.has(m["id"]) and applies(m, TSProfile.last_level, TSProfile.login_streak_count, TSClock.date_string()):
 			out.push_front(m)
-	for m: Dictionary in member_gifts():
+	for m: Dictionary in member_gifts() + invite_gifts():
 		if not TSProfile.inbox_done.has(m["id"]):
 			out.push_front(m)
 	return out
+
+
+## Invite a friend's gifts: the welcome gift for entering a friend's code, and
+## each reward tier reached by friends at level 10 (TSProfile.INVITE_TIERS).
+static func invite_gifts() -> Array:
+	var out: Array = []
+	if TSProfile.invited_by != "":
+		out.append(_gift("invite-welcome", "Welcome, friend!", "Thanks for joining your friend in Egg Escape. Here's a gift to start you off!", TSProfile.INVITE_WELCOME))
+	var done := TSProfile.invite_friends_done()
+	for i in TSProfile.INVITE_TIERS.size():
+		var tier: Dictionary = TSProfile.INVITE_TIERS[i]
+		if done >= int(tier["friends"]):
+			var n := int(tier["friends"])
+			out.append(_gift("invite-tier-%d" % (i + 1), "Friend reward %d of %d" % [i + 1, TSProfile.INVITE_TIERS.size()],
+				"%d friend%s reached level %d. Thanks for sharing Egg Escape!" % [n, "" if n == 1 else "s", TSProfile.INVITE_FRIEND_LEVEL], tier["rewards"]))
+	return out
+
+
+static func _gift(id: String, title: String, body: String, rewards: Dictionary) -> Dictionary:
+	return {"id": id, "title": title, "body": body, "rewards": rewards.duplicate(), "from": "", "until": "", "min_level": 0, "max_level": 0, "min_streak": 0}
 
 
 ## Today's daily gift from each membership owned (TSProfile.MEMBERSHIPS), made

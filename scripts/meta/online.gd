@@ -280,6 +280,147 @@ func report(player: String, name: String) -> void:
 	_call("POST", "%s/reports" % DOCS, {"fields": to_fields(fields)}, func(_ok: bool, _d: Variant) -> void: pass)
 
 
+# -- invite a friend ---------------------------------------------------------------
+# invite_codes/{code}: {uid} -- a player's friend code, theirs for good.
+# invited/{friend}: {inviter, code} -- the one code this player entered (a
+#   player counts for one inviter only; the rules check the code is the inviter's).
+# invites/{inviter}/friends/{friend}: {name, avatar, level} -- written by the
+#   friend as they climb; the inviter reads them. A friend counts at level 10.
+
+const INVITE_CODE_CHARS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O, 1/I
+const INVITE_CODE_LENGTH := 6
+const FAKE_FRIENDS := [["Pip", 12], ["Mochi", 10], ["Bean", 6]]
+
+
+static func make_invite_code(rng: RandomNumberGenerator) -> String:
+	var code := ""
+	for i in INVITE_CODE_LENGTH:
+		code += INVITE_CODE_CHARS[rng.randi_range(0, INVITE_CODE_CHARS.length() - 1)]
+	return code
+
+
+## A code typed by a player, tidied: capitals, no spaces or dashes. "" if it
+## can't be one.
+static func clean_invite_code(text: String) -> String:
+	var code := text.to_upper().replace(" ", "").replace("-", "")
+	if code.length() != INVITE_CODE_LENGTH:
+		return ""
+	for ch in code:
+		if not INVITE_CODE_CHARS.contains(ch):
+			return ""
+	return code
+
+
+## This player's friend code, made and registered the first time. done(code),
+## or done("") offline.
+func ensure_invite_code(done: Callable) -> void:
+	if TSProfile.invite_code != "":
+		done.call(TSProfile.invite_code)
+		return
+	if fake():
+		TSProfile.invite_code = "EGG4ME"
+		done.call(TSProfile.invite_code)
+		return
+	if not enabled():
+		done.call("")
+		return
+	_claim_code(3, done)
+
+
+func _claim_code(tries: int, done: Callable) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var code := make_invite_code(rng)
+	var fields := {"uid": uid_placeholder(), "t": int(Time.get_unix_time_from_system())}
+	# Creating the code's document fails if somebody has it: then try another.
+	_call("POST", "%s/invite_codes?documentId=%s" % [DOCS, code], {"fields": to_fields(fields)}, func(ok: bool, _data: Variant) -> void:
+		if ok:
+			TSProfile.invite_code = code
+			TSProfile.save()
+			done.call(code)
+		elif tries > 1 and last_error.contains(" 409 "):
+			_claim_code(tries - 1, done)
+		else:
+			done.call(""))
+
+
+## Enters a friend's code. done("ok"), or done("own" | "unknown" | "used" |
+## "unavailable").
+func redeem_invite(code: String, done: Callable) -> void:
+	if code == TSProfile.invite_code:
+		done.call("own")
+		return
+	if fake():
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			TSProfile.invited_by = "fake_inviter"
+			done.call("ok"))
+		return
+	if not enabled():
+		done.call("unavailable")
+		return
+	_call("GET", "%s/invite_codes/%s" % [DOCS, code], null, func(got: bool, data: Variant) -> void:
+		if not got:
+			done.call("unknown" if last_error.contains(" 404 ") else "unavailable")
+			return
+		var inviter := str(from_fields((data as Dictionary).get("fields", {})).get("uid", "")) if data is Dictionary else ""
+		if inviter == "":
+			done.call("unknown")
+			return
+		if inviter == uid:
+			done.call("own")
+			return
+		var mark := {"inviter": inviter, "code": code, "t": int(Time.get_unix_time_from_system())}
+		_call("POST", "%s/invited?documentId=%s" % [DOCS, uid_placeholder()], {"fields": to_fields(mark)}, func(ok: bool, _d: Variant) -> void:
+			if not ok:
+				done.call("used" if last_error.contains(" 409 ") else "unavailable")
+				return
+			TSProfile.invited_by = inviter
+			TSProfile.invite_level_sent = 0
+			TSProfile.save()
+			push_invite_level()
+			done.call("ok")))
+
+
+## Tells this player's inviter how far they've got, up to level 10.
+func push_invite_level() -> void:
+	var level := mini(TSProfile.last_level, TSProfile.INVITE_FRIEND_LEVEL)
+	if TSProfile.invited_by == "" or level <= TSProfile.invite_level_sent or fake() or not enabled():
+		return
+	var fields := {"name": TSProfile.player_name, "avatar": TSProfile.avatar(), "level": level, "t": int(Time.get_unix_time_from_system())}
+	_call("PATCH", "%s/invites/%s/friends/%s" % [DOCS, TSProfile.invited_by, uid_placeholder()], {"fields": to_fields(fields)}, func(ok: bool, _d: Variant) -> void:
+		if ok:
+			TSProfile.invite_level_sent = level
+			TSProfile.save())
+
+
+## The friends this player invited, with their levels, into
+## TSProfile.invite_friends; then done(true), or done(false) if it couldn't ask.
+func fetch_invited_friends(done: Callable) -> void:
+	if fake():
+		var rows: Array = []
+		for k in FAKE_FRIENDS.size():
+			rows.append({"uid": "fake_friend_%d" % k, "name": FAKE_FRIENDS[k][0], "avatar": k * 5 % TSProfile.CRITTER_COUNT, "level": FAKE_FRIENDS[k][1]})
+		TSProfile.invite_friends = rows
+		done.call(true)
+		return
+	if not enabled() or TSProfile.invite_code == "":
+		done.call(false)
+		return
+	_call("GET", "%s/invites/%s/friends?pageSize=100" % [DOCS, uid_placeholder()], null, func(ok: bool, data: Variant) -> void:
+		if not ok or not data is Dictionary:
+			done.call(false)
+			return
+		var rows: Array = []
+		for doc: Variant in (data as Dictionary).get("documents", []):
+			var f := from_fields((doc as Dictionary).get("fields", {}))
+			rows.append({"uid": str((doc as Dictionary).get("name", "")).get_file(), "name": TSFilter.clean(str(f.get("name", "?"))),
+				"avatar": int(f.get("avatar", 0)), "level": int(f.get("level", 1))})
+		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["level"]) > int(b["level"]))
+		TSProfile.invite_friends = rows
+		TSProfile.save()
+		done.call(true))
+
+
 # -- names -------------------------------------------------------------------------
 
 ## Tests stand in for the server: called with (name, done) in claim_name.

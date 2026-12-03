@@ -2758,6 +2758,7 @@ func _pay_win() -> void:
 			TSProfile.add_win_streak()
 		TSHunt.note_level_reached(current_level + 1)
 		TSProfile.last_level = maxi(TSProfile.last_level, current_level + 1)
+		Online.push_invite_level()   # an invited friend's climb, up to level 10
 		if lives >= LIVES:
 			TSProfile.record_quest_event("flawless")
 	var lines := PackedStringArray()

@@ -55,6 +55,7 @@ const BOSS_RED := Color(0.7, 0.2, 0.3)   # FIGHT! with a boss waiting (the boss 
 const STORE_URL := "https://play.google.com/store/apps/details?id=com.jvea.eggescape"
 var _review: Dictionary   # the rating ask, and the one-time reminders ask
 var _inbox: Dictionary
+var _invite: Dictionary
 var _profile: Dictionary
 var _sale: Dictionary
 var _skip: Dictionary
@@ -97,6 +98,11 @@ func build() -> void:
 	if features:
 		TSHunt.roll()
 	_refresh_side()
+	Online.push_invite_level()
+	if TSProfile.invite_code != "":
+		Online.fetch_invited_friends(func(ok: bool) -> void:
+			if ok and is_inside_tree():
+				_refresh_inbox())
 	TSInbox.fetch(self, func() -> void:
 		_refresh_inbox()
 		TSProfile.verify_name()   # the file may rule a name out
@@ -1494,11 +1500,9 @@ func _fill_inbox() -> void:
 	for m: Dictionary in waiting.slice(0, INBOX_SHOWN):
 		box.add_child(_inbox_card(m))
 	if waiting.is_empty():
-		box.add_child(TSUI.halo(TSIcon.make("mail", 110), 170.0, TSUI.SKY, false))
+		box.add_child(TSUI.halo(TSIcon.make("mail", 90), 140.0, TSUI.SKY, false))
 		box.add_child(TSUI.wrap(TSUI.label("No messages right now. News and gifts from us show up here!", 24, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
-		var ok := TSUI.button("OK", TSUI.SKY, 28)
-		ok.pressed.connect(func(): TSUI.conceal(_inbox["root"]))
-		box.add_child(ok)
+	box.add_child(_invite_card())
 	TSUI.juice(box)
 
 
@@ -1532,6 +1536,206 @@ func _inbox_card(m: Dictionary) -> Control:
 			_fill_inbox())
 	v.add_child(b)
 	return card
+
+
+# -- invite a friend (in the Inbox) ------------------------------------------------
+
+const INVITE_PLAY_URL := "https://play.google.com/store/apps/details?id=com.jvea.eggescape"
+const INVITE_IOS_URL := "https://apps.apple.com/app/id6819941762"
+var _invite_note := ""   # the line under the code box after entering one ("That code wasn't found")
+
+
+## The Inbox's standing card: friends counted so far, and the way in.
+func _invite_card() -> Control:
+	var card := TSUI.card(TSUI.BUTTER.lerp(Color.WHITE, 0.55), 22, 14, 2)
+	var row := TSUI.hbox(12)
+	card.add_child(row)
+	var ic := TSIcon.make("clubs", 74)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+	var v := TSUI.vbox(2)
+	TSUI.expand(v)
+	row.add_child(v)
+	v.add_child(TSUI.label("Invite Friends", 28, TSUI.INK))
+	var done := mini(TSProfile.invite_friends_done(), TSProfile.INVITE_TIERS.size())
+	var sub := "%d of %d rewards" % [done, TSProfile.INVITE_TIERS.size()] if done > 0 else "Rewards when friends reach level %d" % TSProfile.INVITE_FRIEND_LEVEL
+	if TSProfile.can_enter_invite_code():
+		sub = "Got a friend's code? Enter it here!"
+	v.add_child(TSUI.wrap(TSUI.label(sub, 20, TSUI.MUTED)))
+	var b := TSUI.button("Open", TSUI.SKY, 26, Vector2(130, 64))
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(_open_invite)
+	row.add_child(b)
+	return card
+
+
+func _open_invite() -> void:
+	_invite_note = ""
+	TSUI.conceal(_inbox["root"])
+	_fill_invite()
+	TSUI.reveal(_invite["root"], _invite["panel"])
+	Online.ensure_invite_code(func(_code: String) -> void:
+		if is_inside_tree() and _invite["root"].visible:
+			_fill_invite()
+		Online.fetch_invited_friends(func(ok: bool) -> void:
+			if ok and is_inside_tree():
+				_refresh_inbox()
+				if _invite["root"].visible:
+					_fill_invite()))
+
+
+func _close_invite() -> void:
+	TSUI.conceal(_invite["root"])
+	if not TSInbox.active().is_empty():
+		_open_inbox()   # back to the Inbox, where a reward may now wait
+
+
+## The invite card: this player's code and a way to send it, the five reward
+## tiers, the friends so far, and -- before level 10 -- a box for a friend's code.
+func _fill_invite() -> void:
+	var box: VBoxContainer = _invite["box"]
+	for c in box.get_children():
+		c.queue_free()
+	box.add_theme_constant_override("separation", 12)
+	var top := TSUI.hbox(8)
+	box.add_child(top)
+	top.add_child(TSUI.spacer(60))
+	top.add_child(TSUI.expand(TSUI.title("Invite Friends", 40)))
+	var close := TSUI.close_button()
+	close.pressed.connect(_close_invite)
+	top.add_child(close)
+	box.add_child(TSUI.wrap(TSUI.label("Share your code. When a friend who enters it reaches level %d, you earn a reward!" % TSProfile.INVITE_FRIEND_LEVEL,
+		22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+
+	# the code, and Copy
+	var plate := TSUI.card(TSUI.PAPER, 22, 12, 2)
+	box.add_child(plate)
+	var pv := TSUI.vbox(6)
+	plate.add_child(pv)
+	pv.add_child(TSUI.label("Your friend code", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	var code := TSProfile.invite_code
+	if code != "":
+		var big := TSUI.title(code.left(3) + " " + code.right(3), 52)
+		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pv.add_child(big)
+		var copy := TSUI.button("Copy Invite", TSUI.GREEN, 28)
+		copy.pressed.connect(func() -> void:
+			DisplayServer.clipboard_set(_invite_message(code))
+			TSAnalytics.event("invite_copy")
+			TSUI.note(self, copy, "Copied! Paste it to a friend."))
+		pv.add_child(copy)
+	else:
+		pv.add_child(TSUI.wrap(TSUI.label("Getting your code..." if Online.enabled() else "Go online to get your code.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+
+	# the five tiers
+	var done := TSProfile.invite_friends_done()
+	box.add_child(TSUI.label("Friends at level %d: %d" % [TSProfile.INVITE_FRIEND_LEVEL, done], 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var tiers := TSUI.hbox(8)
+	tiers.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(tiers)
+	for i in TSProfile.INVITE_TIERS.size():
+		tiers.add_child(_invite_tier(i, done))
+
+	# the friends so far
+	var friends: Array = TSProfile.invite_friends
+	if not friends.is_empty():
+		var list := TSUI.vbox(6)
+		box.add_child(list)
+		for f: Dictionary in friends.slice(0, 4):
+			var r := TSUI.hbox(10)
+			r.add_child(TSIcon.make("critter", 46, int(f.get("avatar", 0))))
+			r.add_child(TSUI.expand(TSUI.label(str(f.get("name", "?")), 22, TSUI.INK)))
+			var lv := int(f.get("level", 1))
+			if lv >= TSProfile.INVITE_FRIEND_LEVEL:
+				r.add_child(TSIcon.make("check", 36))
+			else:
+				r.add_child(TSUI.label("Level %d/%d" % [lv, TSProfile.INVITE_FRIEND_LEVEL], 20, TSUI.MUTED))
+			list.add_child(r)
+		if friends.size() > 4:
+			list.add_child(TSUI.label("and %d more" % (friends.size() - 4), 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+
+	# a friend's code, for a newer player
+	if TSProfile.can_enter_invite_code():
+		var sep := HSeparator.new()
+		box.add_child(sep)
+		box.add_child(TSUI.label("Got a friend's code?", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+		var row := TSUI.hbox(10)
+		box.add_child(row)
+		var entry := LineEdit.new()
+		entry.placeholder_text = "ABC 234"
+		entry.max_length = 8
+		entry.custom_minimum_size = Vector2(0, 68)
+		entry.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		entry.add_theme_font_override("font", TSToon.hand_font())
+		entry.add_theme_font_size_override("font_size", 28)
+		entry.add_theme_color_override("font_color", TSUI.INK)
+		entry.add_theme_color_override("font_placeholder_color", TSUI.MUTED)
+		entry.add_theme_stylebox_override("normal", TSUI.sb(Color.WHITE, 20, 3, 0, 16))
+		entry.add_theme_stylebox_override("focus", TSUI.sb(Color.WHITE, 20, 3, 0, 16))
+		TSUI.expand(entry)
+		row.add_child(entry)
+		var enter := TSUI.button("Enter", TSUI.SKY, 26, Vector2(130, 68))
+		row.add_child(enter)
+		box.add_child(TSUI.wrap(TSUI.label(_invite_note if _invite_note != "" else "A gift for you when you enter it!", 20,
+			TSUI.CORAL if _invite_note != "" else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+		var go := func() -> void:
+			var typed := Online.clean_invite_code(entry.text)
+			if typed == "":
+				_invite_note = "A friend code is 6 letters and numbers."
+				_fill_invite()
+				return
+			enter.disabled = true
+			Online.redeem_invite(typed, func(result: String) -> void:
+				if not is_inside_tree():
+					return
+				_invite_note = {"ok": "", "own": "That's your own code!", "unknown": "That code wasn't found. Check it and try again.",
+					"used": "You've already entered a friend's code.", "unavailable": "Couldn't connect. Try again when you're online."}.get(result, "")
+				if result == "ok":
+					TSAnalytics.event("invite_redeem")
+					_refresh_inbox()
+					TSUI.conceal(_invite["root"])
+					_open_inbox()   # the welcome gift waits there
+				else:
+					_fill_invite())
+		enter.pressed.connect(go)
+		entry.text_submitted.connect(func(_t: String) -> void: go.call())
+	TSUI.juice(box)
+
+
+## One reward tier: its prize, how many friends it needs, and whether it's
+## been earned (collected in the Inbox) or is still to come.
+func _invite_tier(i: int, done: int) -> Control:
+	var tier: Dictionary = TSProfile.INVITE_TIERS[i]
+	var need := int(tier["friends"])
+	var earned := done >= need
+	var collected := TSProfile.inbox_done.has("invite-tier-%d" % (i + 1))
+	var card := TSUI.card(TSUI.GREEN.lerp(Color.WHITE, 0.45) if earned else Color.WHITE, 18, 6, 2)
+	card.custom_minimum_size = Vector2(100, 0)
+	var v := TSUI.vbox(2)
+	card.add_child(v)
+	var rewards: Dictionary = tier["rewards"]
+	var key: String = rewards.keys()[0]
+	var ic := TSIcon.make("gift" if rewards.size() > 1 and i == TSProfile.INVITE_TIERS.size() - 1 else TSInbox.REWARDS[key], 52)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	var amount := TSProfile.fmt_coins(int(rewards[key])) if key == "coins" or key == "materials" else "x%d" % int(rewards[key])
+	v.add_child(TSUI.label(amount + ("+" if rewards.size() > 1 else ""), 18, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	if collected:
+		var mark := TSIcon.make("check", 28)
+		mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(mark)
+	else:
+		v.add_child(TSUI.label("In Inbox!" if earned else "%d friend%s" % [need, "" if need == 1 else "s"], 16, TSUI.INK if earned else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	if not earned:
+		card.modulate = Color(1, 1, 1, 0.75)
+	return card
+
+
+## What Copy Invite puts on the clipboard: the code and the store link for
+## this phone's platform.
+func _invite_message(code: String) -> String:
+	var link := INVITE_IOS_URL if OS.get_name() == "iOS" else INVITE_PLAY_URL
+	return "Play Egg Escape with me! Enter my friend code %s in the game's Inbox for a free gift: %s" % [code, link]
 
 
 # -- leaderboard results -------------------------------------------------------------
@@ -1720,6 +1924,7 @@ func _build_dialogs() -> void:
 	_mine = TSUI.dialog(self, 520)
 	_review = TSUI.dialog(self, 540)
 	_inbox = TSUI.dialog(self, 600)
+	_invite = TSUI.dialog(self, 620)
 
 	# the mine's haul, and its rewarded ad
 	var mbox: VBoxContainer = _mine["box"]
@@ -2218,6 +2423,9 @@ func on_back_requested() -> bool:
 		return true   # Update Required can't be closed
 	if _chest["root"].visible:
 		_close_chest()
+		return true
+	if _invite["root"].visible:
+		_close_invite()
 		return true
 	for d in [_sale, _skip, _settings, _profile, _results, _part, _mine, _review, _inbox]:
 		if d["root"].visible:
