@@ -693,17 +693,18 @@ static func challenge_seed(after: int) -> int:
 
 ## Boss fights: the Shell Keeper back for a rematch, between two levels --
 ## after level BOSS_FIGHT_FIRST_AFTER, then every BOSS_FIGHT_EVERY (between
-## the challenges, never on one) -- and, like a challenge, played once: won or
-## lost, the journey goes on to the next level. No level number, no progress,
-## no clock. A Hard egg with a plain shell; the Keeper starts on
-## BOSS_FIGHT_HP and gains BOSS_FIGHT_HP_STEP every other fight, up to
-## BOSS_FIGHT_HP_MAX (the casual bot wins about 70% of the first ones: `tests/sim.gd -- bossfight`).
+## the challenges, never on one). Unlike a challenge, a fight must be won: the
+## next level waits till the Keeper is beaten (retries and continues as a
+## level's). No level number, no clock. An Extreme egg with a plain shell; the
+## Keeper starts on BOSS_FIGHT_HP and gains BOSS_FIGHT_HP_STEP every fourth
+## fight, up to BOSS_FIGHT_HP_MAX (the casual bot wins 20-80% of a fight at 8,
+## by the fight's pieces: `tests/sim.gd -- bossfight`).
 const BOSS_FIGHT_FIRST_AFTER := 25
 const BOSS_FIGHT_EVERY := 20
-const BOSS_FIGHT_TIER := 2   # Hard
+const BOSS_FIGHT_TIER := 4   # Extreme
 const BOSS_FIGHT_HP := 8
 const BOSS_FIGHT_HP_STEP := 1
-const BOSS_FIGHT_HP_MAX := 12
+const BOSS_FIGHT_HP_MAX := 10
 const BOSS_FIGHT_BONUS_COINS := 3000
 
 
@@ -723,10 +724,10 @@ static func boss_fight_hp(after: int) -> int:
 	@warning_ignore("integer_division")
 	var nth := maxi(0, (after - BOSS_FIGHT_FIRST_AFTER) / BOSS_FIGHT_EVERY)
 	@warning_ignore("integer_division")
-	return mini(BOSS_FIGHT_HP + BOSS_FIGHT_HP_STEP * (nth / 2), BOSS_FIGHT_HP_MAX)
+	return mini(BOSS_FIGHT_HP + BOSS_FIGHT_HP_STEP * (nth / 4), BOSS_FIGHT_HP_MAX)
 
 
-## The boss fight after level `after`: Hard's egg, plain, the Keeper round it.
+## The boss fight after level `after`: Extreme's egg, plain, the Keeper round it.
 static func boss_fight_rules(after: int) -> Dictionary:
 	var rules := rules_for_tier(BOSS_FIGHT_TIER)
 	var combos := _combos(int(TIER_MIX[BOSS_FIGHT_TIER])) if TIER_MIX.has(BOSS_FIGHT_TIER) else []

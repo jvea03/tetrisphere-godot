@@ -1094,8 +1094,8 @@ func _test_fog() -> void:
 ## The Shell Keeper (TSLevels.is_boss, TSBoard.boss_turn): level 11 is its
 ## lesson, the one boss level on the track (easy: less health, more pieces);
 ## after it the Keeper comes back in boss fights between levels -- after 25,
-## then every 20, never on a challenge's slot -- a Hard egg, tougher every
-## other fight. Its egg has its weak spots showing and its health; a pop beside
+## then every 20, never on a challenge's slot -- an Extreme egg, tougher
+## every fourth fight, which must be beaten to go on. Its egg has its weak spots showing and its health; a pop beside
 ## a spot hits it (a bomb twice as hard) and the spot stays; it acts every
 ## BOSS_EVERY drops, rubble then a hop, and angry every BOSS_RAGE_EVERY with a
 ## vine; it saves, loads and clones; beaten, the egg is won and it acts no
@@ -1115,14 +1115,14 @@ func _test_boss() -> void:
 			clash = clash or TSLevels.is_challenge_slot(n)
 	_check("boss fights come after levels 25, 45, 65... never where a challenge is", slots.slice(0, 5) == [25, 45, 65, 85, 105] and not clash and TSLevels.boss_fight_slot_at(24) == -1 and TSLevels.boss_fight_slot_at(50) == 45)
 	var fight := TSLevels.boss_fight_rules(25)
-	_check("a boss fight is a plain egg with the Keeper, tougher every other fight up to a cap", int(fight["boss_hp"]) == TSLevels.BOSS_FIGHT_HP and int(TSLevels.boss_fight_rules(65)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP + 1 and int(TSLevels.boss_fight_rules(2000)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP_MAX and not fight.has("ties") and not fight.has("geodes") and not fight.has("vines"))
+	_check("a boss fight is a plain Extreme egg with the Keeper, tougher every fourth fight up to a cap", TSLevels.BOSS_FIGHT_TIER == TSLevels.DIFF_EXTREME and int(fight["boss_hp"]) == TSLevels.BOSS_FIGHT_HP and int(TSLevels.boss_fight_rules(85)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP and int(TSLevels.boss_fight_rules(105)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP + 1 and int(TSLevels.boss_fight_rules(2000)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP_MAX and not fight.has("ties") and not fight.has("geodes") and not fight.has("vines"))
 	var saved_last := TSProfile.last_level
 	var saved_done := TSProfile.boss_done_through
 	TSProfile.last_level = 26
 	TSProfile.boss_done_through = 0
 	var due := TSProfile.boss_due()
 	TSProfile.boss_done_through = 25
-	_check("one is due once its level is beaten, and only till it's played", due == 25 and TSProfile.boss_due() == -1)
+	_check("one is due once its level is beaten, and stays due till it's won", due == 25 and TSProfile.boss_due() == -1)
 	TSProfile.last_level = saved_last
 	TSProfile.boss_done_through = saved_done
 	var b := TSBoard.new()

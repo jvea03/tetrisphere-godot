@@ -78,7 +78,7 @@ var is_daily := false       # a Daily Egg: never touches level progress
 var is_challenge := false   # a challenge level (TSLevels.CHALLENGE_*): between two levels, against the clock, played once
 var challenge_left := 0.0   # seconds left on a challenge's clock
 var _boss_lesson := false   # this boss fight is the player's first Keeper: level 11's easy lesson egg and walkthrough
-var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, played once -- a kind of challenge (is_challenge too), with no clock
+var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, to be won before the next -- a kind of challenge (is_challenge too: no level number), with no clock
 var _timer_pill: PanelContainer   # under the hearts on a challenge: its clock
 var _timer_label: Label
 var _pieces_pill: PanelContainer   # the piece counter, under the tray
@@ -666,8 +666,8 @@ func _start_challenge(after: int) -> void:
 
 
 ## A boss fight (TSLevels.boss_fight_rules), between level `after` and the
-## next: the Shell Keeper again, no clock, played once -- marked played as it
-## starts, as a challenge is.
+## next: the Shell Keeper again, no clock -- and the next level waits till it
+## is beaten (marked done on the win: TSProfile.mark_boss_beaten).
 func _start_boss_fight(after: int) -> void:
 	TSProfile.coin_notices.clear()
 	is_daily = false
@@ -676,7 +676,6 @@ func _start_boss_fight(after: int) -> void:
 	current_level = after
 	_boss_lesson = not TSProfile.boss_tutorial_seen   # never met the Keeper: its lesson first
 	difficulty = TSLevels.difficulty_for_level(TSLevels.BOSS_LEVELS[0]) if _boss_lesson else TSLevels.BOSS_FIGHT_TIER
-	TSProfile.mark_boss_played(after)
 	_start(TSLevels.boss_fight_seed(after))
 	if _boss_lesson:
 		_start_boss_tutorial.call_deferred()
@@ -2268,6 +2267,7 @@ func _process(delta: float) -> void:
 	_fly_sleigh()
 	_place_stage()
 	_tick_challenge(delta)
+	_storm(delta)
 	_track_pointer()
 	if state == State.PLAYING and not _any_card_open():
 		play_seconds += delta
@@ -2732,7 +2732,9 @@ func _pay_win() -> void:
 		TSProfile.mark_daily_completed()
 		TSProfile.record_quest_event("daily_puzzle")
 	elif is_boss_fight:
-		# The Keeper beaten: the bonus on top. No level progress, no streak.
+		# The Keeper beaten: the way on is open, and the bonus on top. No level
+		# progress, no streak.
+		TSProfile.mark_boss_beaten(current_level)
 		TSProfile.record_quest_event("win")
 		TSProfile.won_since_home = true
 		var prize := TSProfile.boost_earned_coins(TSLevels.BOSS_FIGHT_BONUS_COINS)
@@ -2809,6 +2811,8 @@ func _debug_win() -> void:
 func _restart() -> void:
 	if is_daily:
 		_start_daily()
+	elif is_boss_fight:
+		_start_boss_fight(current_level)
 	else:
 		_start_level(current_level)
 
@@ -2943,7 +2947,9 @@ func _open_pause() -> void:
 	bomb_armed = false
 	var streak_on := _streak_level() and TSProfile.win_streak > 0
 	(_pause["restart"] as Button).text = "Restart (ends your streak)" if streak_on else "Restart Level"
-	(_pause["restart"] as Button).visible = not is_challenge   # a challenge is played once
+	(_pause["restart"] as Button).visible = not is_challenge or is_boss_fight   # a challenge is played once (a boss fight, till it's won)
+	if is_boss_fight:
+		(_pause["restart"] as Button).text = "Restart Boss Fight"
 	TSUI.reveal(_pause["root"], _pause["panel"])
 
 
@@ -2977,13 +2983,16 @@ func _show_win_card() -> void:
 	top.add_child(TSUI.spacer(60))
 	var banner_text := "Rescued!"
 	var banner_color := TSUI.PINK
-	if _win_first:
+	if board.boss_max > 0:
+		banner_text = "Boss Defeated!"
+		banner_color = TSUI.CORAL
+	elif _win_first:
 		banner_text = "First Try!"
 		banner_color = TSUI.GOLD
 	elif is_challenge:
-		banner_text = "Boss Beaten!" if is_boss_fight else "Challenge Beaten!"
+		banner_text = "Challenge Beaten!"
 		banner_color = TSUI.CORAL
-	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge else (44 if _win_first else 48), 420.0)
+	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge or board.boss_max > 0 else (44 if _win_first else 48), 420.0)
 	banner.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	top.add_child(banner)
 	var close := TSUI.close_button()
@@ -2996,7 +3005,9 @@ func _show_win_card() -> void:
 	close.modulate.a = 0.0 if early else 1.0
 	close.disabled = early
 	# The creature that was sealed in the egg: a Milky, safe and sound.
-	if _win_first:
+	if board.boss_max > 0:
+		_fill_boss_win_top(box)
+	elif _win_first:
 		_fill_first_win_top(box)
 	elif is_challenge:
 		_fill_challenge_win_top(box)
@@ -3050,7 +3061,7 @@ func _show_win_card() -> void:
 	TSUI.reveal(_win_card["root"], _win_card["panel"])
 	TSFX.confetti(_hud)
 	TSSfx.play("popper")
-	if _win_first or is_challenge:
+	if _win_first or is_challenge or board.boss_max > 0:
 		# A bigger moment: a second burst of confetti as the card settles.
 		get_tree().create_timer(0.45).timeout.connect(func():
 			if is_inside_tree() and _win_card["root"].visible:
@@ -3113,10 +3124,7 @@ func _fill_challenge_win_top(box: VBoxContainer) -> void:
 	for s in [[Vector2(70, 60), 30.0, 0.0], [Vector2(96, 190), 22.0, 0.8], [Vector2(356, 40), 24.0, 0.4]]:
 		_twinkle_star(hero, s[0], s[1], s[2])
 	box.add_child(hero)
-	if is_boss_fight:
-		box.add_child(TSUI.label("You beat the Shell Keeper!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	else:
-		_fill_clock_left(box)
+	_fill_clock_left(box)
 	if _win_prize <= 0:
 		return
 	var plate := TSUI.card(Color(1.0, 0.88, 0.5), 24, 12, 4)
@@ -3348,7 +3356,7 @@ func _refresh_lose_card() -> void:
 	for c in box.get_children():
 		box.remove_child(c)   # gone at once, not at the end of the frame: the card is rebuilt in place
 		c.queue_free()
-	if is_boss_fight:
+	if board.boss_max > 0:   # a boss fight, or level 11's Keeper
 		_fill_boss_lose(box)
 		return
 	if is_challenge:
@@ -3569,37 +3577,79 @@ func _fill_challenge_lose(box: VBoxContainer) -> void:
 	TSUI.juice(box)
 
 
-## A lost boss fight's card: a refill of hearts to keep going (coins, or the
-## smallest coin pack that covers them), else on to the next level -- a boss
-## fight is played once, as a challenge is.
+## A boss egg lost (a fight, or level 11's): the Keeper laughing, the health it
+## had left, then a refill of hearts to keep fighting (coins, or the smallest
+## coin pack that covers them), Try Again, or Home. A boss fight must be won,
+## so there is no way past it.
 func _fill_boss_lose(box: VBoxContainer) -> void:
+	var overload := lose_reason == "SHELL OVERLOADED"
 	box.add_child(TSUI.ribbon("The Keeper won!", TSUI.LILAC, 40, 500.0))
-	box.add_child(TSUI.halo(TSIcon.make("heart_empty", 130), 210.0, TSUI.LILAC, false))
-	var cost := _continue_cost()
-	var short := cost - TSProfile.coin_count
-	var pack := _coin_pack_for(short) if short > 0 else {}
-	var price := "%s coins" % TSProfile.fmt_coins(cost) if pack.is_empty() else "Get %s coins  ·  %s" % [TSProfile.fmt_coins(int(pack["coins"])), pack["price"]]
-	var buy := TSUI.button("Keep fighting  +%d hearts\n%s" % [LIVES, price], TSUI.GREEN, 28, Vector2(0, 112))
-	buy.disabled = short > 0 and pack.is_empty()
-	buy.pressed.connect(func():
-		if TSProfile.coin_count >= _continue_cost():
-			_buy_continue()
-		elif not pack.is_empty():   # Billing turns down a second buy while one is pending
-			_lose_pack = str(pack["product_id"])
-			Billing.purchase(_lose_pack))
-	box.add_child(buy)
-	TSUI.breathe(buy, 1.8)
-	var wallet := TSUI.hbox(6)
-	wallet.alignment = BoxContainer.ALIGNMENT_CENTER
-	wallet.add_child(TSIcon.make("coin", 26))
-	wallet.add_child(TSUI.label("You have %s" % TSProfile.fmt_coins(TSProfile.coin_count), 20, TSUI.MUTED))
-	box.add_child(wallet)
-	box.add_child(TSUI.wrap(TSUI.label("A boss fight is played once -- win or lose, the next level follows.", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
-	var next := TSUI.button("On to Level %d" % (current_level + 1), TSUI.GREY, 24, Vector2(0, 64))
-	next.pressed.connect(func():
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(440, 230)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var born := Time.get_ticks_msec()
+	stage.draw.connect(func() -> void:
+		var t := float(Time.get_ticks_msec() - born) / 1000.0
+		_draw_keeper_glow(stage, Vector2(220, 122), 112.0, Color(0.72, 0.6, 0.9, 0.35), t)
+		_draw_keeper_face(stage, Vector2(220, 128) + Vector2(0.0, -absf(sin(t * 9.0)) * 6.0), 3.6, "smug", sin(t * 9.0) * 0.06)
+		var font := TSToon.hand_font()
+		for k in 2:   # "ha!" bubbling up either side
+			var age := fposmod(t * 0.9 + float(k) * 0.5, 1.0)
+			var side := -1.0 if k == 0 else 1.0
+			var at := Vector2(220 + side * (120.0 + age * 20.0), 110.0 - age * 70.0)
+			stage.draw_string_outline(font, at - Vector2(26, 0), "ha!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(1, 1, 1, 1.0 - age))
+			stage.draw_string(font, at - Vector2(26, 0), "ha!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(TSUI.INK, 1.0 - age)))
+	var spin := stage.create_tween().set_loops()
+	spin.tween_method(func(_v: float) -> void: stage.queue_redraw(), 0.0, 1.0, 1.0)
+	box.add_child(stage)
+	# How close it was: the health it had left.
+	var hp_row := TSUI.hbox(10)
+	hp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var meter := Control.new()
+	meter.custom_minimum_size = Vector2(220, 24)
+	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frac := float(board.boss_hp) / float(maxi(board.boss_max, 1))
+	meter.draw.connect(func() -> void:
+		var r := Rect2(Vector2.ZERO, meter.size)
+		meter.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 12, 2, 0, 0), r)
+		if frac > 0.0:
+			meter.draw_style_box(TSUI.sb(TSBoardView.BOSS_SPOT, 12, 2, 0, 0), Rect2(r.position, Vector2(maxf(r.size.x * frac, 24.0), r.size.y))))
+	hp_row.add_child(TSUI.label("Keeper's health", 22, TSUI.MUTED))
+	hp_row.add_child(meter)
+	hp_row.add_child(TSUI.label("%d/%d" % [board.boss_hp, board.boss_max], 22, TSUI.CORAL.darkened(0.2)))
+	box.add_child(hp_row)
+	if frac <= 0.34:
+		box.add_child(TSUI.label("So close -- it's nearly beaten!", 22, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER))
+	if not overload:
+		var cost := _continue_cost()
+		var short := cost - TSProfile.coin_count
+		var pack := _coin_pack_for(short) if short > 0 else {}
+		var price := "%s coins" % TSProfile.fmt_coins(cost) if pack.is_empty() else "Get %s coins  ·  %s" % [TSProfile.fmt_coins(int(pack["coins"])), pack["price"]]
+		var buy := TSUI.button("Keep fighting  +%d hearts\n%s" % [LIVES, price], TSUI.GREEN, 28, Vector2(0, 112))
+		buy.disabled = short > 0 and pack.is_empty()
+		buy.pressed.connect(func():
+			if TSProfile.coin_count >= _continue_cost():
+				_buy_continue()
+			elif not pack.is_empty():   # Billing turns down a second buy while one is pending
+				_lose_pack = str(pack["product_id"])
+				Billing.purchase(_lose_pack))
+		box.add_child(buy)
+		TSUI.breathe(buy, 1.8)
+		var wallet := TSUI.hbox(6)
+		wallet.alignment = BoxContainer.ALIGNMENT_CENTER
+		wallet.add_child(TSIcon.make("coin", 26))
+		wallet.add_child(TSUI.label("You have %s" % TSProfile.fmt_coins(TSProfile.coin_count), 20, TSUI.MUTED))
+		box.add_child(wallet)
+	if is_boss_fight:
+		box.add_child(TSUI.wrap(TSUI.label("Beat the Keeper to go on to Level %d." % (current_level + 1), 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	var again := TSUI.button("Try Again", TSUI.SKY if not overload else TSUI.GREEN, 26 if not overload else 30, Vector2(0, 70 if not overload else 84))
+	again.pressed.connect(func():
 		TSUI.conceal(_lose_card["root"])
-		_play_after(current_level))
-	box.add_child(next)
+		if not is_boss_fight:
+			TSSession.retried_level = current_level
+		_restart())
+	box.add_child(again)
 	var home := TSUI.button("Home", TSUI.GREY, 24, Vector2(0, 60))
 	home.pressed.connect(func():
 		TSSession.clear()
@@ -3608,10 +3658,126 @@ func _fill_boss_lose(box: VBoxContainer) -> void:
 	TSUI.juice(box)
 
 
+## A boss egg won: the Keeper knocked out -- X eyes, tongue out, stars round
+## its head -- and the rescued critter cheering beside it; how many drops it
+## took; and, for a boss fight, its bonus on a gold plate, counting up.
+func _fill_boss_win_top(box: VBoxContainer) -> void:
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(440, 250)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var born := Time.get_ticks_msec()
+	stage.draw.connect(func() -> void:
+		var t := float(Time.get_ticks_msec() - born) / 1000.0
+		_draw_keeper_glow(stage, Vector2(150, 130), 118.0, Color(1.0, 0.85, 0.45, 0.5), t)
+		_draw_keeper_face(stage, Vector2(150, 140), 3.4, "ko", sin(t * 2.2) * 0.12)
+		for k in 4:   # stars going round its head
+			var a := t * 3.0 + float(k) * TAU / 4.0
+			var p := Vector2(150, 62) + Vector2(cos(a) * 74.0, sin(a) * 16.0)
+			_draw_little_star(stage, p, 11.0 + sin(a) * 3.0, TSUI.BUTTER))
+	var spin := stage.create_tween().set_loops()
+	spin.tween_method(func(_v: float) -> void: stage.queue_redraw(), 0.0, 1.0, 1.0)
+	var critter := TSIcon.make("milky", 130, _creature.kind + 1, "rescued")
+	critter.position = Vector2(290, 104)
+	stage.add_child(critter)
+	_pop_in(critter, 0.5)
+	var hop := critter.create_tween().set_loops()
+	hop.tween_property(critter, "position:y", 84.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).set_delay(0.6)
+	hop.tween_property(critter, "position:y", 104.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	box.add_child(stage)
+	box.add_child(TSUI.label("You beat the Shell Keeper!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	if drops > 0:
+		box.add_child(TSUI.label("in %d drops" % drops, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	if not is_boss_fight or _win_prize <= 0:
+		return
+	var plate := TSUI.card(Color(1.0, 0.88, 0.5), 24, 12, 4)
+	var col := TSUI.vbox(0)
+	col.add_child(TSUI.label("BOSS BONUS", 20, TSUI.GOLD_DARK.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER))
+	var row := TSUI.hbox(12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(TSIcon.make("coin", 58))
+	var amount := TSUI.outlined(TSUI.label("+%s" % TSProfile.fmt_coins(_win_prize), 42, TSUI.INK), Color(1.0, 0.97, 0.86), 6)
+	row.add_child(amount)
+	col.add_child(row)
+	plate.add_child(col)
+	box.add_child(plate)
+	_prize_label = amount
+	_prize_doubled = false
+
+
+## Soft rays turning behind a face on a card.
+func _draw_keeper_glow(ci: CanvasItem, c: Vector2, r: float, colour: Color, t: float) -> void:
+	ci.draw_circle(c, r * 0.62, Color(colour, colour.a * 0.8), true, -1.0, true)
+	for k in 12:
+		var a := float(k) * TAU / 12.0 + t * 0.3
+		var w := 0.12
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - w), sin(a - w)) * r * 0.4, c + Vector2(cos(a), sin(a)) * r * (1.0 if k % 2 == 0 else 0.8), c + Vector2(cos(a + w), sin(a + w)) * r * 0.4]), colour)
+
+
+func _draw_little_star(ci: CanvasItem, at: Vector2, r: float, colour: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var a := -PI * 0.5 + float(k) * PI / 5.0
+		pts.append(at + Vector2(cos(a), sin(a)) * (r if k % 2 == 0 else r * 0.45))
+	ci.draw_colored_polygon(pts, colour)
+	pts.append(pts[0])
+	ci.draw_polyline(pts, TSToon.INK, 2.0, true)
+
+
+## The Keeper's wolf face (the boss bar's), `k` times its bar size, centred at
+## `at`: "calm", "angry" (red eyes, a frown), "ko" (X eyes, tongue out, ears
+## down) or "smug" (laughing: eyes shut in arcs, a big grin with fangs).
+func _draw_keeper_face(ci: CanvasItem, at: Vector2, k: float, mood: String, tilt := 0.0) -> void:
+	ci.draw_set_transform(at, tilt, Vector2.ONE * k)
+	var f := Vector2.ZERO
+	var droop := 8.0 if mood == "ko" else 0.0
+	for side in [-1.0, 1.0]:
+		var ear := PackedVector2Array([f + Vector2(side * 6.0, -14.0), f + Vector2(side * (20.0 + droop * 0.6), -30.0 + droop * 1.6), f + Vector2(side * 21.0, -6.0)])
+		ci.draw_colored_polygon(ear, TSBoardView.WOLF_FUR)
+		ear.append(ear[0])
+		ci.draw_polyline(ear, TSToon.INK, 3.0 / sqrt(k), true)
+		ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 10.0, -14.0), f + Vector2(side * (18.0 + droop * 0.4), -24.0 + droop * 1.2), f + Vector2(side * 18.0, -11.0)]), TSBoardView.WOLF_EAR)
+	ci.draw_circle(f, 21.0, TSToon.INK, true, -1.0, true)
+	ci.draw_circle(f, 21.0 - 3.0 / sqrt(k), TSBoardView.WOLF_FUR, true, -1.0, true)
+	ci.draw_circle(f + Vector2(0.0, 9.0), 9.0, Color(0.86, 0.86, 0.92), true, -1.0, true)   # the muzzle
+	var lw := 3.0 / sqrt(k)
+	match mood:
+		"ko":
+			for side in [-1.0, 1.0]:   # X eyes
+				var eye := f + Vector2(side * 8.0, -5.0)
+				ci.draw_line(eye + Vector2(-3.5, -3.5), eye + Vector2(3.5, 3.5), TSToon.INK, lw, true)
+				ci.draw_line(eye + Vector2(-3.5, 3.5), eye + Vector2(3.5, -3.5), TSToon.INK, lw, true)
+			ci.draw_circle(f + Vector2(3.0, 17.5), 4.0, Color(1.0, 0.5, 0.58), true, -1.0, true)   # the tongue lolling out
+			ci.draw_arc(f + Vector2(0.0, 14.0), 6.0, 0.2, PI - 0.2, 10, TSToon.INK, lw, true)
+		"smug":
+			for side in [-1.0, 1.0]:   # eyes shut tight with laughing
+				ci.draw_arc(f + Vector2(side * 8.0, -3.0), 4.5, PI + 0.3, TAU - 0.3, 10, TSToon.INK, lw, true)
+			var grin := PackedVector2Array()
+			for j in 9:
+				var a := 0.15 + float(j) / 8.0 * (PI - 0.3)
+				grin.append(f + Vector2(cos(a) * 11.0, 10.0 + sin(a) * 9.0))
+			ci.draw_colored_polygon(grin, Color(0.45, 0.16, 0.22))
+			grin.append(grin[0])
+			ci.draw_polyline(grin, TSToon.INK, lw, true)
+			for side in [-1.0, 1.0]:   # its fangs in the grin
+				ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 4.0, 11.0), f + Vector2(side * 9.0, 11.0), f + Vector2(side * 6.5, 16.0)]), Color.WHITE)
+		_:
+			var angry := mood == "angry"
+			for side in [-1.0, 1.0]:
+				var eye := f + Vector2(side * 8.0, -5.0)
+				ci.draw_circle(eye, 5.0, TSToon.INK, true, -1.0, true)
+				ci.draw_circle(eye, 3.6, TSBoardView.WOLF_EYE_ANGRY if angry else TSBoardView.WOLF_EYE, true, -1.0, true)
+				ci.draw_line(eye + Vector2(side * 7.0, -8.0 if angry else -7.0), eye + Vector2(-side * 5.0, -5.0 if angry else -8.0), TSToon.INK, lw, true)
+			for side in [-1.0, 1.0]:
+				ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 2.5, 14.0), f + Vector2(side * 8.5, 14.0), f + Vector2(side * 5.5, 22.0)]), Color.WHITE)
+	ci.draw_circle(f + Vector2(0.0, 5.0), 3.5, TSToon.INK, true, -1.0, true)   # the nose
+	ci.draw_set_transform(Vector2.ZERO)
+
+
 ## The Shell Keeper's walkthrough, the first time a player meets it -- on level
 ## 11, or in their first boss fight (then on the lesson's easy egg): a weak
 ## spot and how to hit it, the Keeper's health and turns, and (in a fight)
-## that a boss fight is played once.
+## that it must be beaten to go on.
 func _start_boss_tutorial() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -3643,11 +3809,11 @@ func _start_boss_tutorial() -> void:
 	]
 	if is_boss_fight:
 		steps.append({"rect": _ball_rect(),
-			"text": "Boss fights come between levels and are played once -- win for a big coin bonus, and win or lose, the next level follows."})
+			"text": "Boss fights come between levels, and you must beat the Keeper to go on -- try as often as you like. Win for a big coin bonus!"})
 	_tutorial.start(steps)
 
 
-## The first boss fight after the Keeper's lesson: one card, played once.
+## The first boss fight after the Keeper's lesson: one card -- it must be beaten.
 func _start_boss_fight_intro() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -3658,7 +3824,7 @@ func _start_boss_fight_intro() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": _boss_bar.get_global_rect().grow(8.0),
-			"text": "A boss fight! The Shell Keeper is back, tougher this time. Boss fights come between levels and are played once -- win for a big coin bonus, and win or lose, the next level follows."},
+			"text": "A boss fight! The Shell Keeper is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus!"},
 	])
 
 
@@ -4399,8 +4565,31 @@ func _fly_sleigh() -> void:
 	_sleigh_quad.scale = Vector3(-w if _sleigh.flip else w, h, 1.0)
 
 
+## A boss egg's sky flickers with lightning now and then while it's played:
+## the sky flashes pale, twice, and fades back.
+var _storm_next := 4.0
+func _storm(delta: float) -> void:
+	if board == null or board.boss_max <= 0 or state != State.PLAYING:
+		return
+	_storm_next -= delta
+	if _storm_next > 0.0:
+		return
+	_storm_next = randf_range(6.0, 13.0)
+	var top: Color = TSToon.BOSS_SKY["top"]
+	var flash := Color(0.95, 0.85, 0.95)
+	var tw := create_tween()
+	for k in 2:
+		tw.tween_method(func(c: Color) -> void: _sky_mat.set_shader_parameter("paper", c), flash, top, 0.12 if k == 0 else 0.45)
+		if k == 0:
+			tw.tween_interval(0.06)
+
+
 func _apply_sky() -> void:
 	var sky := TSToon.sky_for_level(current_level)
+	if board.boss_max > 0:
+		sky = TSToon.BOSS_SKY   # a stormy red night, with lightning (_storm)
+	elif is_challenge:
+		sky = TSToon.CHALLENGE_SKY   # a violet arena dusk, gold sparks
 	TSToon.apply_sky(_sky_mat, sky)
 	_key_light.light_color = sky["light"]
 	_env.ambient_light_color = sky["ambient"]
@@ -4634,29 +4823,7 @@ func _draw_boss_bar() -> void:
 	var font := TSToon.hand_font()
 	c.draw_style_box(TSUI.sb(TSUI.CARD, 20, 3, 2, 6), Rect2(Vector2.ZERO, BOSS_BAR))
 	# The face: a wolf's grey head, pointed ears, yellow eyes (red when angry).
-	var f := Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0)
-	var angry := board.boss_raging()
-	for side in [-1.0, 1.0]:
-		var ear := PackedVector2Array([f + Vector2(side * 6.0, -14.0), f + Vector2(side * 20.0, -30.0), f + Vector2(side * 21.0, -6.0)])
-		c.draw_colored_polygon(ear, TSBoardView.WOLF_FUR)
-		ear.append(ear[0])
-		c.draw_polyline(ear, TSToon.INK, 3.0, true)
-		c.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 10.0, -14.0), f + Vector2(side * 18.0, -24.0), f + Vector2(side * 18.0, -11.0)]), TSBoardView.WOLF_EAR)
-	c.draw_circle(f, 21.0, TSToon.INK, true, -1.0, true)
-	c.draw_circle(f, 18.0, TSBoardView.WOLF_FUR, true, -1.0, true)
-	c.draw_circle(f + Vector2(0.0, 9.0), 9.0, Color(0.86, 0.86, 0.92), true, -1.0, true)   # the muzzle
-	c.draw_circle(f + Vector2(0.0, 5.0), 3.5, TSToon.INK, true, -1.0, true)                # the nose
-	for side in [-1.0, 1.0]:   # two fangs under the muzzle
-		var fang := PackedVector2Array([f + Vector2(side * 2.5, 14.0), f + Vector2(side * 8.5, 14.0), f + Vector2(side * 5.5, 22.0)])
-		c.draw_colored_polygon(fang, Color.WHITE)
-		fang.append(fang[0])
-		c.draw_polyline(fang, TSToon.INK, 1.6, true)
-	for side in [-1.0, 1.0]:
-		var eye := f + Vector2(side * 8.0, -5.0)
-		c.draw_circle(eye, 5.0, TSToon.INK, true, -1.0, true)
-		c.draw_circle(eye, 3.6, TSBoardView.WOLF_EYE_ANGRY if angry else TSBoardView.WOLF_EYE, true, -1.0, true)
-		c.draw_line(eye + Vector2(0.0, -2.5), eye + Vector2(0.0, 2.5), TSToon.INK, 1.6, true)
-		c.draw_line(eye + Vector2(side * 7.0, -8.0 if angry else -7.0), eye + Vector2(-side * 5.0, -5.0 if angry else -8.0), TSToon.INK, 3.0, true)
+	_draw_keeper_face(c, Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0), 1.0, "angry" if board.boss_raging() else "calm")
 	# The name and its health.
 	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
 	c.draw_string(font, Vector2(bar.position.x, 26.0), "SHELL KEEPER", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)

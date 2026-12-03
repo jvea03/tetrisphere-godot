@@ -1971,10 +1971,10 @@ static var win_streak_best: int = 0
 # Challenge levels (TSLevels.CHALLENGE_*): the newest one played, won or lost.
 static var challenge_done_through: int = 0
 static var challenge_intro_seen: bool = false
-# Boss fights (TSLevels.BOSS_FIGHT_*): the newest one played, won or lost.
+# Boss fights (TSLevels.BOSS_FIGHT_*): the newest one beaten (each must be, to go on).
 static var boss_done_through: int = 0
 static var boss_tutorial_seen: bool = false     # the Keeper's walkthrough (level 11, or the first fight)
-static var boss_fight_intro_seen: bool = false  # the first boss fight's card: played once
+static var boss_fight_intro_seen: bool = false  # the first boss fight's card: it must be beaten
 static var pieces_intro_seen: bool = false   # the piece counter's card, once
 static var streak_intro_seen: bool = false   # the win streak's card, once, as its pill first shows
 static var starter_chest_given: bool = false   # Home's walkthrough's free chest: never twice, even on a replay
@@ -2017,14 +2017,14 @@ static func challenge_due() -> int:
 
 
 ## The boss fight waiting before the next level -- the newest one behind the
-## player not yet played -- or -1.
+## player not yet beaten -- or -1.
 static func boss_due() -> int:
 	var slot := TSLevels.boss_fight_slot_at(last_level - 1)
 	return slot if slot > boss_done_through else -1
 
 
-## A boss fight counts as played the moment it starts, as a challenge does.
-static func mark_boss_played(after: int) -> void:
+## A boss fight is done once it is won (lost, it waits: the next level is behind it).
+static func mark_boss_beaten(after: int) -> void:
 	boss_done_through = maxi(boss_done_through, after)
 	save()
 
