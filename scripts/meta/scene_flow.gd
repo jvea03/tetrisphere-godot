@@ -22,6 +22,7 @@ const QUIET_SCREENS := ["res://scenes/opening.tscn", "res://scenes/loading.tscn"
 ## screens on the way in -- the studio splash and the loading screen -- are
 ## quiet, so the menu song starts as the main menu (or the cutscene) appears.
 func _process(_delta: float) -> void:
+	TSSfx.warm_next()
 	var scene := get_tree().current_scene
 	if scene != _music_scene:
 		_music_scene = scene
