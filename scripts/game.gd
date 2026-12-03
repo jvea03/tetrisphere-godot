@@ -3797,9 +3797,9 @@ func _draw_keeper_face(ci: CanvasItem, at: Vector2, k: float, mood: String, tilt
 
 
 ## The Shell Keeper's walkthrough, the first time a player meets it -- on level
-## 11, or in their first boss fight (then on the lesson's easy egg): a weak
-## spot and how to hit it, the Keeper's health and turns, and (in a fight)
-## that it must be beaten to go on.
+## 11, or in their first boss fight (then on the lesson's easy egg). Two
+## cards: a weak spot and how to hit it; its health, that it fights back, and
+## (in a fight) that it must be beaten to go on.
 func _start_boss_tutorial() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -3821,17 +3821,11 @@ func _start_boss_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	var steps: Array = [
 		{"rect": func() -> Rect2: return _piece_rect(spot),
-			"text": "A boss! The Shell Keeper has wrapped itself round the egg. These glowing red spots are its weak spots -- nothing breaks them."},
-		{"rect": func() -> Rect2: return _piece_rect(spot),
-			"text": "Make a match right next to a weak spot to hit the Keeper. Bombs and rocks hit it twice as hard!"},
+			"text": "A boss! Match right next to a glowing weak spot to hit it. Bombs and rocks hit twice as hard!"},
 		{"rect": _boss_bar.get_global_rect().grow(8.0),
-			"text": "This is the Keeper's health. Knock it down to zero and the Milky is free -- no hole needed!"},
-		{"rect": _boss_bar.get_global_rect().grow(8.0),
-			"text": "Watch out: every few drops the Keeper takes a turn -- it throws rubble on the shell or moves a weak spot. Angry, it gets faster."},
+			"text": ("Knock its health to zero to win -- you must beat it to go on. It fights back every few drops!" if is_boss_fight
+				else "Knock its health to zero to free the Milky. It fights back every few drops!")},
 	]
-	if is_boss_fight:
-		steps.append({"rect": _ball_rect(),
-			"text": "Boss fights come between levels, and you must beat the Keeper to go on -- try as often as you like. Win for a big coin bonus!"})
 	_tutorial.start(steps)
 
 
