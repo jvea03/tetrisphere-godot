@@ -121,7 +121,7 @@ var _sleigh_quad: MeshInstance3D
 var _stage: TSCritterStage     # now and then, critters up to something on the ground behind the egg
 var _stage_quad: MeshInstance3D
 const STAGE_DEPTH := 84.0      # behind the egg, in front of the paper (90)
-const STAGE_FEET := 0.785      # their ground, down the screen: on the snow or grass between the egg and the booster buttons
+const STAGE_FEET := 0.86       # their ground, down the screen at most: on the snow or grass between the egg and the booster buttons
 const SLEIGH_DEPTH := 80.0     # in front of the paper (90), well behind the egg
 const LOSE_CARD_DELAY := 0.9   # the loss sinks in before its card shows...
 const LOSE_CARD_LOCK := 0.6    # ...and the card's buttons wait a moment more
@@ -482,10 +482,15 @@ func _pin(parent: Control, preset: Control.LayoutPreset, offset: Vector2) -> Con
 # Tapping it arms a bomb, so the next double-tap blasts instead of dropping;
 # tapping again stows it. It is the one control on screen, and touches that
 # land on it are kept out of the gestures (see _touch_input).
+## The booster buttons' tops, up from the bottom of the screen (above the
+## phone's safe area): low, leaving room between them and the egg.
+const BOOSTER_TOP := 186.0
+
+
 func _build_bomb_button(anchor: Control) -> void:
 	const SIZE := 124.0
 	_btn_bomb = Button.new()
-	_btn_bomb.position = Vector2(-SIZE * 0.5, -258.0)
+	_btn_bomb.position = Vector2(-SIZE * 0.5, -BOOSTER_TOP - TSUI.safe_bottom())
 	_btn_bomb.size = Vector2(SIZE, SIZE)
 	_btn_bomb.pivot_offset = Vector2(SIZE, SIZE) * 0.5
 	# No keyboard focus: a focused button would swallow Space on desktop.
@@ -522,7 +527,7 @@ func _build_bomb_button(anchor: Control) -> void:
 func _build_booster_button(anchor: Control, id: String, x: float, action: Callable) -> Button:
 	const SIZE := 124.0
 	var btn := Button.new()
-	btn.position = Vector2(x - SIZE * 0.5, -258.0)
+	btn.position = Vector2(x - SIZE * 0.5, -BOOSTER_TOP - TSUI.safe_bottom())
 	btn.size = Vector2(SIZE, SIZE)
 	btn.pivot_offset = Vector2(SIZE, SIZE) * 0.5
 	btn.focus_mode = Control.FOCUS_NONE
@@ -4584,20 +4589,19 @@ func _clear_catch() -> void:
 	_catch_root = null
 
 
-## The critter's flat self (the same one for a level every time) and the gang,
-## all different: shown critters only, never a hidden one.
+## The gang that catches it, all different: shown critters only, never a
+## hidden one.
 func _catch_picks() -> Array:
 	var pool: Array = []
 	for i in TSProfile.CRITTERS.size():
 		if not TSProfile.CRITTERS[i].get("hidden", false):
 			pool.append(i)
-	var hero: int = pool[absi(hash(current_level * 7919 + 13)) % pool.size()]
-	pool.erase(hero)
 	pool.shuffle()
-	return [hero] + pool.slice(0, CATCH_CREW)
+	return pool.slice(0, CATCH_CREW)
 
 
-## Just out of the egg: the 3D critter squashes away as its flat self unfolds
+## Just out of the egg: the 3D critter squashes away as its flat self (the
+## rescued critter on the win card) unfolds
 ## in its place, in a sparkle. The gang runs in from both sides along the
 ## bottom, it drops onto them, they squish, cheer, and run off with it held
 ## high -- then the win card.
@@ -4620,7 +4624,7 @@ func _catch_critter() -> void:
 	var squash := _creature.create_tween()
 	squash.tween_property(_creature, "scale", Vector3(0.01, _creature.scale.y * 1.2, 0.01), 0.12)
 	squash.tween_callback(func() -> void: _creature.visible = false)
-	var hero := TSIcon.make("critter", CATCH_HERO_PX, picks[0])
+	var hero := TSIcon.make("milky", CATCH_HERO_PX, _creature.kind + 1, "rescued")   # its flat self: the one the win card shows
 	hero.size = Vector2.ONE * CATCH_HERO_PX
 	hero.pivot_offset = hero.size * 0.5
 	hero.position = at - hero.pivot_offset
@@ -4647,7 +4651,7 @@ func _catch_critter() -> void:
 		var from_left := k < CATCH_CREW / 2 or (k == CATCH_CREW / 2 and randf() < 0.5)
 		holder.position = Vector2(-CATCH_PX - 60.0 * float(k) if from_left else area.x + 60.0 * float(CATCH_CREW - k), feet - CATCH_PX)
 		root.add_child(holder)
-		var icon := TSIcon.make("critter", CATCH_PX, picks[k + 1])
+		var icon := TSIcon.make("critter", CATCH_PX, picks[k])
 		icon.size = Vector2.ONE * CATCH_PX
 		icon.pivot_offset = icon.size * 0.5
 		icon.scale.x = 1.0 if from_left else -1.0   # facing the way it runs
@@ -4743,6 +4747,7 @@ func _place_stage() -> void:
 	var half_h := half_w * view.y / view.x
 	var w := half_w * 2.0
 	var h := w * TSCritterStage.SIZE.y / TSCritterStage.SIZE.x
-	var feet := half_h - 2.0 * half_h * STAGE_FEET
+	var feet_at := minf(STAGE_FEET, (_btn_bomb.get_global_rect().position.y + 4.0) / view.y) if _btn_bomb != null else STAGE_FEET
+	var feet := half_h - 2.0 * half_h * feet_at
 	_stage_quad.position = Vector3(0.0, feet - h * (0.5 - TSCritterStage.FEET / TSCritterStage.SIZE.y), -STAGE_DEPTH)
 	_stage_quad.scale = Vector3(w, h, 1.0)
