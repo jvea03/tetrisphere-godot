@@ -4823,11 +4823,11 @@ func _catch_dust(holder: Control) -> void:
 		_fx.puff(at, Color(1.0, 0.98, 0.94, 0.85), randf_range(14.0, 24.0), 0.45, Vector2(randf_range(-30.0, 30.0), -30.0))
 
 
-## "Gotcha!" popping up over the catch, wobbling, floating off.
+## The rescued critter's "Yay!", "I'm free!" or "Thanks!" popping up over the catch, wobbling, floating off.
 func _catch_cheer(at: Vector2) -> void:
 	if _catch_root == null:
 		return
-	var words := ["Gotcha!", "Caught!", "Yay!", "Hooray!"]
+	var words := ["Yay!", "I'm free!", "Thanks!"]
 	var cheer := TSUI.label(words[randi() % words.size()], 54, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER)
 	cheer.add_theme_color_override("font_outline_color", TSToon.INK)
 	cheer.add_theme_constant_override("outline_size", 14)
