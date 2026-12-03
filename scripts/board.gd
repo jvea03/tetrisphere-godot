@@ -87,8 +87,8 @@ const TIE := 11
 const TIE_MAX_LAYERS := 3
 const GEODE := 12
 const GEODE_HITS := 3
-const BOSS_EVERY := 4        # drops between the Shell Keeper's turns
-const BOSS_RAGE_EVERY := 3   # once it is down to half its health
+const BOSS_EVERY := 3        # drops between the Shell Keeper's turns
+const BOSS_RAGE_EVERY := 2   # once it is down to half its health
 const BOSS_RUBBLE := 3       # grey blockers it throws onto the shell in a turn
 const VINE_GROW_EVERY := 3   # drops that cut no vine before the vines spread by one piece
 
