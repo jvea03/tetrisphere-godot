@@ -2669,7 +2669,7 @@ func _win() -> void:
 	if _catch_escape():
 		# Or: out of the hole, then it turns from its 3D self into its flat 2D
 		# self, drops, and a gang of critters catches it and runs off with it.
-		_escape_tween.tween_property(_creature, "position", clear, 0.35) \
+		_escape_tween.tween_property(_creature, "position", clear, 0.45) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_escape_tween.tween_callback(_catch_critter)
 		TSSfx.play("win")
@@ -2678,6 +2678,7 @@ func _win() -> void:
 	var away := clear + _camera.transform.basis.y * ESCAPE_RISE + out * 4.0
 	_escape_tween.tween_property(_creature, "position", clear, 0.45) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_escape_tween.tween_callback(_vanish_egg)   # out: the egg bursts
 	_escape_tween.tween_property(_creature, "position", away, 0.65) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_escape_tween.parallel().tween_property(_creature, "scale", Vector3.ONE * 0.18, 0.65)
@@ -4619,6 +4620,7 @@ func _catch_critter() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fx.add_sibling(root)   # over the HUD, under the cards
 	_catch_root = root
+	get_tree().create_timer(0.2).timeout.connect(_vanish_egg)   # out: the egg goes
 
 	# Flat: 3D away, 2D unfolds.
 	var squash := _creature.create_tween()
@@ -4634,8 +4636,8 @@ func _catch_critter() -> void:
 	_fx.ring(at, Color.WHITE, 20.0, 170.0, 0.35)
 	TSSfx.play("magic")
 	var unfold := hero.create_tween()
-	unfold.tween_property(hero, "scale", Vector2.ONE * 1.15, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	unfold.tween_property(hero, "scale", Vector2.ONE, 0.08)
+	unfold.tween_property(hero, "scale", Vector2.ONE * 1.15, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	unfold.tween_property(hero, "scale", Vector2.ONE, 0.12)
 
 	# The gang runs in, hopping, huddled under where it will land.
 	var feet := area.y - TSUI.safe_bottom() - 26.0
@@ -4657,19 +4659,19 @@ func _catch_critter() -> void:
 		icon.scale.x = 1.0 if from_left else -1.0   # facing the way it runs
 		holder.add_child(icon)
 		var hop := icon.create_tween().set_loops()
-		hop.tween_property(icon, "position:y", -16.0, 0.11 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		hop.tween_property(icon, "position:y", 0.0, 0.11 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		hop.tween_property(icon, "position:y", -16.0, 0.14 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		hop.tween_property(icon, "position:y", 0.0, 0.14 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		var run := holder.create_tween()
-		run.tween_property(holder, "position:x", x, 0.5 + 0.04 * float(k % 2)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		run.tween_property(holder, "position:x", x, 0.8 + 0.06 * float(k % 2)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		crew.append(holder)
 
 	# It drops onto them, spinning...
 	var land := Vector2(mid_x, feet - CATCH_PX * 0.8 - CATCH_HERO_PX * 0.35)
 	var dir := 1.0 if randf() < 0.5 else -1.0
 	var tw := root.create_tween()
-	tw.tween_interval(0.33)
-	tw.tween_property(hero, "position", land - hero.pivot_offset, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(hero, "rotation", TAU, 0.4)
+	tw.tween_interval(0.5)
+	tw.tween_property(hero, "position", land - hero.pivot_offset, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(hero, "rotation", TAU, 0.6)
 	# ...caught: everyone squishes, hearts fly.
 	tw.tween_callback(func() -> void:
 		hero.rotation = 0.0
@@ -4683,24 +4685,24 @@ func _catch_critter() -> void:
 			var cs := h.create_tween()
 			cs.tween_property(h, "scale", Vector2(1.12, 0.8), 0.07)
 			cs.tween_property(h, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
-	tw.tween_interval(0.15)
+	tw.tween_interval(0.4)
 	# Off they run with it, held up and wiggling with joy.
 	tw.tween_callback(func() -> void:
 		var dx := dir * (area.x + CATCH_PX * 4.0)
 		var wig := hero.create_tween().set_loops()
-		wig.tween_property(hero, "rotation", 0.16, 0.1)
-		wig.tween_property(hero, "rotation", -0.16, 0.1)
+		wig.tween_property(hero, "rotation", 0.16, 0.14)
+		wig.tween_property(hero, "rotation", -0.16, 0.14)
 		var off := root.create_tween().set_parallel()
-		off.tween_property(hero, "position:x", hero.position.x + dx, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		off.tween_property(hero, "position:x", hero.position.x + dx, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		for h: Control in crew:
 			(h.get_child(0) as Control).scale.x = dir
-			off.tween_property(h, "position:x", h.position.x + dx, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
-	tw.tween_interval(0.5)   # the card comes up as the last of them leave
+			off.tween_property(h, "position:x", h.position.x + dx, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
+	tw.tween_interval(0.8)   # the card comes up as the last of them leave
 	tw.tween_callback(func() -> void:
 		_escaping = false
 		_refresh_hud()
 		_show_win_card())
-	tw.tween_interval(0.4)
+	tw.tween_interval(0.5)
 	tw.tween_callback(_clear_catch)
 
 
@@ -4751,3 +4753,23 @@ func _place_stage() -> void:
 	var feet := half_h - 2.0 * half_h * feet_at
 	_stage_quad.position = Vector3(0.0, feet - h * (0.5 - TSCritterStage.FEET / TSCritterStage.SIZE.y), -STAGE_DEPTH)
 	_stage_quad.scale = Vector3(w, h, 1.0)
+
+
+## The critter out, the whole egg bursts: every block on it flies apart, the
+## shell's top and bottom go in a poof, and a cloud swells where it was.
+func _vanish_egg() -> void:
+	if not is_inside_tree() or state != State.WON:
+		return
+	var at := _camera.unproject_position(view.global_position)
+	var fx := board.shatter()
+	view.rebuild()
+	view.spawn_clear_fx(fx)
+	view.poof_egg(0.22)
+	_fx.burst(at, [Color.WHITE, TSBoardView.FOG_PUFF, Color(0.9, 0.9, 0.96)], 50, 800.0, 1.2, 50.0, 0.0)
+	_fx.ring(at, Color.WHITE, 60.0, 560.0, 0.5)
+	var rng := RandomNumberGenerator.new()
+	for k in 10:
+		var off := Vector2(rng.randf_range(-170.0, 170.0), rng.randf_range(-220.0, 220.0))
+		_fx.puff(at + off, Color(1.0, 1.0, 1.0, 0.95), rng.randf_range(60.0, 110.0), rng.randf_range(1.0, 1.5), off * 0.25)
+	TSSfx.play("shatter")
+	TSHaptics.medium()

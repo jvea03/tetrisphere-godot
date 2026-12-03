@@ -105,7 +105,7 @@ func _run() -> void:
 	_start_challenge(40)
 	var coins := TSProfile.coin_count
 	_debug_win()
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(4.5).timeout   # past the catch escape, the longest
 	_check("a win pays the challenge bonus", _says(_win_card, "Challenge Beaten!") and _says(_win_card, "CHALLENGE BONUS") and _says(_win_card, "to spare") and TSProfile.coin_count >= coins + TSLevels.CHALLENGE_BONUS_COINS)
 	_check("but moves neither the level nor the streak", TSProfile.last_level == 41 and TSProfile.win_streak == 2)
 	_on_next_pressed()
@@ -116,7 +116,7 @@ func _run() -> void:
 	TSProfile.last_level = 40
 	_start_level(40)
 	_debug_win()
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(4.5).timeout   # past the catch escape, the longest
 	_on_next_pressed()
 	_check("Next after level 40 opens the challenge", is_challenge and current_level == 40)
 
@@ -140,11 +140,11 @@ func _run() -> void:
 	TSProfile.last_level = 17
 	_start_level(17)
 	_debug_win()
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(4.5).timeout   # past the catch escape, the longest
 	_on_next_pressed()
 	_check("winning 17 leads into the tutorial challenge", is_challenge and current_level == 17 and difficulty == 1)
 	_debug_win()
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(4.5).timeout   # past the catch escape, the longest
 	_on_next_pressed()
 	_check("and winning it on to level 18", not is_challenge and current_level == 18 and TSProfile.last_level == 18)
 	print("challenge_test: %d failure(s)" % _failures)
