@@ -22,6 +22,10 @@ const LEVEL_MUSIC := [
 const SEASON_MUSIC := {
 	"christmas": ["res://audio/christmas_puzzle_jingle.mp3"],
 }
+## The menu song in a season, in place of MENU_MUSIC (Home and the other menus).
+const SEASON_MENU_MUSIC := {
+	"christmas": "res://audio/christmas_puzzle_jingle.mp3",
+}
 const MUSIC_VOLUME_DB := {"menu": -8.0, "level": -10.0}   # under the sound effects, which carry the feedback
 const MUSIC_SILENT_DB := -40.0
 const MUSIC_FADE_IN := 1.2
@@ -80,6 +84,13 @@ static func release() -> void:
 
 
 ## The level songs this season: LEVEL_MUSIC, plus the season's own.
+## The menu song now: the season's, else the usual one.
+static func menu_song(theme := "") -> String:
+	if theme == "":
+		theme = TSProfile.season_theme()
+	return str(SEASON_MENU_MUSIC.get(theme, MENU_MUSIC))
+
+
 static func level_songs(theme := "") -> Array:
 	if theme == "":
 		theme = TSProfile.season_theme()
@@ -105,7 +116,7 @@ static func _music_player(mode: String) -> AudioStreamPlayer:
 	player.volume_db = MUSIC_SILENT_DB
 	player.process_mode = Node.PROCESS_MODE_ALWAYS
 	if mode == "menu":
-		var stream := load(MENU_MUSIC) as AudioStreamMP3
+		var stream := load(menu_song()) as AudioStreamMP3
 		stream.loop = true
 		player.stream = stream
 	else:
