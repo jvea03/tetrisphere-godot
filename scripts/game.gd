@@ -2237,6 +2237,8 @@ func _process(delta: float) -> void:
 	_cam_dist = lerpf(_cam_dist, want_dist, minf(1.0, delta * 2.0))
 	_camera.position = dir * _cam_dist
 	_camera.look_at(Vector3.ZERO, Vector3.UP)
+	if view.boss_face != null:
+		view.boss_face.rotation.y = _cam_theta   # the wolf glares at the player
 
 	_creature.face_toward(dir, _camera.position)
 
@@ -2559,7 +2561,7 @@ func _restyle_creature() -> void:
 	_creature.set_kind(TSCreature.kind_for_scale(s))
 	if view != null and view.board != null:
 		view.critter_scale = s   # the tie-down chains loop round it
-		view.cap_style = difficulty   # the egg's top and bottom wear its difficulty
+		view.cap_style = TSBoardView.BOSS_CAPS if view.board.boss_max > 0 else difficulty   # the egg's top and bottom wear its difficulty (a boss, its fur)
 		view.rebuild()
 
 
@@ -4380,6 +4382,8 @@ func _refresh_boss() -> void:
 		return
 	_boss_bar.visible = board.boss_max > 0 and state == State.PLAYING
 	_boss_bar.queue_redraw()
+	if board.boss_max > 0:
+		view.set_boss_angry(board.boss_raging())
 	if _boss_bar.visible and board.boss_raging() and board.boss_hp > 0 and not _boss_raged:
 		_boss_raged = true
 		_hearts_note("The Keeper is angry! A turn every %d drops" % TSBoard.BOSS_RAGE_EVERY)
@@ -4424,23 +4428,25 @@ func _draw_boss_bar() -> void:
 	var c := _boss_bar
 	var font := TSToon.hand_font()
 	c.draw_style_box(TSUI.sb(TSUI.CARD, 20, 3, 2, 6), Rect2(Vector2.ZERO, BOSS_BAR))
-	# The face: a round shell with claws and eyes on stalks.
-	var f := Vector2(40.0, BOSS_BAR.y * 0.5 + 2.0)
-	for side in [-1.0, 1.0]:
-		var claw := f + Vector2(side * 24.0, 8.0)
-		c.draw_circle(claw, 9.0, TSToon.INK, true, -1.0, true)
-		c.draw_circle(claw, 6.5, BOSS_SHELL.darkened(0.12), true, -1.0, true)
-	c.draw_circle(f, 21.0, TSToon.INK, true, -1.0, true)
-	c.draw_circle(f, 18.0, BOSS_SHELL, true, -1.0, true)
+	# The face: a wolf's grey head, pointed ears, yellow eyes (red when angry).
+	var f := Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0)
 	var angry := board.boss_raging()
 	for side in [-1.0, 1.0]:
-		var eye := f + Vector2(side * 8.0, -8.0)
-		c.draw_circle(eye, 6.5, TSToon.INK, true, -1.0, true)
-		c.draw_circle(eye, 4.5, Color.WHITE, true, -1.0, true)
-		c.draw_circle(eye + Vector2(0.0, 1.0), 2.2, TSToon.INK, true, -1.0, true)
-		if angry:
-			c.draw_line(eye + Vector2(-side * 7.0, -9.0), eye + Vector2(side * 5.0, -5.0), TSToon.INK, 3.0, true)
-	c.draw_arc(f + Vector2(0.0, 9.0 if angry else 4.0), 6.0, PI * 1.15 if angry else PI * 0.15, PI * 1.85 if angry else PI * 0.85, 10, TSToon.INK, 2.5, true)
+		var ear := PackedVector2Array([f + Vector2(side * 6.0, -14.0), f + Vector2(side * 20.0, -30.0), f + Vector2(side * 21.0, -6.0)])
+		c.draw_colored_polygon(ear, TSBoardView.WOLF_FUR)
+		ear.append(ear[0])
+		c.draw_polyline(ear, TSToon.INK, 3.0, true)
+		c.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 10.0, -14.0), f + Vector2(side * 18.0, -24.0), f + Vector2(side * 18.0, -11.0)]), TSBoardView.WOLF_EAR)
+	c.draw_circle(f, 21.0, TSToon.INK, true, -1.0, true)
+	c.draw_circle(f, 18.0, TSBoardView.WOLF_FUR, true, -1.0, true)
+	c.draw_circle(f + Vector2(0.0, 9.0), 9.0, Color(0.86, 0.86, 0.92), true, -1.0, true)   # the muzzle
+	c.draw_circle(f + Vector2(0.0, 5.0), 3.5, TSToon.INK, true, -1.0, true)                # the nose
+	for side in [-1.0, 1.0]:
+		var eye := f + Vector2(side * 8.0, -5.0)
+		c.draw_circle(eye, 5.0, TSToon.INK, true, -1.0, true)
+		c.draw_circle(eye, 3.6, TSBoardView.WOLF_EYE_ANGRY if angry else TSBoardView.WOLF_EYE, true, -1.0, true)
+		c.draw_line(eye + Vector2(0.0, -2.5), eye + Vector2(0.0, 2.5), TSToon.INK, 1.6, true)
+		c.draw_line(eye + Vector2(side * 7.0, -8.0 if angry else -7.0), eye + Vector2(-side * 5.0, -5.0 if angry else -8.0), TSToon.INK, 3.0, true)
 	# The name and its health.
 	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
 	c.draw_string(font, Vector2(bar.position.x, 26.0), "SHELL KEEPER", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
