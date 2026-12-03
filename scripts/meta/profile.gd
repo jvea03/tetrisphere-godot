@@ -3536,13 +3536,15 @@ static func ensure_loaded() -> void:
 				challenge_done_through = last_level
 				boss_done_through = last_level
 				_mark_all_seen()
-			# `-- fresh boss=25`: the boss fight after level 25, straight in.
+			# `-- fresh boss=25`: the boss fight after level 25, straight in (as a player who has met the Keeper before).
 			elif a.begins_with("boss="):
 				var after := maxi(int(a.trim_prefix("boss=")), TSLevels.BOSS_FIGHT_FIRST_AFTER)
 				last_level = after + 1
 				challenge_done_through = last_level
 				boss_done_through = after - 1
 				_mark_all_seen()
+				boss_tutorial_seen = true   # the fight itself, not the lesson a first-time player gets
+				boss_fight_intro_seen = true
 	var cfg := _read_save() if persist else null
 	if cfg == null:
 		planet_theme = season_theme()   # a new player starts on this season's planet
