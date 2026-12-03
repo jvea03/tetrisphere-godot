@@ -2671,7 +2671,7 @@ func _win() -> void:
 		# self, drops, and a gang of critters catches it and runs off with it.
 		_escape_tween.tween_property(_creature, "position", clear, 0.45) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_escape_tween.tween_callback(_catch_critter)
+		_escape_tween.tween_callback(_catch_to_middle)
 		TSSfx.play("win")
 		TSSfx.duck(3.2)
 		return
@@ -4590,6 +4590,19 @@ func _clear_catch() -> void:
 	_catch_root = null
 
 
+## Out of the hole: it flies to the middle of the screen (straight in front
+## of the camera, nearer than the egg), and turns flat there.
+func _catch_to_middle() -> void:
+	if not is_inside_tree() or state != State.WON:
+		return
+	var depth := _camera.global_position.distance_to(view.global_position) * 0.55
+	var mid := to_local(_camera.project_position(get_viewport().get_visible_rect().size * 0.5, depth))
+	_escape_tween = _creature.create_tween()
+	_escape_tween.tween_property(_creature, "position", mid, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_escape_tween.parallel().tween_property(_creature, "scale", Vector3.ONE * 0.3, 0.4)
+	_escape_tween.tween_callback(_catch_critter)
+
+
 ## The gang that catches it, all different: shown critters only, never a
 ## hidden one.
 func _catch_picks() -> Array:
@@ -4651,7 +4664,7 @@ func _catch_critter() -> void:
 
 	# The gang runs in, hopping, huddled under where it will land.
 	var feet := area.y - TSUI.safe_bottom() - 26.0
-	var mid_x := clampf(at.x, area.x * 0.3, area.x * 0.7)
+	var mid_x := area.x * 0.5   # caught in the middle
 	var gap := CATCH_PX * 0.62
 	var crew: Array = []
 	for k in CATCH_CREW:
