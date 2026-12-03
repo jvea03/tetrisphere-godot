@@ -72,12 +72,15 @@ have them). The recipe, for another platform:
 | Wins | `Win:PiecesLeft:<kind>:Level_NNN` | Pieces left on the counter at a win (levels with a counter only); Firebase's `level_end` carries it as `pieces_left` |
 | First run | `FirstRun:Intro:Start`, `FirstRun:Intro:Skip/Tap/Auto` (seconds), `FirstRun:Level1Loaded` (seconds), `Tutorial:Level1:Done` | Players lost before level 1 |
 | Ads | `Ad:Rewarded:Earned/Skipped`, `Ad:Interstitial:Shown/Closed/NoFill:<Level/Home>`, `Ad:Interstitial:Due/Owed/BoughtOff/SkipPass/Abandoned`, `...:OwedDropped:NoAds`, `...:OwedDeferred:Busy` | The ad funnel (same names as Duckdoku) |
-| Money | `business` `IAP:<product>` in USD cents (`PRICE_CENTS`) | Revenue and best sellers |
+| Money | `business` `IAP:<product>` in USD cents (`price_cents`, from `PRICE_CENTS`) | Revenue and best sellers |
 | Errors | `error` events: the game's own script errors (`TSErrorReporter`), once each per run, at most 25 | Bugs seen only on some phones |
 | Anything else sent with `TSAnalytics.event()` | `Event:<name>` | |
 
 Every event carries `custom_01` = `free` / `payer` / `noads`, to split any chart by
-who sees ads. Keep `PRICE_CENTS` in step with the store prices.
+who sees ads. Keep `PRICE_CENTS` in step with the store prices. The No Ads pass
+stays 499 in that table: `price_cents()` reads `TSProfile.no_ads_price_cents()`
+instead ($4.99 until 6 Dec 2026 00:00 UTC, then $7.99). The consoles hold the
+real price; this number is only what the purchase event reports.
 
 ## The economy (resource events)
 

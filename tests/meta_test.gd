@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_clubs()
 	_test_hunt()
 	_test_purchases()
+	_test_no_ads_price()
 	_test_levels()
 	_test_boosters()
 	_test_level_music()
@@ -515,6 +516,43 @@ func _test_holiday_sales() -> void:
 	_check("from level 7", not TSSales.is_due(xmas, TSSales._local_unix("2026-12-25", false), 6))
 	_check("it sells what the Hatch Day Feast did, at its price", TSSales.contents(xmas) == TSSales.contents(hatch)
 		and xmas["price"] == hatch["price"] and xmas["orig_price"] == hatch["orig_price"] and xmas["min_level"] == hatch["min_level"])
+
+
+## The No Ads pass is $4.99 until 6 Dec 2026 00:00 UTC, then $7.99. The pin is
+## the unix clock, not TSClock: the collection checks hold that on 15 Nov.
+func _test_no_ads_price() -> void:
+	var at := Time.get_unix_time_from_datetime_dict({
+		"year": 2026, "month": 12, "day": 6, "hour": 0, "minute": 0, "second": 0,
+	})
+	_check("6 Dec 2026 00:00 UTC is the day the price rises", int(float(at) / 86400.0) == TSProfile.NO_ADS_PRICE_UP_DAY)
+	var was := TSProfile.no_ads_price_unix
+	var store: Node = Engine.get_main_loop().root.get_node("Billing")
+	var had_price: bool = bool(store._prices.has(Billing.NO_ADS))
+	var saved_price: String = str(store._prices.get(Billing.NO_ADS, ""))
+	store._prices.erase(Billing.NO_ADS)
+	var shop: Node = load("res://scripts/screens/shop.gd").new()
+	TSProfile.no_ads_price_unix = float(at) - 1.0
+	_check("before that UTC day the pass is $4.99, in analytics and on the Shop",
+		TSProfile.no_ads_price_cents() == 499 and TSProfile.no_ads_price_label() == "$4.99"
+		and GA.price_cents(Billing.NO_ADS) == 499
+		and shop._price({"product_id": Billing.NO_ADS, "price": "$4.99"}) == "$4.99")
+	TSProfile.no_ads_price_unix = float(at)
+	_check("from 6 Dec 2026 00:00 UTC it is $7.99",
+		TSProfile.no_ads_price_cents() == 799 and TSProfile.no_ads_price_label() == "$7.99"
+		and GA.price_cents(Billing.NO_ADS) == 799
+		and shop._price({"product_id": Billing.NO_ADS, "price": "$4.99"}) == "$7.99")
+	store._prices[Billing.NO_ADS] = "7,99 €"
+	_check("a live store price wins over the fallback", shop._price({"product_id": Billing.NO_ADS, "price": "$4.99"}) == "7,99 €")
+	store._prices.erase(Billing.NO_ADS)
+	if had_price:
+		store._prices[Billing.NO_ADS] = saved_price
+	_check("another pack keeps its catalog price",
+		shop._price({"product_id": "egg_coins_5000", "price": "$0.99"}) == "$0.99" and GA.price_cents("egg_coins_5000") == 99)
+	TSProfile.no_ads_price_unix = -1.0
+	var today := 799 if int(Time.get_unix_time_from_system() / 86400.0) >= TSProfile.NO_ADS_PRICE_UP_DAY else 499
+	_check("with no pin, the price follows the device's UTC day", TSProfile.no_ads_price_cents() == today)
+	TSProfile.no_ads_price_unix = was
+	shop.free()
 
 
 func _test_levels() -> void:

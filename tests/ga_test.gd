@@ -91,6 +91,22 @@ func _run() -> void:
 	_check("a purchase is a business event in USD cents (%s)" % buy, str(buy.get("event_id", "")) == "IAP:egg_coins_5000" and int(buy.get("amount", 0)) == 99 and str(buy.get("currency", "")) == "USD")
 	Billing.purchase_result.emit("egg_coins_5000", false)
 	_check("a failed purchase is not", _events("business").size() == 1)
+	# The No Ads pass is $4.99 until 6 Dec 2026 00:00 UTC, then $7.99. Pinned
+	# here on the unix clock (not TSClock, which the economy checks below hold
+	# on 15 Nov), so both sides are checked whatever day this runs.
+	var was_price := TSProfile.no_ads_price_unix
+	var at := Time.get_unix_time_from_datetime_dict({"year": 2026, "month": 12, "day": 6, "hour": 0, "minute": 0, "second": 0})
+	TSProfile.no_ads_price_unix = float(at) - 1.0
+	Billing.purchase_result.emit(Billing.NO_ADS, true)
+	var early := _last("business")
+	_check("a No Ads pass bought before 6 Dec reports $4.99 (%s)" % early, str(early.get("event_id", "")) == "IAP:egg_no_ads_pass" and int(early.get("amount", 0)) == 499 and str(early.get("currency", "")) == "USD")
+	TSProfile.no_ads_price_unix = float(at)
+	Billing.purchase_result.emit(Billing.NO_ADS, true)
+	var later := _last("business")
+	_check("and from 6 Dec 2026 UTC reports $7.99 (%s)" % later, str(later.get("event_id", "")) == "IAP:egg_no_ads_pass" and int(later.get("amount", 0)) == 799)
+	Billing.purchase_result.emit(Billing.NO_ADS, false)
+	_check("a failed No Ads purchase is not reported", _events("business").size() == 3)
+	TSProfile.no_ads_price_unix = was_price
 	_check("every event carries the platform and who sees ads", GA._queue.all(func(e: Dictionary) -> bool: return e["platform"] == "android" and e["custom_01"] in ["free", "payer", "noads"]))
 
 	# The economy: coins and materials in and out, as resource events.

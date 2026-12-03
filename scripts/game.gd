@@ -3691,7 +3691,10 @@ func _open_ad(reward: String) -> void:
 		TSUI.ad_icon(watch)
 		watch.pressed.connect(_on_ad_watch)
 		buttons.add_child(watch)
-		var noads := TSUI.button("Remove Ads  ·  %s" % "$4.99", TSUI.LILAC, 22, Vector2(0, 60))
+		var shown := Billing.price_of(Billing.NO_ADS)
+		if shown == "":
+			shown = TSProfile.no_ads_price_label()
+		var noads := TSUI.button("Remove Ads  ·  %s" % shown, TSUI.LILAC, 22, Vector2(0, 60))
 		noads.pressed.connect(_on_no_ads)
 		buttons.add_child(noads)
 	var cancel := TSUI.button("Not now", TSUI.GREY, 24, Vector2(0, 60))
