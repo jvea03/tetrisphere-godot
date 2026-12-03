@@ -38,24 +38,65 @@ static func _ready_plugin() -> Object:
 	return _plugin
 
 
-## The Meta SDK (Android, EggMeta + the EggAnalytics plugin's setMeta) runs only
-## while analytics are allowed, the same rule as Firebase: it is told on every
-## change, and on every event as a backstop. Never starts the plugin itself.
+## The Meta SDK (Android: EggMeta + the EggAnalytics plugin's setMeta; iOS: the
+## FacebookCore Swift package + the same setMeta) runs only while analytics are
+## allowed, the same rule as Firebase: it is told on every change, and on every
+## event as a backstop. On iOS the advertising ID also needs a yes on the tracking
+## prompt, so a change in that answer is passed on too. Never starts the plugin itself.
+## On Android, setMeta returns at once. The plugin waits until after the next
+## frame, then initializes the SDK on a background thread, and still logs the
+## install and the app activation once that finishes. logMetaEvent holds its
+## event until that init finishes.
 static var _meta_on := false
+static var _meta_att := false
 
 
 static func sync_meta() -> void:
-	if _plugin == null or OS.get_name() != "Android" or not _plugin.has_method("setMeta"):
+	var os_name := OS.get_name()
+	if _plugin == null or (os_name != "Android" and os_name != "iOS") or not _plugin.has_method("setMeta"):
 		return
 	var want := _allowed()
-	if want != _meta_on:
+	var att := true
+	if os_name == "iOS":
+		att = _plugin.has_method("attAuthorized") and bool(_plugin.attAuthorized())
+	if want != _meta_on or (want and att != _meta_att):
 		_meta_on = want
+		_meta_att = att
 		_plugin.setMeta(want)
 
 
-## Starts Firebase as the game opens, so its first_open counts every install.
+## The few events that also go to Meta (Android and iOS, while the Meta SDK is
+## on: same consent rule as Firebase), so Meta's install campaign can learn
+## which installs become players and later optimize for them. Meta's standard
+## names where there is one: the first lesson done is fb_mobile_tutorial_completion,
+## levels 5/10/20 are fb_mobile_level_achieved (fb_level), and valuable_player
+## (level 10 or 3 rewarded ads, once per player) is a custom event. Only the
+## level number or the reason goes with them. Returns [name, params] or [].
+static func meta_event_for(name: String, params: Dictionary) -> Array:
+	match name:
+		"tutorial_complete":
+			return ["fb_mobile_tutorial_completion", {"fb_success": 1}]
+		"level_5_won", "level_10_won", "level_20_won":
+			return ["fb_mobile_level_achieved", {"fb_level": int(name.split("_")[1])}]
+		"valuable_player":
+			return ["valuable_player", {"why": str(params.get("why", ""))}]
+	return []
+
+
+static func _to_meta(name: String, params: Dictionary) -> void:
+	if _plugin == null or not _meta_on or not _plugin.has_method("logMetaEvent"):
+		return
+	var m := meta_event_for(name, params)
+	if not m.is_empty():
+		_plugin.logMetaEvent(m[0], m[1])
+
+
+## Starts Firebase as the game opens, so its first_open counts every install,
+## and the Meta SDK with it (where allowed), so Meta counts every app open, not
+## only sessions that reach a level or another event.
 static func start() -> void:
 	_ready_plugin()
+	sync_meta()
 
 
 static func event(name: String, params := {}) -> void:
@@ -66,12 +107,31 @@ static func event(name: String, params := {}) -> void:
 	sync_meta()
 	if p != null and _allowed():
 		p.logEvent(name, params)
+	_to_meta(name, params)
 	_to_ga(name, params)
 
 
-## Firebase may run: the kill switch, the Settings switch and the consent.
+## Firebase may run: a player's phone, the kill switch, the Settings switch and
+## the consent.
 static func _allowed() -> bool:
-	return TSTunables.get_bool("analytics_enabled") and TSPrivacyRegion.analytics_allowed()
+	return not is_test_device() and TSTunables.get_bool("analytics_enabled") and TSPrivacyRegion.analytics_allowed()
+
+
+static var test_device_override := -1   # tests: 0 a player's phone, 1 a test device; -1 asks the plugin
+static var _test_device := -1
+
+
+## Google's automated test phones (Play's pre-launch report and the runs on each
+## new version) and Android emulators aren't players, so nothing is reported from
+## them: not to Firebase, Meta or GameAnalytics. The Android plugin knows them
+## (isTestDevice) and has already stopped Firebase's own events on one.
+static func is_test_device() -> bool:
+	if test_device_override >= 0:
+		return test_device_override == 1
+	if _test_device < 0:
+		var p: Object = Engine.get_singleton("EggAnalytics") if Engine.has_singleton("EggAnalytics") else null
+		_test_device = 1 if p != null and p.has_method("isTestDevice") and bool(p.isTestDevice()) else 0
+	return _test_device == 1
 
 
 ## The GameAnalytics autoload, or null (looked up rather than named, so this
@@ -137,6 +197,9 @@ static func _to_ga(name: String, params: Dictionary) -> void:
 			g.progression("Complete" if str(params.get("success", "0")) == "1" else "Fail", kind, "Level_%03d" % int(params.get("level", "0")), int(params.get("hearts_left", 0)))
 			g.design("Level:Seconds:" + kind, int(params.get("seconds", 0)))
 			g.design("Level:Drops:" + kind, int(params.get("drops", 0)))
+			if params.has("pieces_left"):
+				# A win's spare pieces, level by level (and summed up per kind).
+				g.design("Win:PiecesLeft:%s:Level_%03d" % [kind, int(params.get("level", "0"))], int(params["pieces_left"]))
 		"intro_end":
 			g.design("FirstRun:Intro:" + str(params.get("how", "")).capitalize(), int(params.get("seconds", 0)))
 		"level_loaded":
@@ -197,11 +260,15 @@ static func level_start(level: int, kind: String) -> void:
 
 
 ## A level won or lost (Firebase's level_end), with how long it took (play
-## time, cards and pauses aside), the pieces dropped and the hearts left;
-## and the first level won (tutorial_complete: past the first lesson).
-static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops := 0, hearts := 0) -> void:
-	event("level_end", {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind, "success": "1" if won else "0",
-		"seconds": roundi(seconds), "drops": drops, "hearts_left": hearts})
+## time, cards and pauses aside), the pieces dropped, the hearts left and --
+## on a win with a piece counter -- the pieces left on it (pieces_left, -1 for
+## none); and the first level won (tutorial_complete: past the first lesson).
+static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops := 0, hearts := 0, pieces_left := -1) -> void:
+	var params := {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind, "success": "1" if won else "0",
+		"seconds": roundi(seconds), "drops": drops, "hearts_left": hearts}
+	if won and pieces_left >= 0:
+		params["pieces_left"] = pieces_left
+	event("level_end", params)
 	if won and kind == "level":
 		if level == 1:
 			event("tutorial_complete")

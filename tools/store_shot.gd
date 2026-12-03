@@ -24,6 +24,7 @@
 # --season_done=<theme> Home with that season just completed: its card
 # --collected=<n> the first n critters collected (a fuller Collection)
 # --streak=<n>   on a win streak of n wins
+# --premium      the Battle Pass already bought: no price on its screen
 # --release      as players see it: features the editor switches on early stay off
 # --challenge    a challenge level waiting (one sits behind --level, e.g. 41)
 # --look=<x,y>  Home centred on that point of the camp (world units), as far as its edges allow
@@ -89,6 +90,8 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--built"):   # every part built to the top: no plus left on the camp
 		for i in TSProfile.part_level.size():
 			TSProfile.part_level[i] = TSProfile.PART_MAX_LEVEL
+	if OS.get_cmdline_user_args().has("--premium"):   # no price in the picture: Play bars them in listing art
+		TSProfile.battle_pass_purchased = true
 	if OS.get_cmdline_user_args().has("--challenge"):   # the challenge before --level is waiting
 		TSProfile.challenge_done_through = 0
 	if OS.get_cmdline_user_args().has("--release"):   # the tabs and features as players see them, not the editor
@@ -254,7 +257,6 @@ func _profile(level: int) -> void:
 	TSProfile.camp_callout_seen = true
 	TSProfile.collection_tutorial_seen = true
 	TSProfile.club_intro_seen = true
-	TSProfile.name_callout_seen = true
 	TSProfile.coin_count = 48250
 	TSProfile.bomb_count = 7
 	for i in [1, 2, 4, 8, 11, 15]:

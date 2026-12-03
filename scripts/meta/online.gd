@@ -170,6 +170,28 @@ func board_size(board: String, done: Callable) -> void:
 		done.call(int(n.get("integerValue", "0"))))
 
 
+## The sum of a board's stars (a Snowball Fight team's score). done(n), or
+## done(-1) if it couldn't ask.
+func board_sum(board: String, done: Callable) -> void:
+	if not enabled():
+		done.call(-1)
+		return
+	if fake():
+		var n := 0
+		for e: Dictionary in _fake_rows(board):
+			n += int(e["stars"])
+		done.call(n)
+		return
+	var query := {"structuredAggregationQuery": {"structuredQuery": {"from": [{"collectionId": "entries"}]}, "aggregations": [{"alias": "s", "sum": {"field": {"fieldPath": "stars"}}}]}}
+	_call("POST", "%s/boards/%s:runAggregationQuery" % [DOCS, board], query, func(ok: bool, data: Variant) -> void:
+		if not ok or not data is Array or (data as Array).is_empty():
+			done.call(-1)
+			return
+		var res: Dictionary = (data as Array)[0].get("result", {})
+		var s: Dictionary = (res.get("aggregateFields", {}) as Dictionary).get("s", {})
+		done.call(int(s.get("integerValue", s.get("doubleValue", 0)))))
+
+
 ## A finished board's place for `stars`: 1 + how many rows have more. Calls
 ## done(place), or done(0) if it couldn't ask.
 func place_on(board: String, stars: int, done: Callable) -> void:
@@ -202,6 +224,9 @@ func send_sticker(to_uid: String, sticker: String, done: Callable) -> void:
 	if fake():
 		get_tree().create_timer(0.4).timeout.connect(func() -> void: done.call(true))
 		_fake_reply(to_uid)
+		return
+	if TSBots.is_bot(to_uid):
+		get_tree().create_timer(0.4).timeout.connect(func() -> void: done.call(true))   # nobody to deliver to
 		return
 	var fields := {"name": TSProfile.player_name, "avatar": TSProfile.avatar(), "sticker": sticker, "t": int(Time.get_unix_time_from_system())}
 	_call("PATCH", "%s/stickers/%s/got/%s" % [DOCS, to_uid, uid_placeholder()], {"fields": to_fields(fields)}, func(ok: bool, _data: Variant) -> void:
@@ -249,10 +274,57 @@ func take_received() -> Array:
 
 ## Reports a player's name (for review in the Firebase console).
 func report(player: String, name: String) -> void:
-	if not enabled() or fake():
+	if not enabled() or fake() or TSBots.is_bot(player):
 		return
 	var fields := {"uid": player, "name": name, "by": uid_placeholder(), "t": int(Time.get_unix_time_from_system())}
 	_call("POST", "%s/reports" % DOCS, {"fields": to_fields(fields)}, func(_ok: bool, _d: Variant) -> void: pass)
+
+
+# -- names -------------------------------------------------------------------------
+
+## Tests stand in for the server: called with (name, done) in claim_name.
+var name_answer := Callable()
+
+
+## A name's id in the registry (names/{key}): capitals and spaces don't count,
+## so "Egg Bert" and "eggbert" are the one name.
+static func name_key(name: String) -> String:
+	var n := name.to_lower()
+	for gap in [" ", "\t", " ", "​"]:
+		n = n.replace(gap, "")
+	return n.sha256_text()
+
+
+## Takes `name` for this player, unless somebody else has it. done("ok"),
+## done("taken"), or done("unavailable") if the server couldn't say (offline).
+func claim_name(name: String, done: Callable) -> void:
+	if name_answer.is_valid():
+		name_answer.call(name, done)
+		return
+	if fake():
+		done.call("ok")
+		return
+	if not enabled():
+		done.call("unavailable")
+		return
+	var key := name_key(name)
+	var fields := {"uid": uid_placeholder(), "name": name, "t": int(Time.get_unix_time_from_system())}
+	# Creating the name's document fails if it is there: then see whose it is.
+	_call("POST", "%s/names?documentId=%s" % [DOCS, key], {"fields": to_fields(fields)}, func(ok: bool, _data: Variant) -> void:
+		if ok:
+			done.call("ok")
+			return
+		_call("GET", "%s/names/%s" % [DOCS, key], null, func(got: bool, data: Variant) -> void:
+			if not got or not data is Dictionary or not (data as Dictionary).has("fields"):
+				done.call("unavailable")
+				return
+			done.call("ok" if str(from_fields((data as Dictionary)["fields"]).get("uid", "")) == uid else "taken")))
+
+
+## Gives up a name this player held (by its key), for others to take.
+func release_name(key: String) -> void:
+	if key != "" and enabled() and not fake() and not name_answer.is_valid():
+		_call("DELETE", "%s/names/%s" % [DOCS, key], null, func(_ok: bool, _d: Variant) -> void: pass)
 
 
 # -- Firestore values ----------------------------------------------------------------

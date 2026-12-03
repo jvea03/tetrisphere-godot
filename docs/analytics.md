@@ -69,6 +69,7 @@ have them). The recipe, for another platform:
 | Session | `user`, `Session:Start`, session end | Retention, session length |
 | Levels | `Start/Complete/Fail : Level / Daily / Challenge : Level_012` (attempt number; hearts left as score) | Win rate and attempts by level |
 | Levels | `Level:Seconds:<kind>`, `Level:Drops:<kind>` | Time and pieces a level takes |
+| Wins | `Win:PiecesLeft:<kind>:Level_NNN` | Pieces left on the counter at a win (levels with a counter only); Firebase's `level_end` carries it as `pieces_left` |
 | First run | `FirstRun:Intro:Start`, `FirstRun:Intro:Skip/Tap/Auto` (seconds), `FirstRun:Level1Loaded` (seconds), `Tutorial:Level1:Done` | Players lost before level 1 |
 | Ads | `Ad:Rewarded:Earned/Skipped`, `Ad:Interstitial:Shown/Closed/NoFill:<Level/Home>`, `Ad:Interstitial:Due/Owed/BoughtOff/SkipPass/Abandoned`, `...:OwedDropped:NoAds`, `...:OwedDeferred:Busy` | The ad funnel (same names as Duckdoku) |
 | Money | `business` `IAP:<product>` in USD cents (`PRICE_CENTS`) | Revenue and best sellers |
@@ -116,6 +117,19 @@ and the consent card). Firebase starts only when allowed; switched off
 mid-run it stops logging the game's events, and from the next launch it does not
 start at all (the plugin has no way to stop Firebase's own automatic events in the
 same run).
+
+## Google's test devices
+Google runs each new version on its own machines (Play's pre-launch report and
+review). Unfiltered they count as new players: in the 30 days to 29 Nov 2026,
+"OnePlus8Pro" was 19 of 170 GameAnalytics users, and the only source of the
+shader link errors. From Android code 17, the EggAnalytics plugin's
+`testDevice` names them (the `firebase.test.lab` setting, the model
+"OnePlus8Pro", or an `sdk_gphone...` emulator): Firebase collection is switched
+off as the app opens, and the game sends nothing to Firebase, Meta or
+GameAnalytics (`TSAnalytics.is_test_device`). Firebase may still catch an event
+from the first moments of a new device's first run. To test analytics itself,
+use a real phone. Older builds still report from these devices: filter the
+model out when reading them.
 
 ## Store forms
 - **App Store Connect -> App Privacy:** Usage Data -> Product Interaction, and

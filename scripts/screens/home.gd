@@ -98,11 +98,15 @@ func build() -> void:
 	_refresh_side()
 	TSInbox.fetch(self, func() -> void:
 		_refresh_inbox()
+		TSProfile.verify_name()   # the file may rule a name out
+		if TSProfile.must_name() and not tutorial.visible:
+			_start_naming()   # asked on this visit, not the next
 		_check_update())
 	_check_update.call_deferred()
 	# The leaderboards: finished boards placed (prizes). Stickers wait for the
 	# player to open Ranks.
 	TSProfile.resolve_board_results()
+	TSProfile.verify_name()   # a name from before they were unique
 	side.minimum_size_changed.connect(_fit_side, CONNECT_DEFERRED)   # a tile shown or hidden
 	tray.item_rect_changed.connect(_fit_side, CONNECT_DEFERRED)
 	_fit_side.call_deferred()
@@ -118,6 +122,7 @@ func build() -> void:
 	var results := not walkthrough and not pass_left and not season_done and not TSProfile.pending_board_prizes.is_empty()
 	var sale_up := not TSSales.current().is_empty() and not TSSales.popup_shown
 	_setup_sale(walkthrough or results or pass_left or season_done)
+	Billing.prices_updated.connect(_on_store_answered)
 	if season_done:
 		_open_season_complete.call_deferred()
 	elif pass_left:
@@ -1219,6 +1224,13 @@ func _setup_sale(walkthrough: bool) -> void:
 		_open_sale.call_deferred()
 
 
+## The store's products arrived after Home opened: a sale that waited for them
+## starts, its tile showing now and its pop-up on the next visit.
+func _on_store_answered() -> void:
+	if TSSales.roll():
+		_refresh_sale_icon()
+
+
 ## Asks for a rating on the way back from a win, a few levels apart, with
 ## Google Play's own star sheet (the EggReview plugin) over Home -- no card or
 ## "do you like it?" before it, as Play's guidelines ask. Play decides whether
@@ -1597,6 +1609,11 @@ func _open_season_complete() -> void:
 	TSHaptics.medium()
 
 
+## The trophy hint's width, the Profile card's inside. A flow gives a wrapping
+## label no width of its own: without one it stands a letter to a line.
+const TROPHY_HINT_WIDTH := 500.0
+
+
 ## The profile's trophies: one plate a season completed, or how to win one.
 func _fill_trophies() -> void:
 	var flow: HFlowContainer = _profile.get("trophies")
@@ -1605,7 +1622,7 @@ func _fill_trophies() -> void:
 	for c in flow.get_children():
 		c.queue_free()
 	if TSProfile.season_trophies.is_empty():
-		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED)))
+		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 		return
 	for t in TSProfile.season_trophies:
 		var theme := str((t as Dictionary).get("theme", "autumn"))
@@ -1947,7 +1964,7 @@ func _build_profile() -> void:
 	_profile["trophies"] = trophies
 	box.add_child(TSUI.label("NAME", 20, TSUI.MUTED))
 	_name_edit = LineEdit.new()
-	_name_edit.max_length = 18
+	_name_edit.max_length = TSProfile.NAME_MAX_LENGTH
 	_name_edit.custom_minimum_size = Vector2(0, 64)
 	_name_edit.add_theme_font_override("font", TSToon.hand_font())
 	_name_edit.add_theme_font_size_override("font_size", 28)
@@ -2019,8 +2036,6 @@ func _fill_stats() -> void:
 
 
 func _open_profile() -> void:
-	if tutorial.on_step("profile"):
-		tutorial.gate_passed()   # the name nudge: done once the profile opens
 	_fill_stats()
 	_name_edit.text = TSProfile.player_name
 	_avatar_choice = TSProfile.avatar_index
@@ -2034,12 +2049,20 @@ func _on_profile_save() -> void:
 	if not TSFilter.is_clean(new_name):
 		TSUI.note(self, _name_edit, "That name isn't allowed -- please choose another")
 		return
-	TSProfile.player_name = new_name if new_name != "" else TSProfile.DEFAULT_NAME
 	TSProfile.avatar_index = _avatar_choice
 	TSProfile.save()
-	TSProfile.push_boards()   # the boards show the new name and critter
+	TSProfile.push_boards()   # the boards show the new critter
 	_refresh_avatar()
-	TSUI.conceal(_profile["root"])
+	# Left blank or unchanged, the name stays; a new one is checked (names are unique).
+	if new_name == "" or new_name == TSProfile.player_name:
+		TSUI.conceal(_profile["root"])
+		return
+	TSProfile.choose_name(new_name, func(problem: String) -> void:
+		if problem != "":
+			TSUI.note(self, _name_edit, problem)
+			return
+		_refresh_avatar()
+		TSUI.conceal(_profile["root"]))
 
 
 # -- walkthroughs -----------------------------------------------------------------------
@@ -2089,38 +2112,30 @@ func _tutorial_chest_slot() -> int:
 func _start_walkthrough() -> bool:
 	if not TSProfile.ship_story_seen:
 		_start_ship_story()
+	elif TSNameCard.is_open(self):
+		return true
+	elif TSProfile.must_name():
+		_start_naming()
 	elif TSNav.features_unlocked() and not TSProfile.home_tutorial_seen:
 		_start_home_tutorial()
 	elif daily_btn.visible and not TSProfile.daily_callout_seen:
 		_start_daily_callout()
 	elif _world.nodes_enabled and not TSProfile.camp_callout_seen:
 		_start_camp_callout()
-	elif _wants_name_callout():
-		_start_name_callout()
 	else:
 		return false
 	return true
 
 
-## The name nudge: the player is on the leaderboards (a star earned while
-## they're open) still under the default name, and hasn't been shown it.
-func _wants_name_callout() -> bool:
-	return not TSProfile.name_callout_seen and TSNav.leaderboards_open() and TSProfile.stars_open() \
-		and TSProfile.lifetime_of("stars") > 0 and TSProfile.player_name == TSProfile.DEFAULT_NAME \
-		and avatar_btn.is_visible_in_tree()
-
-
-## Spotlights the profile picture: a tap on it opens the profile (name and
-## critter), and that ends the walkthrough (_open_profile).
-func _start_name_callout() -> void:
+## On the leaderboards without a name: that first (the card only has Save),
+## then on to whatever else is new here.
+func _start_naming() -> void:
 	await _settled()
-	if not is_inside_tree():
+	if not is_inside_tree() or not TSProfile.must_name() or TSNameCard.is_open(self):
 		return
-	tutorial.finished.connect(func():
-		TSProfile.name_callout_seen = true
-		TSProfile.save(), CONNECT_ONE_SHOT)
-	tutorial.start([{"rect": func() -> Rect2: return avatar_btn.get_global_rect(), "id": "profile", "gate": true,
-		"text": "You're on the leaderboards as \"%s\"! Tap your picture to choose a name and a critter, so everyone can spot you." % TSProfile.DEFAULT_NAME}])
+	TSNameCard.open(self, func() -> void:
+		_refresh_avatar()
+		_start_walkthrough.call_deferred())
 
 
 func _start_ship_story() -> void:

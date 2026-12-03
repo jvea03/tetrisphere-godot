@@ -55,7 +55,7 @@ const PRICE_CENTS := {
 	"egg_materials_12000": 1299, "egg_materials_32000": 2999,
 	"egg_bundle_starter": 99, "egg_bundle_value": 299, "egg_bundle_mega": 699,
 	"egg_featured_hatchers_hoard": 499, "egg_no_ads_pass": 499, "egg_battle_pass": 499,
-	"egg_popup_hatch_day_2026": 499, "egg_popup_starter_sprinkle": 99, "egg_popup_flash_sale": 499,
+	"egg_popup_hatch_day_2026": 499, "egg_popup_christmas_2026": 499, "egg_popup_starter_sprinkle": 99, "egg_popup_flash_sale": 499,
 	"egg_member_coins": 699, "egg_member_materials": 499, "egg_member_time": 399,
 }
 
@@ -103,10 +103,12 @@ func _begin() -> void:
 
 
 ## Whether analytics may run for this player right now: a phone (or a forced
-## test), the kill switch, the real save, the Settings switch and, where the
+## test) that isn't one of Google's test devices, the kill switch, the real save, the Settings switch and, where the
 ## law asks first, a yes.
 func _allowed() -> bool:
 	if _platform() == "" or not TSTunables.get_bool("analytics_enabled"):
+		return false
+	if TSAnalytics.is_test_device():
 		return false
 	if _forced_platform == "" and not TSProfile.persist:
 		return false # a test's throwaway profile

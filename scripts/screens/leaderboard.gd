@@ -1,7 +1,8 @@
 extends TSScreen
 
 ## The leaderboards (Duckdoku's LeaderboardScreen): Daily, Weekly and Season,
-## scored in stars, against real players (Online: Firebase). Top 3 win coins,
+## scored in stars: real players (Online: Firebase), topped up with bots while
+## there are few (TSBots). Top 3 win coins,
 ## paid once a board resets and its place is known (the prize waits on Home).
 ## Tapping another player opens their card: send a sticker, block, report.
 ## The player's own row stays pinned at the bottom while it is scrolled out of
@@ -55,6 +56,10 @@ func build() -> void:
 		_refresh()
 		_fetch())
 	content.add_child(_tabs)
+	if TSProfile.star_multiplier() > 1:
+		var double := TSUI.pill("%dx Stars Weekend!" % TSProfile.star_multiplier(), TSUI.BUTTER, 22)
+		double.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		content.add_child(double)
 	_countdown = TSUI.label("", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	content.add_child(_countdown)
 	_banner = TSUI.card(TSUI.BUTTER, 20, 12, 2)
@@ -71,7 +76,7 @@ func build() -> void:
 	_info = TSUI.dialog(self, 580)
 	var ibox: VBoxContainer = _info["box"]
 	ibox.add_child(TSUI.title("Climb the Leaderboards", 38))
-	for line in ["Win levels to earn stars.", "Climb the daily, weekly and season boards against players everywhere.", "Finish top 3 on a board of 10 or more players to win coins -- collect them on Home when it resets.", "Tap a player to send them a sticker."]:
+	for line in ["Win levels to earn stars.", "Climb the daily, weekly and season boards.", "Finish top 3 on a board of 10 or more players to win coins -- collect them on Home when it resets.", "Tap a player to send them a sticker."]:
 		var row := TSUI.hbox(10)
 		row.add_child(TSIcon.make("star", 36))
 		row.add_child(TSUI.wrap(TSUI.label(line, 22), 440))
@@ -91,7 +96,8 @@ func build() -> void:
 	_fetch()
 	Online.check_stickers(true)
 	Online.stickers_arrived.connect(_on_stickers)
-	TSStickerCards.show_received(self)
+	if not _ask_name():
+		TSStickerCards.show_received(self)
 
 
 ## Asks Online for every board at once (a minute fresh at most), so switching
@@ -130,7 +136,7 @@ func _refresh() -> void:
 		c.queue_free()
 	_player_row = null
 	var entries: Array = TSProfile.standings_for(_tab)
-	var fetched := not Online.entries(TSProfile.current_board(_tab)).is_empty()
+	var fetched := Online.boards.has(TSProfile.current_board(_tab))
 	if entries.size() > 1:
 		_status.text = ""
 	elif fetched:
@@ -364,10 +370,21 @@ func _input(e: InputEvent) -> void:
 		_press_scroll = _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
 
 
+## The name card, if this player is on the leaderboards without a name. True
+## if it opened; stickers wait until it closes.
+func _ask_name() -> bool:
+	if not TSProfile.must_name():
+		return false
+	TSNameCard.open(self, func() -> void:
+		_refresh()
+		_on_stickers.call_deferred())
+	return true
+
+
 ## Stickers show only here, while the leaderboard is open; any that arrive
 ## after the player has left wait in Online.received for their next visit.
 func _on_stickers() -> void:
-	if is_inside_tree() and is_visible_in_tree():
+	if is_inside_tree() and is_visible_in_tree() and not TSNameCard.is_open(self):
 		TSStickerCards.show_received(self)
 
 

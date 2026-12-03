@@ -7,7 +7,7 @@ extends TSScreen
 ## whether it's ahead -- the time left, the player's own throws with a prize
 ## at each milestone (claimed here), the team prize, and PLAY. Under the
 ## score, the Giant Snowball (mash it every six hours); the info button says
-## how snowballs are earned. A finished weekend's result is shown first, once.
+## how snowballs are earned. A finished fight's result is shown first, once.
 
 const FROST := Color(0.88, 0.94, 1.0)
 
@@ -85,7 +85,9 @@ func build() -> void:
 		list.add_child(_play_button())
 	else:
 		var card := TSUI.card(TSUI.CARD, 26, 18, 4)
-		card.add_child(TSUI.wrap(TSUI.label("The next Snowball Fight starts on Friday. Pop pieces all weekend to throw snowballs for your team!", 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+		var next := "The next Snowball Fight starts on Monday. Pop pieces Monday to Friday to throw snowballs for your team!" \
+			if TSSnowball.another_next_week() else "That was the last Snowball Fight of the season. Thanks for playing!"
+		card.add_child(TSUI.wrap(TSUI.label(next, 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 		list.add_child(card)
 	list.add_child(TSUI.spacer(10))
 	_refresh()
@@ -100,6 +102,11 @@ func _process(delta: float) -> void:
 	_tick += delta
 	if _tick >= 1.0 and TSSnowball.is_live():
 		_tick = 0.0
+		TSSnowball.refresh_totals()   # at most every TOTALS_EVERY seconds
+		if _field != null and _field.mine != TSSnowball.team:
+			# Moved to the smaller team just after joining (TSSnowball._balance).
+			SceneFlow.go("res://scenes/snowball.tscn")
+			return
 		_refresh_score()
 		_refresh_blast()
 
@@ -135,7 +142,7 @@ func _build_how() -> void:
 	for row: Array in [
 		["egg", "Play any level: every piece you pop throws 1 snowball for your team."],
 		["snowball", "Giant Snowball: mash the Giant Snowball button for %d-%d snowballs, once every %d hours." % [TSSnowball.BLAST_MIN, TSSnowball.BLAST_MAX, TSSnowball.BLAST_COOLDOWN / 3600]],
-		["chest", "Throw enough for the prizes below, and %d by Sunday night to share the team prize." % TSSnowball.MIN_TO_PLACE],
+		["chest", "Throw enough for the prizes below, and %d by Friday night to share the team prize." % TSSnowball.MIN_TO_PLACE],
 	]:
 		var h := TSUI.hbox(12)
 		var icon := TSIcon.make(str(row[0]), 48)
@@ -250,7 +257,7 @@ func _refresh_blast() -> void:
 
 # -- top throwers ------------------------------------------------------------------
 
-## The Top Throwers tab: each team's best this weekend, from the online
+## The Top Throwers tab: each team's best this week, from the online
 ## boards (TSSnowball.standings), the player's own team first.
 func _top_view() -> ScrollContainer:
 	var v := TSUI.vbox(12)
@@ -259,7 +266,7 @@ func _top_view() -> ScrollContainer:
 	hero.add_child(TSIcon.make("trophy", 90))
 	var hv := TSUI.vbox(2)
 	hv.add_child(TSUI.label("Top Throwers", 32))
-	hv.add_child(TSUI.wrap(TSUI.label("Who's thrown the most snowballs for each team this weekend. Each team's top 3 win coins when it ends!", 19, TSUI.MUTED), 440))
+	hv.add_child(TSUI.wrap(TSUI.label("Who's thrown the most snowballs for each team this week. Each team's top 3 win coins when it ends!", 19, TSUI.MUTED), 440))
 	hero.add_child(hv)
 	v.add_child(hero)
 	_top_team = TSSnowball.team
@@ -454,7 +461,7 @@ func _milestone_row(i: int) -> Control:
 	return card
 
 
-## The team prize when the weekend's over.
+## The team prize when the fight's over.
 func _prize_card() -> Control:
 	var card := TSUI.card(Color(1.0, 0.93, 0.72), 28, 16, 4)
 	var row := TSUI.hbox(14)
@@ -466,7 +473,7 @@ func _prize_card() -> Control:
 	row.add_child(v)
 	v.add_child(TSUI.label("Team Prize", 30))
 	v.add_child(TSUI.wrap(TSUI.label("Winning team: %s coins  ·  The other team: %s coins" % [TSProfile.fmt_coins(TSSnowball.WIN_COINS), TSProfile.fmt_coins(TSSnowball.LOSE_COINS)], 19, TSUI.INK)))
-	v.add_child(TSUI.wrap(TSUI.label("Throw %d snowballs by Sunday night to join in." % TSSnowball.MIN_TO_PLACE, 18, TSUI.MUTED)))
+	v.add_child(TSUI.wrap(TSUI.label("Throw %d snowballs by Friday night to join in." % TSSnowball.MIN_TO_PLACE, 18, TSUI.MUTED)))
 	return card
 
 
@@ -481,7 +488,7 @@ func _play_button() -> Control:
 	return play
 
 
-## Last weekend's result: who won, and what came the player's way.
+## The last fight's result: who won, and what came the player's way.
 func _result_card(r: Dictionary) -> Control:
 	var won := bool(r["won"])
 	var card := TSUI.card(Color(1.0, 0.95, 0.76) if won else FROST, 28, 16, 4)

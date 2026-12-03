@@ -51,7 +51,7 @@ works, but "block puzzle" is the bigger search.
     • Every season, fly to a new themed planet: autumn, Christmas, New Year and Valentine's
 
     🏆 CLIMB THE LEADERBOARDS
-    • Climb daily, weekly and season leaderboards against real players
+    • Climb the daily, weekly and season leaderboards
     • Cheer on rivals (or tease them!) with fun stickers
     • Top 3 on each board win coins
 
@@ -171,6 +171,36 @@ Release name: `1.3.2 (10) – Faster start`
     Thanks for playing!
     </en-US>
 
+## Release notes for version code 16 (1.3.9)
+
+What's new since 1.3.7 (15). 298 of 500 characters. The App Store's What's New can use the same text.
+
+Release name: `1.3.9 (16) – Christmas update`
+
+    <en-US>
+    Happy holidays!
+
+    • Christmas Snowball Fights now run Monday to Friday
+    • Double stars every weekend for the leaderboards and Battle Pass
+    • 12 Days of Christmas: mailbox gifts, Dec 14–25
+    • Pick a leaderboard name that's all your own
+    • Livelier leaderboards
+    • Profile screen fix and other improvements
+    </en-US>
+
+## Release notes for version code 15 (1.3.7)
+
+What's new since 1.3.6. Short, because most of it is behind the scenes. The App Store's What's New can use the same text.
+
+Release name: `1.3.7 (15) – Fresh start fix`
+
+    <en-US>
+    • New players now start on the current season's planet
+    • Friendlier wording in the first lesson
+    • Runs on more devices, including Chromebooks
+    • Bug fixes and improvements
+    </en-US>
+
 ## Release notes for version code 14 (1.3.6)
 
 What's new since 1.3.4 (code 13 never shipped). 444 of 500 characters. The App Store's What's New can use the same text.
@@ -242,6 +272,40 @@ Release name: `1.3.3 (11) – Leaderboards & stickers`
 
     Thanks for playing!
     </en-US>
+
+## Christmas listing (1–29 December)
+
+The season's dress for the default listing; the all-year text above and the
+all-year images stay as they are, to switch back to when the season ends
+(29 December).
+
+**Full description:** the all-year one with this block after its first
+paragraph. After 25 December, drop the mailbox-gifts line.
+
+    🎄 CHRISTMAS IS HERE!
+    • Your critters' planet is covered in snow – tap the presents for surprises
+    • Pick a team and join the Snowball Fight
+    • A festive Battle Pass with Christmas critters, from Santa to the Frost Queen
+    • 12 Days of Christmas: a gift in your mailbox every day, 14–25 December
+
+**Short description and title:** unchanged.
+
+**Feature graphic:** `store/feature_christmas_1024x500.png`.
+
+**Phone screenshots:** `store/screenshots_christmas/01.png` to `08.png`.
+
+**7-inch and 10-inch tablet screenshots:** the raw screens below, in the
+order game, win, camp_out, snow, pass, collection, vines, night.
+
+Rebuild: render the raw screens into `store/screenshots_christmas_src/` with
+tools/store_shot (all with `--date=2026-12-09 --planet=christmas
+--size=1080x1920 --release`): `game --level=14 --drops=3` (game),
+`win --level=8 --wait=4` (win), `home --built --bare --zoom=0.7 --wait=3`
+(camp_out), `snowball --level=30 --wait=2.5` (snow),
+`battle_pass --premium --wait=2.5` (pass, with no price showing),
+`collection --collected=40 --wait=2.5` (collection),
+`game --level=50 --drops=2` (vines), `game --level=37 --drops=2` (night);
+then run `res://tools/make_christmas_store.tscn`.
 
 ## Other ASO levers
 

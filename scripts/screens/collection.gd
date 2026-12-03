@@ -609,9 +609,7 @@ func _tile(i: int) -> Control:
 		TSProfile.clear_new_critters([i])
 		if owned:
 			TSProfile.set_avatar_critter(i)
-		_refresh()
-		if i == TUTORIAL_CRITTER:
-			_tutorial.gate_passed())
+		_refresh())
 	return _tile_column(b, i, owned)
 
 
@@ -723,38 +721,31 @@ func _maybe_start_tutorial() -> void:
 	_tutorial.finished.connect(func():
 		TSProfile.collection_tutorial_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
-	var steps := [{"rect": _feature.get_global_rect(), "text": "This is your Collection: your critters. Every level they gain raises your Collection level."}]
-	if gift > 0:
-		steps.append({"rect": wallet.get_global_rect(), "text": "Here's %s coins -- enough for your first critter." % TSProfile.fmt_coins(gift)})
 	# The adoption only with the gift that pays for it: a replay (Settings'
 	# Replay Tips) never walks anyone into spending their own coins.
 	var buying := gift > 0 and not TSProfile.is_critter_unlocked(TUTORIAL_CRITTER) and TSProfile.coin_count >= TSProfile.critter_unlock_cost(TUTORIAL_CRITTER)
+	var stage := func() -> Rect2: return _feature.get_global_rect()
+	var steps: Array = []
 	if buying:
-		# The critter to tap sits far down the alphabetical list. The walkthrough
-		# blocks scrolling (everything outside its spotlight is dark and dead), so
-		# bring the tile on screen now, while the first two steps look elsewhere.
-		_scroll_tile_into_view(TUTORIAL_CRITTER)
-		steps.append({"rect": func() -> Rect2: return _tile_rect(TUTORIAL_CRITTER), "text": "Tap %s." % TSProfile.critter_name(TUTORIAL_CRITTER), "gate": true})
-		steps.append({"rect": func() -> Rect2: return _feature_btn.get_global_rect(), "text": "Tap Buy to adopt it.", "gate": true})
-	steps.append({"rect": func() -> Rect2: return _feature.get_global_rect(), "text": "It's yours! Tap an owned critter to make it your profile critter, and upgrade it here." if buying else "Tap an owned critter to make it your profile critter, and upgrade it here."})
-	steps.append({"rect": func() -> Rect2: return _level_card.get_global_rect(), "text": "Each Collection level adds +1% building materials on every win."})
+		# Two cards: buy the critter already picked out on the stage, then play.
+		var doc := TSProfile.critter_name(TUTORIAL_CRITTER)
+		_sel_critter = TUTORIAL_CRITTER
+		_refresh()
+		steps.append({"rect": stage, "text": "Here's %s coins! Tap Buy to adopt %s." % [TSProfile.fmt_coins(gift), doc], "gate": true})
+		steps.append({"rect": stage, "text": "%s is yours! Each Collection level adds +1%% building materials on every win." % doc, "next": "Play", "action": _play})
+		for _i in 2:   # the stage laid out again before it is spotlit
+			await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	else:
+		var text := "Each Collection level adds +1% building materials on every win. Tap a critter you own to make it your profile critter."
+		if gift > 0:
+			text = "Here's %s coins! " % TSProfile.fmt_coins(gift) + text
+		steps.append({"rect": stage, "text": text})
 	_tutorial.start(steps)
 
 
-## Scrolls the critter list so critter i's tile sits comfortably in view.
-func _scroll_tile_into_view(i: int) -> void:
-	for g in [_owned_grid, _locked_grid]:
-		for t in g.get_children():
-			if t.get_meta("index", -1) == i:
-				var tile := t as Control
-				var top := tile.global_position.y - _critter_scroll.global_position.y + float(_critter_scroll.scroll_vertical)
-				_critter_scroll.scroll_vertical = maxi(0, int(top - (_critter_scroll.size.y - tile.size.y) * 0.4))
-				return
-
-
-func _tile_rect(i: int) -> Rect2:
-	for g in [_owned_grid, _locked_grid]:
-		for t in g.get_children():
-			if t.get_meta("index", -1) == i:
-				return (t as Control).get_global_rect()
-	return _locked_grid.get_global_rect()
+## The walkthrough's Play: on to the next level. An ad owed first is Home's to
+## show, so then it goes there.
+func _play() -> void:
+	SceneFlow.go(SceneFlow.HOME if TSProfile.interstitial_owed and not TSProfile.no_ads else SceneFlow.GAME)

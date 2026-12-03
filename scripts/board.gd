@@ -87,6 +87,9 @@ const TIE := 11
 const TIE_MAX_LAYERS := 3
 const GEODE := 12
 const GEODE_HITS := 3
+const BOSS_EVERY := 4        # drops between the Shell Keeper's turns
+const BOSS_RAGE_EVERY := 3   # once it is down to half its health
+const BOSS_RUBBLE := 3       # grey blockers it throws onto the shell in a turn
 const VINE_GROW_EVERY := 3   # drops that cut no vine before the vines spread by one piece
 
 # cells[col][row] -> Array of piece ids, deepest first. A HOLE marks an empty
@@ -122,9 +125,32 @@ var _vine_cut := false    # a vine was cut during this resolve
 ## bomb, a rock -- just makes it chime. A slide can't smash one.
 var prisms := {}          # blocker id -> the piece kind (colour) that breaks it
 ## Fog (TSLevels.has_fog): clouds of 2x2 cells hiding the colour of what is
-## under them. A pop beside a fogged cell blows that cell clear; a bomb or rock
-## that touches a cloud blows the whole cloud away.
+## under them. A piece dropped onto a cloud blows away the cells it covers, so
+## it stays in view; a pop beside a fogged cell blows that cell clear; a bomb
+## or rock that touches a cloud blows the whole cloud away.
 var fog := {}             # Vector2i cell -> its cloud's number
+## Bombs (TSLevels.has_blasts): ordinary pieces with a little bomb, in any layer
+## of their eggs. However one is broken -- a match, a bomb, a rock or another
+## blast -- it goes off on the next beat of the chain and breaks everything
+## within a cell of it, across, along and a layer up and down (blast_area). A
+## blast that catches another blast piece sets that one off in turn, and what
+## loses its support falls and can match: one good drop can rip down through
+## the shell. Each wave counts as a step of the chain.
+var charged := {}         # piece id -> true
+var _blasts_due: Array = []   # [cells, depth] of blast pieces broken this wave, going off next
+## The Shell Keeper (TSLevels.is_boss): a boss wrapped round the egg, with
+## `boss_hp` of `boss_max` health and glowing weak spots -- grey blockers
+## nothing breaks. A pop beside a weak spot hits the Keeper (a bomb or rock
+## hits twice as hard); at 0 it lets go and the critter is free (has_escape),
+## hole or no hole. Every BOSS_EVERY drops (BOSS_RAGE_EVERY once it is down to
+## half) it takes a turn (boss_turn): rubble -- BOSS_RUBBLE grey blockers on
+## top of the shell -- or one weak spot hopping elsewhere, in turn; angry, it
+## also wraps a piece in a vine, which spreads as vines do.
+var boss_spots := {}       # weak spot (blocker) id -> true
+var boss_hp := 0
+var boss_max := 0          # 0: no Keeper on this egg
+var boss_clock := 0        # drops since its last turn
+var boss_moves := 0        # turns taken
 var _matching := false    # breaking pieces by a match just now (only that breaks a prism)
 var _blast := false       # breaking pieces by a bomb or rock just now (it clears whole clouds)
 var _wild_id := HOLE      # the Any Piece just dropped, which counts as every colour
@@ -191,6 +217,8 @@ func generate(seed_value: int, level: Dictionary) -> void:
 	_place_locks(int(level.get("locks", 0)))
 	_place_prisms(int(level.get("prisms", 0)))
 	_place_fog(int(level.get("fog", 0)))
+	_place_charges(float(level.get("charges", 0.0)))
+	_place_boss(int(level.get("boss_spots", 0)), int(level.get("boss_hp", 0)))
 
 	initial_blocks = count_blocks()
 	cleared_blocks = 0
@@ -556,6 +584,172 @@ func _place_prisms(count: int) -> void:
 		colour += 1
 
 
+## The Shell Keeper, last of all (so every other egg is unchanged): `hp`
+## health and `count` weak spots, spread round the egg (_new_weak_spot).
+func _place_boss(count: int, hp: int) -> void:
+	boss_spots.clear()
+	boss_max = maxi(hp, 0)
+	boss_hp = boss_max
+	boss_clock = 0
+	boss_moves = 0
+	if boss_max == 0:
+		return
+	for k in count:
+		_new_weak_spot()
+
+
+## A new weak spot as far as can be from the others: a plain grey blocker
+## showing on the shell (away from the caps if it can) becomes one -- or, with
+## none free, a new blocker set on top of the shell there. Returns its id.
+func _new_weak_spot() -> int:
+	var free: Array = []
+	for id in plate_kind:
+		if int(plate_kind[id]) == BLOCKER and _plain_blocker(id):
+			var v: Vector2i = plate_cols[id][0]
+			if top_piece(v.x, v.y) == id and v.y >= 1 and v.y <= ROWS - 2:
+				free.append(v)
+	var options: Array = free
+	if options.is_empty():
+		for c in COLS:
+			for r in range(1, ROWS - 1):
+				if height(c, r) < MAX_STACK - 1:
+					options.append(Vector2i(c, r))
+	var at := _far_from_spots(options)
+	if at.x < 0:
+		return HOLE
+	var id := top_piece(at.x, at.y)
+	if not free.has(at):
+		id = _add_plate(BLOCKER, [at], height(at.x, at.y))
+	boss_spots[id] = true
+	return id
+
+
+## A plain grey blocker: nothing on it (armour, a vine, a padlock, a prism, a
+## weak spot) and nothing in it.
+func _plain_blocker(id: int) -> bool:
+	return not (armored.has(id) or vined.has(id) or locked.has(id) or prisms.has(id) or charged.has(id) or boss_spots.has(id))
+
+
+## Of `options` (cells), one farthest from every weak spot -- a random one of
+## the farthest. (-1, -1) if there are none.
+func _far_from_spots(options: Array) -> Vector2i:
+	if options.is_empty():
+		return Vector2i(-1, -1)
+	var best: Array = []
+	var best_gap := -1
+	for o in options:
+		var v: Vector2i = o
+		var gap := 999
+		for id in boss_spots:
+			var w: Vector2i = plate_cols[id][0]
+			gap = mini(gap, absi(wrap_col(v.x - w.x + COLS / 2) - COLS / 2) + absi(v.y - w.y))
+		if gap > best_gap:
+			best_gap = gap
+			best = [v]
+		elif gap == best_gap:
+			best.append(v)
+	return best[_rng.randi_range(0, best.size() - 1)]
+
+
+## Whether the Keeper is angry: down to half its health or less.
+func boss_raging() -> bool:
+	return boss_max > 0 and boss_hp * 2 <= boss_max
+
+
+## Drops between the Keeper's turns now.
+func boss_every() -> int:
+	return BOSS_RAGE_EVERY if boss_raging() else BOSS_EVERY
+
+
+## Drops until the Keeper's next turn (1: after the next drop).
+func boss_due() -> int:
+	return maxi(boss_every() - boss_clock, 1)
+
+
+## After a drop: the Keeper's clock ticks, and on its turn it acts. Returns
+## {} when it didn't; else {"act": "rubble", "cells": where the blockers
+## landed} or {"act": "hop", "cells": [from, to]}, and "vine": the piece it
+## wrapped, when angry.
+func boss_turn() -> Dictionary:
+	if boss_max <= 0 or boss_hp <= 0:
+		return {}
+	boss_clock += 1
+	if boss_clock < boss_every():
+		return {}
+	boss_clock = 0
+	boss_moves += 1
+	var out := {"cells": []}
+	if boss_moves % 2 == 1 or boss_spots.is_empty():
+		out["act"] = "rubble"
+		var open: Array = []
+		for c in COLS:
+			for r in ROWS:
+				var top := top_piece(c, r)
+				if height(c, r) < MAX_STACK - 2 and not boss_spots.has(top):
+					open.append(Vector2i(c, r))
+		for k in BOSS_RUBBLE:
+			if open.is_empty():
+				break
+			var at: Vector2i = open[_rng.randi_range(0, open.size() - 1)]
+			open.erase(at)
+			_add_plate(BLOCKER, [at], height(at.x, at.y))
+			out["cells"].append(at)
+	else:
+		out["act"] = "hop"
+		var ids: Array = boss_spots.keys()
+		ids.sort()
+		var from: int = ids[_rng.randi_range(0, ids.size() - 1)]
+		boss_spots.erase(from)   # a plain blocker now
+		var to := _new_weak_spot()
+		out["cells"] = [plate_cols[from][0], plate_cols[to][0] if to != HOLE else plate_cols[from][0]]
+		if to == HOLE:
+			boss_spots[from] = true
+	if boss_raging():
+		var pieces: Array = []
+		for c in COLS:
+			for r in ROWS:
+				var p := top_piece(c, r)
+				if p != HOLE and not is_obstacle(int(plate_kind[p])) and not vined.has(p) and p != key_piece:
+					pieces.append(p)
+		if not pieces.is_empty():
+			pieces.sort()
+			var v: int = pieces[_rng.randi_range(0, pieces.size() - 1)]
+			vined[v] = true
+			out["vine"] = v
+	return out
+
+
+## Blast pieces, after everything else (so other eggs are unchanged): each
+## piece of the level's own kinds, in any layer, gets a fuse with chance `share`.
+func _place_charges(share: float) -> void:
+	charged.clear()
+	if share <= 0.0:
+		return
+	var ids: Array = plate_kind.keys()
+	ids.sort()
+	for id in ids:
+		if not is_obstacle(int(plate_kind[id])) and _rng.randf() < share:
+			charged[id] = true
+
+
+## What a blast piece that lay on `cols` in layer `depth` breaks when it goes
+## off: every piece within one cell of it, across and along, in its own layer
+## and the ones just above and below.
+func blast_area(cols: Array, depth: int) -> Array:
+	var found := {}
+	for col in cols:
+		var v: Vector2i = col
+		for dc in range(-1, 2):
+			for dr in range(-1, 2):
+				if not in_rows(v.y + dr):
+					continue
+				for dd in range(-1, 2):
+					var p := _occupant(wrap_col(v.x + dc), v.y + dr, depth + dd)
+					if p != HOLE:
+						found[p] = true
+	return found.keys()
+
+
 ## Fog, last: `clouds` 2x2 patches of the surface, away from the caps where
 ## they can be and apart from each other, never over the key.
 func _place_fog(clouds: int) -> void:
@@ -849,6 +1043,7 @@ func _remove_plate(id: int) -> void:
 	vined.erase(id)
 	locked.erase(id)
 	prisms.erase(id)
+	charged.erase(id)
 
 
 # A hole with nothing above it is just open space; drop it from the stack.
@@ -916,11 +1111,16 @@ func _component(id: int, limit: int = 1 << 20) -> Array:
 # The same-type pieces a `kind` piece lying on `cols` in layer d would share a
 # face with, found without placing it.
 func _contacts(kind: int, cols: Array, d: int) -> Array:
+	return _touching(cols, d).filter(func(p: int) -> bool: return int(plate_kind[p]) == kind)
+
+
+## Every piece a piece lying on `cols` in layer d would share a face with.
+func _touching(cols: Array, d: int) -> Array:
 	var found := {}
 	for col in cols:
 		var v: Vector2i = col
 		for p in [_occupant(v.x, v.y, d - 1), _occupant(v.x, v.y, d + 1)]:
-			if p != HOLE and int(plate_kind[p]) == kind:
+			if p != HOLE:
 				found[p] = true
 		for dir in DIRS:
 			var dv: Vector2i = dir
@@ -928,7 +1128,7 @@ func _contacts(kind: int, cols: Array, d: int) -> Array:
 			if not in_rows(n.y) or cols.has(n):
 				continue
 			var p := _occupant(n.x, n.y, d)
-			if p != HOLE and int(plate_kind[p]) == kind:
+			if p != HOLE:
 				found[p] = true
 	return found.keys()
 
@@ -996,6 +1196,14 @@ func _matches(seeds: Array) -> Dictionary:
 # only takes a hit carries a sixth field: "armor" (its armour knocked off) or
 # "hit" (a tie-down's layer, a geode's chip); a plain break has none.
 func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
+	# A Shell Keeper's weak spot never breaks: the Keeper takes the hit ("boss").
+	for p in doomed.keys():
+		if boss_spots.has(p):
+			doomed.erase(p)
+			if boss_hp > 0:
+				boss_hp = maxi(boss_hp - (2 if _blast else 1), 0)
+			var bv: Vector2i = plate_cols[p][0]
+			fx.append([bv.x, bv.y, (cells[bv.x][bv.y] as Array).find(p), BLOCKER, step, "boss"])
 	var removed := 0
 	# A vine takes the hit first, whatever it wraps: it is cut ("vine" in the
 	# fx, in the colour of what it held) and the piece stays -- unless the
@@ -1089,14 +1297,17 @@ func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
 					if in_rows(v.y + dv.y):
 						_clear_fog(Vector2i(wrap_col(v.x + dv.x), v.y + dv.y), step, fx)
 	for p in doomed:
+		if charged.has(p):
+			_blasts_due.append([(plate_cols[p] as Array).duplicate(), depth_of(p)])
 		_remove_plate(p)
 	cleared_blocks += removed
 	return removed
 
 
-# The chain: explode what matches among `seeds`, let gravity settle, check the
-# pieces that fell, repeat until nothing new matches. `step` is the fx step of
-# the first explosion.
+# The chain: explode what matches among `seeds` -- and what the blast pieces
+# broken last wave blow up -- let gravity settle, check the pieces that fell,
+# repeat until nothing new matches or goes off. `step` is the fx step of the
+# first explosion.
 func _chain(seeds: Array, fx: Array, step: int) -> Dictionary:
 	var chain := 0
 	var removed := 0
@@ -1105,9 +1316,17 @@ func _chain(seeds: Array, fx: Array, step: int) -> Dictionary:
 	while guard < 256:
 		guard += 1
 		var doomed := _matches(seeds)
+		var blasts := _blasts_due.duplicate()
+		_blasts_due.clear()
+		for b in blasts:
+			for p in blast_area(b[0], int(b[1])):
+				doomed[p] = true
 		if doomed.is_empty():
 			break
 		chain += 1
+		for b in blasts:   # the bang, from the middle of each blast piece
+			var at: Vector2i = (b[0] as Array)[(b[0] as Array).size() / 2]
+			fx.append([at.x, at.y, int(b[1]), BLOCKER, step + chain - 1, "blast"])
 		for p in doomed:
 			if not is_obstacle(int(plate_kind[p])) and (not vined.has(p) or _vine_pops.has(p)):
 				pieces += 1
@@ -1190,6 +1409,53 @@ func match_preview(offsets: Array, at: Vector2i, kind: int, depth: int) -> Array
 		for g in _component(p):
 			seen[g] = true
 	return seen.keys() if seen.size() + 1 >= MIN_MATCH else []
+
+
+## Whether the player can't know piece `id`'s colour: it lies under fog and no
+## cell of it shows outside the clouds.
+func hidden_by_fog(id: int) -> bool:
+	var under := false
+	for col in plate_cols[id]:
+		var v: Vector2i = col
+		if fog.has(v):
+			under = true
+			continue
+		var stack: Array = cells[v.x][v.y]
+		var covered := false
+		for d in range(stack.find(id) + 1, stack.size()):
+			covered = covered or int(stack[d]) != HOLE
+		if not covered:
+			return false   # this cell of it is in plain view
+	return under
+
+
+## Whether a drop there could match for all the player can see: each piece
+## hidden by fog taken to be whatever colour helps the drop most. False is a
+## miss however the hidden colours fall, so the aim can say so without giving
+## them away.
+func could_match(offsets: Array, at: Vector2i, kind: int, depth: int) -> bool:
+	var cols := footprint_cells(offsets, at)
+	var kinds: Array = [kind]
+	if kind == WILD:
+		kinds = range(SHAPES.size()).filter(func(k: int) -> bool: return k != WILD and not is_obstacle(k))
+	var hidden := {}
+	for id in plate_kind:
+		if hidden_by_fog(id):
+			hidden[id] = true
+	for k in kinds:
+		var counts := func(p: int) -> bool: return hidden.has(p) or int(plate_kind[p]) == int(k)
+		var pending: Array = _touching(cols, depth).filter(counts)
+		var seen := {}
+		for p in pending:
+			seen[p] = true
+		while not pending.is_empty():
+			for n in _neighbors(pending.pop_back()):
+				if not seen.has(n) and counts.call(n):
+					seen[n] = true
+					pending.append(n)
+		if seen.size() + 1 >= MIN_MATCH:
+			return true
+	return false
 
 
 # What the Any Piece (WILD) becomes when it lands on `at` in layer `depth`:
@@ -1352,7 +1618,7 @@ func slide_preview(id: int, dir: Vector2i) -> int:
 		var p := _occupant(n.x, n.y, d)
 		if p == HOLE or p == id:
 			continue
-		if int(plate_kind[p]) != BLOCKER or armored.has(p) or vined.has(p) or locked.has(p) or prisms.has(p):   # pieces, armour, vines, padlocks and prisms stop a slide
+		if int(plate_kind[p]) != BLOCKER or armored.has(p) or vined.has(p) or locked.has(p) or prisms.has(p) or boss_spots.has(p):   # pieces, armour, vines, padlocks and prisms stop a slide
 			return -1
 		smash += 1
 	return smash
@@ -1410,12 +1676,15 @@ func place_and_resolve(offsets: Array, at: Vector2i, kind: int, depth: int = -1)
 	var id := _add_plate(kind, footprint_cells(offsets, at), depth)
 	_wild_id = id if wild else HOLE
 	var fx: Array = []
+	for cell in footprint_cells(offsets, at):
+		_clear_fog(cell, 1, fx)   # off whatever it lands on, so the piece isn't swallowed
 	var res := _chain([id], fx, 1)
 	_wild_id = HOLE
 	res["fx"] = fx
 	res["overload"] = _overloaded()
 	res["geode_shots"] = _geode_breaks.duplicate()   # a rock from each geode that cracked open
 	res["vine_grew"] = _grow_vines()   # a piece the vines spread onto, or HOLE
+	res["boss"] = boss_turn()
 	return res
 
 
@@ -1695,6 +1964,8 @@ func best_escape_patch(k: int) -> Dictionary:
 
 
 func has_escape(k: int) -> bool:
+	if boss_max > 0:
+		return boss_hp <= 0   # the Keeper beaten: the critter is free
 	return ties.is_empty() and has_escape_hole(k)
 
 
@@ -1738,6 +2009,10 @@ func to_dict() -> Dictionary:
 		for id in prisms:
 			tints[str(id)] = int(prisms[id])
 		out["prisms"] = tints
+	if not charged.is_empty():
+		out["charged"] = charged.keys()
+	if boss_max > 0:
+		out["boss"] = {"spots": boss_spots.keys(), "hp": boss_hp, "max": boss_max, "clock": boss_clock, "moves": boss_moves}
 	if not fog.is_empty():
 		var clouds := {}
 		for c in fog:
@@ -1756,6 +2031,8 @@ func load_dict(data: Dictionary) -> void:
 	geodes.clear()
 	prisms.clear()
 	fog.clear()
+	charged.clear()
+	_blasts_due.clear()
 	vined.clear()
 	locked.clear()
 	key_piece = HOLE
@@ -1807,6 +2084,18 @@ func load_dict(data: Dictionary) -> void:
 	for id_str in tints:
 		if plate_kind.has(int(id_str)):
 			prisms[int(id_str)] = int(tints[id_str])
+	for id in data.get("charged", []):
+		if plate_kind.has(int(id)):
+			charged[int(id)] = true
+	boss_spots.clear()
+	var boss: Dictionary = data.get("boss", {})
+	for id in boss.get("spots", []):
+		if plate_kind.has(int(id)):
+			boss_spots[int(id)] = true
+	boss_hp = int(boss.get("hp", 0))
+	boss_max = int(boss.get("max", 0))
+	boss_clock = int(boss.get("clock", 0))
+	boss_moves = int(boss.get("moves", 0))
 	var clouds: Dictionary = data.get("fog", {})
 	for k in clouds:
 		var xy: PackedStringArray = str(k).split(",")
@@ -1832,6 +2121,12 @@ func clone() -> TSBoard:
 	b.key_piece = key_piece
 	b.prisms = prisms.duplicate()
 	b.fog = fog.duplicate()
+	b.charged = charged.duplicate()
+	b.boss_spots = boss_spots.duplicate()
+	b.boss_hp = boss_hp
+	b.boss_max = boss_max
+	b.boss_clock = boss_clock
+	b.boss_moves = boss_moves
 	b.cells = []
 	for c in COLS:
 		var column: Array = []

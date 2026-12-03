@@ -46,6 +46,7 @@ const PRODUCTS := {
 	"egg_battle_pass": {"battle_pass": true, "consumable": true}, # one season; consumed so next season can buy again
 	# Pop-up sales (TSSales.OFFERS) -- Home only, never in the Shop.
 	"egg_popup_hatch_day_2026": {"coins": 130000, "bomb": 30, "skips": 60, "consumable": true},
+	"egg_popup_christmas_2026": {"coins": 130000, "bomb": 30, "skips": 60, "consumable": true},
 	"egg_popup_starter_sprinkle": {"coins": 25000, "bomb": 9, "skips": 20, "consumable": true},
 	"egg_popup_flash_sale": {"coins": 75000, "bomb": 15, "skips": 40, "consumable": true},
 }
@@ -67,6 +68,7 @@ var _store: Object = null # InAppStore singleton (iOS)
 var _connected: bool = false
 var _details_known: bool = false # purchase() needs a completed product query first
 var _prices: Dictionary = {} # product id -> localized price string
+var _listed: Dictionary = {} # product ids the store answered the product query with
 var _pending: String = "" # product id of the purchase in flight
 var _restoring: bool = false
 var _restored_ios: Array = [] # product ids StoreKit has restored so far this pass
@@ -112,6 +114,14 @@ func available() -> bool:
 ## has answered. The Shop falls back to its own price strings meanwhile.
 func price_of(product_id: String) -> String:
 	return str(_prices.get(product_id, ""))
+
+
+## Whether the store has this product to sell: its product query came back with
+## it (one not yet created or approved is left out, and so is everything until
+## the store answers). The simulated store has everything. Pop-up sales wait for
+## this (TSSales.roll).
+func listed(product_id: String) -> bool:
+	return PRODUCTS.has(product_id) if simulated else _listed.has(product_id)
 
 
 ## Starts a purchase. Exactly one purchase_result(product_id, success)
@@ -225,6 +235,7 @@ func _on_product_details(response: Dictionary) -> void:
 		push_warning("[Billing] product query failed: %s" % str(response.get("debug_message", "")))
 		return
 	for d in response.get("product_details", []):
+		_listed[str(d["product_id"])] = true
 		var offers: Variant = d.get("one_time_purchase_offer_details_list", null)
 		if offers is Array and not offers.is_empty():
 			_prices[str(d["product_id"])] = str(offers[0].get("formatted_price", ""))
@@ -322,6 +333,8 @@ func _on_store_event(ev: Dictionary) -> void:
 				return
 			var ids: Array = ev.get("ids", [])
 			var prices: Array = ev.get("localized_prices", [])
+			for id: Variant in ids:
+				_listed[str(id)] = true
 			for i in mini(ids.size(), prices.size()):
 				_prices[str(ids[i])] = str(prices[i])
 			_details_known = true

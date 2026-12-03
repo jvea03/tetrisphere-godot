@@ -18,6 +18,10 @@ const LEVEL_MUSIC := [
 	"res://audio/level_song_3.mp3",
 	"res://audio/level_song_4.mp3",
 ]
+## Songs that join the level rotation in a season (TSProfile.season_theme).
+const SEASON_MUSIC := {
+	"christmas": ["res://audio/christmas_puzzle_jingle.mp3"],
+}
 const MUSIC_VOLUME_DB := {"menu": -8.0, "level": -10.0}   # under the sound effects, which carry the feedback
 const MUSIC_SILENT_DB := -40.0
 const MUSIC_FADE_IN := 1.2
@@ -75,9 +79,16 @@ static func release() -> void:
 	_music_mode = ""
 
 
+## The level songs this season: LEVEL_MUSIC, plus the season's own.
+static func level_songs(theme := "") -> Array:
+	if theme == "":
+		theme = TSProfile.season_theme()
+	return LEVEL_MUSIC + (SEASON_MUSIC.get(theme, []) as Array)
+
+
 static func next_level_song() -> String:
 	if _level_bag.is_empty():
-		_level_bag = LEVEL_MUSIC.duplicate()
+		_level_bag = level_songs()
 		_level_bag.shuffle()
 		if _level_bag.size() > 1 and _level_bag[0] == _last_level_song:
 			_level_bag.push_back(_level_bag.pop_front())

@@ -28,6 +28,7 @@ func _ready() -> void:
 	_test_parked_ball()
 	_test_clock()
 	_test_soon()
+	_test_meta_events()
 	_test_ad_rewards()
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
@@ -326,6 +327,13 @@ func _test_building() -> void:
 
 
 func _test_collection() -> void:
+	# Held in the autumn season (season 1), whatever today is: the planet,
+	# its camp names and the pass rewards checked here are the autumn ones,
+	# and the voyage below flies on to Christmas and New Year's.
+	var was_season_clock := TSClock.offset
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-11-15T12:00:00") - Time.get_unix_time_from_system()
+	TSProfile.planet_season = 0
+	TSProfile.planet_theme = "autumn"
 	TSProfile.coin_count = 1000000
 	TSProfile.materials = 1000000
 	var lvl := TSProfile.collection_level()
@@ -412,6 +420,7 @@ func _test_collection() -> void:
 	_check("club mates and rivals are never held-back critters", not npc_hidden)
 	TSProfile.set_avatar_critter(5)
 	_check("an owned critter becomes the avatar", TSProfile.avatar() == 5)
+	TSClock.offset = was_season_clock
 
 
 func _test_clubs() -> void:
@@ -461,13 +470,51 @@ func _test_purchases() -> void:
 	_check("earned coins are not boosted without a pass", boosted == 1000)
 	TSProfile.no_ads = true
 	_check("the No Ads pass boosts earned coins by %d%%" % TSProfile.no_ads_coin_bonus_percent(), TSProfile.boost_earned_coins(1000) == 1000 + 10 * TSProfile.no_ads_coin_bonus_percent())
-	TSSales.fired = {}
+	_test_holiday_sales()
+	# The dated sales are marked as had, so one running today doesn't go first.
+	TSSales.fired = {"hatch_day_2026": true, "christmas_2026": true}
 	TSSales.active_id = ""
 	TSProfile.last_level = 8
 	_check("the level-8 sale starts on its own", TSSales.roll() and TSSales.current()["id"] == "starter_sprinkle")
 	billing.purchase("egg_popup_starter_sprinkle")
 	_check("buying it ends it", TSSales.current().is_empty())
+	_test_unlisted_sale()
 	billing.queue_free()
+
+
+## No sale starts while the store hasn't listed its product, and it isn't used
+## up: it starts once the store has it.
+func _test_unlisted_sale() -> void:
+	var store: Node = Engine.get_main_loop().root.get_node("Billing")
+	TSSales.fired = {"hatch_day_2026": true, "christmas_2026": true}
+	TSSales.active_id = ""
+	store.simulated = false
+	_check("no sale until the store lists its product", not TSSales.roll() and TSSales.current().is_empty()
+		and not TSSales.fired.has("starter_sprinkle"))
+	store._on_product_details({"response_code": 0, "product_details": [{"product_id": "egg_popup_flash_sale"}]})
+	_check("another product listed doesn't start it", not TSSales.roll())
+	store._on_product_details({"response_code": 0, "product_details": [{"product_id": "egg_popup_starter_sprinkle"}]})
+	_check("it starts once Google Play lists it", TSSales.roll() and TSSales.current()["id"] == "starter_sprinkle")
+	store._on_store_event({"type": "product_info", "result": "ok", "ids": ["egg_popup_christmas_2026"], "localized_prices": ["$4.99"]})
+	_check("as does one the App Store lists", store.listed("egg_popup_christmas_2026") and not store.listed("egg_popup_hatch_day_2026"))
+	store.simulated = true
+	store._listed = {}
+	store._prices = {}
+	store._details_known = false
+	TSSales.active_id = ""
+
+
+## The Christmas Feast: Christmas week, for what the Hatch Day Feast was.
+func _test_holiday_sales() -> void:
+	var xmas := TSSales.offer("christmas_2026")
+	var hatch := TSSales.offer("hatch_day_2026")
+	TSSales.fired = {}
+	for day: Array in [["2026-12-20", false], ["2026-12-21", true], ["2026-12-25", true], ["2026-12-27", true], ["2026-12-28", false]]:
+		var noon := TSSales._local_unix(day[0], false) + 12 * 3600
+		_check("the Christmas Feast is %s on %s" % ["on" if day[1] else "off", day[0]], TSSales.is_due(xmas, noon, 7) == day[1])
+	_check("from level 7", not TSSales.is_due(xmas, TSSales._local_unix("2026-12-25", false), 6))
+	_check("it sells what the Hatch Day Feast did, at its price", TSSales.contents(xmas) == TSSales.contents(hatch)
+		and xmas["price"] == hatch["price"] and xmas["orig_price"] == hatch["orig_price"] and xmas["min_level"] == hatch["min_level"])
 
 
 func _test_levels() -> void:
@@ -487,13 +534,18 @@ func _test_levels() -> void:
 	_check("a new blocker's first egg is a breather: Intermediate at most", TSLevels.difficulty_for_level(TSLevels.LOCK_FROM_LEVEL) <= 1 and TSLevels.difficulty_for_level(TSLevels.VINE_FROM_LEVEL) <= 1)
 	var baked := true
 	var sigs := {}
+	var baked_count := 0
 	for lvl in range(1, 51):
+		if TSLevels.is_explosive(lvl):
+			baked = baked and TSLevels.baked_board(lvl).is_empty()   # explosives levels are generated
+			continue
+		baked_count += 1
 		var data := TSLevels.baked_board(lvl)
 		baked = baked and not data.is_empty()
 		var ball := TSBoard.new()
 		ball.load_dict(data)
 		sigs[ball.surface_signature()] = true
-	_check("levels 1-50 are baked, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == 50)
+	_check("levels 1-50 are baked but the explosives levels, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 44)
 	_check("51 on are generated", TSLevels.baked_board(51).is_empty())
 	var b := TSBoard.new()
 	b.load_dict(TSLevels.baked_board(12))
@@ -518,6 +570,8 @@ func _test_levels() -> void:
 	_check("Expert and Extreme add the plus on top", TSLevels.rules_for_tier(3)["pieces"] == [TSBoard.I_FLAT, TSBoard.I_UPRIGHT, TSBoard.O, TSBoard.PLUS] and TSLevels.rules_for_tier(4)["pieces"] == TSLevels.rules_for_tier(3)["pieces"])
 	var own_pieces := true
 	for lvl in range(1, TSLevels.LEVEL_PLAN.size() + 1):
+		if TSLevels.is_explosive(lvl):
+			continue   # generated
 		var ball := TSBoard.new()
 		ball.load_dict(TSLevels.baked_board(lvl))
 		var want: Array = TSLevels.rules_for_level(lvl)["pieces"]
@@ -549,7 +603,7 @@ func _test_levels() -> void:
 	var seen_t := false
 	for lvl in range(1, 71):
 		var tier := TSLevels.difficulty_for_level(lvl)
-		if not TSLevels.TIER_MIX.has(tier):
+		if not TSLevels.TIER_MIX.has(tier) or TSLevels.is_explosive(lvl):
 			continue
 		var mix: Array = TSLevels.rules_for_level(lvl)["pieces"]
 		var distinct := {}
@@ -560,7 +614,7 @@ func _test_levels() -> void:
 		last_mix[tier] = mix
 		seen_l = seen_l or mix.has(TSBoard.L)
 		seen_t = seen_t or mix.has(TSBoard.T)
-	_check("Hard levels mix 3 of the %d pieces, Expert and Extreme 4, never the same mix twice running" % TSLevels.PIECE_POOL.size(), mixes_ok and seen_l and seen_t)
+	_check("Hard levels mix 3 of the %d pieces, Expert and Extreme 4 (explosives levels 3), never the same mix twice running" % TSLevels.PIECE_POOL.size(), mixes_ok and seen_l and seen_t)
 	var first := TSBoard.new()
 	first.load_dict(TSLevels.baked_board(1))
 	var two_deep := first.shell_depth == 2 and first.largest_group() <= 2
@@ -616,17 +670,19 @@ func _test_level_music() -> void:
 	var orders := {}
 	for round_i in 30:
 		var seen := {}
-		for i in TSSfx.LEVEL_MUSIC.size():
+		for i in TSSfx.level_songs().size():
 			var song := TSSfx.next_level_song()
 			seen[song] = true
 			no_repeat = no_repeat and song != last
 			last = song
 			orders[round_i] = str(orders.get(round_i, "")) + song
-		rounds_ok = rounds_ok and seen.size() == TSSfx.LEVEL_MUSIC.size()
+		rounds_ok = rounds_ok and seen.size() == TSSfx.level_songs().size()
 	var distinct := {}
 	for k in orders:
 		distinct[orders[k]] = true
-	_check("each round of level songs plays all %d once" % TSSfx.LEVEL_MUSIC.size(), rounds_ok)
+	_check("each round of level songs plays all %d once" % TSSfx.level_songs().size(), rounds_ok)
+	var xmas := TSSfx.level_songs("christmas")
+	_check("the Christmas season adds its jingle to the rotation, and only then", xmas.size() == TSSfx.LEVEL_MUSIC.size() + 1 and xmas.has("res://audio/christmas_puzzle_jingle.mp3") and TSSfx.level_songs("autumn") == TSSfx.LEVEL_MUSIC and ResourceLoader.exists("res://audio/christmas_puzzle_jingle.mp3"))
 	_check("no level song plays twice in a row", no_repeat)
 	_check("the order is shuffled round to round", distinct.size() > 1)
 
@@ -712,3 +768,14 @@ func _test_soon() -> void:
 	_check("the season board ends when the Battle Pass season does (Dec 1), not on the 1st of a month",
 		late_s1 == "S1" and early_s2 == "S2" and absi(left - 12 * 3600) < 120 and left == pass_left)
 	_check("its first season counts from the leaderboards' opening (Nov 11 to Dec 1: 20 days)", length == 20)
+
+
+func _test_meta_events() -> void:
+	var t := TSAnalytics.meta_event_for("tutorial_complete", {})
+	_check("meta: the first lesson is Meta's tutorial completion", t.size() == 2 and t[0] == "fb_mobile_tutorial_completion")
+	for lv in [5, 10, 20]:
+		var m := TSAnalytics.meta_event_for("level_%d_won" % lv, {})
+		_check("meta: level %d is a level achieved with its number" % lv, m.size() == 2 and m[0] == "fb_mobile_level_achieved" and m[1]["fb_level"] == lv)
+	var v := TSAnalytics.meta_event_for("valuable_player", {"why": "level_10"})
+	_check("meta: valuable_player goes with only its reason", v.size() == 2 and v[0] == "valuable_player" and v[1] == {"why": "level_10"})
+	_check("meta: nothing else (ads, level starts, GameAnalytics-only events) goes to Meta", TSAnalytics.meta_event_for("level_start", {"level": "3"}).is_empty() and TSAnalytics.meta_event_for("ad_rewarded_earned", {"count": "1"}).is_empty() and TSAnalytics.meta_event_for("level_end", {}).is_empty())

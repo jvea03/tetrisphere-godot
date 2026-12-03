@@ -33,6 +33,35 @@ func _initialize() -> void:
 		_probe(levels, int(args[2]), int(args[3]) if args.size() > 3 else 24)
 		quit()
 		return
+	# `-- boss 100 8,10,12 4 40 0`: the Shell Keeper's level with each health
+	# (and that many weak spots), played 40 times by the casual bot with a
+	# piece budget (0: none) -- win rate, drops a win takes, and the health it
+	# had left when the bot lost.
+	if args.size() >= 4 and args[0] == "boss":
+		var lvl := int(args[1])
+		for hp_s in args[2].split(","):
+			var rules := TSLevels.rules_for_level(lvl)
+			rules["boss_hp"] = int(hp_s)
+			rules["boss_spots"] = int(args[3])
+			var trials := int(args[4]) if args.size() > 4 else 40
+			var budget := int(args[5]) if args.size() > 5 else 0
+			var wins := 0
+			var drops := 0
+			var hp_left := 0
+			for t in trials:
+				var egg := TSBoard.new()
+				egg.generate(TSLevels.seed_for_level(lvl), rules)
+				var rng := RandomNumberGenerator.new()
+				rng.seed = lvl * 7919 + t
+				var r := _play(egg, TSLevels.difficulty_for_level(lvl), rules, rng, CASUAL, budget)
+				if bool(r["win"]):
+					wins += 1
+					drops += int(r["drops"])
+				else:
+					hp_left += egg.boss_hp
+			print("BOSS hp %s spots %s budget %d: won %d%%, %.1f drops a win, %.1f health left on a loss" % [hp_s, args[3], budget, roundi(100.0 * wins / trials), float(drops) / maxi(wins, 1), float(hp_left) / maxi(trials - wins, 1)])
+		quit()
+		return
 	# `-- journey 1 30 40`: levels 1-30 as shipped (their baked or seeded
 	# eggs), each played 40 times by the casual bot -- the early curve, with
 	# less noise than the full run's 12 plays a level.
@@ -487,6 +516,8 @@ func _best_move(board: TSBoard, type_id: int, rng: RandomNumberGenerator, candid
 		s += (board.vined.size() - probe.vined.size()) * 50
 		if int(res.get("vine_grew", TSBoard.HOLE)) != TSBoard.HOLE:
 			s -= 40
+		# ...hits the Shell Keeper wherever it can (its weak spots)...
+		s += (board.boss_hp - probe.boss_hp) * 90
 		# ...and digs down to the key, then pops it.
 		if board.key_piece != TSBoard.HOLE:
 			s += 300 if probe.key_piece == TSBoard.HOLE else (_cover(board, board.key_piece) - _cover(probe, probe.key_piece)) * 30

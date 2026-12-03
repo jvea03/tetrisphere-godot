@@ -165,6 +165,8 @@ var _pointer_at := Vector2i(-1, -1)   # the aim it points at; it goes once the a
 var _point_note := ""   # a miss on level 1 or 2: said as the arrow points the next piece
 var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
 var _tie_label: Label
+var _boss_bar: Control           # the Shell Keeper's health and its next turn, on a boss level
+var _boss_raged := false         # the note that it is angry was shown this ball
 var _ties_seen := -1            # tie-downs standing at the last HUD refresh (-1: a new ball)
 var _level_ties := 0            # how many this ball started with
 var _hud: Control
@@ -368,6 +370,15 @@ func _build_hud() -> void:
 	_timer_label = TSUI.label("", 24, TSUI.INK)
 	timer_row.add_child(_timer_label)
 	streak_at.add_child(_timer_pill)
+	# The Shell Keeper's bar on a boss level: its face, its health, its next turn.
+	var boss_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-BOSS_BAR.x * 0.5, _top + 104.0))
+	_boss_bar = Control.new()
+	_boss_bar.size = BOSS_BAR
+	_boss_bar.pivot_offset = BOSS_BAR * 0.5
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.visible = false
+	_boss_bar.draw.connect(_draw_boss_bar)
+	boss_at.add_child(_boss_bar)
 	var pause_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-96.0, _top - 4.0))
 	_pause_btn = TSUI.icon_button("pause", 76, TSUI.CARD)
 	_pause_btn.pressed.connect(_open_pause)
@@ -677,6 +688,11 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	drops = 0
 	play_seconds = 0.0
 	TSAnalytics.level_start(current_level, _analytics_kind())
+	if TSLevels.is_explosive(current_level) and not is_challenge:
+		_explosive_note()
+	_boss_raged = false
+	if board.boss_max > 0:
+		_boss_note()
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
 		_pieces_pending = TSProfile.win_streak_pieces()   # the streak's tier 2 on: shown flying in with its rocks
@@ -1102,6 +1118,9 @@ func _drop() -> void:
 		var grew := int(res.get("vine_grew", TSBoard.HOLE))
 		if grew != TSBoard.HOLE:
 			_vines_spread(grew)
+		var act: Dictionary = res.get("boss", {})
+		if not act.is_empty():
+			_boss_acted(act)
 		if wild:
 			# The Any Piece lands: a burst of every colour where it becomes one.
 			_fx.burst(landing_at, TSFxLayer.RAINBOW, 24, 620.0, 0.7, 9.0, 0.0, true)
@@ -1151,7 +1170,11 @@ func _missed() -> void:
 func _hearts_note(text: String) -> void:
 	if is_instance_valid(_hearts_note_label):
 		_hearts_note_label.queue_free()
-	_hearts_note_label = _note_at(text, Vector2(_hearts_rect().get_center().x - 320.0, _hearts_rect().end.y + 6.0), 640.0)
+	# On a boss level the Keeper's bar sits under the hearts: the note goes under it.
+	var y := _hearts_rect().end.y + 6.0
+	if _boss_bar != null and _boss_bar.visible:
+		y = _boss_bar.get_global_rect().end.y + 6.0
+	_hearts_note_label = _note_at(text, Vector2(_hearts_rect().get_center().x - 320.0, y), 640.0)
 
 
 ## Level 1, before the first drop (_point_first), after every drop and after a
@@ -1354,7 +1377,7 @@ func _has_piece_limit() -> bool:
 ## The pieces this egg starts with: a challenge's TSLevels.CHALLENGE_PIECES, else
 ## the level's own budget (0: no counter).
 func _piece_budget() -> int:
-	return TSLevels.CHALLENGE_PIECES if is_challenge else TSLevels.piece_budget(current_level)
+	return TSLevels.CHALLENGE_PIECES if is_challenge else TSLevels.piece_budget(current_level, is_daily)
 
 
 ## Out of pieces with the egg still shut: a heart buys one more piece, dealt
@@ -1577,13 +1600,14 @@ func _show_aim() -> void:
 	var shown := board.wild_kind(current_offsets(), cursor, _current_depth()) if cur_type == TSBoard.WILD else cur_type
 	if cur_type == TSBoard.WILD and _near_fog(cols):
 		shown = TSBoard.WILD   # it would give away the colours hidden under the fog
-	# Fog hides what is under it, the aim's glow included.
+	# Fog hides what is under it, the aim's glow included: near a cloud the
+	# footprint is plain unless it is a miss whatever the hidden colours are.
 	if aim_combo > 0 and not _near_fog(cols):
 		_ghost_root.add_child(view.make_plate(shown, cols, depths, 0.85, 0.45))
 		if _aim_help():
 			_light_match(board.match_preview(current_offsets(), cursor, cur_type, _current_depth()))
 			_show_aim_bubble(cols, "match")
-	elif _near_fog(cols):
+	elif _near_fog(cols) and board.could_match(current_offsets(), cursor, cur_type, _current_depth()):
 		_ghost_root.add_child(view.make_plate(shown, cols, depths, 0.45, 0.0))
 	else:
 		# A miss: the footprint goes grey, an X across it.
@@ -1864,6 +1888,7 @@ func _draw_piece(box: Control, kind: int, offsets: Array, px: float) -> Vector2:
 
 func _refresh_hud() -> void:
 	_note_ties()
+	_refresh_boss()
 	_refresh_bomb_button()
 	for i in _hearts.size():
 		_hearts[i].color = HEART_ALIVE if i < lives else HEART_LOST
@@ -2212,6 +2237,8 @@ func _process(delta: float) -> void:
 	_cam_dist = lerpf(_cam_dist, want_dist, minf(1.0, delta * 2.0))
 	_camera.position = dir * _cam_dist
 	_camera.look_at(Vector3.ZERO, Vector3.UP)
+	if view.boss_face != null:
+		view.boss_face.rotation.y = _cam_theta   # the wolf glares at the player
 
 	_creature.face_toward(dir, _camera.position)
 
@@ -2534,7 +2561,7 @@ func _restyle_creature() -> void:
 	_creature.set_kind(TSCreature.kind_for_scale(s))
 	if view != null and view.board != null:
 		view.critter_scale = s   # the tie-down chains loop round it
-		view.cap_style = difficulty   # the egg's top and bottom wear its difficulty
+		view.cap_style = TSBoardView.BOSS_CAPS if view.board.boss_max > 0 else difficulty   # the egg's top and bottom wear its difficulty (a boss, its fur)
 		view.rebuild()
 
 
@@ -2558,7 +2585,7 @@ func _update_creature() -> void:
 # celebration, so leaving mid-animation cannot lose them (as in Duckdoku).
 func _win() -> void:
 	state = State.WON
-	TSAnalytics.level_end(current_level, true, _analytics_kind(), play_seconds, drops, lives)
+	TSAnalytics.level_end(current_level, true, _analytics_kind(), play_seconds, drops, lives, maxi(pieces_left, 0) if _has_piece_limit() else -1)
 	if not TSSession.has_saved_game:
 		TSSession.forget()
 	_creature.react(TSCreature.Mood.HAPPY, 9999.0)
@@ -2908,6 +2935,8 @@ func _show_win_card() -> void:
 	box.add_child(rewards)
 	if is_first_attempt and _win_features:
 		box.add_child(TSUI.label(("+%d first-try bonus stars" if _win_first else "First try! +%d bonus stars") % FIRST_ATTEMPT_STAR_BONUS, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
+	if _win_features and TSProfile.star_multiplier() > 1:
+		box.add_child(TSUI.label("%dx Stars Weekend!" % TSProfile.star_multiplier(), 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	if _win_bonus != "":
 		box.add_child(TSUI.label(_win_bonus, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	if _streak_level() and TSProfile.win_streak > 0:
@@ -3734,6 +3763,8 @@ func _maybe_start_tutorials() -> void:
 		_start_lock_tutorial()
 	elif not board.prisms.is_empty() and not TSProfile.prism_tutorial_seen:
 		_start_blocker_card(board.prisms.keys()[0], func() -> void: TSProfile.prism_tutorial_seen = true, "Prism stones! Only a match of the prism's own colour, popped right next to it, breaks it -- bombs and rocks just bounce off. The Any Piece counts as every colour.")
+	elif not board.charged.is_empty() and not TSProfile.blast_tutorial_seen:
+		_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "Bombs! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain!")
 	elif not board.fog.is_empty() and not TSProfile.fog_tutorial_seen:
 		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud.")
 	elif TSProfile.swaps_unlocked and not TSProfile.swap_tutorial_seen:
@@ -3847,6 +3878,26 @@ func _start_blocker_card(id: int, seen: Callable, text: String) -> void:
 		seen.call()
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([{"rect": func() -> Rect2: return _piece_rect(id), "text": text}])
+
+
+## A bomb piece on the surface for the bombs card to point at (any one if
+## none shows).
+func _shown_blast_piece() -> int:
+	var ids: Array = board.charged.keys()
+	ids.sort()
+	for id in ids:
+		var v: Vector2i = board.plate_cols[id][0]
+		if board.top_piece(v.x, v.y) == id:
+			return id
+	return ids[0]
+
+
+## An explosives level (TSLevels.is_explosive) says what it is, under the hearts.
+func _explosive_note() -> void:
+	for _i in 3:
+		await get_tree().process_frame
+	if is_inside_tree() and state == State.PLAYING:
+		_hearts_note("Explosives level! Just 3 colours and a deep shell: dig down for big chains")
 
 
 ## Level 1's walkthrough: the ball, the gestures, the pieces, the aim, the hearts.
@@ -4180,10 +4231,17 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 		sound = "shatter"
 	elif event == "fog":
 		sound = "puff"
+	elif event == "blast":
+		sound = "bomb"
+		colour = TSBoardView.BLAST_SPARK
 		colour = TSBoardView.FOG_PUFF
 	elif event == "vine":
 		sound = "snip"
 		colour = TSBoardView.VINE_LEAF
+	elif event == "boss":
+		sound = "clang"
+		colour = TSBoardView.BOSS_SPOT
+		_boss_bump()
 	elif event == "locked":
 		sound = "clink"
 		colour = TSBoardView.LOCK_GOLD
@@ -4229,6 +4287,11 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 			"puff":    # wisps of cloud drifting off
 				for k in 3:
 					_fx.puff(p + Vector2(randf_range(-20.0, 20.0), randf_range(-12.0, 12.0)), Color(1, 1, 1, 0.8), 18.0, 0.6, Vector2(randf_range(-40.0, 40.0), -50.0))
+			"bomb":    # a blast piece going off
+				_fx.ring(p, Color(1.0, 0.72, 0.3), 16.0, 200.0, 0.4)
+				_fx.burst(p, FUSE_SPARKS + [Color(1.0, 0.35, 0.25)], 16, 620.0, 0.55, 6.0, 700.0)
+				_fx.puff(p, Color(0.55, 0.5, 0.6), 24.0, 0.7, Vector2(0.0, -60.0))
+				_shake_screen(0.22)
 			"unlock":  # the padlock springing open
 				_fx.burst(p, [TSBoardView.LOCK_GOLD, Color(1.0, 0.95, 0.7), Color.WHITE], 9, 420.0, 0.6, 9.0, 300.0, true)
 				_fx.ring(p, Color(TSBoardView.LOCK_GOLD, 0.9), 10.0, 80.0, 0.35)
@@ -4297,3 +4360,110 @@ func _near_fog(cols: Array) -> bool:
 			if board.fog.has(Vector2i(board.wrap_col(v.x + dv.x), v.y + dv.y)):
 				return true
 	return false
+
+
+# -- the Shell Keeper (TSLevels.is_boss) ----------------------------------------
+
+const BOSS_BAR := Vector2(380.0, 64.0)
+const BOSS_SHELL := Color(0.93, 0.47, 0.4)
+
+
+## A boss level's opening note: what the Keeper is and how to beat it.
+func _boss_note() -> void:
+	for _i in 3:
+		await get_tree().process_frame
+	if is_inside_tree() and state == State.PLAYING:
+		_hearts_note("Boss level! Pop pieces next to the glowing weak spots")
+
+
+## Shows the Keeper's bar on a boss level, and says so once it turns angry.
+func _refresh_boss() -> void:
+	if _boss_bar == null:
+		return
+	_boss_bar.visible = board.boss_max > 0 and state == State.PLAYING
+	_boss_bar.queue_redraw()
+	if board.boss_max > 0:
+		view.set_boss_angry(board.boss_raging())
+	if _boss_bar.visible and board.boss_raging() and board.boss_hp > 0 and not _boss_raged:
+		_boss_raged = true
+		_hearts_note("The Keeper is angry! A turn every %d drops" % TSBoard.BOSS_RAGE_EVERY)
+
+
+## The bar jolts: a weak spot was hit, or the Keeper acted.
+func _boss_bump() -> void:
+	if _boss_bar == null or not _boss_bar.visible:
+		return
+	_boss_bar.queue_redraw()
+	var tw := _boss_bar.create_tween()
+	tw.tween_property(_boss_bar, "scale", Vector2.ONE * 1.08, 0.06)
+	tw.tween_property(_boss_bar, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The Keeper's turn (TSBoard.boss_turn), played a beat after the drop: a
+## thud, a puff of grey where its rubble landed (or where a weak spot went),
+## and a note of what it did.
+func _boss_acted(act: Dictionary) -> void:
+	get_tree().create_timer(0.45).timeout.connect(func() -> void:
+		if not is_inside_tree() or state != State.PLAYING:
+			return
+		TSSfx.play("knock" if act["act"] == "rubble" else "tink")
+		TSHaptics.medium()
+		for cell_v in act["cells"]:
+			var cell: Vector2i = cell_v
+			var top := float(maxi(board.height(cell.x, cell.y) - 1, 0))
+			var at := _camera.unproject_position(view.to_global(TSBoardView.cell_transform(cell.x, cell.y, top).origin))
+			_fx.burst(at, [TSBoardView.ARMOR_COLOR, TSBoardView.BOSS_SPOT], 10, 300.0, 0.6, 8.0, 300.0)
+		var text := "Rubble on the shell!" if act["act"] == "rubble" else "A weak spot moved!"
+		if act.has("vine"):
+			text += " And a vine!"
+		_hearts_note(text)
+		if act.has("vine"):
+			_vines_spread(int(act["vine"]))
+		_boss_bump())
+
+
+## The Keeper's bar: its face on the left (scowling once it's angry), its
+## name over its health, and how many drops until its next turn.
+func _draw_boss_bar() -> void:
+	var c := _boss_bar
+	var font := TSToon.hand_font()
+	c.draw_style_box(TSUI.sb(TSUI.CARD, 20, 3, 2, 6), Rect2(Vector2.ZERO, BOSS_BAR))
+	# The face: a wolf's grey head, pointed ears, yellow eyes (red when angry).
+	var f := Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0)
+	var angry := board.boss_raging()
+	for side in [-1.0, 1.0]:
+		var ear := PackedVector2Array([f + Vector2(side * 6.0, -14.0), f + Vector2(side * 20.0, -30.0), f + Vector2(side * 21.0, -6.0)])
+		c.draw_colored_polygon(ear, TSBoardView.WOLF_FUR)
+		ear.append(ear[0])
+		c.draw_polyline(ear, TSToon.INK, 3.0, true)
+		c.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 10.0, -14.0), f + Vector2(side * 18.0, -24.0), f + Vector2(side * 18.0, -11.0)]), TSBoardView.WOLF_EAR)
+	c.draw_circle(f, 21.0, TSToon.INK, true, -1.0, true)
+	c.draw_circle(f, 18.0, TSBoardView.WOLF_FUR, true, -1.0, true)
+	c.draw_circle(f + Vector2(0.0, 9.0), 9.0, Color(0.86, 0.86, 0.92), true, -1.0, true)   # the muzzle
+	c.draw_circle(f + Vector2(0.0, 5.0), 3.5, TSToon.INK, true, -1.0, true)                # the nose
+	for side in [-1.0, 1.0]:   # two fangs under the muzzle
+		var fang := PackedVector2Array([f + Vector2(side * 2.5, 14.0), f + Vector2(side * 8.5, 14.0), f + Vector2(side * 5.5, 22.0)])
+		c.draw_colored_polygon(fang, Color.WHITE)
+		fang.append(fang[0])
+		c.draw_polyline(fang, TSToon.INK, 1.6, true)
+	for side in [-1.0, 1.0]:
+		var eye := f + Vector2(side * 8.0, -5.0)
+		c.draw_circle(eye, 5.0, TSToon.INK, true, -1.0, true)
+		c.draw_circle(eye, 3.6, TSBoardView.WOLF_EYE_ANGRY if angry else TSBoardView.WOLF_EYE, true, -1.0, true)
+		c.draw_line(eye + Vector2(0.0, -2.5), eye + Vector2(0.0, 2.5), TSToon.INK, 1.6, true)
+		c.draw_line(eye + Vector2(side * 7.0, -8.0 if angry else -7.0), eye + Vector2(-side * 5.0, -5.0 if angry else -8.0), TSToon.INK, 3.0, true)
+	# The name and its health.
+	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
+	c.draw_string(font, Vector2(bar.position.x, 26.0), "SHELL KEEPER", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	var hp_text := "%d/%d" % [board.boss_hp, board.boss_max]
+	c.draw_string(font, Vector2(bar.end.x - font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 26.0), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TSUI.MUTED)
+	c.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 9, 2, 0, 0), bar)
+	var frac := float(board.boss_hp) / float(maxi(board.boss_max, 1))
+	if frac > 0.0:
+		c.draw_style_box(TSUI.sb(TSBoardView.BOSS_SPOT, 9, 2, 0, 0), Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 18.0), bar.size.y)))
+	# Its next turn: the drops to go, over "drops".
+	var due := str(board.boss_due())
+	var right := BOSS_BAR.x - 46.0
+	c.draw_string(font, Vector2(right - font.get_string_size(due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x * 0.5, 36.0), due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, TSUI.CORAL if board.boss_due() == 1 else TSUI.INK)
+	var word := "turn in"
+	c.draw_string(font, Vector2(right - font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 54.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TSUI.MUTED)

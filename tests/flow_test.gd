@@ -359,7 +359,7 @@ func _run() -> void:
 		_check("and it is marked seen", TSProfile.prism_tutorial_seen if debut[1] == "prism" else TSProfile.fog_tutorial_seen)
 
 	# A real drop on a vine egg with nothing cut, three times: the vines spread.
-	_start_level(TSLevels.VINE_FROM_LEVEL + 3)
+	_start_level(TSLevels.VINE_FROM_LEVEL + 6)
 	for _i in 4:
 		await get_tree().process_frame
 	var before_vines := board.vined.size()

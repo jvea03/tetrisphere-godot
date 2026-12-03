@@ -14,23 +14,26 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function okName(n) { return n is string && n.size() >= 1 && n.size() <= 24; }
 
-    // A win pays at most 5 stars (3 hearts + 2 first-try). 8 a minute is a
-    // perfect win every 37.5s, faster than a level from 7 on. The burst covers
-    // a few wins in one sync; the slack is an hour of clock skew and of a
-    // write landing just either side of UTC midnight. Caps are whole-board ceilings.
+    // A win pays at most 5 stars before the weekend multiplier (3 hearts + 2
+    // first-try). 8 a minute is that win every 37.5s. Saturday and Sunday UTC
+    // count double, matching weekend_star_multiplier 2, so those minutes are 16.
+    // The one-hour slack is clock skew. Weekday daily caps are unchanged; the
+    // weekly and season caps are the old 15000 and 30000 times 9/7, rounded up,
+    // so two double days in every seven still fit.
     function starsPerMin() { return 8; }
+    function weekendPerMin() { return 16; }
     function starBurst() { return 40; }
     function slackSec() { return 3600; }
     function dailyCap() { return 12000; }
-    function weeklyCap() { return 15000; }
-    function seasonCap() { return 30000; }
+    function dailyWeekendCap() { return 24000; }
+    function weeklyCap() { return 19286; }
+    function seasonCap() { return 38572; }
     // Snowballs are piece pops, not stars. 180 a minute is 3 a second, with a
     // 2,000 burst for one heavy chain, never past the phone's own 100,000 clamp.
-    // The tail is 18h past Monday 00:00 UTC so Sunday night in UTC-12 still posts.
+    // The window is Monday–Friday in every timezone from UTC+14 to UTC-12.
     function snowPerMin() { return 180; }
     function snowBurst() { return 2000; }
     function snowCap() { return 100000; }
-    function snowTailSec() { return 64800; }
     // tools/online_check only. The game never reads a check_ board.
     function checkCap() { return 100; }
 
@@ -47,17 +50,47 @@ service cloud.firestore {
         && request.resource.data.t is int;
     }
 
-    // elapsedSec is server-now minus the board's start, so it is negative during
-    // the slack before open. inWindow guarantees elapsedSec + slackSec >= 0.
-    function capAt(elapsedSec, hardCap) {
-      let grown = starBurst() + starsPerMin() * int((elapsedSec + slackSec()) / 60);
+    // Negative seconds contribute nothing, so a pre-open slack hour cannot go below 0.
+    function rateCap(weekdaySec, weekendSec, hardCap) {
+      let daySec = weekdaySec < 0 ? 0 : weekdaySec;
+      let endSec = weekendSec < 0 ? 0 : weekendSec;
+      let dayMin = int(daySec / 60);
+      let endMin = int(endSec / 60);
+      let grown = starBurst() + starsPerMin() * dayMin + weekendPerMin() * endMin;
       return grown < hardCap ? grown : hardCap;
     }
 
-    function starsAllowed(startSec, endSec, hardCap) {
-      return nowSec() + slackSec() >= startSec
-        && nowSec() <= endSec + slackSec()
-        && request.resource.data.stars <= capAt(nowSec() - startSec, hardCap);
+    function inWindow(startSec, endSec) {
+      return nowSec() + slackSec() >= startSec && nowSec() <= endSec + slackSec();
+    }
+
+    // Monday = 0 … Sunday = 6, the same (utc day + 3) % 7 the game uses.
+    function mon0(day) {
+      return (day + 3) % 7;
+    }
+
+    // Saturday and Sunday seconds in [startSec, now), startSec a UTC midnight.
+    function weekendSecondsBetween(startSec, atSec) {
+      let startDay = int(startSec / 86400);
+      let endDay = int(atSec / 86400);
+      let n = endDay - startDay;
+      let full = int(n / 7);
+      let rem = n - full * 7;
+      let wd = mon0(startDay);
+      let extra = (rem > 0 && mon0(startDay + 0) >= 5 ? 1 : 0)
+        + (rem > 1 && (wd + 1) % 7 >= 5 ? 1 : 0)
+        + (rem > 2 && (wd + 2) % 7 >= 5 ? 1 : 0)
+        + (rem > 3 && (wd + 3) % 7 >= 5 ? 1 : 0)
+        + (rem > 4 && (wd + 4) % 7 >= 5 ? 1 : 0)
+        + (rem > 5 && (wd + 5) % 7 >= 5 ? 1 : 0);
+      let partial = mon0(endDay) >= 5 ? atSec - endDay * 86400 : 0;
+      return full * 2 * 86400 + extra * 86400 + partial;
+    }
+
+    function periodCap(startSec, hardCap) {
+      let elapsed = nowSec() - startSec;
+      let we = elapsed < 0 ? 0 : weekendSecondsBetween(startSec, nowSec());
+      return rateCap(elapsed - we + slackSec(), we, hardCap);
     }
 
     function dailyStartSec(board) {
@@ -72,7 +105,7 @@ service cloud.firestore {
     }
 
     function weekIndex(token) {
-      return int(token.replace('^W', ''));
+      return int(token.replace('^[WM]', ''));
     }
 
     // Season 1's board starts the day leaderboards opened (2026-11-11), not the
@@ -95,15 +128,28 @@ service cloud.firestore {
       return grown < snowCap() ? grown : snowCap();
     }
 
+    function dailyOk(board) {
+      let start = dailyStartSec(board);
+      let elapsed = nowSec() - start;
+      let weekend = mon0(int(start / 86400)) >= 5;
+      return inWindow(start, start + 86400)
+        && request.resource.data.stars <= (weekend
+          ? rateCap(0, elapsed + slackSec(), dailyWeekendCap())
+          : rateCap(elapsed + slackSec(), 0, dailyCap()));
+    }
+
+    function periodOk(startSec, endSec, hardCap) {
+      return inWindow(startSec, endSec)
+        && request.resource.data.stars <= periodCap(startSec, hardCap);
+    }
+
     function boardAllowed(board) {
-      return (board.matches('^daily_[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && starsAllowed(dailyStartSec(board), dailyStartSec(board) + 86400, dailyCap()))
+      return (board.matches('^daily_[0-9]{4}-[0-9]{2}-[0-9]{2}$') && dailyOk(board))
         || (board.matches('^weekly_W[0-9]{1,6}$')
-          && starsAllowed(weekStartSec(weekIndex(board.split('_')[1])), weekStartSec(weekIndex(board.split('_')[1])) + 7 * 86400, weeklyCap()))
+          && periodOk(weekStartSec(weekIndex(board.split('_')[1])), weekStartSec(weekIndex(board.split('_')[1])) + 7 * 86400, weeklyCap()))
         || (board.matches('^season_S[1-9][0-9]{0,3}$')
-          && starsAllowed(seasonStartSec(int(board.split('_')[1].replace('^S', ''))), seasonEndSec(int(board.split('_')[1].replace('^S', ''))), seasonCap()))
-        || (board.matches('^snowball_W[0-9]{1,6}_(red|green)$')
-          && snowAllowed(board))
+          && periodOk(seasonStartSec(int(board.split('_')[1].replace('^S', ''))), seasonEndSec(int(board.split('_')[1].replace('^S', ''))), seasonCap()))
+        || (board.matches('^snowball_M[0-9]{1,6}_(red|green)$') && snowAllowed(board))
         || (board.matches('^check_[A-Za-z0-9_]{1,40}$')
           && request.resource.data.stars <= checkCap());
     }
@@ -116,13 +162,13 @@ service cloud.firestore {
         && request.resource.data.stars >= resource.data.stars;
     }
 
-    // Thursday 00:00 UTC through Monday 18:00 UTC (end + snowTailSec).
+    // Sunday 10:00 UTC (Monday 00:00 in UTC+14) through Saturday 12:00 UTC
+    // (Friday midnight in UTC-12). inWindow adds the hour of slack on both ends.
     function snowAllowed(board) {
       let monday = weekStartSec(weekIndex(board.split('_')[1]));
-      let startSec = monday + 3 * 86400;
-      let endSec = monday + 7 * 86400;
-      return nowSec() + slackSec() >= startSec
-        && nowSec() <= endSec + snowTailSec()
+      let startSec = monday - 14 * 3600;
+      let endSec = monday + 5 * 86400 + 12 * 3600;
+      return inWindow(startSec, endSec)
         && request.resource.data.stars <= snowCapAt(nowSec() - startSec);
     }
 
@@ -148,6 +194,19 @@ service cloud.firestore {
         && request.resource.data.avatar is int
         && request.resource.data.sticker in ['angry', 'sad', 'congrats', 'jolly', 'snowman', 'gift', 'cocoa']
         && request.resource.data.t is int;
+    }
+
+    // Who has each player name, so no two are the same: the id is a hash of the
+    // name without capitals or spaces. First to create it holds it.
+    match /names/{key} {
+      allow read: if signedIn();
+      allow create: if signedIn() && key.size() == 64
+        && request.resource.data.keys().hasOnly(['uid', 'name', 't'])
+        && request.resource.data.uid == request.auth.uid
+        && okName(request.resource.data.name)
+        && request.resource.data.t is int;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     // Name reports, for review in the console. Write-only.

@@ -35,6 +35,23 @@ func _last(category: String) -> Dictionary:
 	return list[-1] if not list.is_empty() else {}
 
 
+## Google's test phones and emulators report nothing, whatever the switches say.
+func _test_test_devices() -> void:
+	TSPrivacyRegion.override = 0
+	TSProfile.analytics_consent = "yes"
+	TSProfile.analytics_enabled = true
+	TSAnalytics.test_device_override = 1
+	GA.set_opt_out(true)
+	GA.enable_after_consent()
+	_check("a test device runs no GameAnalytics", not GA.enabled)
+	_check("nor Firebase and Meta", not TSAnalytics._allowed())
+	TSAnalytics.test_device_override = 0
+	GA.enable_after_consent()
+	_check("the same settings on a player's phone do", GA.enabled and TSAnalytics._allowed())
+	TSAnalytics.test_device_override = -1
+	_check("without the Android plugin no device is a test device", not TSAnalytics.is_test_device())
+
+
 func _run() -> void:
 	_check("off on a test's throwaway profile", not GA.enabled)
 
@@ -55,6 +72,11 @@ func _run() -> void:
 	var done := _last("progression")
 	_check("a win is a Complete with the attempt and the hearts left as score (%s)" % done, str(done.get("event_id", "")) == "Complete:Level:Level_012" and int(done.get("attempt_num", 0)) == 1 and int(done.get("score", -1)) == 2)
 	_check("with the play time and drops as design events", _has("design", "Level:Seconds:Level") and _has("design", "Level:Drops:Level"))
+	_check("no pieces left without a counter", not _has("design", "Win:PiecesLeft:Level:Level_012"))
+	TSAnalytics.level_start(13, "level")
+	TSAnalytics.level_end(13, true, "level", 60.0, 15, 3, 4)
+	var spare := _last("design")
+	_check("a win with a counter sends its pieces left, level by level (%s)" % spare, str(spare.get("event_id", "")) == "Win:PiecesLeft:Level:Level_013" and int(spare.get("value", -1)) == 4)
 	TSAnalytics.level_start(41, "challenge")
 	TSAnalytics.level_end(41, false, "challenge", 120.0, 30, 0)
 	_check("a challenge lost is a Fail under Challenge", _has("progression", "Fail:Challenge:Level_041"))
@@ -72,6 +94,14 @@ func _run() -> void:
 	_check("every event carries the platform and who sees ads", GA._queue.all(func(e: Dictionary) -> bool: return e["platform"] == "android" and e["custom_01"] in ["free", "payer", "noads"]))
 
 	# The economy: coins and materials in and out, as resource events.
+	# Held on 15 Nov 2026 (autumn), whatever today is. The build events name
+	# a part by its own name; the check uses part_name, which is that name on
+	# the autumn camp and a season's work site otherwise (a Yule Log Fire once
+	# Christmas has started).
+	var was_clock := TSClock.offset
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-11-15T12:00:00") - Time.get_unix_time_from_system()
+	TSProfile.planet_season = 0
+	TSProfile.planet_theme = "autumn"
 	TSProfile.coin_count = 10000000
 	TSProfile.materials = 1000000
 	var critter := -1
@@ -98,6 +128,7 @@ func _run() -> void:
 	var before := _events("resource").size()
 	TSProfile.add_stars(2)
 	_check("a win's coins are a source", _events("resource").size() > before and _has("resource", "Source:Coins:Level:Win"))
+	TSClock.offset = was_clock
 
 	# The UK and nearby: nothing until a yes.
 	GA.set_opt_out(true)
@@ -128,6 +159,7 @@ func _run() -> void:
 	TSPrivacyRegion.override = 1
 	_check("the kill switch: no question asked", not TSPrivacyRegion.needs_prompt())
 	TSTunables.apply({"analytics_enabled": true})
+	_test_test_devices()
 
 	_check("os versions the server refuses go as 0", GA.clean_os_version("18.1") == "18.1" and GA.clean_os_version("36.S918BXXU5CXK1") == "0")
 	_check("the region comes from the locale's country", TSPrivacyRegion.country_of("en_GB") == "GB" and TSPrivacyRegion.country_of("zh_Hans_CN") == "CN" and TSPrivacyRegion.country_of("fr") == "")

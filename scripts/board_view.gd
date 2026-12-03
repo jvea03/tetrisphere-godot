@@ -53,7 +53,9 @@ const CAP_STYLES := [
 	[Color(1.0, 0.87, 0.78), Color(0.95, 0.56, 0.44), Color(0.84, 0.44, 0.34), "stripes"],
 	[Color(0.9, 0.84, 1.0), Color(0.66, 0.52, 0.92), Color(0.6, 0.48, 0.86), "studs"],
 	[Color(0.4, 0.32, 0.46), Color(1.0, 0.76, 0.28), Color(1.0, 0.62, 0.36), "crown"],
+	[Color(0.6, 0.62, 0.72), Color(0.34, 0.36, 0.48), Color(0.78, 0.8, 0.88), ""],   # BOSS_CAPS: the Shell Keeper's grey fur
 ]
+const BOSS_CAPS := 5
 const CAP_GOLD := Color(1.0, 0.8, 0.32)
 const CAP_RUBY := Color(0.94, 0.3, 0.42)
 
@@ -112,6 +114,13 @@ const KEY_GLINT := Color(1.0, 0.93, 0.62)
 const PRISM_GLASS := 0.55
 const FOG_GREY := Color(0.9, 0.91, 0.95)
 const FOG_PUFF := Color(0.98, 0.98, 1.0)
+## The Shell Keeper's weak spots (TSBoard.boss_spots): a glowing coral eye on
+## the grey, a white glint in it.
+const BOSS_SPOT := Color(1.0, 0.36, 0.42)
+const BOSS_GLINT := Color(1.0, 0.95, 0.9)
+## A blast piece (TSBoard.charged): a little round bomb on it, a spark on top.
+const BLAST_BOMB := Color(0.3, 0.26, 0.36)
+const BLAST_SPARK := Color(1.0, 0.62, 0.22)
 ## Tie-down chains (see _build_tie_wires): steel links, each a torus
 ## stretched along the chain, every other one turned a quarter round.
 const CHAIN_COLOR := Color(0.68, 0.72, 0.8)
@@ -133,6 +142,8 @@ var _fx_root: Node3D
 var _fx_rng := RandomNumberGenerator.new()
 var _wires: MultiMeshInstance3D   # every tie-down chain link: straps, chains in, loops round the critter
 var critter_scale := 1.0   # the critter's size (the game sets it), for the loops round it
+var boss_face: Node3D       # the Shell Keeper's wolf face (eyes and ears up top, paws below), turned to the camera by the game
+var _boss_eyes: Array = []  # the eyes' materials, red once it is angry
 var _caps: Array = []      # the cap meshes, rebuilt for a ball of another depth
 var _caps_depth := -1
 ## Which CAP_STYLES the caps wear (the game sets it to the difficulty, then rebuilds).
@@ -161,6 +172,11 @@ func _build_caps() -> void:
 	_caps_style = cap_style
 	var look: Array = CAP_STYLES[clampi(cap_style, 0, CAP_STYLES.size() - 1)]
 	var cap_r := _cap_radius()
+	if boss_face != null:
+		boss_face.queue_free()
+		boss_face = null
+	if board.boss_max > 0:
+		_build_boss_face(cap_r)
 	var dome_mat := make_material(look[0], 1.0)
 	var trim_mat := make_material(look[1], 1.0, 0.0, false)
 	var wall_mat := make_material((look[1] as Color).darkened(0.25), 1.0, 0.0, false)
@@ -586,6 +602,12 @@ func rebuild() -> void:
 				if board.prisms.has(p) and open:
 					studs.append([TYPE_COLORS[int(board.prisms[p])], Color(c, r, d + ARMOR_STUD_RISE, shade)])
 					pips.append([Color.WHITE, Color(c - 0.12, r - 0.12, d + ARMOR_STUD_RISE * 2.0, shade)])
+				if board.charged.has(p) and open:
+					studs.append([BLAST_BOMB, Color(c, r, d + ARMOR_STUD_RISE, shade)])
+					pips.append([BLAST_SPARK, Color(c + 0.14, r + 0.14, d + ARMOR_STUD_RISE * 2.0, shade)])
+				if board.boss_spots.has(p) and open:
+					studs.append([BOSS_SPOT, Color(c, r, d + ARMOR_STUD_RISE, shade)])
+					pips.append([BOSS_GLINT, Color(c - 0.1, r - 0.1, d + ARMOR_STUD_RISE * 2.0, shade)])
 				if board.locked.has(p) and open:
 					studs.append([LOCK_GOLD, Color(c, r, d + ARMOR_STUD_RISE, shade)])
 					pips.append([LOCK_HOLE, Color(c, r, d + ARMOR_STUD_RISE * 2.0, shade)])
@@ -727,9 +749,10 @@ func spawn_clear_fx(fx: Array) -> void:
 			colour = VINE_LEAF      # the vine flies off; the piece stays
 		elif event == "unlock":
 			colour = LOCK_GOLD      # the padlock flies off; a plain blocker stays
-		elif event in ["locked", "prism", "fog"]:
+		elif event in ["locked", "prism", "fog", "blast", "boss"]:
 			# A padlock or a prism shrugs the hit off, or a wisp of fog blows
-			# away: nothing breaks -- it only clinks, chimes or puffs.
+			# away, or a blast piece goes off (what it breaks has its own
+			# entries): nothing breaks here -- it only clinks, chimes, puffs or bangs.
 			var at := _fx_root.to_global(xf.origin)
 			var out := (at - global_position).normalized()
 			var wait := create_tween()
@@ -827,3 +850,131 @@ func spawn_vine_growth(id: int) -> void:
 	for col in board.plate_cols[id]:
 		var v: Vector2i = col
 		_shatter(cell_transform(v.x, v.y, float(d)), VINE_LEAF, TSBoard.TIE, loose, true)
+
+
+# -- the Shell Keeper's face (TSBoard.boss_max) -----------------------------------
+#
+# On a boss level the egg is the boss: a wolf. Its eyes -- yellow, slit,
+# under scowling brows -- and pointed ears sit on the top cap, and two paws
+# grip the bottom cap with their claws. All of it hangs on `boss_face`, which
+# the game turns about the egg's axis to face the camera (front is +Z), so the
+# wolf always glares at the player whichever way the egg is turned.
+
+const WOLF_FUR := Color(0.44, 0.46, 0.58)
+const WOLF_DARK := Color(0.2, 0.2, 0.28)
+const WOLF_EAR := Color(0.96, 0.66, 0.7)
+const WOLF_EYE := Color(1.0, 0.84, 0.25)
+const WOLF_EYE_ANGRY := Color(1.0, 0.3, 0.26)
+const WOLF_CLAW := Color(0.97, 0.94, 0.86)
+
+
+func _build_boss_face(cap_r: float) -> void:
+	boss_face = Node3D.new()
+	add_child(boss_face)
+	_boss_eyes.clear()
+	var fur := make_material(WOLF_FUR, 1.0)
+	var dark := make_material(WOLF_DARK, 1.0, 0.0, false)
+	var ear_in := make_material(WOLF_EAR, 1.0, 0.0, false)
+	var claw := make_material(WOLF_CLAW, 1.0)
+	for side in [-1.0, 1.0]:
+		var s: float = side
+		# An eye peeking over the top: a slanted almond of glowing yellow
+		# standing up to face the player, a slit pupil, a scowling brow.
+		var eye := _facing(0.32 * s, 1.12, cap_r, 0.32, -0.25)
+		var eye_mat := make_material(WOLF_EYE, 1.0, 0.6)
+		_boss_eyes.append(eye_mat)
+		_blob(Transform3D(eye.basis.rotated(eye.basis.z, -0.3 * s), eye.origin), Vector3(1.25, 0.66, 0.26), eye_mat)
+		_blob(Transform3D(eye.basis, eye.origin + eye.basis.z * 0.1), Vector3(0.17, 0.56, 0.12), dark)
+		_blob(Transform3D(eye.basis.rotated(eye.basis.z, 0.4 * s), eye.origin + eye.basis.y * 0.46 + eye.basis.x * 0.08 * s + eye.basis.z * 0.08), Vector3(1.2, 0.18, 0.16), dark)
+		# An ear: a fur cone standing up off the dome, pink inside.
+		var ear := _facing(0.55 * s, 1.34, cap_r, 0.0, 0.0)
+		var up := (Vector3.UP + ear.basis.z * 0.35 + ear.basis.x * 0.25 * s).normalized()
+		var ear_basis := Basis(up.cross(ear.basis.z).normalized(), up, ear.basis.z)
+		_cone(Transform3D(ear_basis, ear.origin + up * 0.55), 0.55, 1.3, fur)
+		_cone(Transform3D(ear_basis, ear.origin + up * 0.5 + ear.basis.z * 0.2), 0.3, 0.85, ear_in)
+		# A paw gripping the bottom: a pad facing the player, three claws
+		# hooked up over the shell.
+		var paw := _facing(0.4 * s, -1.06, cap_r, 0.35, 0.25)
+		_blob(paw, Vector3(1.3, 0.7, 0.5), fur)
+		for k in 3:
+			var off := float(k - 1)
+			var dir := (paw.basis.y * 0.85 + paw.basis.z * 0.5 + paw.basis.x * off * 0.15).normalized()
+			var b := Basis(dir.cross(paw.basis.z).normalized(), dir, paw.basis.z)
+			_cone(Transform3D(b, paw.origin + paw.basis.x * off * 0.38 + paw.basis.y * 0.28 + dir * 0.36), 0.14, 0.72, claw)
+	# Its jaws: teeth hanging from the top cap's rim over the shell, two big
+	# fangs among them, and a row pointing up from the bottom rim -- the shell
+	# caught between them.
+	var tooth := make_material(WOLF_CLAW, 1.0)
+	for k in 7:
+		var th := (float(k) - 3.0) * 0.13
+		var fang := k == 2 or k == 4
+		var top := _facing(th, 1.03, cap_r, 0.26, 0.0)
+		var down := Basis(-top.basis.x, -top.basis.y, top.basis.z)
+		var h := 0.75 if fang else 0.42
+		_cone(Transform3D(down, top.origin + down.y * h * 0.5), 0.17 if fang else 0.12, h, tooth)
+	for k in 6:
+		var th := (float(k) - 2.5) * 0.13
+		var low := _facing(th, -1.03, cap_r, 0.26, 0.0)
+		var h := 0.55 if k == 1 or k == 4 else 0.38
+		_cone(Transform3D(low.basis, low.origin + low.basis.y * h * 0.5), 0.12, h, tooth)
+	set_boss_angry(board.boss_raging())
+
+
+## A frame at the shell's (theta, phi) -- theta from the face's front --
+## `lift` out from it, standing upright to face out (z) the way the face
+## looks, leaning back by `lean` (radians; negative leans with the dome).
+func _facing(theta: float, phi: float, cap_r: float, lift: float, lean: float) -> Transform3D:
+	var p := egg(_sphere_dir(theta, phi) * cap_r)
+	var b := Basis(Vector3.UP, theta) * Basis(Vector3.RIGHT, lean)
+	var out := Vector3(p.x, 0.0, p.z).normalized()
+	return Transform3D(b, p + out * lift + Vector3.UP * lift * 0.3 * signf(phi))
+
+
+## The wolf's eyes: yellow, or red once the Keeper is angry.
+func set_boss_angry(angry: bool) -> void:
+	for m in _boss_eyes:
+		(m as ShaderMaterial).set_shader_parameter("albedo", WOLF_EYE_ANGRY if angry else WOLF_EYE)
+
+
+## A frame on the shell at (theta, phi) -- theta from the face's front --
+## `lift` off it: x along the shell to the right, y up the shell, z outward.
+func _on_shell(theta: float, phi: float, cap_r: float, lift: float) -> Transform3D:
+	var p := egg(_sphere_dir(theta, phi) * cap_r)
+	var right := (egg(_sphere_dir(theta + 0.01, phi) * cap_r) - p).normalized()
+	var up := (egg(_sphere_dir(theta, phi + 0.01) * cap_r) - p).normalized()
+	var out := right.cross(up).normalized()
+	if out.dot(p) < 0.0:
+		out = -out
+	up = out.cross(right).normalized()
+	return Transform3D(Basis(right, up, out), p + out * lift)
+
+
+## A squashed ball of `size` (width, height, depth) at `xf`.
+func _blob(xf: Transform3D, size: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 16
+	sm.rings = 8
+	mi.mesh = sm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = Transform3D(xf.basis.scaled_local(size), xf.origin)
+	boss_face.add_child(mi)
+
+
+## A cone `height` tall on a base of `radius`, centred at `xf`, pointing along its y.
+func _cone(xf: Transform3D, radius: float, height: float, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0
+	cm.bottom_radius = radius
+	cm.height = height
+	cm.radial_segments = 12
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = xf
+	boss_face.add_child(mi)
