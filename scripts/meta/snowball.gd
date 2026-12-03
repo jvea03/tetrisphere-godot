@@ -37,10 +37,10 @@ const LOSE_COINS := 1000
 ## button for BLAST_SECONDS; it throws BLAST_MIN to BLAST_MAX snowballs for
 ## their team, more the faster they tap (BLAST_TAPS taps for the most).
 const BLAST_COOLDOWN := 6 * 3600
-const BLAST_SECONDS := 5.0
+const BLAST_SECONDS := 3.0
 const BLAST_MIN := 5
 const BLAST_MAX := 15
-const BLAST_TAPS := 30
+const BLAST_TAPS := 18   # 6 taps a second over BLAST_SECONDS
 
 static var week := -1                    # the week joined (TSProfile's week index); -1 none
 static var team := ""
