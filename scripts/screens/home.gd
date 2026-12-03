@@ -1553,6 +1553,7 @@ func _invite_card() -> Control:
 	var ic := TSIcon.make("clubs", 74)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(ic)
+	_bob(ic, 0.0)
 	var v := TSUI.vbox(2)
 	TSUI.expand(v)
 	row.add_child(v)
@@ -1591,7 +1592,8 @@ func _close_invite() -> void:
 
 
 ## The invite card: this player's code and a way to send it, the five reward
-## tiers, the friends so far, and -- before level 10 -- a box for a friend's code.
+## tiers on a track, the friends so far, and -- before level 10 -- a box for a
+## friend's code.
 func _fill_invite() -> void:
 	var box: VBoxContainer = _invite["box"]
 	for c in box.get_children():
@@ -1599,68 +1601,94 @@ func _fill_invite() -> void:
 	box.add_theme_constant_override("separation", 12)
 	var top := TSUI.hbox(8)
 	box.add_child(top)
-	top.add_child(TSUI.spacer(60))
+	var crew := TSIcon.make("clubs", 60)
+	crew.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(crew)
+	_bob(crew, 0.0)
 	top.add_child(TSUI.expand(TSUI.title("Invite Friends", 40)))
 	var close := TSUI.close_button()
 	close.pressed.connect(_close_invite)
 	top.add_child(close)
-	box.add_child(TSUI.wrap(TSUI.label("Share your code. When a friend who enters it reaches level %d, you earn a reward!" % TSProfile.INVITE_FRIEND_LEVEL,
+	box.add_child(TSUI.wrap(TSUI.label("Share your code. Each friend who enters it and reaches level %d brings you a reward!" % TSProfile.INVITE_FRIEND_LEVEL,
 		22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
 
-	# the code, and Copy
-	var plate := TSUI.card(TSUI.PAPER, 22, 12, 2)
+	# the code, as a ticket: a tile a letter, and Copy
+	var plate := PanelContainer.new()
+	var plate_sb := TSUI.sb(TSUI.PINK.lerp(Color.WHITE, 0.72), 24, 3, 4, 16)
+	plate.add_theme_stylebox_override("panel", plate_sb)
 	box.add_child(plate)
-	var pv := TSUI.vbox(6)
+	var pv := TSUI.vbox(10)
 	plate.add_child(pv)
 	pv.add_child(TSUI.label("Your friend code", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	var code := TSProfile.invite_code
 	if code != "":
-		var big := TSUI.title(code.left(3) + " " + code.right(3), 52)
-		big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pv.add_child(big)
+		var tiles := TSUI.hbox(6)
+		tiles.alignment = BoxContainer.ALIGNMENT_CENTER
+		pv.add_child(tiles)
+		for k in code.length():
+			if k == 3:
+				tiles.add_child(TSUI.spacer(12))
+			var tile := PanelContainer.new()
+			tile.add_theme_stylebox_override("panel", TSUI.sb(Color.WHITE, 14, 3, 4, 4))
+			tile.custom_minimum_size = Vector2(62, 74)
+			var ch := TSUI.title(code[k], 46)
+			ch.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			tile.add_child(ch)
+			tiles.add_child(tile)
 		var copy := TSUI.button("Copy Invite", TSUI.GREEN, 28)
 		copy.pressed.connect(func() -> void:
 			DisplayServer.clipboard_set(_invite_message(code))
 			TSAnalytics.event("invite_copy")
-			TSUI.note(self, copy, "Copied! Paste it to a friend."))
+			TSSfx.play("ding")
+			copy.text = "Copied! Paste it to a friend"
+			get_tree().create_timer(2.0).timeout.connect(func() -> void:
+				if is_instance_valid(copy):
+					copy.text = "Copy Invite"))
 		pv.add_child(copy)
 	else:
-		pv.add_child(TSUI.wrap(TSUI.label("Getting your code..." if Online.enabled() else "Go online to get your code.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+		pv.add_child(TSUI.wrap(TSUI.label("Getting your code..." if Online.enabled() else "Go online to get your code.", 26, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 
-	# the five tiers
+	# the five tiers, on a track that fills with friends at level 10
 	var done := TSProfile.invite_friends_done()
-	box.add_child(TSUI.label("Friends at level %d: %d" % [TSProfile.INVITE_FRIEND_LEVEL, done], 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var count := TSUI.pill("Friends at level %d:  %d / %d" % [TSProfile.INVITE_FRIEND_LEVEL, mini(done, TSProfile.INVITE_TIERS.size()), TSProfile.INVITE_TIERS.size()], TSUI.BUTTER, 22)
+	count.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(count)
 	var tiers := TSUI.hbox(8)
 	tiers.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(tiers)
 	for i in TSProfile.INVITE_TIERS.size():
 		tiers.add_child(_invite_tier(i, done))
+	box.add_child(_invite_track(tiers, done))
 
 	# the friends so far
 	var friends: Array = TSProfile.invite_friends
-	if not friends.is_empty():
-		var list := TSUI.vbox(6)
-		box.add_child(list)
-		for f: Dictionary in friends.slice(0, 4):
-			var r := TSUI.hbox(10)
-			r.add_child(TSIcon.make("critter", 46, int(f.get("avatar", 0))))
-			r.add_child(TSUI.expand(TSUI.label(str(f.get("name", "?")), 22, TSUI.INK)))
-			var lv := int(f.get("level", 1))
-			if lv >= TSProfile.INVITE_FRIEND_LEVEL:
-				r.add_child(TSIcon.make("check", 36))
-			else:
-				r.add_child(TSUI.label("Level %d/%d" % [lv, TSProfile.INVITE_FRIEND_LEVEL], 20, TSUI.MUTED))
-			list.add_child(r)
-		if friends.size() > 4:
-			list.add_child(TSUI.label("and %d more" % (friends.size() - 4), 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	var list_card := TSUI.card(TSUI.PAPER, 20, 12, 2)
+	if not friends.is_empty() or not TSProfile.can_enter_invite_code():   # a newer player with nobody yet: room for the code box instead
+		box.add_child(list_card)
+	else:
+		list_card.queue_free()
+	var list := TSUI.vbox(8)
+	list_card.add_child(list)
+	if friends.is_empty():
+		list.add_child(TSUI.wrap(TSUI.label("No friends yet. Your friends show up here once they enter your code.", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	for f: Dictionary in friends.slice(0, 3):
+		list.add_child(_invite_friend_row(f))
+	if friends.size() > 3:
+		list.add_child(TSUI.label("and %d more" % (friends.size() - 3), 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
 	# a friend's code, for a newer player
 	if TSProfile.can_enter_invite_code():
-		var sep := HSeparator.new()
-		box.add_child(sep)
-		box.add_child(TSUI.label("Got a friend's code?", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+		var enter_card := TSUI.card(TSUI.SKY.lerp(Color.WHITE, 0.6), 20, 12, 2)
+		box.add_child(enter_card)
+		var ev := TSUI.vbox(8)
+		enter_card.add_child(ev)
+		var head := TSUI.hbox(8)
+		head.alignment = BoxContainer.ALIGNMENT_CENTER
+		head.add_child(TSIcon.make("gift", 40))
+		head.add_child(TSUI.label("Got a friend's code?", 24, TSUI.INK))
+		ev.add_child(head)
 		var row := TSUI.hbox(10)
-		box.add_child(row)
+		ev.add_child(row)
 		var entry := LineEdit.new()
 		entry.placeholder_text = "ABC 234"
 		entry.max_length = 8
@@ -1676,8 +1704,8 @@ func _fill_invite() -> void:
 		row.add_child(entry)
 		var enter := TSUI.button("Enter", TSUI.SKY, 26, Vector2(130, 68))
 		row.add_child(enter)
-		box.add_child(TSUI.wrap(TSUI.label(_invite_note if _invite_note != "" else "A gift for you when you enter it!", 20,
-			TSUI.CORAL if _invite_note != "" else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+		ev.add_child(TSUI.wrap(TSUI.label(_invite_note if _invite_note != "" else "Enter it for a gift: %s coins and a bomb!" % TSProfile.fmt_coins(int(TSProfile.INVITE_WELCOME["coins"])), 20,
+			TSUI.CORAL.darkened(0.25) if _invite_note != "" else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
 		var go := func() -> void:
 			var typed := Online.clean_invite_code(entry.text)
 			if typed == "":
@@ -1702,33 +1730,116 @@ func _fill_invite() -> void:
 	TSUI.juice(box)
 
 
-## One reward tier: its prize, how many friends it needs, and whether it's
-## been earned (collected in the Inbox) or is still to come.
+## A gentle bob, for the art on the invite card.
+func _bob(c: Control, phase: float) -> void:
+	var tw := c.create_tween().set_loops()
+	tw.tween_interval(phase)
+	tw.tween_property(c, "rotation", 0.08, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(c, "rotation", -0.08, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	c.resized.connect(func() -> void: c.pivot_offset = c.size * 0.5)
+
+
+## One reward tier: its prize, gold for the last; green once earned (it waits
+## in the Inbox), a check once collected, dimmed while still to come.
 func _invite_tier(i: int, done: int) -> Control:
 	var tier: Dictionary = TSProfile.INVITE_TIERS[i]
 	var need := int(tier["friends"])
 	var earned := done >= need
 	var collected := TSProfile.inbox_done.has("invite-tier-%d" % (i + 1))
-	var card := TSUI.card(TSUI.GREEN.lerp(Color.WHITE, 0.45) if earned else Color.WHITE, 18, 6, 2)
-	card.custom_minimum_size = Vector2(100, 0)
-	var v := TSUI.vbox(2)
+	var last := i == TSProfile.INVITE_TIERS.size() - 1
+	var bg := TSUI.GREEN.lerp(Color.WHITE, 0.45) if earned else (TSUI.GOLD.lerp(Color.WHITE, 0.45) if last else Color.WHITE)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", TSUI.sb(bg, 18, 3, 3, 6))
+	card.custom_minimum_size = Vector2(100, 112)
+	var v := TSUI.vbox(0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(v)
 	var rewards: Dictionary = tier["rewards"]
 	var key: String = rewards.keys()[0]
-	var ic := TSIcon.make("gift" if rewards.size() > 1 and i == TSProfile.INVITE_TIERS.size() - 1 else TSInbox.REWARDS[key], 52)
+	var ic := TSIcon.make("gift" if last else TSInbox.REWARDS[key], 60 if last else 52)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
+	if last and not earned:
+		_bob(ic, 0.3)
 	var amount := TSProfile.fmt_coins(int(rewards[key])) if key == "coins" or key == "materials" else "x%d" % int(rewards[key])
 	v.add_child(TSUI.label(amount + ("+" if rewards.size() > 1 else ""), 18, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	if collected:
 		var mark := TSIcon.make("check", 28)
 		mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(mark)
-	else:
-		v.add_child(TSUI.label("In Inbox!" if earned else "%d friend%s" % [need, "" if need == 1 else "s"], 16, TSUI.INK if earned else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	elif earned:
+		v.add_child(TSUI.label("In Inbox!", 16, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	if not earned:
-		card.modulate = Color(1, 1, 1, 0.75)
+		card.modulate = Color(1, 1, 1, 0.8)
 	return card
+
+
+## The track under the tiers: a node a tier, numbered with the friends it
+## needs, filled as far as the friends at level 10 reach.
+func _invite_track(tiers: HBoxContainer, done: int) -> Control:
+	var track := Control.new()
+	track.custom_minimum_size = Vector2(0, 40)
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.draw.connect(func() -> void:
+		var xs: Array = []
+		for c in tiers.get_children():
+			var cc := c as Control
+			xs.append(cc.global_position.x + cc.size.x * 0.5 - track.global_position.x)
+		if xs.size() < 2:
+			return
+		var y := track.size.y * 0.5
+		var a: float = xs[0]
+		var b: float = xs[xs.size() - 1]
+		track.draw_line(Vector2(a, y), Vector2(b, y), TSUI.INK, 12.0, true)
+		track.draw_line(Vector2(a, y), Vector2(b, y), Color.WHITE, 6.0, true)
+		var n := mini(done, xs.size())
+		if n > 0:
+			var reach: float = xs[n - 1] if n == xs.size() else lerpf(xs[n - 1], xs[n], 0.5)
+			track.draw_line(Vector2(a, y), Vector2(reach, y), TSUI.GREEN.darkened(0.1), 6.0, true)
+		var font := TSToon.hand_font()
+		for k in xs.size():
+			var on := k < done
+			var at := Vector2(xs[k], y)
+			track.draw_circle(at, 16.0, TSUI.INK)
+			track.draw_circle(at, 13.0, TSUI.GREEN if on else Color.WHITE)
+			var t := str(int(TSProfile.INVITE_TIERS[k]["friends"]))
+			var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+			track.draw_string(font, at + Vector2(-w * 0.5, 7.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TSUI.INK))
+	tiers.sort_children.connect(track.queue_redraw)
+	track.resized.connect(track.queue_redraw)
+	return track
+
+
+## A friend on the invite card: their critter and name, and a bar to level 10
+## (a check once they count).
+func _invite_friend_row(f: Dictionary) -> Control:
+	var r := TSUI.hbox(10)
+	var who := TSIcon.make("critter", 48, int(f.get("avatar", 0)))
+	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(who)
+	r.add_child(TSUI.expand(TSUI.label(str(f.get("name", "?")), 22, TSUI.INK)))
+	var lv := mini(int(f.get("level", 1)), TSProfile.INVITE_FRIEND_LEVEL)
+	if lv >= TSProfile.INVITE_FRIEND_LEVEL:
+		r.add_child(TSUI.label("Counted!", 20, TSUI.GREEN.darkened(0.45)))
+		var ok := TSIcon.make("check", 36)
+		ok.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(ok)
+		return r
+	var bar := Control.new()
+	bar.custom_minimum_size = Vector2(170, 30)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var frac := float(lv) / float(TSProfile.INVITE_FRIEND_LEVEL)
+	bar.draw.connect(func() -> void:
+		var rect := Rect2(Vector2.ZERO, bar.size)
+		bar.draw_style_box(TSUI.sb(Color.WHITE, 15, 3, 0, 0), rect)
+		if frac > 0.0:
+			bar.draw_style_box(TSUI.sb(TSUI.SKY, 12, 0, 0, 0), Rect2(Vector2(3, 3), Vector2(maxf((bar.size.x - 6.0) * frac, 24.0), bar.size.y - 6.0)))
+		var font := TSToon.hand_font()
+		var t := "Level %d/%d" % [lv, TSProfile.INVITE_FRIEND_LEVEL]
+		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		bar.draw_string(font, Vector2((bar.size.x - w) * 0.5, bar.size.y * 0.5 + 6.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK))
+	r.add_child(bar)
+	return r
 
 
 ## What Copy Invite puts on the clipboard: the code and the store link for
