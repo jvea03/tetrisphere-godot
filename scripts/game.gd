@@ -2607,25 +2607,31 @@ func _win() -> void:
 		out = Vector3(sin(_cam_theta), 0.0, cos(_cam_theta))
 		TSSfx.play("unlock")
 		TSHaptics.medium()
-		# All at once: its jaws swing open, the shell bursts apart and it goes
-		# in a poof -- what's left of it shrinking away once the jaws are open,
-		# under the cloud -- and the critter (out of sight till now) pops out.
-		view.open_jaws(BOSS_JAWS_SECONDS)
-		_refresh_boss()
+		# Knocked out first: X eyes and a "!" over its head for a beat. Then all
+		# at once its jaws swing open, the shell bursts apart and it goes in a
+		# poof -- what's left of it shrinking away once the jaws are open, under
+		# the cloud -- and the critter (out of sight till now) pops out.
 		_creature.visible = false
-		var fx := board.shatter()
-		view.rebuild()
-		_refresh_piece()   # no aim left on an empty egg
-		view.spawn_clear_fx(fx)
-		TSSfx.play("shatter")
-		_boss_poof()
+		_refresh_boss()
+		_refresh_piece()   # no aim during the knock-out
+		view.knock_out()
+		_boss_exclaim()
+		get_tree().create_timer(BOSS_KO_SECONDS).timeout.connect(func() -> void:
+			if not is_inside_tree():
+				return
+			view.open_jaws(BOSS_JAWS_SECONDS)
+			var fx := board.shatter()
+			view.rebuild()
+			view.spawn_clear_fx(fx)
+			TSSfx.play("shatter")
+			_boss_poof())
 	else:
 		_face(Vector2(float(at.x) + float(k - 1) * 0.5, float(at.y) + float(k - 1) * 0.5))
 
 	# The score: a fanfare over ducked music, a wind-up as the critter crouches,
 	# a whoosh as it shoots out of the egg (and the popper as the card lands).
 	_escape_tween = _creature.create_tween()
-	_escape_tween.tween_interval(0.25 if boss else 0.5)
+	_escape_tween.tween_interval(BOSS_KO_SECONDS + 0.3 if boss else 0.5)
 	if boss:
 		# The critter pops out of the poof.
 		var full := _creature.scale
@@ -4397,6 +4403,7 @@ func _near_fog(cols: Array) -> bool:
 
 const BOSS_BAR := Vector2(380.0, 64.0)
 const BOSS_SHELL := Color(0.93, 0.47, 0.4)
+const BOSS_KO_SECONDS := 0.6    # knocked out, X eyes and a "!", before the jaws open and it poofs
 const BOSS_JAWS_SECONDS := 0.4   # the beaten Keeper's jaws swinging open, under its poof
 
 
@@ -4506,7 +4513,37 @@ func _draw_boss_bar() -> void:
 func _boss_poof() -> void:
 	view.poof_egg(0.18, BOSS_JAWS_SECONDS)   # once the jaws are open
 	var at := _camera.unproject_position(view.global_position)
-	_fx.burst(at, [Color.WHITE, TSBoardView.FOG_PUFF, Color(0.9, 0.9, 0.96)], 70, 900.0, 1.0, 60.0, 0.0)
-	_fx.ring(at, Color.WHITE, 60.0, 620.0, 0.55)
+	_fx.burst(at, [Color.WHITE, TSBoardView.FOG_PUFF, Color(0.9, 0.9, 0.96)], 70, 900.0, 1.6, 60.0, 0.0)
+	_fx.ring(at, Color.WHITE, 60.0, 620.0, 0.7)
+	# A soft cloud that lingers over where it was, swelling as it fades.
+	var rng := RandomNumberGenerator.new()
+	for k in 14:
+		var off := Vector2(rng.randf_range(-160.0, 160.0), rng.randf_range(-200.0, 200.0))
+		_fx.puff(at + off, Color(1.0, 1.0, 1.0, 0.95), rng.randf_range(70.0, 120.0), rng.randf_range(1.4, 2.0), off * 0.25)
 	TSSfx.play("puff")
 	TSHaptics.medium()
+
+
+## A big "!" popping up over the knocked-out wolf's head, gone with the poof.
+func _boss_exclaim() -> void:
+	var head := view.to_global(Vector3(0.0, view._cap_radius() * TSBoardView.EGG_TALL + 2.2, 0.0))
+	var at := _camera.unproject_position(head)
+	var mark := TSUI.label("!", 120, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER)
+	mark.add_theme_color_override("font_outline_color", TSToon.INK)
+	mark.add_theme_constant_override("outline_size", 18)
+	mark.size = Vector2(120.0, 150.0)
+	mark.position = at - Vector2(60.0, 140.0)
+	mark.pivot_offset = Vector2(60.0, 140.0)
+	mark.scale = Vector2.ONE * 0.1
+	_hud.add_child(mark)
+	TSSfx.play("clang")
+	TSHaptics.medium()
+	var tw := mark.create_tween()
+	tw.tween_property(mark, "scale", Vector2.ONE * 1.25, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mark, "scale", Vector2.ONE, 0.1)
+	tw.tween_property(mark, "rotation", 0.12, 0.08)
+	tw.tween_property(mark, "rotation", -0.12, 0.08)
+	tw.tween_property(mark, "rotation", 0.0, 0.08)
+	tw.tween_interval(BOSS_KO_SECONDS - 0.4)
+	tw.tween_property(mark, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(mark.queue_free)
