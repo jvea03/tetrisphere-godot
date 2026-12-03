@@ -124,6 +124,10 @@ const LOSE_CARD_LOCK := 0.6    # ...and the card's buttons wait a moment more
 var _lose_seq := 0          # each loss; a card due from an earlier one stays away
 var _escaping := false    # true while it flies out, before the win banner shows
 var _escape_tween: Tween
+var _catch_root: Control   # the catch escape's flat critters, while it plays
+const CATCH_CREW := 5       # critters in the gang that catches it
+const CATCH_PX := 112.0     # ...their size
+const CATCH_HERO_PX := 150.0   # the escaped critter's flat self
 const ESCAPE_RISE := 40.0   # how far up the camera's screen the critter flies off: well past the top
 var _cam_theta := 0.0
 var _cam_phi := 0.0
@@ -664,6 +668,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	state = State.PLAYING
 	if _escape_tween != null:
 		_escape_tween.kill()
+	_clear_catch()
 	_escaping = false
 	_creature.position = Vector3.ZERO
 	_restyle_creature()
@@ -741,6 +746,7 @@ func _resume() -> void:
 	_pieces_pending = 0
 	_ball_seq += 1
 	state = State.PLAYING
+	_clear_catch()
 	_escaping = false
 	_creature.position = Vector3.ZERO
 	_restyle_creature()
@@ -2649,6 +2655,15 @@ func _win() -> void:
 	# up and away off the top of the screen. (Flying on out alone it stopped
 	# short of the camera and hung there, big, behind the win card.)
 	var clear := out * (view.max_radius + 3.0)   # just outside the shell
+	if _catch_escape():
+		# Or: out of the hole, then it turns from its 3D self into its flat 2D
+		# self, drops, and a gang of critters catches it and runs off with it.
+		_escape_tween.tween_property(_creature, "position", clear, 0.35) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_escape_tween.tween_callback(_catch_critter)
+		TSSfx.play("win")
+		TSSfx.duck(3.2)
+		return
 	var away := clear + _camera.transform.basis.y * ESCAPE_RISE + out * 4.0
 	_escape_tween.tween_property(_creature, "position", clear, 0.45) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -4547,3 +4562,133 @@ func _boss_exclaim() -> void:
 	tw.tween_interval(BOSS_KO_SECONDS - 0.4)
 	tw.tween_property(mark, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(mark.queue_free)
+
+
+# -- the catch escape --------------------------------------------------------------
+
+## Half the wins (every one in a level test) end with the catch: the critter
+## turns flat and a gang of critters catches it at the bottom of the screen.
+func _catch_escape() -> bool:
+	return TSProfile.test_level > 0 or randf() < 0.5
+
+
+func _clear_catch() -> void:
+	if _catch_root != null and is_instance_valid(_catch_root):
+		_catch_root.queue_free()
+	_catch_root = null
+
+
+## The critter's flat self (the same one for a level every time) and the gang,
+## all different: shown critters only, never a hidden one.
+func _catch_picks() -> Array:
+	var pool: Array = []
+	for i in TSProfile.CRITTERS.size():
+		if not TSProfile.CRITTERS[i].get("hidden", false):
+			pool.append(i)
+	var hero: int = pool[absi(hash(current_level * 7919 + 13)) % pool.size()]
+	pool.erase(hero)
+	pool.shuffle()
+	return [hero] + pool.slice(0, CATCH_CREW)
+
+
+## Just out of the egg: the 3D critter squashes away as its flat self unfolds
+## in its place, in a sparkle. The gang runs in from both sides along the
+## bottom, it drops onto them, they squish, cheer, and run off with it held
+## high -- then the win card.
+func _catch_critter() -> void:
+	if not is_inside_tree() or state != State.WON:
+		return
+	_clear_catch()
+	var area := _hud.size
+	var at := _camera.unproject_position(_creature.global_position)
+	var edge := _camera.unproject_position(_creature.global_position + _camera.global_transform.basis.x * TSCreature.R * _creature.scale.x)
+	var from_px := maxf(at.distance_to(edge) * 2.4, 30.0)
+	var picks := _catch_picks()
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fx.add_sibling(root)   # over the HUD, under the cards
+	_catch_root = root
+
+	# Flat: 3D away, 2D unfolds.
+	var squash := _creature.create_tween()
+	squash.tween_property(_creature, "scale", Vector3(0.01, _creature.scale.y * 1.2, 0.01), 0.12)
+	squash.tween_callback(func() -> void: _creature.visible = false)
+	var hero := TSIcon.make("critter", CATCH_HERO_PX, picks[0])
+	hero.size = Vector2.ONE * CATCH_HERO_PX
+	hero.pivot_offset = hero.size * 0.5
+	hero.position = at - hero.pivot_offset
+	hero.scale = Vector2(0.0, from_px / CATCH_HERO_PX)
+	root.add_child(hero)
+	_fx.burst(at, [Color.WHITE, TSUI.BUTTER, TSUI.PINK], 26, 520.0, 0.6, 14.0, 0.0, true)
+	_fx.ring(at, Color.WHITE, 20.0, 170.0, 0.35)
+	TSSfx.play("magic")
+	var unfold := hero.create_tween()
+	unfold.tween_property(hero, "scale", Vector2.ONE * 1.15, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	unfold.tween_property(hero, "scale", Vector2.ONE, 0.08)
+
+	# The gang runs in, hopping, huddled under where it will land.
+	var feet := area.y - TSUI.safe_bottom() - 26.0
+	var mid_x := clampf(at.x, area.x * 0.3, area.x * 0.7)
+	var gap := CATCH_PX * 0.62
+	var crew: Array = []
+	for k in CATCH_CREW:
+		var holder := Control.new()
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.size = Vector2.ONE * CATCH_PX
+		holder.pivot_offset = Vector2(CATCH_PX * 0.5, CATCH_PX)   # squish at the feet
+		var x := mid_x + (float(k) - float(CATCH_CREW - 1) * 0.5) * gap - CATCH_PX * 0.5
+		var from_left := k < CATCH_CREW / 2 or (k == CATCH_CREW / 2 and randf() < 0.5)
+		holder.position = Vector2(-CATCH_PX - 60.0 * float(k) if from_left else area.x + 60.0 * float(CATCH_CREW - k), feet - CATCH_PX)
+		root.add_child(holder)
+		var icon := TSIcon.make("critter", CATCH_PX, picks[k + 1])
+		icon.size = Vector2.ONE * CATCH_PX
+		icon.pivot_offset = icon.size * 0.5
+		icon.scale.x = 1.0 if from_left else -1.0   # facing the way it runs
+		holder.add_child(icon)
+		var hop := icon.create_tween().set_loops()
+		hop.tween_property(icon, "position:y", -16.0, 0.11 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		hop.tween_property(icon, "position:y", 0.0, 0.11 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var run := holder.create_tween()
+		run.tween_property(holder, "position:x", x, 0.5 + 0.04 * float(k % 2)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		crew.append(holder)
+
+	# It drops onto them, spinning...
+	var land := Vector2(mid_x, feet - CATCH_PX * 0.8 - CATCH_HERO_PX * 0.35)
+	var dir := 1.0 if randf() < 0.5 else -1.0
+	var tw := root.create_tween()
+	tw.tween_interval(0.33)
+	tw.tween_property(hero, "position", land - hero.pivot_offset, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(hero, "rotation", TAU, 0.4)
+	# ...caught: everyone squishes, hearts fly.
+	tw.tween_callback(func() -> void:
+		hero.rotation = 0.0
+		TSSfx.play("popper")
+		TSHaptics.light()
+		_fx.burst(land, [TSUI.PINK, TSUI.CORAL, TSUI.BUTTER], 18, 420.0, 0.7, 12.0, 600.0, true)
+		var hs := hero.create_tween()
+		hs.tween_property(hero, "scale", Vector2(1.22, 0.8), 0.07)
+		hs.tween_property(hero, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		for h: Control in crew:
+			var cs := h.create_tween()
+			cs.tween_property(h, "scale", Vector2(1.12, 0.8), 0.07)
+			cs.tween_property(h, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+	tw.tween_interval(0.15)
+	# Off they run with it, held up and wiggling with joy.
+	tw.tween_callback(func() -> void:
+		var dx := dir * (area.x + CATCH_PX * 4.0)
+		var wig := hero.create_tween().set_loops()
+		wig.tween_property(hero, "rotation", 0.16, 0.1)
+		wig.tween_property(hero, "rotation", -0.16, 0.1)
+		var off := root.create_tween().set_parallel()
+		off.tween_property(hero, "position:x", hero.position.x + dx, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		for h: Control in crew:
+			(h.get_child(0) as Control).scale.x = dir
+			off.tween_property(h, "position:x", h.position.x + dx, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
+	tw.tween_interval(0.5)   # the card comes up as the last of them leave
+	tw.tween_callback(func() -> void:
+		_escaping = false
+		_refresh_hud()
+		_show_win_card())
+	tw.tween_interval(0.4)
+	tw.tween_callback(_clear_catch)
