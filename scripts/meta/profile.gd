@@ -168,6 +168,14 @@ static var interstitials_shown_count: int = 0
 ## record_purchase() then treats an existing payer's next buy as not their first.
 static var purchase_count: int = 0
 static var valuable_player_sent: bool = false
+## level_10_won (and, through it, Meta's fb_mobile_level_achieved for level 10)
+## has been emitted once. Shared by Android and iOS. A replay or a restart
+## does not emit it again. Stays false until analytics are allowed, so the
+## one send can wait for a later win after Allow.
+static var level_10_won_sent: bool = false
+## Meta's fb_mobile_tutorial_completion has been handed to the SDK once.
+## Firebase's tutorial_complete still fires on every level-1 win.
+static var meta_tutorial_sent: bool = false
 ## A watched double-coins ad whose win had no interstitial due buys off the
 ## next one that comes due (game.gd _take_interstitial_skip).
 static var interstitial_skip: bool = false
@@ -3542,6 +3550,21 @@ static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed:
 
 # -- saving -----------------------------------------------------------------------
 
+## A save written before these once-flags. True when a flag changed. has_* is
+## whether that key is in the file (a false this version saved still counts).
+## Past level 10 already produced level_10_won on every win, so it is not
+## emitted again; past level 1 does not emit another Meta tutorial.
+static func note_legacy_analytics_flags(has_level_10_key: bool, has_tutorial_key: bool) -> bool:
+	var changed := false
+	if not has_level_10_key and last_level > 10:
+		level_10_won_sent = true
+		changed = true
+	if not has_tutorial_key and last_level > 1:
+		meta_tutorial_sent = true
+		changed = true
+	return changed
+
+
 ## Idempotent -- safe to call from every screen's _ready().
 ## `-- fresh level=N` (the editor's build only): the level being tested, 0 if none.
 static var test_level := 0
@@ -3636,6 +3659,13 @@ static func ensure_loaded() -> void:
 	interstitials_shown_count = int(g.call("interstitials_shown_count", 0))
 	purchase_count = int(g.call("purchase_count", 0))
 	valuable_player_sent = bool(g.call("valuable_player_sent", false))
+	level_10_won_sent = bool(g.call("level_10_won_sent", false))
+	meta_tutorial_sent = bool(g.call("meta_tutorial_sent", false))
+	# Keys this version wrote are left as saved, including a false from a win
+	# before consent, so that win can still send on a later allowed win.
+	var analytics_backfill := note_legacy_analytics_flags(
+		cfg.has_section_key("profile", "level_10_won_sent"),
+		cfg.has_section_key("profile", "meta_tutorial_sent"))
 	interstitial_skip = bool(g.call("interstitial_skip", false))
 	analytics_enabled = bool(g.call("analytics_enabled", true))
 	analytics_consent = str(g.call("analytics_consent", ""))
@@ -3795,6 +3825,8 @@ static func ensure_loaded() -> void:
 	TSSnowball.from_save(g.call("snowball", {}))
 	TSSales.from_save(g.call("sales", {}))
 	TSSession.restore()   # a ball left in play last time
+	if analytics_backfill:
+		save()
 
 
 static func save() -> void:
@@ -3827,6 +3859,8 @@ static func save() -> void:
 	s.call("interstitials_shown_count", interstitials_shown_count)
 	s.call("purchase_count", purchase_count)
 	s.call("valuable_player_sent", valuable_player_sent)
+	s.call("level_10_won_sent", level_10_won_sent)
+	s.call("meta_tutorial_sent", meta_tutorial_sent)
 	s.call("interstitial_skip", interstitial_skip)
 	s.call("interstitial_open", interstitial_open)
 	s.call("analytics_enabled", analytics_enabled)

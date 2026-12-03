@@ -84,11 +84,19 @@ static func meta_event_for(name: String, params: Dictionary) -> Array:
 
 
 static func _to_meta(name: String, params: Dictionary) -> void:
+	# Firebase's tutorial_complete still fires on every level-1 win. Meta's
+	# standard tutorial event is once per player.
+	if name == "tutorial_complete" and TSProfile.meta_tutorial_sent:
+		return
 	if _plugin == null or not _meta_on or not _plugin.has_method("logMetaEvent"):
 		return
 	var m := meta_event_for(name, params)
-	if not m.is_empty():
-		_plugin.logMetaEvent(m[0], m[1])
+	if m.is_empty():
+		return
+	if name == "tutorial_complete":
+		TSProfile.meta_tutorial_sent = true
+		TSProfile.save()
+	_plugin.logMetaEvent(m[0], m[1])
 
 
 ## Starts Firebase as the game opens, so its first_open counts every install,
@@ -263,6 +271,10 @@ static func level_start(level: int, kind: String) -> void:
 ## time, cards and pauses aside), the pieces dropped, the hearts left and --
 ## on a win with a piece counter -- the pieces left on it (pieces_left, -1 for
 ## none); and the first level won (tutorial_complete: past the first lesson).
+## level_10_won is once per player on Android and iOS (this script and the
+## profile save). Meta's fb_mobile_level_achieved for level 10 follows it, so
+## that is once too. A win while analytics are off does not consume the flag.
+## Level 5 and level 20 still fire on every win.
 static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops := 0, hearts := 0, pieces_left := -1) -> void:
 	var params := {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind, "success": "1" if won else "0",
 		"seconds": roundi(seconds), "drops": drops, "hearts_left": hearts}
@@ -272,10 +284,14 @@ static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops
 	if won and kind == "level":
 		if level == 1:
 			event("tutorial_complete")
-		elif level in [5, 10, 20]:
+		elif level == 10:
+			if not TSProfile.level_10_won_sent and _allowed():
+				TSProfile.level_10_won_sent = true
+				TSProfile.save()
+				event("level_10_won")
+			valuable_player("level_10")
+		elif level in [5, 20]:
 			event("level_%d_won" % level)
-			if level == 10:
-				valuable_player("level_10")
 
 
 ## A rewarded ad watched to the end (ad_rewarded_earned, with how many this
