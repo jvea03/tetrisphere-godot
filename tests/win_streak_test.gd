@@ -55,14 +55,14 @@ func _start_on(n: int) -> int:
 func _run() -> void:
 	_start_level(40)
 	_debug_win()
-	await get_tree().create_timer(4.5).timeout   # past the catch escape, the longest
+	await get_tree().create_timer(5.5).timeout   # past the catch escape, the longest
 	_check("a win starts the streak", TSProfile.win_streak == 1)
 	_check("the win card shows it, and what the next tier brings", _says(_win_card, "Win streak: 1") and _says(_win_card, "Win 1 more for a free rock!"))
 	TSProfile.win_streak = 2
 	TSProfile.challenge_done_through = 0
 	_start_level(40)
 	_debug_win()
-	await get_tree().create_timer(4.5).timeout   # past the catch escape, the longest
+	await get_tree().create_timer(5.5).timeout   # past the catch escape, the longest
 	_check("no \"starts with\" line on the win card, only what's next to win", not _says(_win_card, "starts with") and _says(_win_card, "Win 1 more for +"))
 	TSProfile.challenge_done_through = 1 << 30
 	TSProfile.win_streak = 1

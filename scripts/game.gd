@@ -4600,6 +4600,15 @@ func _catch_to_middle() -> void:
 	_escape_tween = _creature.create_tween()
 	_escape_tween.tween_property(_creature, "position", mid, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_escape_tween.parallel().tween_property(_creature, "scale", Vector3.ONE * 0.3, 0.4)
+	# Down there it crouches, springs up, and turns flat at the top of the jump.
+	var view_size := get_viewport().get_visible_rect().size
+	var top := to_local(_camera.project_position(view_size * 0.5 - Vector2(0.0, view_size.y * 0.16), depth))
+	_escape_tween.tween_property(_creature, "scale", Vector3(0.36, 0.21, 0.36), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_escape_tween.tween_callback(func() -> void: TSSfx.play("whoosh"))
+	_escape_tween.tween_property(_creature, "position", top, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_escape_tween.parallel().tween_property(_creature, "scale", Vector3(0.25, 0.37, 0.25), 0.12)
+	_escape_tween.parallel().tween_property(_creature, "scale", Vector3.ONE * 0.3, 0.2).set_delay(0.14)
+	_escape_tween.parallel().tween_property(_creature, "rotation:y", _creature.rotation.y + TAU, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_escape_tween.tween_callback(_catch_critter)
 
 
