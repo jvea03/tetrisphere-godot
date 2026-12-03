@@ -71,8 +71,9 @@ have them). The recipe, for another platform:
 | Levels | `Level:Seconds:<kind>`, `Level:Drops:<kind>` | Time and pieces a level takes |
 | Wins | `Win:PiecesLeft:<kind>:Level_NNN` | Pieces left on the counter at a win (levels with a counter only); Firebase's `level_end` carries it as `pieces_left` |
 | First run | `FirstRun:Intro:Start`, `FirstRun:Intro:Skip/Tap/Auto` (seconds), `FirstRun:Level1Loaded` (seconds), `Tutorial:Level1:Done` | Players lost before level 1 |
-| Ads | `Ad:Rewarded:Earned/Skipped`, `Ad:Interstitial:Shown/Closed/NoFill:<Level/Home>`, `Ad:Interstitial:Due/Owed/BoughtOff/SkipPass/Abandoned`, `...:OwedDropped:NoAds`, `...:OwedDeferred:Busy` | The ad funnel (same names as Duckdoku) |
-| Money | `business` `IAP:<product>` in USD cents (`price_cents`, from `PRICE_CENTS`) | Revenue and best sellers |
+| Ads | `Ad:Rewarded:Earned/Skipped`, `Ad:Interstitial:Shown/Closed/NoFill:<Level/Home>`, `Ad:Interstitial:Due/Owed/BoughtOff/SkipPass/Abandoned`, `...:OwedDropped:NoAds`, `...:OwedDeferred:Busy` | The ad funnel (same names as Duckdoku). Unchanged. |
+| Ads | category `ads` (below) | GameAnalytics' own ad charts |
+| Money | `business` `IAP:<product>` in USD cents (`price_cents`, from `PRICE_CENTS`), plus the purchase design events below | Revenue, best sellers, and how many ads came first |
 | Errors | `error` events: the game's own script errors (`TSErrorReporter`), once each per run, at most 25 | Bugs seen only on some phones |
 | Anything else sent with `TSAnalytics.event()` | `Event:<name>` | |
 
@@ -81,6 +82,61 @@ who sees ads. Keep `PRICE_CENTS` in step with the store prices. The No Ads pass
 stays 499 in that table: `price_cents()` reads `TSProfile.no_ads_price_cents()`
 instead ($4.99 until 6 Dec 2026 00:00 UTC, then $7.99). The consoles hold the
 real price; this number is only what the purchase event reports.
+
+## Native ad events
+
+Category `ads`, the shape the official SDK posts to the REST API v2 (so a batch is not refused). The design events above are still sent, with the same ids.
+
+| Field | Value |
+|---|---|
+| `category` | `ads` |
+| `ad_sdk_name` | `admob` (the editor's simulated ad too: it is the same funnel) |
+| `ad_type` | `rewarded_video` or `interstitial` |
+| `ad_action` | `show`, `reward_received`, or `failed_show` |
+| `ad_placement` | a short name, below. Empty becomes `unknown`. Same characters as a design-event part, cut at 64. |
+| `ad_fail_show_reason` | only on `failed_show`: `no_fill` (nothing loaded, including a rewarded wait that ran out), `internal_error` (a loaded rewarded ad would not show), or `unknown` if a reason is not one of the six the server accepts (`unknown`, `offline`, `no_fill`, `internal_error`, `invalid_request`, `unable_to_precache`) |
+
+`clicked`, `request` and `loaded` are not sent. A click is not part of this funnel, and request/loaded fire on the background preload, before any placement exists. The wire values are `reward_received` and `failed_show` (with the underscore), which is what the SDK writes; `rewarded_video` likewise.
+
+| When | `ad_action` | `ad_type` | Placement |
+|---|---|---|---|
+| Rewarded ad is on screen | `show` | `rewarded_video` | the call site's name |
+| Reward earned | `reward_received` | `rewarded_video` | the same name |
+| Rewarded ad never appears (no load, timed out, or would not show) | `failed_show` | `rewarded_video` | the same name |
+| Closed early, after it was on screen | (no ads event; the design event is still `Ad:Rewarded:Skipped`) | | |
+| Interstitial on screen (`interstitial_started`) | `show` | `interstitial` | the existing source, `Level` or `Home` |
+| Interstitial with nothing loaded | `failed_show` (`no_fill`) | `interstitial` | that source |
+
+Placements, from each `show_rewarded` call site:
+
+| Placement | Where |
+|---|---|
+| `win_double` | double the coins on a win |
+| `extra_heart` | the lose card's extra heart |
+| `booster_bomb`, `booster_swap`, `booster_rocks` | an empty booster button |
+| `chest_speedup` | half an hour off a chest |
+| `camp_speedup` | half an hour off a camp build |
+| `login_double` | double the login coins |
+| `mine_double` | double the mine's haul |
+| `shop_coins`, `shop_materials` | the Shop's daily pack, after the free claim |
+| `Level`, `Home` | interstitials (the source they already had) |
+
+A simulated ad (editor, desktop, tests) emits the same signals as a real one, so these events fire for it too, exactly as `Ad:Rewarded:Earned` and `Ad:Interstitial:Shown` already do. Consent, Settings -> Share usage data, the `analytics_enabled` kill switch and the test-device rule are the same gate as every other event: nothing is queued unless analytics is allowed.
+
+## Purchases and the ads that came before
+
+`TSProfile.rewarded_earned_count` (rewarded ads earned) and `TSProfile.interstitials_shown_count` (interstitials that went on screen) are lifetime counts in the save. An old save has neither key and loads as 0. They count whether or not analytics is on, so a purchase after a yes still sees the ads from before it. A no-fill does not count. `TSProfile.purchase_count` is the same kind of field (also 0 on an old save): `record_purchase()` adds one, and if the save already said `is_payer` with a count of 0, that next buy is not treated as the first.
+
+A business event has no free-form field. `custom_01`, `custom_02` and `custom_03` are allowed on one, but the dashboard only keeps values configured there. `custom_01` is already `free` / `payer` / `noads` on every event, including purchases. `custom_02` and `custom_03` are not configured, and a count is not a fixed list, so the counts are not put on the business event. At the same moment as `IAP:<product>`, four design events go out:
+
+| Event | value | |
+|---|---|---|
+| `Purchase:AdsBefore:<product_id>` | rewarded earned + interstitials shown | the total, per product |
+| `Purchase:RewardedBefore:<band>` | the exact rewarded-earned count | the band is `0`, `1`, `2-4`, `5-9`, `10-24`, `25-49`, `50up` |
+| `Purchase:InterBefore:<band>` | the exact interstitials-shown count | the same bands |
+| `Purchase:First:Yes` or `Purchase:First:No` | | whether this is the player's first purchase |
+
+Each part stays inside GameAnalytics' five-part id and the 32 characters this client already cuts a part to. A failed purchase sends none of these.
 
 ## The economy (resource events)
 
@@ -153,4 +209,4 @@ model out when reading them.
 - A refused key (401) turns it off for the run; a refused batch (400) is dropped.
 - Watch events on the desktop: run with `-- analytics-test analytics-log` (forces it
   on as Android, reporting to the sandbox, and prints each event).
-- Tests: `tests/ga_test.tscn`.
+- Tests: `tests/ga_test.tscn`, `tests/ga_ads_test.tscn`.

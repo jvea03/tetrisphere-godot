@@ -11,6 +11,10 @@ extends Node
 ## loaded waits up to WAIT_SECONDS for it, then gives up (no reward).
 
 signal rewarded_result(earned: bool)
+signal rewarded_shown()
+## The ad never appeared. `reason` is a GameAnalytics ad_fail_show_reason
+## ("no_fill" when nothing loaded, "internal_error" when a loaded ad would not show).
+signal rewarded_show_failed(reason: String)
 signal interstitial_closed()
 
 const WAIT_SECONDS := 8.0     # how long a rewarded ad may keep the player waiting to load
@@ -37,8 +41,10 @@ func setup(units: Dictionary) -> void:
 	_rewarded_load.on_ad_loaded = _on_rewarded_loaded
 	_rewarded_load.on_ad_failed_to_load = _on_rewarded_failed
 	_rewarded_screen.on_ad_dismissed_full_screen_content = _rewarded_done
+	_rewarded_screen.on_ad_showed_full_screen_content = func() -> void: rewarded_shown.emit()
 	_rewarded_screen.on_ad_failed_to_show_full_screen_content = func(_e: AdError) -> void:
 		_earned = false
+		rewarded_show_failed.emit("internal_error")
 		_rewarded_done()
 	_reward_listener.on_user_earned_reward = func(_item: RewardedItem) -> void: _earned = true
 	_interstitial_load.on_ad_loaded = _on_interstitial_loaded
@@ -111,6 +117,7 @@ func show_rewarded() -> void:
 	get_tree().create_timer(WAIT_SECONDS).timeout.connect(func() -> void:
 		if _waiting and id == _wait_id:   # an older request's timer can't cut a newer one short
 			_waiting = false
+			rewarded_show_failed.emit("no_fill")
 			rewarded_result.emit(false))
 
 
@@ -134,6 +141,7 @@ func _on_rewarded_failed(_error: LoadAdError) -> void:
 	_loading_rewarded = false
 	if _waiting:
 		_waiting = false
+		rewarded_show_failed.emit("no_fill")
 		rewarded_result.emit(false)
 	get_tree().create_timer(RETRY_SECONDS).timeout.connect(_load_rewarded)
 

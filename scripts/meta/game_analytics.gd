@@ -146,13 +146,29 @@ func _wire() -> void:
 		_save_state() # keeps "last seen" fresh, for closing this session if the app is killed
 		flush())
 	add_child(timer)
-	Ads.rewarded_result.connect(func(earned: bool): design("Ad:Rewarded:" + ("Earned" if earned else "Skipped")))
+	# Design events keep Duckdoku's names. The native ads events go alongside
+	# them (category "ads"); see _ad(). A rewarded ad sends show only once it
+	# is on screen, reward_received when it is earned, and failed_show when it
+	# never appears. An interstitial sends show from interstitial_started and
+	# failed_show when nothing was loaded.
+	Ads.rewarded_shown.connect(func(placement: String) -> void:
+		_ad("show", "rewarded_video", placement))
+	Ads.rewarded_result.connect(func(earned: bool) -> void:
+		design("Ad:Rewarded:" + ("Earned" if earned else "Skipped"))
+		if earned:
+			_ad("reward_received", "rewarded_video", Ads.last_rewarded_placement)
+		elif not Ads.last_rewarded_shown:
+			_ad("failed_show", "rewarded_video", Ads.last_rewarded_placement, Ads.last_rewarded_fail_reason))
 	# Shown = Closed + Abandoned (killed mid-ad, reported at the next launch);
 	# NoFill closed at once with nothing on screen. The source part says
 	# where: "Level" after a win, "Home" for one owed from a closed win card.
-	Ads.interstitial_started.connect(func(source: String): design("Ad:Interstitial:Shown:" + source))
-	Ads.interstitial_closed.connect(func():
-		design("Ad:Interstitial:%s:%s" % ["Closed" if Ads.last_interstitial_filled else "NoFill", Ads.last_interstitial_source]))
+	Ads.interstitial_started.connect(func(source: String) -> void:
+		design("Ad:Interstitial:Shown:" + source)
+		_ad("show", "interstitial", source))
+	Ads.interstitial_closed.connect(func() -> void:
+		design("Ad:Interstitial:%s:%s" % ["Closed" if Ads.last_interstitial_filled else "NoFill", Ads.last_interstitial_source])
+		if not Ads.last_interstitial_filled:
+			_ad("failed_show", "interstitial", Ads.last_interstitial_source, "no_fill"))
 	Billing.purchase_result.connect(_on_purchase_result)
 	_errors = TSErrorReporter.new()
 	OS.add_logger(_errors)
@@ -228,6 +244,74 @@ func _on_purchase_result(product_id: String, success: bool) -> void:
 	var cents: int = price_cents(product_id)
 	if cents > 0:
 		business(product_id, cents, "Popup" if product_id.begins_with("egg_popup_") else "Shop")
+		_purchase_ads(product_id)
+
+
+## Ads this player had already seen, beside the business event. A business
+## event has no free-form field. custom_01 / custom_02 / custom_03 are allowed
+## on it, but only values set up in the dashboard are kept, and custom_01 is
+## already who sees ads (free / payer / noads) on every event. custom_02 and
+## custom_03 are not set up here, and a raw count is not a fixed list of
+## values, so the counts go out as design events instead. See docs/analytics.md.
+func _purchase_ads(product_id: String) -> void:
+	var rewarded := maxi(TSProfile.rewarded_earned_count, 0)
+	var inters := maxi(TSProfile.interstitials_shown_count, 0)
+	design("Purchase:AdsBefore:" + product_id, rewarded + inters)
+	design("Purchase:RewardedBefore:" + ad_count_bucket(rewarded), rewarded)
+	design("Purchase:InterBefore:" + ad_count_bucket(inters), inters)
+	design("Purchase:First:" + ("Yes" if TSProfile.purchase_was_first() else "No"))
+
+
+## Band for Purchase:RewardedBefore and Purchase:InterBefore. The event's
+## value is the exact count; the band keeps the id to a handful of parts.
+static func ad_count_bucket(n: int) -> String:
+	if n <= 0:
+		return "0"
+	if n == 1:
+		return "1"
+	if n <= 4:
+		return "2-4"
+	if n <= 9:
+		return "5-9"
+	if n <= 24:
+		return "10-24"
+	if n <= 49:
+		return "25-49"
+	return "50up"
+
+
+## REST API v2 ads event. Strings are what the official SDK writes
+## (ad_action "show" | "reward_received" | "failed_show" | "clicked",
+## ad_type "rewarded_video" | "interstitial", ad_fail_show_reason only on
+## failed_show). Anything else is dropped: one bad event refuses the batch.
+const AD_ACTIONS := ["show", "reward_received", "failed_show", "clicked"]
+const AD_TYPES := ["rewarded_video", "interstitial"]
+const AD_FAIL_REASONS := ["unknown", "offline", "no_fill", "internal_error", "invalid_request", "unable_to_precache"]
+
+
+func _ad(action: String, ad_type: String, placement: String, fail_reason: String = "") -> void:
+	if not AD_ACTIONS.has(action) or not AD_TYPES.has(ad_type):
+		push_warning("[GA] ads event dropped: %s / %s" % [action, ad_type])
+		return
+	var ev := {
+		"category": "ads",
+		"ad_sdk_name": "admob",
+		"ad_placement": _ad_text(placement, 64),
+		"ad_type": ad_type,
+		"ad_action": action,
+	}
+	if action == "failed_show":
+		ev["ad_fail_show_reason"] = fail_reason if AD_FAIL_REASONS.has(fail_reason) else "unknown"
+	_push(ev)
+
+
+## Same characters as a design-event part. The server allows 32 on ad_sdk_name
+## and 64 on ad_placement; an empty placement is "unknown" (an empty string is refused).
+func _ad_text(text: String, limit: int) -> String:
+	var re := RegEx.new()
+	re.compile("[^A-Za-z0-9 \\-_.,()!?]")
+	var cleaned := re.sub(text, "_", true).strip_edges().left(limit)
+	return "unknown" if cleaned == "" else cleaned
 
 
 # ------------------------------------------------------------------ session

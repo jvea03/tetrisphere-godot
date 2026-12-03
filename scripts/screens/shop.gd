@@ -725,7 +725,7 @@ func _open_ad(pack: Dictionary) -> void:
 			status.text = "You earned %s!" % _pack_text(_ad_pack)
 			close.text = "Done"
 			_refresh(), CONNECT_ONE_SHOT)
-		Ads.show_rewarded())
+		Ads.show_rewarded("shop_materials" if pack.has("materials") else "shop_coins"))
 	close.pressed.connect(func():
 		if not _ad_watching:
 			TSUI.conceal(_ad["root"]))

@@ -161,6 +161,12 @@ static var interstitial_win_count: int = 0
 ## counted as a valuable player (TSAnalytics.valuable_player: level 10 won or
 ## the 3rd rewarded ad), which Google Ads can bid on.
 static var rewarded_earned_count: int = 0
+## Interstitials that actually went on screen, ever (not a no-fill). With
+## rewarded_earned_count, reported beside each purchase. See docs/analytics.md.
+static var interstitials_shown_count: int = 0
+## Real-money purchases granted. A save from before this field loads as 0;
+## record_purchase() then treats an existing payer's next buy as not their first.
+static var purchase_count: int = 0
 static var valuable_player_sent: bool = false
 ## A watched double-coins ad whose win had no interstitial due buys off the
 ## next one that comes due (game.gd _take_interstitial_skip).
@@ -183,7 +189,28 @@ static func no_ads_coin_bonus_percent() -> int:
 
 
 static func record_purchase() -> void:
+	# Already a payer, but the count was never stored (a save from before it
+	# existed). This buy is not their first.
+	if is_payer and purchase_count == 0:
+		purchase_count = 1
+	purchase_count += 1
 	is_payer = true
+
+
+## An interstitial went on screen. Counted whether or not analytics is on, so
+## a later purchase still knows how many this player had seen.
+static func note_interstitial_shown() -> void:
+	interstitials_shown_count += 1
+	save()
+
+
+## The purchase just granted (record_purchase already ran) is this player's
+## first. A report that never went through a grant counts as a first buy only
+## when they have never paid.
+static func purchase_was_first() -> bool:
+	if purchase_count == 1:
+		return true
+	return purchase_count == 0 and not is_payer
 
 
 ## The No Ads pass price: $4.99 until the Christmas season starts (UTC day
@@ -3575,6 +3602,8 @@ static func ensure_loaded() -> void:
 	interstitial_owed = bool(g.call("interstitial_owed", false))
 	interstitial_win_count = int(g.call("interstitial_win_count", 0))
 	rewarded_earned_count = int(g.call("rewarded_earned_count", 0))
+	interstitials_shown_count = int(g.call("interstitials_shown_count", 0))
+	purchase_count = int(g.call("purchase_count", 0))
 	valuable_player_sent = bool(g.call("valuable_player_sent", false))
 	interstitial_skip = bool(g.call("interstitial_skip", false))
 	analytics_enabled = bool(g.call("analytics_enabled", true))
@@ -3760,6 +3789,8 @@ static func save() -> void:
 	s.call("interstitial_owed", interstitial_owed)
 	s.call("interstitial_win_count", interstitial_win_count)
 	s.call("rewarded_earned_count", rewarded_earned_count)
+	s.call("interstitials_shown_count", interstitials_shown_count)
+	s.call("purchase_count", purchase_count)
 	s.call("valuable_player_sent", valuable_player_sent)
 	s.call("interstitial_skip", interstitial_skip)
 	s.call("interstitial_open", interstitial_open)

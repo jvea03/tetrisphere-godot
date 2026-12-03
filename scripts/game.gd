@@ -3285,7 +3285,7 @@ func _double_win_coins(button: Button, coin_amount: Label) -> void:
 			TSFX.sparkle_burst(_hud, _prize_label)
 			var plate_count := _prize_label.create_tween()
 			plate_count.tween_method(func(v: float): _prize_label.text = "+%s" % TSProfile.fmt_coins(int(v)), float(prize), float(prize * 2), 0.5)
-		_refresh_hud())
+		_refresh_hud(), "win_double")
 
 
 func _reward_stack(icon: String, amount: Label) -> Control:
@@ -3874,7 +3874,7 @@ func _on_ad_watch() -> void:
 		Ads.show_interstitial()
 	else:
 		Ads.rewarded_result.connect(_on_ad_result, CONNECT_ONE_SHOT)
-		Ads.show_rewarded()
+		Ads.show_rewarded("extra_heart" if _ad_reward == "life" else "booster_" + _ad_reward)
 
 
 func _on_ad_result(earned: bool) -> void:
