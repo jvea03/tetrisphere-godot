@@ -51,6 +51,7 @@ var _settings: Dictionary
 const PRIVACY_URL := "https://jvea03.github.io/duckdoku-privacy/egg-escape.html"
 const EXTREME_RED := Color(0.86, 0.22, 0.3)   # PLAY on an Extreme level
 const CHALLENGE_PURPLE := Color(0.56, 0.38, 0.86)   # PLAY with a challenge level waiting
+const BOSS_RED := Color(0.7, 0.2, 0.3)   # FIGHT! with a boss waiting (the boss sky's crimson)
 const STORE_URL := "https://play.google.com/store/apps/details?id=com.jvea.eggescape"
 var _review: Dictionary   # the rating ask, and the one-time reminders ask
 var _inbox: Dictionary
@@ -995,19 +996,17 @@ func _build_play() -> void:
 	# a purple PLAY. An Extreme level says so too: deep red, EXTREME.
 	var challenge := bool(TSSession.state.get("challenge", false)) if resuming else TSProfile.challenge_due() >= 0
 	# A boss fight waiting (or parked) -- the game starts a challenge first if
-	# both are due -- says "Boss Fight" over a coral PLAY; level 11, the
-	# Keeper's lesson, wears a BOSS tag.
+	# both are due -- and level 11, the Keeper's lesson: "Boss Fight" (or
+	# "Boss Level") over a deep red FIGHT!, said once.
 	var boss := bool(TSSession.state.get("boss_fight", false)) if resuming else (not challenge and TSProfile.boss_due() >= 0)
-	if boss:
-		level_label.text = "Boss Fight"
-		TSUI.restyle(play_btn, TSUI.CORAL, 10)
-		_play_tag("BOSS")
+	if boss or (not challenge and TSLevels.is_boss(level)):
+		level_label.text = "Boss Fight" if boss else "Boss Level"
+		TSUI.restyle(play_btn, BOSS_RED, 10)
+		if not resuming:
+			play_btn.text = "FIGHT!"
 	elif challenge:
 		level_label.text = "Challenge"
 		TSUI.restyle(play_btn, CHALLENGE_PURPLE, 10)
-	elif TSLevels.is_boss(level):
-		TSUI.restyle(play_btn, TSUI.CORAL, 10)
-		_play_tag("BOSS")
 	elif TSLevels.difficulty_for_level(level) >= TSLevels.DIFF_EXTREME:
 		TSUI.restyle(play_btn, EXTREME_RED, 10)
 		_play_tag("EXTREME")
