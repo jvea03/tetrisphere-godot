@@ -118,6 +118,10 @@ var _key_light: DirectionalLight3D
 var _sky_mat: ShaderMaterial   # the background: a sky for the time of day (TSToon.SKIES)
 var _sleigh: TSSleigh          # at Christmas: Santa's sleigh, now and then, across the sky behind the egg
 var _sleigh_quad: MeshInstance3D
+var _stage: TSCritterStage     # now and then, critters up to something on the ground behind the egg
+var _stage_quad: MeshInstance3D
+const STAGE_DEPTH := 84.0      # behind the egg, in front of the paper (90)
+const STAGE_FEET := 0.785      # their ground, down the screen: on the snow or grass between the egg and the booster buttons
 const SLEIGH_DEPTH := 80.0     # in front of the paper (90), well behind the egg
 const LOSE_CARD_DELAY := 0.9   # the loss sinks in before its card shows...
 const LOSE_CARD_LOCK := 0.6    # ...and the card's buttons wait a moment more
@@ -270,6 +274,7 @@ func _build_environment() -> void:
 	_camera.add_child(paper)
 	if TSSleigh.in_season():
 		_make_sleigh()
+	_make_stage()
 
 	# The prize buried under the shell: a wide-eyed creature sealed inside, with
 	# moods of its own (TSCreature); each size has its own colour and look.
@@ -2220,6 +2225,7 @@ func _process(delta: float) -> void:
 	_place_aim_bubble()
 	_place_miss_x()
 	_fly_sleigh()
+	_place_stage()
 	_tick_challenge(delta)
 	_track_pointer()
 	if state == State.PLAYING and not _any_card_open():
@@ -4692,3 +4698,51 @@ func _catch_critter() -> void:
 		_show_win_card())
 	tw.tween_interval(0.4)
 	tw.tween_callback(_clear_catch)
+
+
+# -- critters behind the egg ---------------------------------------------------------
+
+## The background's goings-on (TSCritterStage), drawn into a strip texture
+## worn by a quad that rides with the camera behind the egg, as the sleigh is.
+func _make_stage() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(TSCritterStage.SIZE)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(vp)
+	_stage = TSCritterStage.new()
+	vp.add_child(_stage)
+	_stage_quad = MeshInstance3D.new()
+	_stage_quad.mesh = QuadMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = vp.get_texture()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_stage_quad.material_override = mat
+	_stage_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stage_quad.visible = false
+	_camera.add_child(_stage_quad)
+
+
+## Lets the critters out only while the egg is in play (not under a card or
+## a lesson), and spans the strip across the screen, its ground at STAGE_FEET.
+## The texture is redrawn only while something is on.
+func _place_stage() -> void:
+	if _stage == null:
+		return
+	_stage.allowed = state == State.PLAYING and not _escaping and not _any_card_open() and not _tutorial.visible
+	var vp := _stage.get_parent() as SubViewport
+	_stage_quad.visible = _stage.playing
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _stage.playing else SubViewport.UPDATE_DISABLED
+	if not _stage.playing:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var half_w := STAGE_DEPTH * tan(deg_to_rad(_camera.fov * 0.5))
+	var half_h := half_w * view.y / view.x
+	var w := half_w * 2.0
+	var h := w * TSCritterStage.SIZE.y / TSCritterStage.SIZE.x
+	var feet := half_h - 2.0 * half_h * STAGE_FEET
+	_stage_quad.position = Vector3(0.0, feet - h * (0.5 - TSCritterStage.FEET / TSCritterStage.SIZE.y), -STAGE_DEPTH)
+	_stage_quad.scale = Vector3(w, h, 1.0)
