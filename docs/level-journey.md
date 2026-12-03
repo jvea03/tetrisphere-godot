@@ -1,12 +1,15 @@
 # Level journey, levels 1-160
 
-Generated from scripts/levels.gd on 2026-12-03. Tiers: B Beginner, I Intermediate, H Hard, X Expert, E Extreme. Level 11 is the new boss lesson. The boss-fight slots marked here (after 30, then every 20) are only placeholders until you choose.
+Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X Expert, E Extreme.
+
+- **Level 11** is the Shell Keeper's lesson: the one boss level on the track, easy, with a walkthrough.
+- **Boss fights** come between levels after 25, then every 20. Like challenges, each is played once, has no level number and pays a coin bonus. A player who first meets the Keeper in a fight gets the lesson egg and walkthrough there instead.
+- **Challenges** come after 17, then 40 and every 20 after.
 
 **Unlocks along the way:** slide lesson 2, bomb booster 3, Any Piece 4, Collection 5 (levels 1-5 have unlimited pieces and hearts), win streak, chests, Battle Pass and Eggsperience 7, rocks 8, Daily Egg 10, aim help through 10, Clubs 25.
 
 | Level | Tier | What's in it | After it |
 |---|---|---|---|
-| 1 | B | plain |  |
 | 1 | B | plain |  |
 | 2 | B | plain |  |
 | 3 | B | plain |  |
@@ -31,12 +34,12 @@ Generated from scripts/levels.gd on 2026-12-03. Tiers: B Beginner, I Intermediat
 | 22 | H | ties |  |
 | 23 | I | geodes |  |
 | 24 | I | ties |  |
-| 25 | H | explosives, geodes |  |
+| 25 | H | explosives, geodes | **BOSS FIGHT (Keeper health 8)** |
 | 26 | I | ties |  |
 | 27 | H | geodes |  |
 | 28 | I | ties |  |
 | 29 | I | geodes |  |
-| 30 | X | explosives, ties | **BOSS FIGHT** |
+| 30 | X | explosives, ties |  |
 | 31 | H | geodes |  |
 | 32 | I | ties |  |
 | 33 | H | geodes |  |
@@ -51,12 +54,12 @@ Generated from scripts/levels.gd on 2026-12-03. Tiers: B Beginner, I Intermediat
 | 42 | H | ties |  |
 | 43 | I | geodes |  |
 | 44 | H | ties |  |
-| 45 | I | explosives, geodes |  |
+| 45 | I | explosives, geodes | **BOSS FIGHT (Keeper health 8)** |
 | 46 | X | ties |  |
 | 47 | I | geodes |  |
 | 48 | I | ties |  |
 | 49 | H | geodes |  |
-| 50 | B | debut, vines | **BOSS FIGHT** |
+| 50 | B | debut, vines |  |
 | 51 | I | geodes, vines |  |
 | 52 | I | ties |  |
 | 53 | H | ties, geodes |  |
@@ -71,12 +74,12 @@ Generated from scripts/levels.gd on 2026-12-03. Tiers: B Beginner, I Intermediat
 | 62 | I | ties |  |
 | 63 | H | ties, geodes |  |
 | 64 | H | ties |  |
-| 65 | I | explosives, geodes |  |
+| 65 | I | explosives, geodes | **BOSS FIGHT (Keeper health 9)** |
 | 66 | H | vines |  |
 | 67 | X | ties, geodes |  |
 | 68 | I | ties |  |
 | 69 | H | ties, geodes |  |
-| 70 | I | debut, locks | **BOSS FIGHT** |
+| 70 | I | debut, locks |  |
 | 71 | I | geodes, vines |  |
 | 72 | I | locks |  |
 | 73 | H | ties, geodes |  |
@@ -91,12 +94,12 @@ Generated from scripts/levels.gd on 2026-12-03. Tiers: B Beginner, I Intermediat
 | 82 | I | locks |  |
 | 83 | H | ties, geodes |  |
 | 84 | H | ties |  |
-| 85 | I | explosives, geodes |  |
+| 85 | I | explosives, geodes | **BOSS FIGHT (Keeper health 9)** |
 | 86 | H | vines |  |
 | 87 | X | geodes, locks |  |
 | 88 | I | ties |  |
 | 89 | H | ties, geodes |  |
-| 90 | I | debut, prisms | **BOSS FIGHT** |
+| 90 | I | debut, prisms |  |
 | 91 | I | geodes, vines |  |
 | 92 | I | locks |  |
 | 93 | H | geodes, prisms |  |
@@ -111,12 +114,12 @@ Generated from scripts/levels.gd on 2026-12-03. Tiers: B Beginner, I Intermediat
 | 102 | I | locks |  |
 | 103 | H | geodes, prisms |  |
 | 104 | H | ties |  |
-| 105 | I | explosives, geodes |  |
+| 105 | I | explosives, geodes | **BOSS FIGHT (Keeper health 10)** |
 | 106 | H | vines |  |
 | 107 | X | geodes, locks |  |
 | 108 | I | prisms |  |
 | 109 | H | ties, geodes |  |
-| 110 | I | debut, fog | **BOSS FIGHT** |
+| 110 | I | debut, fog |  |
 | 111 | I | geodes, vines |  |
 | 112 | I | locks |  |
 | 113 | H | geodes, prisms, fog |  |
@@ -131,12 +134,12 @@ Generated from scripts/levels.gd on 2026-12-03. Tiers: B Beginner, I Intermediat
 | 122 | I | locks, fog |  |
 | 123 | H | geodes, prisms |  |
 | 124 | H | ties |  |
-| 125 | I | explosives, geodes, fog |  |
+| 125 | I | explosives, geodes, fog | **BOSS FIGHT (Keeper health 10)** |
 | 126 | H | vines |  |
 | 127 | X | geodes, locks |  |
 | 128 | I | prisms, fog |  |
 | 129 | H | ties, geodes |  |
-| 130 | I | debut, bombs | **BOSS FIGHT** |
+| 130 | I | debut, bombs |  |
 | 131 | I | geodes, vines, fog |  |
 | 132 | I | locks |  |
 | 133 | H | geodes, prisms, bombs |  |
@@ -151,12 +154,12 @@ Generated from scripts/levels.gd on 2026-12-03. Tiers: B Beginner, I Intermediat
 | 142 | I | locks, bombs |  |
 | 143 | H | geodes, prisms, fog |  |
 | 144 | H | ties |  |
-| 145 | I | explosives, geodes, bombs |  |
+| 145 | I | explosives, geodes, bombs | **BOSS FIGHT (Keeper health 11)** |
 | 146 | H | vines, fog |  |
 | 147 | X | geodes, locks |  |
 | 148 | I | prisms, bombs |  |
 | 149 | H | explosives, geodes, fog |  |
-| 150 | E | ties | **BOSS FIGHT** |
+| 150 | E | ties |  |
 | 151 | I | geodes, vines, bombs |  |
 | 152 | I | locks, fog |  |
 | 153 | H | geodes, prisms |  |

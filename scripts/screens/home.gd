@@ -957,7 +957,7 @@ func _build_play() -> void:
 	plate_row.add_child(level_label)
 	# The win streak beside the level, once it has started -- not beside a
 	# challenge, which neither counts for it nor breaks it.
-	var challenge_next := TSProfile.challenge_due() >= 0 or (TSSession.has_saved_game and bool(TSSession.state.get("challenge", false)))
+	var challenge_next := TSProfile.challenge_due() >= 0 or TSProfile.boss_due() >= 0 or (TSSession.has_saved_game and bool(TSSession.state.get("challenge", false)))
 	if TSProfile.win_streak > 0 and TSProfile.win_streak_counts(TSProfile.last_level) and not challenge_next:
 		plate_row.add_child(TSIcon.make("flame", 34))
 		plate_row.add_child(TSUI.label(str(TSProfile.win_streak), 28, TSUI.CORAL))
@@ -994,9 +994,20 @@ func _build_play() -> void:
 	# A challenge waiting (or parked) before the next level: "Challenge" above
 	# a purple PLAY. An Extreme level says so too: deep red, EXTREME.
 	var challenge := bool(TSSession.state.get("challenge", false)) if resuming else TSProfile.challenge_due() >= 0
-	if challenge:
+	# A boss fight waiting (or parked) -- the game starts a challenge first if
+	# both are due -- says "Boss Fight" over a coral PLAY; level 11, the
+	# Keeper's lesson, wears a BOSS tag.
+	var boss := bool(TSSession.state.get("boss_fight", false)) if resuming else (not challenge and TSProfile.boss_due() >= 0)
+	if boss:
+		level_label.text = "Boss Fight"
+		TSUI.restyle(play_btn, TSUI.CORAL, 10)
+		_play_tag("BOSS")
+	elif challenge:
 		level_label.text = "Challenge"
 		TSUI.restyle(play_btn, CHALLENGE_PURPLE, 10)
+	elif TSLevels.is_boss(level):
+		TSUI.restyle(play_btn, TSUI.CORAL, 10)
+		_play_tag("BOSS")
 	elif TSLevels.difficulty_for_level(level) >= TSLevels.DIFF_EXTREME:
 		TSUI.restyle(play_btn, EXTREME_RED, 10)
 		_play_tag("EXTREME")

@@ -574,8 +574,8 @@ func _test_levels() -> void:
 	var sigs := {}
 	var baked_count := 0
 	for lvl in range(1, 51):
-		if TSLevels.is_explosive(lvl):
-			baked = baked and TSLevels.baked_board(lvl).is_empty()   # explosives levels are generated
+		if TSLevels.is_explosive(lvl) or TSLevels.is_boss(lvl):
+			baked = baked and TSLevels.baked_board(lvl).is_empty()   # explosives levels and the Keeper's are generated
 			continue
 		baked_count += 1
 		var data := TSLevels.baked_board(lvl)
@@ -583,7 +583,7 @@ func _test_levels() -> void:
 		var ball := TSBoard.new()
 		ball.load_dict(data)
 		sigs[ball.surface_signature()] = true
-	_check("levels 1-50 are baked but the explosives levels, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 44)
+	_check("levels 1-50 are baked but the explosives levels and the boss, and no two look alike, however turned (%d different)" % sigs.size(), baked and sigs.size() == baked_count and baked_count == 43)
 	_check("51 on are generated", TSLevels.baked_board(51).is_empty())
 	var b := TSBoard.new()
 	b.load_dict(TSLevels.baked_board(12))
@@ -608,7 +608,7 @@ func _test_levels() -> void:
 	_check("Expert and Extreme add the plus on top", TSLevels.rules_for_tier(3)["pieces"] == [TSBoard.I_FLAT, TSBoard.I_UPRIGHT, TSBoard.O, TSBoard.PLUS] and TSLevels.rules_for_tier(4)["pieces"] == TSLevels.rules_for_tier(3)["pieces"])
 	var own_pieces := true
 	for lvl in range(1, TSLevels.LEVEL_PLAN.size() + 1):
-		if TSLevels.is_explosive(lvl):
+		if TSLevels.is_explosive(lvl) or TSLevels.is_boss(lvl):
 			continue   # generated
 		var ball := TSBoard.new()
 		ball.load_dict(TSLevels.baked_board(lvl))
@@ -625,8 +625,8 @@ func _test_levels() -> void:
 	var pairs_ok := true
 	var last_pair: Array = []
 	for lvl in range(TSLevels.BEGINNER_MIX_FROM, TSLevels.LEVEL_PLAN.size() + 1):
-		if TSLevels.difficulty_for_level(lvl) != 0:
-			continue
+		if TSLevels.difficulty_for_level(lvl) != 0 or TSLevels.is_boss(lvl):
+			continue   # (the Keeper's lesson is no ordinary egg)
 		var pair: Array = TSLevels.rules_for_level(lvl)["pieces"]
 		pairs_ok = pairs_ok and pair.size() == 2 and pair != last_pair
 		last_pair = pair

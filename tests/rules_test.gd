@@ -1091,37 +1091,64 @@ func _test_fog() -> void:
 	_check("a generated egg gets its clouds (2x2 each), never over the key", ball.fog.size() == int(r["fog"]) * 4 and key_ok)
 
 
-## The Shell Keeper (TSLevels.is_boss, TSBoard.boss_turn): level 100's egg has
-## its weak spots showing and its health; a pop beside a spot hits it (a bomb
-## twice as hard) and the spot stays; it acts every BOSS_EVERY drops, rubble
-## then a hop, and angry every BOSS_RAGE_EVERY with a vine; it saves, loads and
-## clones; beaten, the egg is won and it acts no more; a slide stops at a spot.
+## The Shell Keeper (TSLevels.is_boss, TSBoard.boss_turn): level 11 is its
+## lesson, the one boss level on the track (easy: less health, more pieces);
+## after it the Keeper comes back in boss fights between levels -- after 25,
+## then every 20, never on a challenge's slot -- a Hard egg, tougher every
+## other fight. Its egg has its weak spots showing and its health; a pop beside
+## a spot hits it (a bomb twice as hard) and the spot stays; it acts every
+## BOSS_EVERY drops, rubble then a hop, and angry every BOSS_RAGE_EVERY with a
+## vine; it saves, loads and clones; beaten, the egg is won and it acts no
+## more; a slide stops at a spot.
 func _test_boss() -> void:
-	_check("level 100 is a boss level and nothing else; 99 and 101 aren't", TSLevels.is_boss(100) and not TSLevels.is_explosive(100) and not TSLevels.has_ties(100) and not TSLevels.is_boss(99) and not TSLevels.is_boss(101))
-	_check("the boss plays its own piece budget", TSLevels.piece_budget(100) == TSLevels.BOSS_PIECES)
+	var on_track := []
+	for n in range(1, 401):
+		if TSLevels.is_boss(n):
+			on_track.append(n)
+	_check("level 11 is the one boss level on the track, and nothing else", on_track == [11] and not TSLevels.is_explosive(11) and not TSLevels.has_ties(11) and not TSLevels.has_geodes(11))
+	_check("the lesson is easy: a Beginner egg, less health, more pieces, and not the baked ball", TSLevels.difficulty_for_level(11) == 0 and int(TSLevels.rules_for_level(11)["boss_hp"]) == TSLevels.BOSS_LESSON_HP and TSLevels.BOSS_LESSON_HP < TSLevels.BOSS_FIGHT_HP + 1 and TSLevels.piece_budget(11) == TSLevels.BOSS_LESSON_PIECES and TSLevels.baked_board(11).is_empty())
+	var slots := []
+	var clash := false
+	for n in range(1, 200):
+		if TSLevels.is_boss_fight_slot(n):
+			slots.append(n)
+			clash = clash or TSLevels.is_challenge_slot(n)
+	_check("boss fights come after levels 25, 45, 65... never where a challenge is", slots.slice(0, 5) == [25, 45, 65, 85, 105] and not clash and TSLevels.boss_fight_slot_at(24) == -1 and TSLevels.boss_fight_slot_at(50) == 45)
+	var fight := TSLevels.boss_fight_rules(25)
+	_check("a boss fight is a plain egg with the Keeper, tougher every other fight up to a cap", int(fight["boss_hp"]) == TSLevels.BOSS_FIGHT_HP and int(TSLevels.boss_fight_rules(65)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP + 1 and int(TSLevels.boss_fight_rules(2000)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP_MAX and not fight.has("ties") and not fight.has("geodes") and not fight.has("vines"))
+	var saved_last := TSProfile.last_level
+	var saved_done := TSProfile.boss_done_through
+	TSProfile.last_level = 26
+	TSProfile.boss_done_through = 0
+	var due := TSProfile.boss_due()
+	TSProfile.boss_done_through = 25
+	_check("one is due once its level is beaten, and only till it's played", due == 25 and TSProfile.boss_due() == -1)
+	TSProfile.last_level = saved_last
+	TSProfile.boss_done_through = saved_done
 	var b := TSBoard.new()
-	b.generate(TSLevels.seed_for_level(100), TSLevels.rules_for_level(100))
+	b.generate(TSLevels.seed_for_level(11), TSLevels.rules_for_level(11))
 	var showing: bool = b.boss_spots.size() == TSLevels.BOSS_SPOTS
 	for id in b.boss_spots:
 		var v: Vector2i = b.plate_cols[id][0]
 		showing = showing and b.top_piece(v.x, v.y) == id
 	_check("the Keeper's weak spots all show on the shell", showing)
-	_check("it starts at full health, the egg not won and no match ready-made", b.boss_hp == TSLevels.BOSS_HP and b.boss_max == TSLevels.BOSS_HP and not b.has_escape(3) and b.largest_group() < TSBoard.MIN_MATCH)
+	var hp := TSLevels.BOSS_LESSON_HP
+	_check("it starts at full health, the egg not won and no match ready-made", b.boss_hp == hp and b.boss_max == hp and not b.has_escape(3) and b.largest_group() < TSBoard.MIN_MATCH)
 	var spot: int = b.boss_spots.keys()[0]
 	var fx: Array = []
 	b._destroy({spot: true}, 1, fx)
-	var one: bool = b.boss_hp == TSLevels.BOSS_HP - 1 and b.plate_kind.has(spot) and fx.size() == 1 and fx[0][5] == "boss"
+	var one: bool = b.boss_hp == hp - 1 and b.plate_kind.has(spot) and fx.size() == 1 and fx[0][5] == "boss"
 	b._blast = true
 	b._destroy({spot: true}, 1, fx)
 	b._blast = false
-	_check("a hit on a weak spot costs the Keeper 1 health (a bomb 2), and the spot stays", one and b.boss_hp == TSLevels.BOSS_HP - 3)
+	_check("a hit on a weak spot costs the Keeper 1 health (a bomb 2), and the spot stays", one and b.boss_hp == hp - 3)
 	var acts := []
 	for k in TSBoard.BOSS_EVERY * 2:
 		var a := b.boss_turn()
 		if not a.is_empty():
 			acts.append(a["act"])
 	_check("it acts every %d drops, rubble then a hop, keeping its weak spots" % TSBoard.BOSS_EVERY, acts == ["rubble", "hop"] and b.boss_spots.size() == TSLevels.BOSS_SPOTS)
-	b.boss_hp = TSLevels.BOSS_HP / 2
+	b.boss_hp = hp / 2
 	b.boss_clock = 0
 	var angry := {}
 	for k in TSBoard.BOSS_RAGE_EVERY:
@@ -1147,7 +1174,7 @@ func _test_boss() -> void:
 	var burst := b.shatter()
 	_check("beaten, its whole shell bursts apart (every block in the fx) and the egg is empty", burst.size() == blocks and b.count_blocks() == 0 and b.plate_kind.is_empty() and b.boss_spots.is_empty())
 	var hole := TSBoard.new()
-	hole.generate(TSLevels.seed_for_level(100), TSLevels.rules_for_level(100))
+	hole.generate(TSLevels.boss_fight_seed(25), TSLevels.boss_fight_rules(25))
 	for col in TSBoard.COLS:
 		for row in TSBoard.ROWS:
 			(hole.cells[col][row] as Array).clear()

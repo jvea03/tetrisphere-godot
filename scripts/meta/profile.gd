@@ -45,6 +45,9 @@ static func use_test_profile(level := 1) -> void:
 	notify_asked = true
 	challenge_done_through = 1 << 30   # no challenge levels unless a test asks for one
 	challenge_intro_seen = true
+	boss_done_through = 1 << 30   # nor boss fights
+	boss_tutorial_seen = true
+	boss_fight_intro_seen = true
 	pieces_intro_seen = true
 	streak_intro_seen = true
 	tie_tutorial_seen = true
@@ -1968,6 +1971,10 @@ static var win_streak_best: int = 0
 # Challenge levels (TSLevels.CHALLENGE_*): the newest one played, won or lost.
 static var challenge_done_through: int = 0
 static var challenge_intro_seen: bool = false
+# Boss fights (TSLevels.BOSS_FIGHT_*): the newest one played, won or lost.
+static var boss_done_through: int = 0
+static var boss_tutorial_seen: bool = false     # the Keeper's walkthrough (level 11, or the first fight)
+static var boss_fight_intro_seen: bool = false  # the first boss fight's card: played once
 static var pieces_intro_seen: bool = false   # the piece counter's card, once
 static var streak_intro_seen: bool = false   # the win streak's card, once, as its pill first shows
 static var starter_chest_given: bool = false   # Home's walkthrough's free chest: never twice, even on a replay
@@ -1996,6 +2003,8 @@ static func replay_tips() -> void:
 	pieces_intro_seen = false
 	streak_intro_seen = false
 	challenge_intro_seen = false
+	boss_tutorial_seen = false
+	boss_fight_intro_seen = false
 	starter_chest_given = true
 	save()
 
@@ -2005,6 +2014,19 @@ static func replay_tips() -> void:
 static func challenge_due() -> int:
 	var slot := TSLevels.challenge_slot_at(last_level - 1)
 	return slot if slot > challenge_done_through else -1
+
+
+## The boss fight waiting before the next level -- the newest one behind the
+## player not yet played -- or -1.
+static func boss_due() -> int:
+	var slot := TSLevels.boss_fight_slot_at(last_level - 1)
+	return slot if slot > boss_done_through else -1
+
+
+## A boss fight counts as played the moment it starts, as a challenge does.
+static func mark_boss_played(after: int) -> void:
+	boss_done_through = maxi(boss_done_through, after)
+	save()
 
 
 ## A challenge counts as played the moment it starts, so quitting can't buy a retry.
@@ -3491,6 +3513,7 @@ static func _mark_all_seen() -> void:
 	challenge_intro_seen = true
 	pieces_intro_seen = true
 	streak_intro_seen = true
+	# (not the Keeper's walkthrough: a level-11 or boss-fight test shows it)
 
 
 static func ensure_loaded() -> void:
@@ -3511,6 +3534,14 @@ static func ensure_loaded() -> void:
 				last_level = maxi(int(a.trim_prefix("level=")), 1)
 				test_level = last_level
 				challenge_done_through = last_level
+				boss_done_through = last_level
+				_mark_all_seen()
+			# `-- fresh boss=25`: the boss fight after level 25, straight in.
+			elif a.begins_with("boss="):
+				var after := maxi(int(a.trim_prefix("boss=")), TSLevels.BOSS_FIGHT_FIRST_AFTER)
+				last_level = after + 1
+				challenge_done_through = last_level
+				boss_done_through = after - 1
 				_mark_all_seen()
 	var cfg := _read_save() if persist else null
 	if cfg == null:
@@ -3635,6 +3666,9 @@ static func ensure_loaded() -> void:
 	win_streak_best = maxi(win_streak, int(g.call("win_streak_best", 0)))
 	challenge_done_through = int(g.call("challenge_done_through", 0))
 	challenge_intro_seen = bool(g.call("challenge_intro_seen", false))
+	boss_done_through = int(g.call("boss_done_through", 0))
+	boss_tutorial_seen = bool(g.call("boss_tutorial_seen", false))
+	boss_fight_intro_seen = bool(g.call("boss_fight_intro_seen", false))
 	pieces_intro_seen = bool(g.call("pieces_intro_seen", false))
 	streak_intro_seen = bool(g.call("streak_intro_seen", false))
 	starter_chest_given = bool(g.call("starter_chest_given", false))
@@ -3792,6 +3826,9 @@ static func save() -> void:
 	s.call("win_streak_best", win_streak_best)
 	s.call("challenge_done_through", challenge_done_through)
 	s.call("challenge_intro_seen", challenge_intro_seen)
+	s.call("boss_done_through", boss_done_through)
+	s.call("boss_tutorial_seen", boss_tutorial_seen)
+	s.call("boss_fight_intro_seen", boss_fight_intro_seen)
 	s.call("pieces_intro_seen", pieces_intro_seen)
 	s.call("streak_intro_seen", streak_intro_seen)
 	s.call("starter_chest_given", starter_chest_given)

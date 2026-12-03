@@ -143,11 +143,16 @@ const BLAST_SHARE := 0.1
 const EXPLOSIVE_FROM_LEVEL := 20
 ## Boss levels: the Shell Keeper (TSBoard.boss_turn) wraps the egg, and the
 ## critter is out once it is beaten -- a plain shell otherwise (no other
-## blocker), the tier's pieces and grey. A prototype on level 100 for now.
-const BOSS_LEVELS := [100]
+## blocker), the tier's pieces and grey. On the level track only once: level
+## 11, the lesson (game.gd's boss walkthrough), an easy one -- less health and
+## more pieces. After that the Keeper comes back in boss fights between levels
+## (BOSS_FIGHT_*), as challenges do.
+const BOSS_LEVELS := [11]
 const BOSS_SPOTS := 6     # weak spots on the shell
 const BOSS_HP := 10       # hits to beat it (a bomb or rock hits twice)
 const BOSS_PIECES := 16   # its piece budget
+const BOSS_LESSON_HP := 8   # the casual bot wins 98%, in about 5 drops (`tests/sim.gd -- boss 11 8 6`)
+const BOSS_LESSON_PIECES := 24
 const EXPLOSIVE_DEPTH := 5
 const EXPLOSIVE_COLOURS := 3
 const EXPLOSIVE_GROUP := 4
@@ -196,10 +201,10 @@ static func difficulty_for_level(level: int) -> int:
 ## as Hard; level 23 was a second hard
 ## level straight after the Expert 22; Extreme level 46 and level 101 (straight
 ## after the padlocks' breather; Extreme then, Expert now) were lost on every
-## egg, so 46 plays as Expert and 101 as Hard. Level 100, the Shell Keeper's
-## (BOSS_LEVELS), plays as Hard too: the Keeper is the challenge, not the egg. The pieces each level gets still take
+## egg, so 46 plays as Expert and 101 as Hard. Level 11, the Shell Keeper's
+## lesson (BOSS_LEVELS), plays as Beginner: the Keeper is the lesson, not the egg. The pieces each level gets still take
 ## turns by the plan (tier_mix counts _planned_tier), so no other level changes.
-const SOFTENED := {22: 2, 23: 1, 25: 2, 46: 3, 100: 2, 101: 2}
+const SOFTENED := {11: 0, 22: 2, 23: 1, 25: 2, 46: 3, 101: 2}
 
 ## The first step up a tier, eased: levels 7 and 8 are the first Intermediate
 ## eggs (a 3x3 hole) and land as Home opens up (chests, the Pass, the win
@@ -268,7 +273,7 @@ static func baked_board(level: int) -> Dictionary:
 			var parsed: Variant = JSON.parse_string(f.get_as_text())
 			if parsed is Dictionary:
 				_bank = parsed
-	return {} if is_explosive(level) else _bank.get(str(level), {})
+	return {} if is_explosive(level) or is_boss(level) else _bank.get(str(level), {})
 
 
 ## The Daily Egg: a level picked from today's date, never a Beginner or an
@@ -519,7 +524,7 @@ static func rules_for_level(level: int) -> Dictionary:
 		for k in ["ties", "tie_layers", "geodes", "vines", "locks", "prisms", "fog", "charges"]:
 			rules.erase(k)
 		rules["boss_spots"] = BOSS_SPOTS
-		rules["boss_hp"] = BOSS_HP
+		rules["boss_hp"] = BOSS_LESSON_HP
 		return rules
 	if is_explosive(level):
 		for k in ["ties", "tie_layers", "geodes", "vines", "locks", "prisms", "fog"]:
@@ -586,7 +591,7 @@ static func piece_budget(level: int, daily := false) -> int:
 	if level <= UNLIMITED_PIECES_THROUGH:
 		return 0
 	if is_boss(level) and not daily:
-		return BOSS_PIECES + TSTunables.get_int("piece_budget_extra")
+		return BOSS_LESSON_PIECES + TSTunables.get_int("piece_budget_extra")
 	if _budgets.is_empty():
 		var f := FileAccess.open(PIECE_BUDGETS, FileAccess.READ)
 		if f != null:
@@ -684,6 +689,60 @@ static func challenge_rules(after: int) -> Dictionary:
 
 static func challenge_seed(after: int) -> int:
 	return hash("tetrisphere_challenge_%d" % after)
+
+
+## Boss fights: the Shell Keeper back for a rematch, between two levels --
+## after level BOSS_FIGHT_FIRST_AFTER, then every BOSS_FIGHT_EVERY (between
+## the challenges, never on one) -- and, like a challenge, played once: won or
+## lost, the journey goes on to the next level. No level number, no progress,
+## no clock. A Hard egg with a plain shell; the Keeper starts on
+## BOSS_FIGHT_HP and gains BOSS_FIGHT_HP_STEP every other fight, up to
+## BOSS_FIGHT_HP_MAX (the casual bot wins about 70% of the first ones: `tests/sim.gd -- bossfight`).
+const BOSS_FIGHT_FIRST_AFTER := 25
+const BOSS_FIGHT_EVERY := 20
+const BOSS_FIGHT_TIER := 2   # Hard
+const BOSS_FIGHT_HP := 8
+const BOSS_FIGHT_HP_STEP := 1
+const BOSS_FIGHT_HP_MAX := 12
+const BOSS_FIGHT_BONUS_COINS := 3000
+
+
+static func is_boss_fight_slot(after: int) -> bool:
+	return after >= BOSS_FIGHT_FIRST_AFTER and (after - BOSS_FIGHT_FIRST_AFTER) % BOSS_FIGHT_EVERY == 0
+
+
+## The newest boss fight at or before level `after`, or -1 (none yet).
+static func boss_fight_slot_at(after: int) -> int:
+	if after < BOSS_FIGHT_FIRST_AFTER:
+		return -1
+	return after - (after - BOSS_FIGHT_FIRST_AFTER) % BOSS_FIGHT_EVERY
+
+
+## The Keeper's health in the boss fight after level `after`.
+static func boss_fight_hp(after: int) -> int:
+	@warning_ignore("integer_division")
+	var nth := maxi(0, (after - BOSS_FIGHT_FIRST_AFTER) / BOSS_FIGHT_EVERY)
+	@warning_ignore("integer_division")
+	return mini(BOSS_FIGHT_HP + BOSS_FIGHT_HP_STEP * (nth / 2), BOSS_FIGHT_HP_MAX)
+
+
+## The boss fight after level `after`: Hard's egg, plain, the Keeper round it.
+static func boss_fight_rules(after: int) -> Dictionary:
+	var rules := rules_for_tier(BOSS_FIGHT_TIER)
+	var combos := _combos(int(TIER_MIX[BOSS_FIGHT_TIER])) if TIER_MIX.has(BOSS_FIGHT_TIER) else []
+	if not combos.is_empty():
+		@warning_ignore("integer_division")
+		rules = _with_pieces(rules, combos[maxi(0, (after - BOSS_FIGHT_FIRST_AFTER) / BOSS_FIGHT_EVERY) % combos.size()])
+	rules["common_bias"] = float(DIFFICULTIES[BOSS_FIGHT_TIER]["common_bias"])
+	for k in ["ties", "tie_layers", "geodes", "vines", "locks", "prisms", "fog", "charges"]:
+		rules.erase(k)
+	rules["boss_spots"] = BOSS_SPOTS
+	rules["boss_hp"] = boss_fight_hp(after)
+	return rules
+
+
+static func boss_fight_seed(after: int) -> int:
+	return hash("tetrisphere_boss_%d" % after)
 
 
 # The rules every level shares. This is Beginner's; rules_for_tier swaps in
@@ -795,3 +854,10 @@ static func is_debut(level: int) -> bool:
 ## Whether this level is a boss level: the Shell Keeper (BOSS_LEVELS).
 static func is_boss(level: int) -> bool:
 	return level in BOSS_LEVELS
+
+
+## The Keeper's lesson egg -- level 11's (BOSS_LEVELS): easy, a Beginner egg
+## with less health and more pieces. A player who first meets the Keeper in a
+## boss fight (past level 11 already when it came) plays this one there.
+static func boss_lesson_rules() -> Dictionary:
+	return rules_for_level(BOSS_LEVELS[0])

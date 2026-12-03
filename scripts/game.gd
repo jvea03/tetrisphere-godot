@@ -77,6 +77,8 @@ var current_level := 1
 var is_daily := false       # a Daily Egg: never touches level progress
 var is_challenge := false   # a challenge level (TSLevels.CHALLENGE_*): between two levels, against the clock, played once
 var challenge_left := 0.0   # seconds left on a challenge's clock
+var _boss_lesson := false   # this boss fight is the player's first Keeper: level 11's easy lesson egg and walkthrough
+var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, played once -- a kind of challenge (is_challenge too), with no clock
 var _timer_pill: PanelContainer   # under the hearts on a challenge: its clock
 var _timer_label: Label
 var _pieces_pill: PanelContainer   # the piece counter, under the tray
@@ -224,6 +226,8 @@ func _ready() -> void:
 		_resume()
 	elif TSProfile.challenge_due() >= 0:   # a challenge waits between two levels
 		_start_challenge(TSProfile.challenge_due())
+	elif TSProfile.boss_due() >= 0:   # or a boss fight
+		_start_boss_fight(TSProfile.boss_due())
 	else:
 		_start_level(TSProfile.last_level)
 	TSAnalytics.level_loaded()   # straight after the cutscene: how long the wait was
@@ -617,6 +621,7 @@ func _start_level(level_number: int) -> void:
 	TSProfile.coin_notices.clear()
 	is_daily = false
 	is_challenge = false
+	is_boss_fight = false
 	current_level = level_number
 	TSProfile.last_level = maxi(TSProfile.last_level, level_number)
 	TSProfile.note_level_started(level_number)
@@ -637,6 +642,7 @@ func _start_daily() -> void:
 	TSProfile.coin_notices.clear()
 	is_daily = true
 	is_challenge = false
+	is_boss_fight = false
 	current_level = TSLevels.daily_level()
 	difficulty = TSLevels.difficulty_for_level(current_level)
 	TSProfile.record_daily_play()
@@ -650,6 +656,7 @@ func _start_challenge(after: int) -> void:
 	TSProfile.coin_notices.clear()
 	is_daily = false
 	is_challenge = true
+	is_boss_fight = false
 	current_level = after
 	difficulty = TSLevels.challenge_tier(after)
 	TSProfile.mark_challenge_played(after)
@@ -658,12 +665,31 @@ func _start_challenge(after: int) -> void:
 		_start_challenge_intro.call_deferred()
 
 
+## A boss fight (TSLevels.boss_fight_rules), between level `after` and the
+## next: the Shell Keeper again, no clock, played once -- marked played as it
+## starts, as a challenge is.
+func _start_boss_fight(after: int) -> void:
+	TSProfile.coin_notices.clear()
+	is_daily = false
+	is_challenge = true
+	is_boss_fight = true
+	current_level = after
+	_boss_lesson = not TSProfile.boss_tutorial_seen   # never met the Keeper: its lesson first
+	difficulty = TSLevels.difficulty_for_level(TSLevels.BOSS_LEVELS[0]) if _boss_lesson else TSLevels.BOSS_FIGHT_TIER
+	TSProfile.mark_boss_played(after)
+	_start(TSLevels.boss_fight_seed(after))
+	if _boss_lesson:
+		_start_boss_tutorial.call_deferred()
+	elif not TSProfile.boss_fight_intro_seen:
+		_start_boss_fight_intro.call_deferred()
+
+
 ## A fresh ball: the baked one when the level has one (levels 1-50), else
 ## generated from the seed.
 func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	if not TSSession.has_saved_game:
 		TSSession.forget()   # a fresh ball: nothing to continue
-	level = TSLevels.challenge_rules(current_level) if is_challenge else TSLevels.rules_for_level(current_level)
+	level = _rules_now()
 	challenge_left = float(TSLevels.challenge_seconds(current_level))
 	if baked.is_empty():
 		board.generate(seed_value, level)
@@ -728,6 +754,13 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	TSProfile.record_quest_event("match")
 
 
+## This egg's rules: a boss fight's, a challenge's or the level's.
+func _rules_now() -> Dictionary:
+	if is_boss_fight:
+		return TSLevels.boss_lesson_rules() if _boss_lesson else TSLevels.boss_fight_rules(current_level)
+	return TSLevels.challenge_rules(current_level) if is_challenge else TSLevels.rules_for_level(current_level)
+
+
 ## Puts a ball parked by _park() back exactly as it was.
 func _resume() -> void:
 	var s: Dictionary = TSSession.state
@@ -736,9 +769,11 @@ func _resume() -> void:
 	view.board = board
 	is_daily = bool(s["daily"])
 	is_challenge = bool(s.get("challenge", false))
+	is_boss_fight = bool(s.get("boss_fight", false))
+	_boss_lesson = bool(s.get("boss_lesson", false))
 	current_level = int(s["level"])
 	difficulty = int(s["difficulty"])
-	level = TSLevels.challenge_rules(current_level) if is_challenge else TSLevels.rules_for_level(current_level)
+	level = _rules_now()
 	challenge_left = float(s.get("challenge_left", TSLevels.challenge_seconds(current_level)))
 	cur_type = int(s["cur_type"])
 	next_type = int(s["next_type"])
@@ -795,7 +830,7 @@ func _snapshot() -> Dictionary:
 		"first_attempt": is_first_attempt, "lose_ad_used": lose_ad_used, "continues_bought": continues_bought,
 		"pieces_left": pieces_left, "drops": drops, "play_seconds": play_seconds,
 		"streak_rocks_due": _streak_rocks_due,
-		"challenge": is_challenge, "challenge_left": challenge_left,
+		"challenge": is_challenge, "boss_fight": is_boss_fight, "boss_lesson": _boss_lesson, "challenge_left": challenge_left,
 	}
 
 
@@ -1393,6 +1428,8 @@ func _has_piece_limit() -> bool:
 ## The pieces this egg starts with: a challenge's TSLevels.CHALLENGE_PIECES, else
 ## the level's own budget (0: no counter).
 func _piece_budget() -> int:
+	if is_boss_fight:
+		return (TSLevels.BOSS_LESSON_PIECES if _boss_lesson else TSLevels.BOSS_PIECES) + TSTunables.get_int("piece_budget_extra")
 	return TSLevels.CHALLENGE_PIECES if is_challenge else TSLevels.piece_budget(current_level, is_daily)
 
 
@@ -1946,7 +1983,7 @@ func _refresh_bomb_button() -> void:
 ## card or a lesson is up, or the critter is escaping -- and at 0 the
 ## challenge is lost.
 func _tick_challenge(delta: float) -> void:
-	if not is_challenge or state != State.PLAYING or _escaping or _any_card_open() or _tutorial.visible:
+	if not is_challenge or is_boss_fight or state != State.PLAYING or _escaping or _any_card_open() or _tutorial.visible:
 		return
 	var before := ceili(challenge_left)
 	challenge_left -= delta
@@ -1964,7 +2001,7 @@ func _tick_challenge(delta: float) -> void:
 func _refresh_timer() -> void:
 	if _timer_pill == null:
 		return
-	_timer_pill.visible = is_challenge and state == State.PLAYING
+	_timer_pill.visible = is_challenge and not is_boss_fight and state == State.PLAYING
 	var secs := ceili(maxf(challenge_left, 0.0))
 	_timer_label.text = "%d:%02d" % [secs / 60, secs % 60]
 	_timer_label.add_theme_color_override("font_color", TSUI.CORAL if secs <= 30 else TSUI.INK)
@@ -2694,6 +2731,14 @@ func _pay_win() -> void:
 	if is_daily:
 		TSProfile.mark_daily_completed()
 		TSProfile.record_quest_event("daily_puzzle")
+	elif is_boss_fight:
+		# The Keeper beaten: the bonus on top. No level progress, no streak.
+		TSProfile.record_quest_event("win")
+		TSProfile.won_since_home = true
+		var prize := TSProfile.boost_earned_coins(TSLevels.BOSS_FIGHT_BONUS_COINS)
+		TSProfile.coin_count += prize
+		TSAnalytics.earned("Boss", "Bonus", prize)
+		_win_prize = prize
 	elif is_challenge:
 		# Beaten against the clock: the bonus on top. No level progress, no streak.
 		TSProfile.record_quest_event("win")
@@ -2770,13 +2815,15 @@ func _restart() -> void:
 
 ## What TSAnalytics calls this egg.
 func _analytics_kind() -> String:
+	if is_boss_fight:
+		return "boss"
 	return "daily" if is_daily else ("challenge" if is_challenge else "level")
 
 
 func _lose() -> void:
 	state = State.LOST
 	TSProfile.add_lifetime("loss")
-	if is_challenge:
+	if is_challenge and not is_boss_fight:
 		TSProfile.record_quest_event("challenge_played")   # played counts, won or lost (the 7-day event)
 	TSAnalytics.level_end(current_level, false, _analytics_kind(), play_seconds, drops, lives)
 	if not TSSession.has_saved_game:
@@ -2934,7 +2981,7 @@ func _show_win_card() -> void:
 		banner_text = "First Try!"
 		banner_color = TSUI.GOLD
 	elif is_challenge:
-		banner_text = "Challenge Beaten!"
+		banner_text = "Boss Beaten!" if is_boss_fight else "Challenge Beaten!"
 		banner_color = TSUI.CORAL
 	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge else (44 if _win_first else 48), 420.0)
 	banner.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
@@ -3039,19 +3086,8 @@ func _fill_first_win_top(box: VBoxContainer) -> void:
 	box.add_child(hero)
 
 
-## A challenge beaten: the trophy with the rescued critter beside it, the time
-## left on the clock, and the challenge's bonus on a gold plate of its own,
-## counting up.
-func _fill_challenge_win_top(box: VBoxContainer) -> void:
-	var hero := _hero_stage(Vector2(440, 250))
-	_stage_center(hero, TSUI.halo(TSIcon.make("trophy", 170), 250.0, TSUI.GOLD))
-	var critter := TSIcon.make("milky", 128, _creature.kind + 1, "rescued")
-	critter.position = Vector2(290, 118)
-	hero.add_child(critter)
-	_pop_in(critter, 0.5)
-	for s in [[Vector2(70, 60), 30.0, 0.0], [Vector2(96, 190), 22.0, 0.8], [Vector2(356, 40), 24.0, 0.4]]:
-		_twinkle_star(hero, s[0], s[1], s[2])
-	box.add_child(hero)
+## A challenge's time left on the clock, on the win card.
+func _fill_clock_left(box: VBoxContainer) -> void:
 	box.add_child(TSUI.label("You beat the clock!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	var clock := TSUI.card(Color(1.0, 0.88, 0.86), 22, 10, 3)
 	clock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -3062,11 +3098,30 @@ func _fill_challenge_win_top(box: VBoxContainer) -> void:
 	clock_row.add_child(TSUI.label("to spare", 24, TSUI.INK))
 	clock.add_child(clock_row)
 	box.add_child(clock)
+
+
+## A challenge or boss fight beaten: the trophy with the rescued critter beside
+## it, the time left on the clock (a challenge), and the bonus on a gold plate
+## of its own, counting up.
+func _fill_challenge_win_top(box: VBoxContainer) -> void:
+	var hero := _hero_stage(Vector2(440, 250))
+	_stage_center(hero, TSUI.halo(TSIcon.make("trophy", 170), 250.0, TSUI.GOLD))
+	var critter := TSIcon.make("milky", 128, _creature.kind + 1, "rescued")
+	critter.position = Vector2(290, 118)
+	hero.add_child(critter)
+	_pop_in(critter, 0.5)
+	for s in [[Vector2(70, 60), 30.0, 0.0], [Vector2(96, 190), 22.0, 0.8], [Vector2(356, 40), 24.0, 0.4]]:
+		_twinkle_star(hero, s[0], s[1], s[2])
+	box.add_child(hero)
+	if is_boss_fight:
+		box.add_child(TSUI.label("You beat the Shell Keeper!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	else:
+		_fill_clock_left(box)
 	if _win_prize <= 0:
 		return
 	var plate := TSUI.card(Color(1.0, 0.88, 0.5), 24, 12, 4)
 	var col := TSUI.vbox(0)
-	col.add_child(TSUI.label("CHALLENGE BONUS", 20, TSUI.GOLD_DARK.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(TSUI.label("BOSS BONUS" if is_boss_fight else "CHALLENGE BONUS", 20, TSUI.GOLD_DARK.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER))
 	var row := TSUI.hbox(12)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(TSIcon.make("coin", 58))
@@ -3277,11 +3332,13 @@ func _on_next_pressed() -> void:
 		_play_after(current_level)
 
 
-## What follows level `n`: the challenge waiting there, if there is one, else
+## What follows level `n`: the challenge or boss fight waiting there, if there is one, else
 ## level n + 1. (After a challenge, its own n: the level it sits behind.)
 func _play_after(n: int) -> void:
 	if not is_challenge and TSProfile.challenge_due() == n:
 		_start_challenge(n)
+	elif not is_boss_fight and TSProfile.boss_due() == n:
+		_start_boss_fight(n)
 	else:
 		_start_level(n + 1)
 
@@ -3291,6 +3348,9 @@ func _refresh_lose_card() -> void:
 	for c in box.get_children():
 		box.remove_child(c)   # gone at once, not at the end of the frame: the card is rebuilt in place
 		c.queue_free()
+	if is_boss_fight:
+		_fill_boss_lose(box)
+		return
 	if is_challenge:
 		_fill_challenge_lose(box)
 		return
@@ -3509,6 +3569,99 @@ func _fill_challenge_lose(box: VBoxContainer) -> void:
 	TSUI.juice(box)
 
 
+## A lost boss fight's card: a refill of hearts to keep going (coins, or the
+## smallest coin pack that covers them), else on to the next level -- a boss
+## fight is played once, as a challenge is.
+func _fill_boss_lose(box: VBoxContainer) -> void:
+	box.add_child(TSUI.ribbon("The Keeper won!", TSUI.LILAC, 40, 500.0))
+	box.add_child(TSUI.halo(TSIcon.make("heart_empty", 130), 210.0, TSUI.LILAC, false))
+	var cost := _continue_cost()
+	var short := cost - TSProfile.coin_count
+	var pack := _coin_pack_for(short) if short > 0 else {}
+	var price := "%s coins" % TSProfile.fmt_coins(cost) if pack.is_empty() else "Get %s coins  ·  %s" % [TSProfile.fmt_coins(int(pack["coins"])), pack["price"]]
+	var buy := TSUI.button("Keep fighting  +%d hearts\n%s" % [LIVES, price], TSUI.GREEN, 28, Vector2(0, 112))
+	buy.disabled = short > 0 and pack.is_empty()
+	buy.pressed.connect(func():
+		if TSProfile.coin_count >= _continue_cost():
+			_buy_continue()
+		elif not pack.is_empty():   # Billing turns down a second buy while one is pending
+			_lose_pack = str(pack["product_id"])
+			Billing.purchase(_lose_pack))
+	box.add_child(buy)
+	TSUI.breathe(buy, 1.8)
+	var wallet := TSUI.hbox(6)
+	wallet.alignment = BoxContainer.ALIGNMENT_CENTER
+	wallet.add_child(TSIcon.make("coin", 26))
+	wallet.add_child(TSUI.label("You have %s" % TSProfile.fmt_coins(TSProfile.coin_count), 20, TSUI.MUTED))
+	box.add_child(wallet)
+	box.add_child(TSUI.wrap(TSUI.label("A boss fight is played once -- win or lose, the next level follows.", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	var next := TSUI.button("On to Level %d" % (current_level + 1), TSUI.GREY, 24, Vector2(0, 64))
+	next.pressed.connect(func():
+		TSUI.conceal(_lose_card["root"])
+		_play_after(current_level))
+	box.add_child(next)
+	var home := TSUI.button("Home", TSUI.GREY, 24, Vector2(0, 60))
+	home.pressed.connect(func():
+		TSSession.clear()
+		SceneFlow.go(SceneFlow.HOME))
+	box.add_child(home)
+	TSUI.juice(box)
+
+
+## The Shell Keeper's walkthrough, the first time a player meets it -- on level
+## 11, or in their first boss fight (then on the lesson's easy egg): a weak
+## spot and how to hit it, the Keeper's health and turns, and (in a fight)
+## that a boss fight is played once.
+func _start_boss_tutorial() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree() or board.boss_max <= 0 or board.boss_spots.is_empty() or state != State.PLAYING:
+		return
+	var spot: int = board.boss_spots.keys()[0]
+	for id: int in board.boss_spots:   # one on the surface, if any
+		var v: Vector2i = board.plate_cols[id][0]
+		if board.top_piece(v.x, v.y) == id:
+			spot = id
+			break
+	_face(Vector2(board.plate_cols[spot][0]))
+	_snap_camera()
+	_refresh_boss()
+	_tutorial.finished.connect(func():
+		TSProfile.boss_tutorial_seen = true
+		if is_boss_fight:
+			TSProfile.boss_fight_intro_seen = true
+		TSProfile.save(), CONNECT_ONE_SHOT)
+	var steps: Array = [
+		{"rect": func() -> Rect2: return _piece_rect(spot),
+			"text": "A boss! The Shell Keeper has wrapped itself round the egg. These glowing red spots are its weak spots -- nothing breaks them."},
+		{"rect": func() -> Rect2: return _piece_rect(spot),
+			"text": "Make a match right next to a weak spot to hit the Keeper. Bombs and rocks hit it twice as hard!"},
+		{"rect": _boss_bar.get_global_rect().grow(8.0),
+			"text": "This is the Keeper's health. Knock it down to zero and the Milky is free -- no hole needed!"},
+		{"rect": _boss_bar.get_global_rect().grow(8.0),
+			"text": "Watch out: every few drops the Keeper takes a turn -- it throws rubble on the shell or moves a weak spot. Angry, it gets faster."},
+	]
+	if is_boss_fight:
+		steps.append({"rect": _ball_rect(),
+			"text": "Boss fights come between levels and are played once -- win for a big coin bonus, and win or lose, the next level follows."})
+	_tutorial.start(steps)
+
+
+## The first boss fight after the Keeper's lesson: one card, played once.
+func _start_boss_fight_intro() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree() or not is_boss_fight or state != State.PLAYING:
+		return
+	_tutorial.finished.connect(func():
+		TSProfile.boss_fight_intro_seen = true
+		TSProfile.save(), CONNECT_ONE_SHOT)
+	_tutorial.start([
+		{"rect": _boss_bar.get_global_rect().grow(8.0),
+			"text": "A boss fight! The Shell Keeper is back, tougher this time. Boss fights come between levels and are played once -- win for a big coin bonus, and win or lose, the next level follows."},
+	])
+
+
 ## The first challenge (the tutorial one, after level 17): the clock, then the
 ## rules -- the bonus, the buy-out, played once. The clock waits for it.
 func _start_challenge_intro() -> void:
@@ -3597,10 +3750,10 @@ func _on_lose_purchase(product_id: String, success: bool) -> void:
 	_lose_pack = ""
 	if not is_inside_tree() or state != State.LOST:
 		return
-	if is_challenge and success and TSProfile.coin_count >= TSLevels.CHALLENGE_BUYOUT_COINS:
+	if is_challenge and not is_boss_fight and success and TSProfile.coin_count >= TSLevels.CHALLENGE_BUYOUT_COINS:
 		TSSfx.play("coin")
 		_buy_challenge_time()
-	elif not is_challenge and success and TSProfile.coin_count >= _continue_cost():
+	elif (not is_challenge or is_boss_fight) and success and TSProfile.coin_count >= _continue_cost():
 		TSSfx.play("coin")
 		_buy_continue()
 	else:
@@ -3798,6 +3951,8 @@ func _maybe_start_tutorials() -> void:
 		_start_tutorial()
 	elif current_level == 2 and not TSProfile.slide_tutorial_seen:
 		_start_slide_tutorial()
+	elif board.boss_max > 0 and not TSProfile.boss_tutorial_seen:
+		_start_boss_tutorial()
 	elif TSProfile.bombs_unlocked and not TSProfile.bomb_tutorial_seen and current_level >= TSProfile.BOMB_UNLOCK_LEVEL:
 		_start_bomb_tutorial()
 	elif board.ties_left() > 0 and not TSProfile.tie_tutorial_seen:
@@ -4374,7 +4529,7 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 ## grows so it never runs into the hearts (LEVEL 10000 and on).
 const LEVEL_LABEL_WIDTH := 250.0
 func _set_level_text() -> void:
-	_lbl_level.text = "DAILY EGG" if is_daily else ("CHALLENGE" if is_challenge else "LEVEL %d" % current_level)
+	_lbl_level.text = "DAILY EGG" if is_daily else ("BOSS FIGHT" if is_boss_fight else ("CHALLENGE" if is_challenge else "LEVEL %d" % current_level))
 	var font := _lbl_level.get_theme_font("font")
 	var px := 42
 	while px > 24 and font.get_string_size(_lbl_level.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > LEVEL_LABEL_WIDTH:
@@ -4422,8 +4577,8 @@ const BOSS_JAWS_SECONDS := 0.4   # the beaten Keeper's jaws swinging open, under
 func _boss_note() -> void:
 	for _i in 3:
 		await get_tree().process_frame
-	if is_inside_tree() and state == State.PLAYING:
-		_hearts_note("Boss level! Pop pieces next to the glowing weak spots")
+	if is_inside_tree() and state == State.PLAYING and not _tutorial.visible and TSProfile.boss_tutorial_seen:
+		_hearts_note(("Boss fight!" if is_boss_fight else "Boss level!") + " Pop pieces next to the glowing weak spots")
 
 
 ## Shows the Keeper's bar on a boss level, and says so once it turns angry.
