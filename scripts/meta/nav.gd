@@ -41,11 +41,11 @@ static func social_enabled() -> bool:
 ## then their tabs say so.
 const LEADERBOARDS_OPEN_DATE := "2026-11-11"
 const LEADERBOARDS_SOON := "Leaderboards open November 11!"
-## Clubs open December 10 (as a beta: their teams are simulated on the phone).
+## Clubs open January 7, 2027 (as a beta: their teams are simulated on the phone).
 ## "" would keep them "coming soon" with no date.
-const CLUBS_OPEN_DATE := "2026-12-10"
-const CLUBS_SOON := "Clubs open December 10!"
-const CLUBS_SOON_TAG := "DEC 10"
+const CLUBS_OPEN_DATE := "2027-01-07"
+const CLUBS_SOON := "Clubs open January 7!"
+const CLUBS_SOON_TAG := "JAN 7"
 
 
 static func leaderboards_open() -> bool:
