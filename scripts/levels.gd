@@ -214,6 +214,14 @@ const SOFTENED := {11: 0, 22: 2, 23: 1, 25: 2, 46: 3, 101: 2}
 ## needs this much more.
 const FIRST_STEP_BIAS := {8: 0.1, 11: 0.1}
 
+## Levels whose critter gets out through a smaller hole than its tier's (2x2,
+## Beginner's size, for Intermediate's 3x3). Level 8 (the first egg with all
+## three Intermediate pieces) and level 14 (the first Intermediate egg with
+## tie-downs) were the casual bot's lowest before level 15: 83% and 68%, now
+## 95% and 85% (`tests/sim.gd -- journey 7 15 60`). Their eggs were already
+## the best of 17 tried, and a kinder deal (FIRST_STEP_BIAS) did nothing.
+const SMALL_HOLE := {8: 2, 14: 2}
+
 
 static func _planned_tier(level: int) -> int:
 	if level >= 1 and level <= LEVEL_PLAN.size():
@@ -491,6 +499,8 @@ static func rules_for_level(level: int) -> Dictionary:
 	if level == 1:
 		rules["shell_depth"] = 2
 		rules["escape_size"] = 3
+	if SMALL_HOLE.has(level):
+		rules["escape_size"] = int(SMALL_HOLE[level])
 	if LEVEL_PIECES.has(level):
 		rules = _with_pieces(rules, LEVEL_PIECES[level])
 	elif TIER_MIX.has(difficulty_for_level(level)):

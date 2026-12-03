@@ -17,13 +17,13 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 5 | B | plain |  |
 | 6 | B | plain |  |
 | 7 | I | plain |  |
-| 8 | I | plain |  |
+| 8 | I | plain, 2x2 hole |  |
 | 9 | B | plain |  |
 | 10 | B | ties |  |
 | 11 | B | **BOSS (lesson)** |  |
 | 12 | B | ties |  |
 | 13 | B | geodes |  |
-| 14 | I | ties |  |
+| 14 | I | ties, 2x2 hole |  |
 | 15 | H | geodes |  |
 | 16 | I | ties |  |
 | 17 | H | geodes | **CHALLENGE** |
