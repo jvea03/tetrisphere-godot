@@ -651,6 +651,29 @@ func _far_from_spots(options: Array) -> Vector2i:
 	return best[_rng.randi_range(0, best.size() - 1)]
 
 
+## The Keeper beaten, its jaws open and the whole shell bursts apart: every
+## block goes, outward in waves from the middle rows (the fx step), and the
+## egg is left empty. Returns the fx, for the view to play.
+func shatter() -> Array:
+	var fx: Array = []
+	for c in COLS:
+		for r in ROWS:
+			var stack: Array = cells[c][r]
+			for d in stack.size():
+				var p := int(stack[d])
+				if p == HOLE:
+					continue
+				var kind := int(prisms[p]) if prisms.has(p) else int(plate_kind[p])
+				fx.append([c, r, d, kind, 1 + absi(2 * r - (ROWS - 1)) / 3])
+			stack.clear()
+	plate_kind.clear()
+	plate_cols.clear()
+	for dict in [armored, ties, geodes, vined, locked, prisms, charged, boss_spots, fog]:
+		(dict as Dictionary).clear()
+	key_piece = HOLE
+	return fx
+
+
 ## Whether the Keeper is angry: down to half its health or less.
 func boss_raging() -> bool:
 	return boss_max > 0 and boss_hp * 2 <= boss_max

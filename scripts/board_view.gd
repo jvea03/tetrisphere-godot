@@ -143,6 +143,8 @@ var _fx_rng := RandomNumberGenerator.new()
 var _wires: MultiMeshInstance3D   # every tie-down chain link: straps, chains in, loops round the critter
 var critter_scale := 1.0   # the critter's size (the game sets it), for the loops round it
 var boss_face: Node3D       # the Shell Keeper's wolf face (eyes and ears up top, paws below), turned to the camera by the game
+var _upper_jaw: Node3D      # the top teeth, which lift as the beaten Keeper opens its jaws
+var _lower_jaw: Node3D      # and the bottom ones, which drop
 var _boss_eyes: Array = []  # the eyes' materials, red once it is angry
 var _caps: Array = []      # the cap meshes, rebuilt for a ball of another depth
 var _caps_depth := -1
@@ -866,12 +868,20 @@ const WOLF_EAR := Color(0.96, 0.66, 0.7)
 const WOLF_EYE := Color(1.0, 0.84, 0.25)
 const WOLF_EYE_ANGRY := Color(1.0, 0.3, 0.26)
 const WOLF_CLAW := Color(0.97, 0.94, 0.86)
+const JAW_OPEN_UP := 1.7     # how far the top of a beaten Keeper lifts
+const JAW_OPEN_DOWN := 1.4   # and its bottom drops
 
 
 func _build_boss_face(cap_r: float) -> void:
 	boss_face = Node3D.new()
 	add_child(boss_face)
 	_boss_eyes.clear()
+	# Two jaws: everything up top (eyes, brows, ears, top teeth) and below
+	# (paws, bottom teeth), which swing apart when the Keeper is beaten.
+	_upper_jaw = Node3D.new()
+	boss_face.add_child(_upper_jaw)
+	_lower_jaw = Node3D.new()
+	boss_face.add_child(_lower_jaw)
 	var fur := make_material(WOLF_FUR, 1.0)
 	var dark := make_material(WOLF_DARK, 1.0, 0.0, false)
 	var ear_in := make_material(WOLF_EAR, 1.0, 0.0, false)
@@ -883,24 +893,24 @@ func _build_boss_face(cap_r: float) -> void:
 		var eye := _facing(0.32 * s, 1.12, cap_r, 0.32, -0.25)
 		var eye_mat := make_material(WOLF_EYE, 1.0, 0.6)
 		_boss_eyes.append(eye_mat)
-		_blob(Transform3D(eye.basis.rotated(eye.basis.z, -0.3 * s), eye.origin), Vector3(1.25, 0.66, 0.26), eye_mat)
-		_blob(Transform3D(eye.basis, eye.origin + eye.basis.z * 0.1), Vector3(0.17, 0.56, 0.12), dark)
-		_blob(Transform3D(eye.basis.rotated(eye.basis.z, 0.4 * s), eye.origin + eye.basis.y * 0.46 + eye.basis.x * 0.08 * s + eye.basis.z * 0.08), Vector3(1.2, 0.18, 0.16), dark)
+		_blob(Transform3D(eye.basis.rotated(eye.basis.z, -0.3 * s), eye.origin), Vector3(1.25, 0.66, 0.26), eye_mat, _upper_jaw)
+		_blob(Transform3D(eye.basis, eye.origin + eye.basis.z * 0.1), Vector3(0.17, 0.56, 0.12), dark, _upper_jaw)
+		_blob(Transform3D(eye.basis.rotated(eye.basis.z, 0.4 * s), eye.origin + eye.basis.y * 0.46 + eye.basis.x * 0.08 * s + eye.basis.z * 0.08), Vector3(1.2, 0.18, 0.16), dark, _upper_jaw)
 		# An ear: a fur cone standing up off the dome, pink inside.
 		var ear := _facing(0.55 * s, 1.34, cap_r, 0.0, 0.0)
 		var up := (Vector3.UP + ear.basis.z * 0.35 + ear.basis.x * 0.25 * s).normalized()
 		var ear_basis := Basis(up.cross(ear.basis.z).normalized(), up, ear.basis.z)
-		_cone(Transform3D(ear_basis, ear.origin + up * 0.55), 0.55, 1.3, fur)
-		_cone(Transform3D(ear_basis, ear.origin + up * 0.5 + ear.basis.z * 0.2), 0.3, 0.85, ear_in)
+		_cone(Transform3D(ear_basis, ear.origin + up * 0.55), 0.55, 1.3, fur, _upper_jaw)
+		_cone(Transform3D(ear_basis, ear.origin + up * 0.5 + ear.basis.z * 0.2), 0.3, 0.85, ear_in, _upper_jaw)
 		# A paw gripping the bottom: a pad facing the player, three claws
 		# hooked up over the shell.
 		var paw := _facing(0.4 * s, -1.06, cap_r, 0.35, 0.25)
-		_blob(paw, Vector3(1.3, 0.7, 0.5), fur)
+		_blob(paw, Vector3(1.3, 0.7, 0.5), fur, _lower_jaw)
 		for k in 3:
 			var off := float(k - 1)
 			var dir := (paw.basis.y * 0.85 + paw.basis.z * 0.5 + paw.basis.x * off * 0.15).normalized()
 			var b := Basis(dir.cross(paw.basis.z).normalized(), dir, paw.basis.z)
-			_cone(Transform3D(b, paw.origin + paw.basis.x * off * 0.38 + paw.basis.y * 0.28 + dir * 0.36), 0.14, 0.72, claw)
+			_cone(Transform3D(b, paw.origin + paw.basis.x * off * 0.38 + paw.basis.y * 0.28 + dir * 0.36), 0.14, 0.72, claw, _lower_jaw)
 	# Its jaws: teeth hanging from the top cap's rim over the shell, two big
 	# fangs among them, and a row pointing up from the bottom rim -- the shell
 	# caught between them.
@@ -911,12 +921,12 @@ func _build_boss_face(cap_r: float) -> void:
 		var top := _facing(th, 1.03, cap_r, 0.26, 0.0)
 		var down := Basis(-top.basis.x, -top.basis.y, top.basis.z)
 		var h := 0.75 if fang else 0.42
-		_cone(Transform3D(down, top.origin + down.y * h * 0.5), 0.17 if fang else 0.12, h, tooth)
+		_cone(Transform3D(down, top.origin + down.y * h * 0.5), 0.17 if fang else 0.12, h, tooth, _upper_jaw)
 	for k in 6:
 		var th := (float(k) - 2.5) * 0.13
 		var low := _facing(th, -1.03, cap_r, 0.26, 0.0)
 		var h := 0.55 if k == 1 or k == 4 else 0.38
-		_cone(Transform3D(low.basis, low.origin + low.basis.y * h * 0.5), 0.12, h, tooth)
+		_cone(Transform3D(low.basis, low.origin + low.basis.y * h * 0.5), 0.12, h, tooth, _lower_jaw)
 	set_boss_angry(board.boss_raging())
 
 
@@ -928,6 +938,47 @@ func _facing(theta: float, phi: float, cap_r: float, lift: float, lean: float) -
 	var b := Basis(Vector3.UP, theta) * Basis(Vector3.RIGHT, lean)
 	var out := Vector3(p.x, 0.0, p.z).normalized()
 	return Transform3D(b, p + out * lift + Vector3.UP * lift * 0.3 * signf(phi))
+
+
+## The Keeper beaten (its health at 0): its eyes go dark and its jaws swing
+## open over `seconds` -- the top of the shell with its eyes, ears and teeth
+## lifting, the bottom with its paws and teeth dropping.
+func open_jaws(seconds := 0.6) -> void:
+	if boss_face == null:
+		return
+	for m in _boss_eyes:
+		(m as ShaderMaterial).set_shader_parameter("albedo", WOLF_DARK)
+		(m as ShaderMaterial).set_shader_parameter("glow", 0.0)
+	var tw := boss_face.create_tween().set_parallel()
+	for part: Node3D in [_upper_jaw, _lower_jaw] + _caps:
+		var top := part == _upper_jaw or (part != _lower_jaw and _cap_height(part) > 0.0)
+		tw.tween_property(part, "position", part.position + Vector3.UP * (JAW_OPEN_UP if top else -JAW_OPEN_DOWN), seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Gone in a poof: the beaten Keeper -- its caps and face -- shrinks away to
+## nothing in `seconds` (the game puffs a cloud over it). The next egg's
+## caps are built afresh (reset_caps).
+func poof_egg(seconds := 0.18) -> void:
+	var parts: Array = _caps.duplicate()
+	if boss_face != null:
+		parts.append(boss_face)
+	for part: Node3D in parts:
+		var tw := part.create_tween()
+		tw.tween_property(part, "scale", Vector3.ONE * 0.01, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.tween_callback(part.hide)
+
+
+## Builds the caps (and a boss's face) afresh at the next rebuild -- after a
+## beaten Keeper's opened jaws and poof.
+func reset_caps() -> void:
+	_caps_depth = -1
+
+
+## Where a cap part sits up or down the egg: above the middle for the top cap.
+func _cap_height(part: Node3D) -> float:
+	if part is MeshInstance3D and (part as MeshInstance3D).mesh != null:
+		return part.position.y + (part as MeshInstance3D).get_aabb().get_center().y
+	return part.position.y
 
 
 ## The wolf's eyes: yellow, or red once the Keeper is angry.
@@ -950,7 +1001,7 @@ func _on_shell(theta: float, phi: float, cap_r: float, lift: float) -> Transform
 
 
 ## A squashed ball of `size` (width, height, depth) at `xf`.
-func _blob(xf: Transform3D, size: Vector3, mat: Material) -> void:
+func _blob(xf: Transform3D, size: Vector3, mat: Material, parent: Node3D = null) -> void:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.5
@@ -961,11 +1012,11 @@ func _blob(xf: Transform3D, size: Vector3, mat: Material) -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.transform = Transform3D(xf.basis.scaled_local(size), xf.origin)
-	boss_face.add_child(mi)
+	(parent if parent != null else boss_face).add_child(mi)
 
 
 ## A cone `height` tall on a base of `radius`, centred at `xf`, pointing along its y.
-func _cone(xf: Transform3D, radius: float, height: float, mat: Material) -> void:
+func _cone(xf: Transform3D, radius: float, height: float, mat: Material, parent: Node3D = null) -> void:
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.0
@@ -977,4 +1028,4 @@ func _cone(xf: Transform3D, radius: float, height: float, mat: Material) -> void
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.transform = xf
-	boss_face.add_child(mi)
+	(parent if parent != null else boss_face).add_child(mi)

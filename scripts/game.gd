@@ -657,6 +657,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	else:
 		board.load_dict(baked)
 	board.shape_terrain(str(level.get("terrain", "")), seed_value, float(level.get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))   # the egg's landscape, baked or not
+	view.reset_caps()   # whole again after a Keeper's poof
 	_set_level_text()
 	_ties_seen = -1
 	_apply_sky()
@@ -2597,13 +2598,45 @@ func _win() -> void:
 	var k := _escape_size()
 	var at: Vector2i = board.best_escape_patch(k)["at"]
 	var mid := Vector2i(board.wrap_col(at.x + k / 2), at.y + k / 2)
-	_face(Vector2(float(at.x) + float(k - 1) * 0.5, float(at.y) + float(k - 1) * 0.5))
 	var out := TSBoardView.cell_transform(mid.x, mid.y, 0.0).origin.normalized()
+	var boss := board.boss_max > 0
+	if boss:
+		# The Keeper beaten: it opens its jaws and lets the critter go, straight
+		# out at the player between them -- no hole to face.
+		_cam_target_phi = 0.0
+		out = Vector3(sin(_cam_theta), 0.0, cos(_cam_theta))
+		TSSfx.play("unlock")
+		TSHaptics.medium()
+		view.open_jaws()
+		_refresh_boss()
+		_creature.visible = false   # out of sight until the poof
+		# ...and the shell bursts apart as they swing open, the critter in view.
+		get_tree().create_timer(0.35).timeout.connect(func() -> void:
+			if not is_inside_tree():
+				return
+			var fx := board.shatter()
+			view.rebuild()
+			_refresh_piece()   # no aim left on an empty egg
+			view.spawn_clear_fx(fx)
+			TSSfx.play("shatter")
+			TSHaptics.medium())
+	else:
+		_face(Vector2(float(at.x) + float(k - 1) * 0.5, float(at.y) + float(k - 1) * 0.5))
 
 	# The score: a fanfare over ducked music, a wind-up as the critter crouches,
 	# a whoosh as it shoots out of the egg (and the popper as the card lands).
 	_escape_tween = _creature.create_tween()
-	_escape_tween.tween_interval(0.5)
+	_escape_tween.tween_interval(1.0 if boss else 0.5)   # the jaws open first
+	if boss:
+		# ...then the Keeper goes in a poof, and the critter pops out of it.
+		var full := _creature.scale
+		_escape_tween.tween_callback(func() -> void:
+			_boss_poof()
+			_creature.scale = full * 0.05
+			_creature.visible = true)
+		_escape_tween.tween_property(_creature, "scale", full * 1.3, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_escape_tween.tween_property(_creature, "scale", full, 0.15)
+		_escape_tween.tween_interval(0.45)
 	_escape_tween.tween_callback(func() -> void: TSSfx.play("windup"))
 	_escape_tween.tween_property(_creature, "scale", Vector3.ONE * 0.25, 0.5) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
@@ -4382,7 +4415,7 @@ func _refresh_boss() -> void:
 		return
 	_boss_bar.visible = board.boss_max > 0 and state == State.PLAYING
 	_boss_bar.queue_redraw()
-	if board.boss_max > 0:
+	if board.boss_max > 0 and board.boss_hp > 0:
 		view.set_boss_angry(board.boss_raging())
 	if _boss_bar.visible and board.boss_raging() and board.boss_hp > 0 and not _boss_raged:
 		_boss_raged = true
@@ -4467,3 +4500,14 @@ func _draw_boss_bar() -> void:
 	c.draw_string(font, Vector2(right - font.get_string_size(due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x * 0.5, 36.0), due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, TSUI.CORAL if board.boss_due() == 1 else TSUI.INK)
 	var word := "turn in"
 	c.draw_string(font, Vector2(right - font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 54.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TSUI.MUTED)
+
+
+## The beaten Keeper goes in a poof: its caps and face shrink away under a
+## big white cloud, with a ring and a puff of sound.
+func _boss_poof() -> void:
+	view.poof_egg()
+	var at := _camera.unproject_position(view.global_position)
+	_fx.burst(at, [Color.WHITE, TSBoardView.FOG_PUFF, Color(0.9, 0.9, 0.96)], 70, 900.0, 1.0, 60.0, 0.0)
+	_fx.ring(at, Color.WHITE, 60.0, 620.0, 0.55)
+	TSSfx.play("puff")
+	TSHaptics.medium()

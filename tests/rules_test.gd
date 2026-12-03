@@ -1143,3 +1143,12 @@ func _test_boss() -> void:
 	_check("a slide can't smash a weak spot", stops)
 	b.boss_hp = 0
 	_check("beaten, the egg is won (hole or no hole) and the Keeper acts no more", b.has_escape(3) and b.boss_turn().is_empty())
+	var blocks := b.count_blocks()
+	var burst := b.shatter()
+	_check("beaten, its whole shell bursts apart (every block in the fx) and the egg is empty", burst.size() == blocks and b.count_blocks() == 0 and b.plate_kind.is_empty() and b.boss_spots.is_empty())
+	var hole := TSBoard.new()
+	hole.generate(TSLevels.seed_for_level(100), TSLevels.rules_for_level(100))
+	for col in TSBoard.COLS:
+		for row in TSBoard.ROWS:
+			(hole.cells[col][row] as Array).clear()
+	_check("on a boss level a hole alone never wins: only beating the Keeper", hole.has_escape_hole(3) and not hole.has_escape(3))
