@@ -59,6 +59,13 @@ const PRICE_CENTS := {
 	"egg_member_coins": 699, "egg_member_materials": 499, "egg_member_time": 399,
 }
 
+## The No Ads pass goes from $4.99 to $7.99 when the Christmas season starts
+## (6 Dec 2026, TSProfile.NO_ADS_PRICE_UP_DAY), set in both store consoles.
+static func price_cents(product_id: String) -> int:
+	if product_id == Billing.NO_ADS:
+		return TSProfile.no_ads_price_cents()
+	return int(PRICE_CENTS.get(product_id, 0))
+
 var enabled := false
 var log_events := false # print every event; for checking the wiring
 
@@ -218,7 +225,7 @@ func business(product_id: String, cents: int, cart_type: String = "Shop") -> voi
 func _on_purchase_result(product_id: String, success: bool) -> void:
 	if not success:
 		return
-	var cents: int = int(PRICE_CENTS.get(product_id, 0))
+	var cents: int = price_cents(product_id)
 	if cents > 0:
 		business(product_id, cents, "Popup" if product_id.begins_with("egg_popup_") else "Shop")
 

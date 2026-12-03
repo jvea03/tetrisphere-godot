@@ -142,8 +142,9 @@ static func ad_skip_build(i: int) -> bool:
 	return true
 
 
-## The Shop's No Ads pass: every "watch an ad" step is skipped and its reward
-## granted outright, and earned coins get a bonus on top (boost_earned_coins).
+## The Shop's No Ads pass ($4.99, $7.99 from 6 Dec 2026): every "watch an ad"
+## step is skipped and its reward granted outright, and earned coins get a
+## bonus on top (boost_earned_coins).
 static var no_ads: bool = false
 const NO_ADS_PASS_COINS := 40000 # bundled into the pass
 ## True once any real-money purchase has gone through. Payers are never
@@ -180,6 +181,26 @@ static func no_ads_coin_bonus_percent() -> int:
 
 static func record_purchase() -> void:
 	is_payer = true
+
+
+## The No Ads pass price: $4.99 until the Christmas season starts (UTC day
+## 20793, 6 Dec 2026), then $7.99. The stores hold the real price (the Shop
+## shows theirs); this is for analytics and the Shop label before they answer.
+const NO_ADS_PRICE_UP_DAY := 20793
+## Tests pin the unix time (seconds) the price is read from. Negative uses the
+## device clock, Time.get_unix_time_from_system(), so the day is UTC, the same
+## instant the consoles' price change is measured from.
+static var no_ads_price_unix := -1.0
+
+
+static func no_ads_price_cents() -> int:
+	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else Time.get_unix_time_from_system()
+	return 799 if int(unix / 86400.0) >= NO_ADS_PRICE_UP_DAY else 499
+
+
+## "$4.99" or "$7.99": the label shown before the store has answered.
+static func no_ads_price_label() -> String:
+	return "$%.2f" % (no_ads_price_cents() / 100.0)
 
 
 ## Grants the No Ads pass and its coin bundle (bought, not earned, so no bonus).
