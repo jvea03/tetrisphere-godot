@@ -75,17 +75,17 @@ func _run() -> void:
 	_check("a retry of level 3 is free too", bomb_armed and _bomb_badge.text == FREE_BADGE)
 	bomb_armed = false
 
-	await _level(4)
-	_check("level 4: the Any Piece shows ∞, the bomb doesn't", (_booster_badges["swap"] as Label).text == FREE_BADGE and _bomb_badge.text == "+")
+	await _level(TSProfile.SWAP_UNLOCK_LEVEL)
+	_check("the Any Piece's level shows ∞, the bomb doesn't", (_booster_badges["swap"] as Label).text == FREE_BADGE and _bomb_badge.text == "+")
 	_use_any_piece()
-	_check("level 4: the Any Piece works with none owned", cur_type == TSBoard.WILD and TSProfile.swap_count == 0 and not _ad_card["root"].visible)
+	_check("the Any Piece works there with none owned", cur_type == TSBoard.WILD and TSProfile.swap_count == 0 and not _ad_card["root"].visible)
 	_toggle_bomb()
-	_check("level 4: an empty bomb offers an ad", not bomb_armed and _ad_card["root"].visible)
+	_check("an empty bomb there offers an ad", not bomb_armed and _ad_card["root"].visible)
 
-	await _level(8)
-	_check("level 8: rocks show ∞", (_booster_badges["rocks"] as Label).text == FREE_BADGE)
+	await _level(TSProfile.ROCKS_UNLOCK_LEVEL)
+	_check("the rocks' level shows ∞", (_booster_badges["rocks"] as Label).text == FREE_BADGE)
 	_fire_rocks()
-	_check("level 8: rocks fire with none owned", _rocks_flying and TSProfile.rock_count == 0)
+	_check("rocks fire there with none owned", _rocks_flying and TSProfile.rock_count == 0)
 	await _wait_settled()
 
 	await _level(5)

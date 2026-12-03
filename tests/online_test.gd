@@ -115,16 +115,17 @@ func _test_bots() -> void:
 
 
 func _test_naming() -> void:
-	TSProfile.use_test_profile(7)
+	TSProfile.use_test_profile(TSNav.FEATURES_UNLOCK_LEVEL)
+	TSProfile.unlock_floor = 0
 	TSProfile.player_name = TSProfile.DEFAULT_NAME
 	_check("a test profile is never asked unless it says so", not TSProfile.must_name())
 	TSProfile.naming_off = false
 	_check("any unnamed player on the leaderboards must pick a name", TSProfile.must_name())
 	TSProfile.last_level = 90
 	_check("long past the unlock too", TSProfile.must_name())
-	TSProfile.last_level = 6
+	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL - 1
 	_check("not before the leaderboards unlock", not TSProfile.must_name())
-	TSProfile.last_level = 7
+	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL
 	# The server, played by the test: "Sam" is somebody else's, and it can go offline.
 	var asked: Array = []
 	var offline := [false]

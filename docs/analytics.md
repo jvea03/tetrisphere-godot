@@ -71,6 +71,7 @@ have them). The recipe, for another platform:
 | Levels | `Level:Seconds:<kind>`, `Level:Drops:<kind>` | Time and pieces a level takes |
 | Wins | `Win:PiecesLeft:<kind>:Level_NNN` | Pieces left on the counter at a win (levels with a counter only); Firebase's `level_end` carries it as `pieces_left` |
 | First run | `FirstRun:Intro:Start`, `FirstRun:Intro:Skip/Tap/Auto` (seconds), `FirstRun:Level1Loaded` (seconds), `Tutorial:Level1:Done` | Players lost before level 1 |
+| Lessons | `tutorial_step` (`step`, `name`, `level`) → `Tutorial:L<level>:<Name>` (value: the step index); `tutorial_skip` the same with `Tutorial:Skip:L<level>:<Name>` | Where a walkthrough step is left. `tutorial_complete` is still the level-1 win |
 | Ads | `Ad:Rewarded:Earned/Skipped`, `Ad:Interstitial:Shown/Closed/NoFill:<Level/Home>`, `Ad:Interstitial:Due/Owed/BoughtOff/SkipPass/Abandoned`, `...:OwedDropped:NoAds`, `...:OwedDeferred:Busy` | The ad funnel (same names as Duckdoku). Unchanged. |
 | Ads | category `ads` (below) | GameAnalytics' own ad charts |
 | Money | `business` `IAP:<product>` in USD cents (`price_cents`, from `PRICE_CENTS`), plus the purchase design events below | Revenue, best sellers, and how many ads came first |

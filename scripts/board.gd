@@ -1075,6 +1075,22 @@ static func _trim(stack: Array) -> void:
 		stack.pop_back()
 
 
+## Drops every piece at depth `depth` or deeper, so a baked egg can play
+## shallower than the bank (level 2's lesson). `depth` is the number of layers
+## to keep, the same meaning as shell_depth.
+func trim_to_depth(depth: int) -> void:
+	if depth >= shell_depth:
+		return
+	var ids: Array = plate_kind.keys()
+	for id in ids:
+		var n := int(id)
+		if plate_cols.has(n) and depth_of(n) >= depth:
+			_remove_plate(n)
+	shell_depth = depth
+	initial_blocks = count_blocks()
+	cleared_blocks = 0
+
+
 func depth_of(id: int) -> int:
 	var v: Vector2i = plate_cols[id][0]
 	return (cells[v.x][v.y] as Array).find(id)

@@ -91,11 +91,11 @@ func _check(label: String, cond: bool) -> void:
 
 
 func _test_wins_and_stars() -> void:
-	TSProfile.last_level = 3
+	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL - 1
 	var before := TSProfile.coin_count
 	var stars := TSProfile.add_stars(2, 2, 0)
-	_check("before level 7 a win pays coins but no stars", stars == 0 and TSProfile.coin_count > before)
-	TSProfile.last_level = 12
+	_check("before home features a win pays coins but no stars", stars == 0 and TSProfile.coin_count > before)
+	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL
 	var xp := TSProfile.battle_pass_xp
 	before = TSProfile.coin_count
 	stars = TSProfile.add_stars(3, 2, 0)
@@ -160,7 +160,7 @@ func _test_battle_pass() -> void:
 	TSProfile.coin_count = was_coins
 	_check("every season's premium critters are pass-only", TSProfile.BATTLE_PASS_SEASON_REWARDS.all(func(s: Dictionary) -> bool: return (s["paid_critters"] as Dictionary).values().all(func(c) -> bool: return TSProfile.is_critter_pass_exclusive(int(c)))))
 	TSProfile._roll_battle_pass()
-	TSProfile.last_level = 12
+	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL
 	TSProfile.battle_pass_xp = 0
 	TSProfile.battle_pass_purchased = false
 	TSProfile.battle_pass_free_claimed.fill(false)
@@ -210,7 +210,7 @@ func _test_battle_pass() -> void:
 
 
 func _test_quests() -> void:
-	TSProfile.last_level = 12
+	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL
 	TSProfile.quest_daily_date = ""
 	TSProfile.record_quest_event("clear", 30)
 	var rows := TSProfile.daily_quest_rows()
@@ -440,7 +440,7 @@ func _test_clubs() -> void:
 
 
 func _test_hunt() -> void:
-	TSProfile.last_level = 12
+	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL
 	TSHunt.start_day = 0
 	TSHunt.roll()
 	_check("the Eggsperience starts on day 1", TSHunt.start_day > 0 and TSHunt.today_day() == 1 and TSHunt.day_unlocked(1) and not TSHunt.day_unlocked(2))
@@ -475,8 +475,9 @@ func _test_purchases() -> void:
 	# The dated sales are marked as had, so one running today doesn't go first.
 	TSSales.fired = {"hatch_day_2026": true, "christmas_2026": true}
 	TSSales.active_id = ""
-	TSProfile.last_level = 8
-	_check("the level-8 sale starts on its own", TSSales.roll() and TSSales.current()["id"] == "starter_sprinkle")
+	TSProfile.unlock_floor = 0
+	TSProfile.last_level = int(TSSales.offer("starter_sprinkle")["level"])
+	_check("the starter sale starts on its own level", TSSales.roll() and TSSales.current()["id"] == "starter_sprinkle")
 	billing.purchase("egg_popup_starter_sprinkle")
 	_check("buying it ends it", TSSales.current().is_empty())
 	_test_unlisted_sale()
@@ -695,6 +696,37 @@ func _test_boosters() -> void:
 	for id in TSProfile.BOOSTERS:
 		fair = fair and TSProfile.booster_buy_cost(id) * TSProfile.BOMB_PACK_AMOUNT == TSProfile.booster_pack_cost(id) * TSProfile.booster_buy_count(id)
 	_check("every booster's mid-game buy is its pack pro rata", fair)
+	_test_cadence()
+
+
+## New players meet one thing at a time, and a save that already passed an old
+## gate keeps it.
+func _test_cadence() -> void:
+	TSProfile.unlock_floor = 0
+	TSProfile.piece_counter_legacy = false
+	TSProfile.last_level = 8
+	_check("a new player at 8 has no collection, features or daily egg", not TSNav.collection_unlocked() and not TSNav.features_unlocked() and not TSNav.daily_unlocked())
+	_check("and no piece counter yet", TSLevels.piece_budget(8) == 0 and TSLevels.piece_budget(9) > 0)
+	var l2 := TSLevels.rules_for_level(2)
+	_check("level 2 is a thin shell, a small hole and a helpful deal", int(l2["shell_depth"]) == 2 and int(l2["escape_size"]) == 2 and float(l2["common_bias"]) >= 0.9)
+	_check("the early gates are spaced out", TSProfile.SWAP_UNLOCK_LEVEL >= TSProfile.BOMB_UNLOCK_LEVEL + 2 and TSProfile.ROCKS_UNLOCK_LEVEL >= TSProfile.SWAP_UNLOCK_LEVEL + 2 and TSNav.FEATURES_UNLOCK_LEVEL > 10 and TSNav.COLLECTION_UNLOCK_LEVEL >= TSNav.FEATURES_UNLOCK_LEVEL + 2 and TSNav.DAILY_UNLOCK_LEVEL >= TSNav.COLLECTION_UNLOCK_LEVEL + 2 and int(TSSales.offer("starter_sprinkle")["level"]) > TSProfile.ROCKS_UNLOCK_LEVEL)
+	TSProfile.unlock_floor = 9
+	_check("an older save past 5 keeps the collection", TSNav.collection_unlocked())
+	_check("and past 7 keeps home features", TSNav.features_unlocked())
+	_check("but not the daily egg, which was level 10", not TSNav.daily_unlocked())
+	TSProfile.piece_counter_legacy = true
+	_check("and keeps the piece counter from level 6", TSLevels.piece_budget(6) > 0)
+	TSProfile.unlock_floor = 12
+	_check("an older save past 10 keeps the daily egg", TSNav.daily_unlocked())
+	TSSales.fired = {}
+	TSSales.active_id = ""
+	_check("and can still be offered the starter sale from level 8", TSSales.is_due(TSSales.offer("starter_sprinkle"), TSSales._now(), 8))
+	TSProfile.unlock_floor = 0
+	TSProfile.piece_counter_legacy = false
+	TSProfile.last_level = 12
+	TSSales.fired = {}
+	TSSales.active_id = ""
+	_check("a new player is not offered that sale at level 8", not TSSales.is_due(TSSales.offer("starter_sprinkle"), TSSales._now(), 8))
 	TSProfile.add_boosters("rocks", -99)
 	_check("spending can't go below zero", TSProfile.rock_count == 0)
 

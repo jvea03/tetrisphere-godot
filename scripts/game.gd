@@ -171,6 +171,11 @@ var _hearts: Array[Polygon2D] = []
 var _hearts_note_label: Label   # the note under the hearts showing now, if any
 var _pointer: Node2D   # levels 1 and 2: the arrow over the held piece's best match
 var _pointer_at := Vector2i(-1, -1)   # the aim it points at; it goes once the aim moves
+var _lesson_aim := Vector2i(-1, -1)   # level 1's glowing match, while that lesson is up
+var _lesson_glow: Array = []   # the pieces that glow for it
+var _popped := false   # level 1 has made a match
+var _hinted_next := false
+var _hinted_hearts := false
 var _point_note := ""   # a miss on level 1 or 2: said as the arrow points the next piece
 var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
 var _tie_label: Label
@@ -452,6 +457,8 @@ func _build_hud() -> void:
 	root.add_child(_fx)
 	_build_dialogs(root)
 	_tutorial = TSTutorial.new()
+	_tutorial.step_shown.connect(_on_tutorial_step)
+	_tutorial.finished.connect(_on_tutorial_closed)
 	root.add_child(_tutorial)
 	TSUI.juice(root)
 
@@ -694,6 +701,9 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 		board.generate(seed_value, level)
 	else:
 		board.load_dict(baked)
+	var want_depth := int(level.get("shell_depth", board.shell_depth))
+	if want_depth < board.shell_depth:
+		board.trim_to_depth(want_depth)
 	board.shape_terrain(str(level.get("terrain", "")), seed_value, float(level.get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))   # the egg's landscape, baked or not
 	view.reset_caps()   # whole again after a Keeper's poof
 	_set_level_text()
@@ -721,6 +731,11 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	lives = LIVES
 	lose_reason = ""
 	_point_note = ""
+	_popped = false
+	_lesson_aim = Vector2i(-1, -1)
+	_lesson_glow = []
+	_hinted_next = false
+	_hinted_hearts = false
 	is_first_attempt = true
 	lose_ad_used = false
 	continues_bought = 0
@@ -864,6 +879,7 @@ func _move(dc: int, dr: int) -> void:
 	# ball to keep the aim in view.
 	_face(_piece_centre())
 	_refresh_piece()
+	_check_aim_lesson()
 
 
 # The layer your piece lands in if dropped here.
@@ -918,8 +934,8 @@ func _slide(dir: Vector2i) -> void:
 	_refresh_hud()
 
 
-## The level a booster is taught on (TSProfile.booster_unlock_level: bombs on
-## 3, the Any Piece on 4, rocks on 8), on the journey: there that booster is
+## The level a booster is taught on (TSProfile.booster_unlock_level), on the
+## journey: there that booster is
 ## free and endless, retries too, so a lost lesson egg never runs it dry. What
 ## the player holds is left alone (and free uses count for no quest).
 func _free_booster(id: String) -> bool:
@@ -1196,7 +1212,12 @@ func _missed() -> void:
 	if _forgiving():
 		TSSfx.play("miss")
 		TSHaptics.light()
-		_hearts_note("No match! Drop it on 2 or more of the same piece.")
+		# Hearts are a later hint, on the first miss, not a card before the first drop.
+		if not _hinted_hearts:
+			_hinted_hearts = true
+			_hearts_note("No match! It costs no heart on this egg.")
+		else:
+			_hearts_note("No match! Drop it on 2 or more of the same piece.")
 		_point_note = "No match! Try where the arrow points."   # the note changes as the arrow points the next piece (_finish_drop)
 		return
 	if _unlimited_lives():
@@ -1245,6 +1266,9 @@ func _point_to_match() -> bool:
 		_hud.add_child(_pointer)
 	_pointer_at = cursor
 	_pointer.visible = true
+	if _in_first_lesson():
+		_lesson_aim = cursor
+		_lesson_glow = board.match_preview(current_offsets(), cursor, cur_type, _current_depth())
 	return true
 
 
@@ -1290,10 +1314,16 @@ func _make_pointer() -> Node2D:
 func _track_pointer() -> void:
 	if _pointer == null or not _pointer.visible:
 		return
-	if cursor != _pointer_at or state != State.PLAYING or _any_card_open() or _tutorial.visible:
+	var lesson := _in_first_lesson()
+	if lesson:
+		if state != State.PLAYING or _any_card_open() or _lesson_aim.x < 0:
+			_pointer.visible = false
+			return
+	elif cursor != _pointer_at or state != State.PLAYING or _any_card_open() or _tutorial.visible:
 		_pointer.visible = false
 		return
-	var cells := board.footprint_cells(current_offsets(), cursor)
+	var at := _lesson_aim if lesson else cursor
+	var cells := board.footprint_cells(current_offsets(), at)
 	var x := 0.0
 	var top := INF
 	for c in cells:
@@ -1409,6 +1439,7 @@ func _finish_drop(res: Dictionary) -> void:
 	# Level 2 only after a miss (and never over its sliding lesson).
 	var note := _point_note
 	_point_note = ""
+	_on_first_pop(chain)
 	if state == State.PLAYING and (_forgiving() or (note != "" and _second_egg() and not _tutorial.visible)) and _point_to_match() and note != "":
 		_hearts_note(note)
 
@@ -1667,6 +1698,10 @@ func _show_aim() -> void:
 		_show_miss_x(cols)
 		if _aim_help():
 			_show_aim_bubble(cols, "free" if _unlimited_lives() else "miss")
+	# Level 1's lesson keeps the target glowing until the first pop, even while
+	# the piece is aimed somewhere else.
+	if _in_first_lesson() and not _lesson_glow.is_empty():
+		_light_match(_lesson_glow)
 
 
 # -- a miss's X ------------------------------------------------------------------------
@@ -2459,7 +2494,8 @@ func _tap(pos: Vector2) -> void:
 	_last_tap_ms = now
 	_last_tap_pos = pos
 	if on_piece and not bomb:
-		return   # already aimed here: the tap only readies the drop
+		_check_aim_lesson()   # already aimed here: the tap only readies the drop
+		return
 	_tap_aim(pos)
 
 
@@ -2513,9 +2549,16 @@ func _tap_aim(screen_pos: Vector2) -> void:
 	if cell.x < 0:
 		return
 	var centre := _piece_centre() - Vector2(cursor)
+	var before := cursor
 	cursor = Vector2i(cell.x - int(round(centre.x)), cell.y - int(round(centre.y)))
 	_clamp_cursor()
+	# The drop step keeps the glowing aim: a tap elsewhere must not walk the
+	# piece off the match the player is about to drop.
+	if _tutorial.on_step("drop") and not _covers_lesson():
+		cursor = before
+		_clamp_cursor()
 	_refresh_piece()
+	_check_aim_lesson()
 
 
 # The ball cell under a screen point: cast the touch into the scene and find
@@ -3251,10 +3294,15 @@ func _medal(px: float, text: String) -> Control:
 	return m
 
 
-## A level before the Collection opens (1-4): its win card only goes on. In
-## 1.3.1 two in three new players who won level 1 never won level 5.
+## Before the Collection opens, the win card only goes on (Next Level). A save
+## that already had the Collection keeps the full card from the old level.
+## In 1.3.1 two in three new players who won level 1 never won level 5.
 func _early_win() -> bool:
-	return not is_daily and not is_challenge and current_level < TSNav.COLLECTION_UNLOCK_LEVEL
+	if is_daily or is_challenge:
+		return false
+	if TSProfile.unlock_floor >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL:
+		return current_level < TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
+	return current_level < TSNav.COLLECTION_UNLOCK_LEVEL
 
 
 ## The win card's rewarded ad: the win's coins again (ad_win_coins_per_day a
@@ -3332,6 +3380,9 @@ func _on_next_pressed() -> void:
 	if _win_ad_due and not TSProfile.no_ads:
 		_open_ad("next_level")
 		_on_ad_watch()
+	elif TSProfile.challenge_due() == current_level or TSProfile.boss_due() >= 0:
+		# A challenge or a boss fight waiting here comes before a feature detour.
+		_play_after(current_level)
 	elif next == TSNav.COLLECTION_UNLOCK_LEVEL and not TSProfile.collection_tutorial_seen:
 		SceneFlow.go("res://scenes/collection.tscn")
 	elif (next == TSNav.FEATURES_UNLOCK_LEVEL and not TSProfile.home_tutorial_seen) \
@@ -4240,27 +4291,101 @@ func _explosive_note() -> void:
 		_hearts_note("Explosives level! Just 3 colours and a deep shell: dig down for big chains")
 
 
-## Level 1's walkthrough: the ball, the gestures, the pieces, the aim, the hearts.
+## Level 1's walkthrough, hands-on: the egg is already turned to a match, the
+## arrow and the glow stay on it, and the player has to aim there and then
+## double-tap a pop. The next piece and the hearts wait for a later hint.
+## Skip is the walkthrough's own (a gated step offers it after a few seconds).
 func _start_tutorial() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
-	var vp := get_viewport().get_visible_rect().size
-	var ball := Rect2(Vector2(60.0, vp.y * 0.28), Vector2(vp.x - 120.0, vp.y * 0.42))
+	if not _point_to_match():
+		TSProfile.tutorial_seen = true
+		TSProfile.save()
+		return
+	_lesson_aim = cursor
+	_lesson_glow = board.match_preview(current_offsets(), cursor, cur_type, _current_depth())
+	var guard := 0
+	while _covers_lesson() and guard < 10:
+		cursor.x = board.wrap_col(cursor.x + 2)
+		_clamp_cursor()
+		guard += 1
+	_face(Vector2(_lesson_aim))
+	_snap_camera()
+	_refresh_piece()
 	_tutorial.finished.connect(func():
 		TSProfile.tutorial_seen = true
 		TSProfile.save()
 		_point_first(), CONNECT_ONE_SHOT)
-	# Only what the first drops need: aim, the piece, the drop, hearts. Sliding
-	# waits for level 2's own lesson.
 	_tutorial.start([
-		{"rect": ball, "text": "A little Milky is sealed in this egg! Dig a hole big enough and it escapes."},
-		{"rect": ball, "text": "Tap the egg to aim. Swipe to turn it around."},
-		{"rect": _piece_column_rect(), "text": "Your piece, with the next one above it. Pieces never rotate."},
-		{"rect": ball, "text": "Drop your piece on top of two or more of the same piece and they all pop! Your aim glows where a drop will match. Double-tap to drop."},
-		{"rect": _hearts_rect(), "text": "A drop that matches nothing costs a heart -- but not on this first egg, so try a few!"},
+		{"id": "aim", "gate": true, "rect": _ball_rect(),
+			"text": "Tap the egg where it glows."},
+		{"id": "drop", "gate": true, "rect": _ball_rect(),
+			"text": "Double-tap to drop it there."},
 	])
+	_refresh_piece()
+	# _snap_camera runs _process, which hides the arrow while the lesson is not
+	# up yet. Put it back now that the step is showing; it stays until the pop.
+	if _pointer != null:
+		_pointer.visible = true
+
+
+## Level 1's lesson is showing, so the arrow stays on the glowing match.
+func _in_first_lesson() -> bool:
+	return _tutorial != null and (_tutorial.on_step("aim") or _tutorial.on_step("drop"))
+
+
+## The held piece covers the lesson's glowing match, and a drop there would pop.
+func _covers_lesson() -> bool:
+	if _lesson_aim.x < 0 or state != State.PLAYING:
+		return false
+	var cells := board.footprint_cells(current_offsets(), cursor)
+	var target := board.footprint_cells(current_offsets(), _lesson_aim)
+	var on_it := false
+	for c in cells:
+		if target.has(c):
+			on_it = true
+			break
+	if not on_it:
+		return false
+	return board.combo_preview(current_offsets(), cursor, cur_type, _current_depth()) >= TSBoard.MIN_MATCH
+
+
+## The aim step advances once the piece sits on the glow.
+func _check_aim_lesson() -> void:
+	if _tutorial.on_step("aim") and _covers_lesson():
+		_tutorial.gate_passed()
+
+
+## The first pop on level 1 ends the lesson (aim and drop, if either is still
+## up) and, if the egg is still going, points out the next piece.
+func _on_first_pop(chain: int) -> void:
+	if not _forgiving() or chain <= 0:
+		return
+	var first := not _popped
+	_popped = true
+	if _in_first_lesson():
+		_tutorial.gate_passed()
+		if _in_first_lesson():
+			_tutorial.gate_passed()
+	if first and state == State.PLAYING and not _hinted_next:
+		_hinted_next = true
+		var column := _piece_column_rect()
+		_note_at("Next piece is up here.", Vector2(column.position.x, column.position.y - 8.0), column.size.x)
+
+
+func _on_tutorial_step(index: int, id: String) -> void:
+	TSAnalytics.tutorial_step(index, id if id != "" else "card", current_level)
+
+
+## Skip is the walkthrough's own button. A normal finish is not a skip.
+func _on_tutorial_closed() -> void:
+	if _tutorial == null or not _tutorial.ended_by_skip or _tutorial.steps.is_empty():
+		return
+	var index := clampi(_tutorial.step_index, 0, _tutorial.steps.size() - 1)
+	var id := str(_tutorial.steps[index].get("id", ""))
+	TSAnalytics.tutorial_skip(index, id if id != "" else "card", current_level)
 
 
 ## Level 2's lesson, hands-on: the egg turns to a flat line that can slide
@@ -4346,7 +4471,7 @@ func _slide_any(drag: Vector2) -> void:
 ## touches must reach the board. Its dark panels still block everything
 ## outside the spotlight.
 func _lesson_wants_board() -> bool:
-	return _tutorial.on_step("slide") or _tutorial.on_step("blast")
+	return _tutorial.on_step("slide") or _tutorial.on_step("blast") or _tutorial.on_step("aim") or _tutorial.on_step("drop")
 
 
 ## A piece of `kind` showing on the surface that can slide, preferring one

@@ -4,16 +4,27 @@ extends RefCounted
 ## Level gates on the bottom nav and Home (Duckdoku's NavLock). A locked tab
 ## stays in the bar, dimmed, and tapping it says when it unlocks.
 
-const COLLECTION_UNLOCK_LEVEL := 5
+## What a new player meets, one thing at a time. Level 1 is the hands-on aim
+## and drop, level 2 is sliding, level 3 is bombs. After that, one new mechanic
+## about every 2-3 levels, and Play Next keeps going until Home's features:
+##   6 Any Piece, 9 piece counter, 10 tie-downs (already on the egg),
+##   13 Rocks, 15 chest + Battle Pass + Eggsperience, 16 Starter Sprinkle,
+##   19 Collection (18 is the level after the first challenge), 21 Daily Egg.
+## LEGACY_* are the gates this replaced. A save that had already passed one
+## keeps it (TSProfile.unlock_floor); a new player uses the levels above.
+const COLLECTION_UNLOCK_LEVEL := 19
 const CLUBS_UNLOCK_LEVEL := 25
-const FEATURES_UNLOCK_LEVEL := 7 # chest tray + Battle Pass + Eggsperience (with their Home walkthrough)
-const DAILY_UNLOCK_LEVEL := 10 # the Daily Egg tile on Home
+const FEATURES_UNLOCK_LEVEL := 15 # chest tray + Battle Pass + Eggsperience (with their Home walkthrough)
+const DAILY_UNLOCK_LEVEL := 21 # the Daily Egg tile on Home
+const LEGACY_COLLECTION_UNLOCK_LEVEL := 5
+const LEGACY_FEATURES_UNLOCK_LEVEL := 7
+const LEGACY_DAILY_UNLOCK_LEVEL := 10
 
 const LOCKED_ALPHA := 0.45
 
 
 static func collection_unlocked() -> bool:
-	return TSProfile.last_level >= COLLECTION_UNLOCK_LEVEL
+	return TSProfile.last_level >= COLLECTION_UNLOCK_LEVEL or TSProfile.unlock_floor >= LEGACY_COLLECTION_UNLOCK_LEVEL
 
 
 static func clubs_unlocked() -> bool:
@@ -21,11 +32,11 @@ static func clubs_unlocked() -> bool:
 
 
 static func features_unlocked() -> bool:
-	return TSProfile.last_level >= FEATURES_UNLOCK_LEVEL
+	return TSProfile.last_level >= FEATURES_UNLOCK_LEVEL or TSProfile.unlock_floor >= LEGACY_FEATURES_UNLOCK_LEVEL
 
 
 static func daily_unlocked() -> bool:
-	return TSProfile.last_level >= DAILY_UNLOCK_LEVEL
+	return TSProfile.last_level >= DAILY_UNLOCK_LEVEL or TSProfile.unlock_floor >= LEGACY_DAILY_UNLOCK_LEVEL
 
 
 ## Leaderboards and Clubs run on locally simulated rivals (no backend). One
@@ -65,7 +76,7 @@ static func clubs_open_on(date: String) -> bool:
 	return CLUBS_OPEN_DATE != "" and date >= CLUBS_OPEN_DATE
 
 
-## The win streak starts on its own local date (from level 7 on): before it,
+## The win streak starts on its own local date (from FEATURES_UNLOCK_LEVEL on): before it,
 ## no streak is counted, shown or rewarded. The editor sees it at once, unless
 ## as_released.
 const WIN_STREAK_OPEN_DATE := "2026-11-04"

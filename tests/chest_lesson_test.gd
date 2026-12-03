@@ -11,7 +11,7 @@ var _failures := 0
 
 
 func _ready() -> void:
-	TSProfile.use_test_profile(7)
+	TSProfile.use_test_profile(TSNav.FEATURES_UNLOCK_LEVEL)
 	TSProfile.home_tutorial_seen = false
 	TSProfile.daily_callout_seen = true
 	TSProfile.camp_callout_seen = true

@@ -85,6 +85,9 @@ func _run() -> void:
 	_check("the interstitial events keep Duckdoku's names (%s)" % owed, str(owed.get("event_id", "")) == "Ad:Interstitial:Owed" and int(owed.get("value", 0)) == 33)
 	TSAnalytics.intro_start()
 	_check("the cutscene is a first-run step", _has("design", "FirstRun:Intro:Start"))
+	TSAnalytics.tutorial_step(0, "aim", 1)
+	TSAnalytics.tutorial_skip(1, "drop", 1)
+	_check("a lesson step and a skip are their own design events", _has("design", "Tutorial:L1:Aim") and _has("design", "Tutorial:Skip:L1:Drop"))
 
 	Billing.purchase_result.emit("egg_coins_5000", true)
 	var buy := _last("business")

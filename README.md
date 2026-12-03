@@ -72,8 +72,8 @@ App Store Connect app and purchases, the listing) is in `docs/ios.md`.
 | Double-tap | drop the piece where it is aimed |
 | Tap and hold, then drag | slide the held piece, one cell per ~56 px of drag, if it is legal (see Sliding); let go to put it down |
 | Bomb button (bottom centre) | arm / stow a bomb: the next double-tap blasts instead of dropping. The badge counts your bombs (kept between levels); the button lights up yellow while armed and pops when you earn one. Empty, it offers an ad for one bomb or a coin buy. It appears once bombs arrive, at level 3, where a hands-on walkthrough has you arm one and set it off |
-| Any Piece button (bottom left) | turns the piece you hold into a one-cell **wild block** that becomes whichever piece makes the biggest match where it lands -- drop it beside any pair to finish a match of three. It is aimed at the best spot for you, and its footprint shows the colour it will turn into. With nothing to match anywhere it says so and is kept. It appears at level 4, with 3 (saved under its old id, `swap`) |
-| Rocks button (bottom right) | fire two rocks at the egg: each lands on one of the biggest same-type groups showing (a pair is a match one piece short) and finishes it, as if a matching piece had joined -- grey touching it shatters, and gravity and chains follow. Ties go to the group nearest your aim. It appears at level 8, with 2 shots |
+| Any Piece button (bottom left) | turns the piece you hold into a one-cell **wild block** that becomes whichever piece makes the biggest match where it lands -- drop it beside any pair to finish a match of three. It is aimed at the best spot for you, and its footprint shows the colour it will turn into. With nothing to match anywhere it says so and is kept. It appears at level 6, with 3 (saved under its old id, `swap`) |
+| Rocks button (bottom right) | fire two rocks at the egg: each lands on one of the biggest same-type groups showing (a pair is a match one piece short) and finishes it, as if a matching piece had joined -- grey touching it shatters, and gravity and chains follow. Ties go to the group nearest your aim. It appears at level 13, with 2 shots |
 | Pause button (top right) | the pause menu: Resume, Restart Level, How to Play, Replay Walkthrough, sound and haptics toggles, Home (the ball is kept for CONTINUE) |
 
 A touch that moves before 0.35 s is a swipe; one that stays put that long is a
@@ -137,15 +137,15 @@ leaderboard); **Daily Streaks** (login and Daily Egg streaks, a coin claim
 a day, bombs every 7th day); **Eggsperience**; and in the game: pause, the win
 card (coins, stars, chest progress, bonuses, Next Level), the lose card (+3
 hearts for coins, an ad for +1 heart, Quit), the out-of-booster cards, and the
-Level 1, sliding (level 2), bomb (level 3), Any Piece and Rocks walkthroughs. The bottom nav (Collection, Shop, Home,
+Level 1 (hands-on: aim, then drop), sliding (level 2), bomb (level 3), Any Piece and Rocks walkthroughs. The bottom nav (Collection, Shop, Home,
 Ranks, Clubs) slides between the tab screens.
 
 **The crash site.** Behind all of Home is a little planet in three-quarter
 view, a world about 3.6 screens wide and 2.6 deep (`scripts/ui/ship_scene.gd`). A
 spaceship has crash-landed nose-first in a heap of dirt, and the critters
 have made camp around it. Everything there looks however far you have got
-with it, and it is all built right there: from level 5 (when the Collection
-unlocks) a **build node** floats over every spot with a step left -- a
+with it, and it is all built right there: once the Collection
+unlocks (level 19) a **build node** floats over every spot with a step left -- a
 plus sign, green when it can start (coins, **building materials** and a free
 critter all there), grey when not. Tap
 one for its card: what it is now, what the next step makes it, what the step
@@ -254,10 +254,11 @@ stretch every 20 levels (`TSLevels.LEVEL_PLAN`, `LEVEL_LOOP_TEMPLATE`).
 Either way a level is the same ball every time it is played. Duckdoku's
 board size and starting-hint columns have no Tetrisphere equivalent (the
 egg is one size, and there are no hints), so only the tier carries over.
-Features unlock as in Duckdoku -- bombs at level 3, the Any Piece at 4, Rocks at 8,
-the Collection at
-5, chests, the Battle Pass and the Eggsperience at 7, the Daily Egg at 10, Clubs
-at 25 -- each with its walkthrough the first time. Leaving a level mid-ball
+Features unlock one at a time -- bombs at level 3, the Any Piece at 6, the
+piece counter at 9, Rocks at 13, chests, the Battle Pass and the Eggsperience
+at 15, the Starter Sprinkle at 16, the Collection at 19, the Daily Egg at 21,
+Clubs at 25 -- each with its walkthrough the first time. Play Next runs
+straight on until the home features. Leaving a level mid-ball
 parks it, and Home's PLAY becomes CONTINUE.
 
 **Simulated, as in Duckdoku's desktop builds -- needed before a release:**

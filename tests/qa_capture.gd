@@ -27,7 +27,7 @@ var _shot := ""
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_shot = args[0] if args.size() > 0 else "miss"
-	var at := {"match": 1, "hearts": 1, "miss": 1, "arrow": 1, "first": 1, "miss2": 2, "arrow2": 2, "win2": 2, "win6": 6, "win7": 7, "toohigh": 1, "lesson3": 3, "lesson4": 4, "lesson8": 8, "critter0": 3, "critter1": 3, "critter2": 3, "wink0": 8, "wink1": 8, "wink2": 8}
+	var at := {"match": 1, "hearts": 1, "miss": 1, "arrow": 1, "first": 1, "miss2": 2, "arrow2": 2, "win2": 2, "win6": 6, "win7": 7, "toohigh": 1, "lesson3": 3, "lesson4": TSProfile.SWAP_UNLOCK_LEVEL, "lesson8": TSProfile.ROCKS_UNLOCK_LEVEL, "critter0": 3, "critter1": 3, "critter2": 3, "wink0": 8, "wink1": 8, "wink2": 8}
 	TSProfile.use_test_profile(int(at.get(_shot, 1)))
 	TSProfile.tutorial_seen = not _shot in ["match", "hearts"]
 	TSProfile.slide_tutorial_seen = true
@@ -52,10 +52,12 @@ func _process(delta: float) -> void:
 func _set_up() -> void:
 	var wait := 0.3
 	match _shot:
-		"match", "hearts":
-			for _i in (3 if _shot == "match" else 4):
-				_tutorial._advance()
-			wait = 1.0
+		"match":
+			wait = 1.0   # the aim step, arrow over the glow
+		"hearts":
+			_tutorial._finish()
+			_missed()
+			wait = 1.0   # the hearts hint, after a miss
 		"miss", "miss2":
 			_missed()
 			_refresh_hud()
