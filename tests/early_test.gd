@@ -45,7 +45,7 @@ func _run() -> void:
 	TSProfile.last_level = 2
 
 	_debug_win()
-	await get_tree().create_timer(5.5).timeout   # past the catch escape, the longest
+	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
 	var live := _live_buttons()
 	_check("level 2's win card has one way on: Next Level", live.size() == 1 and (live[0] as Button).text == "Next Level")
 	_on_next_pressed()
@@ -56,7 +56,7 @@ func _run() -> void:
 	TSProfile.last_level = 6
 	_start_level(6)
 	_debug_win()
-	await get_tree().create_timer(5.5).timeout   # past the catch escape, the longest
+	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
 	_check("from level 5 on, the close and the coins ad are back", _live_buttons().size() >= 3)
 
 	print("")

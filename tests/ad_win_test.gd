@@ -43,7 +43,7 @@ func _shows(text: String) -> bool:
 
 func _run() -> void:
 	_debug_win()
-	await get_tree().create_timer(5.5).timeout   # past the catch escape, the longest
+	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
 	var b := _double_button()
 	_check("the win card offers to double its coins (+%d)" % _win_coins, _win_card["root"].visible and b != null and b.text.contains(TSProfile.fmt_coins(_win_coins)))
 	_win_ad_due = true
@@ -63,7 +63,7 @@ func _run() -> void:
 	_close_cards()
 	_start_level(level)
 	_debug_win()
-	await get_tree().create_timer(5.5).timeout   # past the catch escape, the longest
+	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
 	_win_ad_due = false
 	b = _double_button()
 	b.pressed.emit()
@@ -82,7 +82,7 @@ func _run() -> void:
 	_close_cards()
 	_start_level(level)
 	_debug_win()
-	await get_tree().create_timer(5.5).timeout   # past the catch escape, the longest
+	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
 	_check("after five a day the card has no double button", _win_card["root"].visible and _double_button() == null)
 	TSTunables.apply({"ad_win_coins_per_day": 1000000})
 	# Remove Ads: no video, at once.

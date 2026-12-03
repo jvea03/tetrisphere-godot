@@ -132,7 +132,6 @@ var _catch_root: Control   # the catch escape's flat critters, while it plays
 const CATCH_CREW := 5       # critters in the gang that catches it
 const CATCH_PX := 112.0     # ...their size
 const CATCH_HERO_PX := 150.0   # the escaped critter's flat self
-const ESCAPE_RISE := 40.0   # how far up the camera's screen the critter flies off: well past the top
 var _cam_theta := 0.0
 var _cam_phi := 0.0
 var _cam_dist := 21.0
@@ -2662,31 +2661,13 @@ func _win() -> void:
 	_escape_tween.tween_property(_creature, "scale", Vector3.ONE * 0.25, 0.5) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	_escape_tween.tween_callback(func() -> void: TSSfx.play("whoosh"))
-	# Out of the hole -- which the camera faces, so straight at it -- then
-	# up and away off the top of the screen. (Flying on out alone it stopped
-	# short of the camera and hung there, big, behind the win card.)
 	var clear := out * (view.max_radius + 3.0)   # just outside the shell
-	if _catch_escape():
-		# Or: out of the hole, then it turns from its 3D self into its flat 2D
-		# self, drops, and a gang of critters catches it and runs off with it.
-		_escape_tween.tween_property(_creature, "position", clear, 0.45) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_escape_tween.tween_callback(_catch_to_middle)
-		TSSfx.play("win")
-		TSSfx.duck(3.2)
-		return
-	var away := clear + _camera.transform.basis.y * ESCAPE_RISE + out * 4.0
+	# Out of the hole, then it turns from its 3D self into its flat 2D self,
+	# drops, and a gang of critters catches it (one way or another) and runs
+	# off with it.
 	_escape_tween.tween_property(_creature, "position", clear, 0.45) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_escape_tween.tween_callback(_vanish_egg)   # out: the egg bursts
-	_escape_tween.tween_property(_creature, "position", away, 0.65) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_escape_tween.parallel().tween_property(_creature, "scale", Vector3.ONE * 0.18, 0.65)
-	_escape_tween.tween_callback(func() -> void:
-		_creature.visible = false   # gone: nothing left to hang about on screen
-		_escaping = false
-		_refresh_hud()
-		_show_win_card())
+	_escape_tween.tween_callback(_catch_to_middle)
 	TSSfx.play("win")
 	TSSfx.duck(3.2)
 
@@ -4578,10 +4559,11 @@ func _boss_exclaim() -> void:
 
 # -- the catch escape --------------------------------------------------------------
 
-## Half the wins (every one in a level test) end with the catch: the critter
-## turns flat and a gang of critters catches it at the bottom of the screen.
-func _catch_escape() -> bool:
-	return TSProfile.test_level > 0 or randf() < 0.5
+## How the catch goes, at random: "catch" (caught clean), "miss" (it
+## bonks off them, lands in a heap, and they pick it up) or "bounce" (they
+## bounce it up like a trampoline, then catch it). Set to force one.
+var catch_variant := ""
+const CATCH_VARIANTS := ["catch", "miss", "bounce"]
 
 
 func _clear_catch() -> void:
@@ -4707,9 +4689,31 @@ func _catch_critter() -> void:
 		run.tween_property(icon, "rotation", (-0.18 if x + CATCH_PX * 0.5 < mid_x else 0.18), 0.15)
 		crew.append(holder)
 
+	# ...caught: everyone squishes, hearts fly.
+	var squish := func(crew_too: bool) -> void:
+		var hs := hero.create_tween()
+		hs.tween_property(hero, "scale", Vector2(1.22, 0.8), 0.07)
+		hs.tween_property(hero, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if crew_too:
+			for h: Control in crew:
+				(h.get_child(1) as Control).rotation = 0.0
+				var cs := h.create_tween()
+				cs.tween_property(h, "scale", Vector2(1.12, 0.8), 0.07)
+				cs.tween_property(h, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var caught := func(at: Vector2) -> void:
+		hero.rotation = 0.0
+		var fade := glow.create_tween()
+		fade.tween_property(glow, "modulate:a", 0.0, 0.3)
+		_catch_cheer(at + Vector2(0.0, -CATCH_HERO_PX * 0.75))
+		TSSfx.play("popper")
+		TSHaptics.light()
+		_fx.burst(at, [TSUI.PINK, TSUI.CORAL, TSUI.BUTTER], 18, 420.0, 0.7, 12.0, 600.0, true)
+		squish.call(true)
+
 	# It drops onto them, spinning...
 	var land := Vector2(mid_x, feet - CATCH_PX * 0.8 - CATCH_HERO_PX * 0.35)
 	var dir := 1.0 if randf() < 0.5 else -1.0
+	var variant: String = catch_variant if catch_variant != "" else CATCH_VARIANTS[randi() % CATCH_VARIANTS.size()]
 	var tw := root.create_tween()
 	tw.tween_interval(0.5)
 	tw.tween_property(hero, "position", land - hero.pivot_offset, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -4717,24 +4721,60 @@ func _catch_critter() -> void:
 	tw.parallel().tween_method(func(_v: float) -> void:
 		if randf() < 0.6:
 			_fx.sparkle(hero.position + hero.pivot_offset + Vector2(randf_range(-40.0, 40.0), randf_range(-60.0, 0.0)), [TSUI.BUTTER, Color.WHITE, TSUI.PINK][randi() % 3], randf_range(10.0, 18.0), 0.5), 0.0, 1.0, 0.6)
-	# ...caught: everyone squishes, hearts fly.
-	tw.tween_callback(func() -> void:
-		hero.rotation = 0.0
-		var fade := glow.create_tween()
-		fade.tween_property(glow, "modulate:a", 0.0, 0.3)
-		_catch_cheer(land + Vector2(0.0, -CATCH_HERO_PX * 0.75))
-		for h: Control in crew:
-			(h.get_child(1) as Control).rotation = 0.0
-		TSSfx.play("popper")
-		TSHaptics.light()
-		_fx.burst(land, [TSUI.PINK, TSUI.CORAL, TSUI.BUTTER], 18, 420.0, 0.7, 12.0, 600.0, true)
-		var hs := hero.create_tween()
-		hs.tween_property(hero, "scale", Vector2(1.22, 0.8), 0.07)
-		hs.tween_property(hero, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		for h: Control in crew:
-			var cs := h.create_tween()
-			cs.tween_property(h, "scale", Vector2(1.12, 0.8), 0.07)
-			cs.tween_property(h, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+	match variant:
+		"bounce":
+			# Boing! They squish and spring it high, flipping, then catch it.
+			tw.tween_callback(func() -> void:
+				hero.rotation = 0.0
+				squish.call(true)
+				TSSfx.play("snap")
+				TSHaptics.light()
+				_catch_cheer(land + Vector2(0.0, -CATCH_HERO_PX * 0.75), ["Wheee!", "Boing!"]))
+			var high := land.y - hero.pivot_offset.y - area.y * 0.3
+			tw.tween_property(hero, "position:y", high, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(hero, "rotation", -PI, 0.45)
+			tw.tween_property(hero, "position:y", land.y - hero.pivot_offset.y, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_property(hero, "rotation", -TAU, 0.45)
+		"miss":
+			# Bonk! It bounces off their heads and lands in a heap beside them...
+			var side := 1.0 if randf() < 0.5 else -1.0
+			var ground := Vector2(mid_x + side * area.x * 0.3, feet - CATCH_HERO_PX * 0.42)
+			var edge_room := float(CATCH_CREW - 1) * 0.5 * gap + CATCH_PX * 0.5 + 8.0
+			var huddle := clampf(ground.x, edge_room, area.x - edge_room)   # where the gang gathers, all on screen
+			tw.tween_callback(func() -> void:
+				hero.rotation = 0.0
+				squish.call(true)
+				TSSfx.play("miss")
+				_catch_cheer(land + Vector2(0.0, -CATCH_HERO_PX * 0.75), ["Oops!", "Whoops!", "Uh-oh!"]))
+			tw.tween_method(func(u: float) -> void:
+				hero.position = land.lerp(ground, u) + Vector2(0.0, -160.0 * 4.0 * u * (1.0 - u)) - hero.pivot_offset, 0.0, 1.0, 0.55)
+			tw.parallel().tween_property(hero, "rotation", side * (TAU + 0.7), 0.55)
+			tw.tween_callback(func() -> void:
+				root.move_child(hero, -1)   # in front of the gang
+				TSSfx.play("puff")
+				TSHaptics.medium()
+				squish.call(false)
+				for k in 4:
+					_fx.puff(ground + Vector2(randf_range(-50.0, 50.0), CATCH_HERO_PX * 0.4), Color(1.0, 0.98, 0.94, 0.9), randf_range(18.0, 30.0), 0.5, Vector2(randf_range(-60.0, 60.0), -30.0))
+				for k in 3:   # seeing stars
+					_fx.sparkle(ground + Vector2(randf_range(-40.0, 40.0), -CATCH_HERO_PX * 0.5 + randf_range(-10.0, 10.0)), TSUI.BUTTER, 16.0, 0.8)
+				# ...the gang scrambles over to it, a little sheepish...
+				for k in crew.size():
+					var h: Control = crew[k]
+					var icon := h.get_child(1) as Control
+					icon.rotation = 0.0
+					var to := huddle + (float(k) - float(CATCH_CREW - 1) * 0.5) * gap - CATCH_PX * 0.5
+					icon.scale.x = signf(to - h.position.x) if absf(to - h.position.x) > 1.0 else icon.scale.x
+					var go := h.create_tween()
+					go.tween_property(h, "position:x", to, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+					go.parallel().tween_method(func(_v: float) -> void: _catch_dust(h), 0.0, 1.0, 0.45)
+					go.tween_callback(func() -> void: icon.scale.x = 1.0 if to + CATCH_PX * 0.5 < huddle else -1.0))
+			tw.tween_interval(0.75)
+			# ...and they pick it up, high over their heads.
+			land = Vector2(huddle, land.y)
+			tw.tween_property(hero, "position", land - hero.pivot_offset, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(hero, "rotation", side * TAU, 0.3)
+	tw.tween_callback(caught.bind(land))
 	tw.tween_interval(0.4)
 	# Off they run with it, held up and wiggling with joy.
 	tw.tween_callback(func() -> void:
@@ -4845,11 +4885,10 @@ func _catch_dust(holder: Control) -> void:
 		_fx.puff(at, Color(1.0, 0.98, 0.94, 0.85), randf_range(14.0, 24.0), 0.45, Vector2(randf_range(-30.0, 30.0), -30.0))
 
 
-## The rescued critter's "Yay!", "I'm free!" or "Thanks!" popping up over the catch, wobbling, floating off.
-func _catch_cheer(at: Vector2) -> void:
+## A cheer (by default the rescued critter's "Yay!", "I'm free!" or "Thanks!") popping up over the catch, wobbling, floating off.
+func _catch_cheer(at: Vector2, words: Array = ["Yay!", "I'm free!", "Thanks!"]) -> void:
 	if _catch_root == null:
 		return
-	var words := ["Yay!", "I'm free!", "Thanks!"]
 	var cheer := TSUI.label(words[randi() % words.size()], 54, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER)
 	cheer.add_theme_color_override("font_outline_color", TSToon.INK)
 	cheer.add_theme_constant_override("outline_size", 14)
