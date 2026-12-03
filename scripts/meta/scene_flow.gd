@@ -29,7 +29,7 @@ func _process(_delta: float) -> void:
 		if scene == null:
 			return
 		if scene is Node3D:
-			TSSfx.music("level")
+			TSSfx.music(scene.call("music_mode") if scene.has_method("music_mode") else "level")
 		elif QUIET_SCREENS.has(scene.scene_file_path):
 			TSSfx.music("")
 		else:

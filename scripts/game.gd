@@ -4678,7 +4678,16 @@ func _storm(delta: float) -> void:
 			tw.tween_interval(0.06)
 
 
+## The music for the egg in play: the boss's song on a boss egg (level 11 and
+## the boss fights), the level songs otherwise (SceneFlow asks as the game
+## screen opens; _apply_sky as each egg starts).
+func music_mode() -> String:
+	return "boss" if board != null and board.boss_max > 0 else "level"
+
+
 func _apply_sky() -> void:
+	if SceneFlow._music_scene == self:
+		(func() -> void: TSSfx.music(music_mode())).call_deferred()   # deferred: not while the scene is still setting up
 	if _storm_tween != null:
 		_storm_tween.kill()   # a flash mid-fade would leave its colour on the next sky
 	var sky := TSToon.sky_for_level(current_level)

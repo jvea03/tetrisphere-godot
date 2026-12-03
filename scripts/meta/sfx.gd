@@ -26,7 +26,10 @@ const SEASON_MUSIC := {
 const SEASON_MENU_MUSIC := {
 	"christmas": "res://audio/christmas_puzzle_jingle.mp3",
 }
-const MUSIC_VOLUME_DB := {"menu": -8.0, "level": -10.0}   # under the sound effects, which carry the feedback
+## The boss's song, looping, on any boss egg (level 11 and the boss fights) --
+## nowhere else. Mode "boss" (game.gd's music_mode).
+const BOSS_MUSIC := "res://audio/boss_wolfs_puzzle_lair.mp3"
+const MUSIC_VOLUME_DB := {"menu": -8.0, "level": -10.0, "boss": -12.0}   # under the sound effects, which carry the feedback
 const MUSIC_SILENT_DB := -40.0
 const MUSIC_FADE_IN := 1.2
 const MUSIC_FADE_OUT := 0.6
@@ -115,8 +118,8 @@ static func _music_player(mode: String) -> AudioStreamPlayer:
 	player.bus = MUSIC_BUS
 	player.volume_db = MUSIC_SILENT_DB
 	player.process_mode = Node.PROCESS_MODE_ALWAYS
-	if mode == "menu":
-		var stream := load(menu_song()) as AudioStreamMP3
+	if mode == "menu" or mode == "boss":
+		var stream := load(menu_song() if mode == "menu" else BOSS_MUSIC) as AudioStreamMP3
 		stream.loop = true
 		player.stream = stream
 	else:
