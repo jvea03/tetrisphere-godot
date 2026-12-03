@@ -3724,54 +3724,9 @@ func _draw_little_star(ci: CanvasItem, at: Vector2, r: float, colour: Color) -> 
 	ci.draw_polyline(pts, TSToon.INK, 2.0, true)
 
 
-## The Keeper's wolf face (the boss bar's), `k` times its bar size, centred at
-## `at`: "calm", "angry" (red eyes, a frown), "ko" (X eyes, tongue out, ears
-## down) or "smug" (laughing: eyes shut in arcs, a big grin with fangs).
+## The Keeper's wolf face (TSBoardView.draw_keeper_face).
 func _draw_keeper_face(ci: CanvasItem, at: Vector2, k: float, mood: String, tilt := 0.0) -> void:
-	ci.draw_set_transform(at, tilt, Vector2.ONE * k)
-	var f := Vector2.ZERO
-	var droop := 8.0 if mood == "ko" else 0.0
-	for side in [-1.0, 1.0]:
-		var ear := PackedVector2Array([f + Vector2(side * 6.0, -14.0), f + Vector2(side * (20.0 + droop * 0.6), -30.0 + droop * 1.6), f + Vector2(side * 21.0, -6.0)])
-		ci.draw_colored_polygon(ear, TSBoardView.WOLF_FUR)
-		ear.append(ear[0])
-		ci.draw_polyline(ear, TSToon.INK, 3.0 / sqrt(k), true)
-		ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 10.0, -14.0), f + Vector2(side * (18.0 + droop * 0.4), -24.0 + droop * 1.2), f + Vector2(side * 18.0, -11.0)]), TSBoardView.WOLF_EAR)
-	ci.draw_circle(f, 21.0, TSToon.INK, true, -1.0, true)
-	ci.draw_circle(f, 21.0 - 3.0 / sqrt(k), TSBoardView.WOLF_FUR, true, -1.0, true)
-	ci.draw_circle(f + Vector2(0.0, 9.0), 9.0, Color(0.86, 0.86, 0.92), true, -1.0, true)   # the muzzle
-	var lw := 3.0 / sqrt(k)
-	match mood:
-		"ko":
-			for side in [-1.0, 1.0]:   # X eyes
-				var eye := f + Vector2(side * 8.0, -5.0)
-				ci.draw_line(eye + Vector2(-3.5, -3.5), eye + Vector2(3.5, 3.5), TSToon.INK, lw, true)
-				ci.draw_line(eye + Vector2(-3.5, 3.5), eye + Vector2(3.5, -3.5), TSToon.INK, lw, true)
-			ci.draw_circle(f + Vector2(3.0, 17.5), 4.0, Color(1.0, 0.5, 0.58), true, -1.0, true)   # the tongue lolling out
-			ci.draw_arc(f + Vector2(0.0, 14.0), 6.0, 0.2, PI - 0.2, 10, TSToon.INK, lw, true)
-		"smug":
-			for side in [-1.0, 1.0]:   # eyes shut tight with laughing
-				ci.draw_arc(f + Vector2(side * 8.0, -3.0), 4.5, PI + 0.3, TAU - 0.3, 10, TSToon.INK, lw, true)
-			var grin := PackedVector2Array()
-			for j in 9:
-				var a := 0.15 + float(j) / 8.0 * (PI - 0.3)
-				grin.append(f + Vector2(cos(a) * 11.0, 10.0 + sin(a) * 9.0))
-			ci.draw_colored_polygon(grin, Color(0.45, 0.16, 0.22))
-			grin.append(grin[0])
-			ci.draw_polyline(grin, TSToon.INK, lw, true)
-			for side in [-1.0, 1.0]:   # its fangs in the grin
-				ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 4.0, 11.0), f + Vector2(side * 9.0, 11.0), f + Vector2(side * 6.5, 16.0)]), Color.WHITE)
-		_:
-			var angry := mood == "angry"
-			for side in [-1.0, 1.0]:
-				var eye := f + Vector2(side * 8.0, -5.0)
-				ci.draw_circle(eye, 5.0, TSToon.INK, true, -1.0, true)
-				ci.draw_circle(eye, 3.6, TSBoardView.WOLF_EYE_ANGRY if angry else TSBoardView.WOLF_EYE, true, -1.0, true)
-				ci.draw_line(eye + Vector2(side * 7.0, -8.0 if angry else -7.0), eye + Vector2(-side * 5.0, -5.0 if angry else -8.0), TSToon.INK, lw, true)
-			for side in [-1.0, 1.0]:
-				ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 2.5, 14.0), f + Vector2(side * 8.5, 14.0), f + Vector2(side * 5.5, 22.0)]), Color.WHITE)
-	ci.draw_circle(f + Vector2(0.0, 5.0), 3.5, TSToon.INK, true, -1.0, true)   # the nose
-	ci.draw_set_transform(Vector2.ZERO)
+	TSBoardView.draw_keeper_face(ci, at, k, mood, tilt)
 
 
 ## The Shell Keeper's walkthrough, the first time a player meets it -- on level
@@ -4805,8 +4760,9 @@ func _boss_hit(at: Vector3, outward: Vector3, seen: bool) -> void:
 	ow.add_theme_constant_override("outline_size", 12)
 	ow.size = Vector2(220.0, 70.0)
 	ow.pivot_offset = ow.size * 0.5
-	ow.position = head - ow.pivot_offset + Vector2(randf_range(-60.0, 60.0), 0.0)
-	ow.rotation = randf_range(-0.2, 0.2)
+	var side := -1.0 if randf() < 0.5 else 1.0
+	ow.position = head - ow.pivot_offset + Vector2(side * randf_range(130.0, 170.0), 30.0)
+	ow.rotation = side * randf_range(0.1, 0.25)
 	ow.scale = Vector2.ONE * 0.3
 	ow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(ow)
@@ -4868,6 +4824,12 @@ func _draw_boss_bar() -> void:
 	var frac := float(board.boss_hp) / float(maxi(board.boss_max, 1))
 	if frac > 0.0:
 		c.draw_style_box(TSUI.sb(TSBoardView.BOSS_SPOT, 9, 2, 0, 0), Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 18.0), bar.size.y)))
+		# a shine along its top
+		c.draw_line(bar.position + Vector2(8.0, 5.0), bar.position + Vector2(maxf(bar.size.x * frac, 18.0) - 8.0, 5.0), Color(1.0, 1.0, 1.0, 0.45), 3.0, true)
+	# a notch for each point of health, so a hit reads as one step down
+	for n in range(1, board.boss_max):
+		var x := bar.position.x + bar.size.x * float(n) / float(board.boss_max)
+		c.draw_line(Vector2(x, bar.position.y + 3.0), Vector2(x, bar.end.y - 3.0), Color(TSUI.INK, 0.28), 2.0, true)
 	# Its next turn: the drops to go, over "drops".
 	var due := str(board.boss_due())
 	var right := BOSS_BAR.x - 46.0

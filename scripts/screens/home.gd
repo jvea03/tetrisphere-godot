@@ -934,6 +934,21 @@ func _refresh_chest_tray() -> void:
 		(s["band"] as Label).text = band
 
 
+## The Keeper's face glaring off FIGHT!'s left end, bobbing, with a scowl.
+func _keeper_badge() -> void:
+	var badge := Control.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size = Vector2(120, 124)
+	badge.position = Vector2(12, 0)
+	var born := Time.get_ticks_msec()
+	badge.draw.connect(func() -> void:
+		var t := float(Time.get_ticks_msec() - born) / 1000.0
+		TSBoardView.draw_keeper_face(badge, Vector2(48, 66 + sin(t * 3.0) * 3.0), 1.7, "angry", sin(t * 1.5) * 0.08))
+	play_btn.add_child(badge)
+	var tick := badge.create_tween().set_loops()
+	tick.tween_method(func(_v: float) -> void: badge.queue_redraw(), 0.0, 1.0, 1.0)
+
+
 ## A tilted tag on PLAY's top-right corner (EXTREME).
 func _play_tag(text: String) -> void:
 	var tag := TSUI.pill(text, TSUI.INK, 22, Color.WHITE)
@@ -1004,6 +1019,7 @@ func _build_play() -> void:
 		TSUI.restyle(play_btn, BOSS_RED, 10)
 		if not resuming:
 			play_btn.text = "FIGHT!"
+		_keeper_badge()
 	elif challenge:
 		level_label.text = "Challenge"
 		TSUI.restyle(play_btn, CHALLENGE_PURPLE, 10)
