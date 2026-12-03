@@ -4632,6 +4632,16 @@ func _catch_critter() -> void:
 	hero.position = at - hero.pivot_offset
 	hero.scale = Vector2(0.0, from_px / CATCH_HERO_PX)
 	root.add_child(hero)
+	# A sunny glow of rays turning behind it, till it is caught.
+	var glow := Control.new()
+	glow.show_behind_parent = true
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.size = hero.size
+	glow.pivot_offset = hero.pivot_offset
+	glow.draw.connect(func() -> void: _draw_catch_glow(glow, CATCH_HERO_PX * 0.95))
+	hero.add_child(glow)
+	var turn := glow.create_tween().set_loops()
+	turn.tween_property(glow, "rotation", TAU, 6.0).from(0.0)
 	_fx.burst(at, [Color.WHITE, TSUI.BUTTER, TSUI.PINK], 26, 520.0, 0.6, 14.0, 0.0, true)
 	_fx.ring(at, Color.WHITE, 20.0, 170.0, 0.35)
 	TSSfx.play("magic")
@@ -4653,6 +4663,12 @@ func _catch_critter() -> void:
 		var from_left := k < CATCH_CREW / 2 or (k == CATCH_CREW / 2 and randf() < 0.5)
 		holder.position = Vector2(-CATCH_PX - 60.0 * float(k) if from_left else area.x + 60.0 * float(CATCH_CREW - k), feet - CATCH_PX)
 		root.add_child(holder)
+		var shadow := Control.new()
+		shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shadow.draw.connect(func() -> void:
+			shadow.draw_set_transform(Vector2(CATCH_PX * 0.5, CATCH_PX - 4.0), 0.0, Vector2(1.0, 0.26))
+			shadow.draw_circle(Vector2.ZERO, CATCH_PX * 0.4, Color(0.25, 0.15, 0.3, 0.2), true, -1.0, true))
+		holder.add_child(shadow)
 		var icon := TSIcon.make("critter", CATCH_PX, picks[k])
 		icon.size = Vector2.ONE * CATCH_PX
 		icon.pivot_offset = icon.size * 0.5
@@ -4663,6 +4679,10 @@ func _catch_critter() -> void:
 		hop.tween_property(icon, "position:y", 0.0, 0.14 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		var run := holder.create_tween()
 		run.tween_property(holder, "position:x", x, 0.8 + 0.06 * float(k % 2)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		run.parallel().tween_method(func(_v: float) -> void: _catch_dust(holder), 0.0, 1.0, 0.7)
+		# there: it turns to face the middle and looks up, arms out (a lean back)
+		run.tween_callback(func() -> void: icon.scale.x = 1.0 if x + CATCH_PX * 0.5 < mid_x else -1.0)
+		run.tween_property(icon, "rotation", (-0.18 if x + CATCH_PX * 0.5 < mid_x else 0.18), 0.15)
 		crew.append(holder)
 
 	# It drops onto them, spinning...
@@ -4672,9 +4692,17 @@ func _catch_critter() -> void:
 	tw.tween_interval(0.5)
 	tw.tween_property(hero, "position", land - hero.pivot_offset, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(hero, "rotation", TAU, 0.6)
+	tw.parallel().tween_method(func(_v: float) -> void:
+		if randf() < 0.6:
+			_fx.sparkle(hero.position + hero.pivot_offset + Vector2(randf_range(-40.0, 40.0), randf_range(-60.0, 0.0)), [TSUI.BUTTER, Color.WHITE, TSUI.PINK][randi() % 3], randf_range(10.0, 18.0), 0.5), 0.0, 1.0, 0.6)
 	# ...caught: everyone squishes, hearts fly.
 	tw.tween_callback(func() -> void:
 		hero.rotation = 0.0
+		var fade := glow.create_tween()
+		fade.tween_property(glow, "modulate:a", 0.0, 0.3)
+		_catch_cheer(land + Vector2(0.0, -CATCH_HERO_PX * 0.75))
+		for h: Control in crew:
+			(h.get_child(1) as Control).rotation = 0.0
 		TSSfx.play("popper")
 		TSHaptics.light()
 		_fx.burst(land, [TSUI.PINK, TSUI.CORAL, TSUI.BUTTER], 18, 420.0, 0.7, 12.0, 600.0, true)
@@ -4695,8 +4723,9 @@ func _catch_critter() -> void:
 		var off := root.create_tween().set_parallel()
 		off.tween_property(hero, "position:x", hero.position.x + dx, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		for h: Control in crew:
-			(h.get_child(0) as Control).scale.x = dir
-			off.tween_property(h, "position:x", h.position.x + dx, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN))
+			(h.get_child(1) as Control).scale.x = dir
+			off.tween_property(h, "position:x", h.position.x + dx, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			off.tween_method(func(_v: float) -> void: _catch_dust(h), 0.0, 1.0, 0.8))
 	tw.tween_interval(0.8)   # the card comes up as the last of them leave
 	tw.tween_callback(func() -> void:
 		_escaping = false
@@ -4771,5 +4800,47 @@ func _vanish_egg() -> void:
 	for k in 10:
 		var off := Vector2(rng.randf_range(-170.0, 170.0), rng.randf_range(-220.0, 220.0))
 		_fx.puff(at + off, Color(1.0, 1.0, 1.0, 0.95), rng.randf_range(60.0, 110.0), rng.randf_range(1.0, 1.5), off * 0.25)
+	_fx.burst(at, TSBoardView.TYPE_COLORS.slice(0, 5), 34, 950.0, 1.1, 16.0, 900.0, true)
 	TSSfx.play("shatter")
 	TSHaptics.medium()
+
+
+## The catch's sunny rays, round the middle of `ci`.
+func _draw_catch_glow(ci: Control, r: float) -> void:
+	var c := ci.size * 0.5
+	ci.draw_circle(c, r * 0.55, Color(1.0, 0.95, 0.7, 0.45), true, -1.0, true)
+	for k in 12:
+		var a := float(k) * TAU / 12.0
+		var w := 0.11
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - w), sin(a - w)) * r * 0.3, c + Vector2(cos(a), sin(a)) * r * (0.95 if k % 2 == 0 else 0.75), c + Vector2(cos(a + w), sin(a + w)) * r * 0.3]),
+			Color(1.0, 0.9, 0.5, 0.55))
+
+
+## Now and then a puff of dust at a running catcher's feet.
+func _catch_dust(holder: Control) -> void:
+	if randf() < 0.3:
+		var at := holder.position + Vector2(CATCH_PX * 0.5 + randf_range(-20.0, 20.0), CATCH_PX - 6.0)
+		_fx.puff(at, Color(1.0, 0.98, 0.94, 0.85), randf_range(14.0, 24.0), 0.45, Vector2(randf_range(-30.0, 30.0), -30.0))
+
+
+## "Gotcha!" popping up over the catch, wobbling, floating off.
+func _catch_cheer(at: Vector2) -> void:
+	if _catch_root == null:
+		return
+	var words := ["Gotcha!", "Caught!", "Yay!", "Hooray!"]
+	var cheer := TSUI.label(words[randi() % words.size()], 54, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER)
+	cheer.add_theme_color_override("font_outline_color", TSToon.INK)
+	cheer.add_theme_constant_override("outline_size", 14)
+	cheer.size = Vector2(320.0, 80.0)
+	cheer.position = at - Vector2(160.0, 40.0)
+	cheer.pivot_offset = Vector2(160.0, 40.0)
+	cheer.scale = Vector2.ONE * 0.2
+	_catch_root.add_child(cheer)
+	var tw := cheer.create_tween()
+	tw.tween_property(cheer, "scale", Vector2.ONE * 1.15, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cheer, "scale", Vector2.ONE, 0.08)
+	tw.tween_property(cheer, "rotation", 0.08, 0.1)
+	tw.tween_property(cheer, "rotation", -0.08, 0.1)
+	tw.tween_property(cheer, "rotation", 0.0, 0.1)
+	tw.parallel().tween_property(cheer, "position:y", cheer.position.y - 40.0, 0.7)
+	tw.tween_property(cheer, "modulate:a", 0.0, 0.3)

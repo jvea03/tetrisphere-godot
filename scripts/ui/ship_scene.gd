@@ -3140,42 +3140,112 @@ func _draw_antics(ci: CanvasItem) -> void:
 		var since := _t - float(c["antic_at"])
 		var s: float = c["size"]
 		var head: Vector2 = c["centre"] + Vector2(0.0, -s * 0.62)
+		var feet: Vector2 = c["centre"] + Vector2(0.0, s * 0.45)
 		var facing := signf((c["icon"] as TSIcon).scale.x)
+		var u := since / float(ANTICS[c["antic"]])
 		match c["antic"]:
+			"flip":
+				if u > 0.85:   # lands in a little cloud, with a twinkle
+					_dust(ci, feet, (u - 0.85) / 0.15, s)
+				if u > 0.4 and u < 0.7:
+					_sparkle(ci, head + Vector2(-facing * 30.0, -10.0), 8.0, BUTTER)
 			"sneeze":
+				if since > 0.45 and since < 0.6:   # the wind-up: a sniffle
+					_text(ci, head + Vector2(facing * 26.0, -4.0), "a-a-", 20.0, INK)
 				if since > 0.6:
-					_say(ci, head + Vector2(facing * 34.0, -14.0), "ACHOO!", 26)
-					for k in 5:
-						var a := float(k) * 0.35 - 0.7
-						var d := (since - 0.6) * 160.0
-						ci.draw_circle(c["centre"] + Vector2(facing * (s * 0.4 + d), d * a * 0.4), maxf(6.0 - (since - 0.6) * 4.0, 1.0), Color(1, 1, 1, 0.8), true, -1.0, true)
+					_say(ci, head + Vector2(facing * 38.0, -16.0), "ACHOO!", 26, since - 0.6)
+					for k in 6:
+						var a := float(k) * 0.3 - 0.75
+						var d := (since - 0.6) * 170.0
+						ci.draw_circle(c["centre"] + Vector2(facing * (s * 0.4 + d), d * a * 0.45), maxf(7.0 - (since - 0.6) * 5.0, 1.0), Color(0.85, 0.95, 1.0, 0.9 - (since - 0.6) * 0.5), true, -1.0, true)
 			"spin":
 				if since > 1.2:
 					for k in 3:
 						var a := since * 4.0 + float(k) * TAU / 3.0
-						_sparkle(ci, head + Vector2(cos(a) * 26.0, sin(a) * 8.0 - 6.0), 9.0, BUTTER)
+						_sparkle(ci, head + Vector2(cos(a) * 28.0, sin(a) * 9.0 - 6.0), 9.0 + sin(a) * 2.0, BUTTER)
+				elif since > 0.2:   # whoosh lines while it spins
+					for k in 2:
+						var y: float = c["centre"].y - s * 0.1 + float(k) * s * 0.25
+						ci.draw_arc(Vector2(c["centre"].x, y), s * 0.55, -0.5 + since * 9.0 + float(k), 0.4 + since * 9.0 + float(k), 8, Color(INK, 0.5), 3.0, true)
 			"trip":
+				if since > 0.12 and since < 0.7:
+					_dust(ci, feet + Vector2(facing * s * 0.25, 0.0), (since - 0.12) / 0.58, s)
 				if since > 0.3 and since < 2.0:
-					_say(ci, head + Vector2(0.0, s * 0.2), "oof!", 22)
+					_say(ci, head + Vector2(0.0, s * 0.2), "oof!", 22, since - 0.3)
+					for k in 3:   # little stars where it bonked
+						var a := since * 5.0 + float(k) * TAU / 3.0
+						_sparkle(ci, c["centre"] + Vector2(facing * s * 0.45 + cos(a) * 14.0, -s * 0.05 + sin(a) * 6.0), 6.0, BUTTER)
 			"wave":
-				_say(ci, head + Vector2(0.0, -6.0), "hi!", 26)
+				_say(ci, head + Vector2(0.0, -6.0), "hi!", 26, since)
+				if fposmod(since, 0.8) < 0.5:
+					_heart(ci, head + Vector2(facing * 34.0, -20.0 - fposmod(since, 0.8) * 40.0), 7.0, Color(Color(1.0, 0.55, 0.7), 1.0 - fposmod(since, 0.8) * 2.0))
 			"doze":
 				for k in 3:
 					var age := fposmod(since * 0.7 + float(k) / 3.0, 1.0)
-					_text(ci, head + Vector2(18.0 + age * 26.0, -age * 50.0), "z", 18.0 + age * 14.0, Color(INK, 1.0 - age))
+					_text(ci, head + Vector2(18.0 + age * 26.0 + sin(age * 7.0) * 5.0, -age * 50.0), "z", 18.0 + age * 14.0, Color(INK, 1.0 - age))
+				# a snot bubble swelling and shrinking
+				var bub := 5.0 + (sin(since * 2.4) * 0.5 + 0.5) * 7.0
+				var nose: Vector2 = c["centre"] + Vector2(facing * s * 0.16, -s * 0.02)
+				ci.draw_circle(nose + Vector2(facing * bub, 0.0), bub, Color(0.8, 0.92, 1.0, 0.65), true, -1.0, true)
+				ci.draw_arc(nose + Vector2(facing * bub, 0.0), bub, 0.0, TAU, 16, Color(INK, 0.5), 1.5, true)
+			"jelly":
+				if since < 0.5:
+					_sparkle(ci, head + Vector2(facing * 24.0, 0.0), 7.0 * (1.0 - since * 2.0) + 2.0, Color(1.0, 0.55, 0.7))
 			"hiccup":
-				if fposmod(since, 0.5) < 0.3:
-					_say(ci, head + Vector2(facing * 26.0, -8.0), "hic!", 22)
+				var beat := fposmod(since, 0.5)
+				if beat < 0.3:
+					_say(ci, head + Vector2(facing * 28.0, -8.0), "hic!", 22, beat)
+				if beat < 0.2:
+					ci.draw_circle(head + Vector2(-facing * 14.0, -2.0 - beat * 60.0), 4.0, Color(0.85, 0.95, 1.0, 0.8), true, -1.0, true)
+			"moonwalk":
+				for k in 2:   # notes floating up behind it
+					var age := fposmod(since * 0.8 + float(k) * 0.5, 1.0)
+					_note(ci, head + Vector2(-facing * (20.0 + age * 18.0), 6.0 - age * 46.0), Color(INK, 1.0 - age))
+				if fposmod(since, 0.4) < 0.25:
+					_dust(ci, feet, fposmod(since, 0.4) / 0.25, s * 0.7)
 			"puff":
-				if since / float(ANTICS["puff"]) > 0.75:
-					_say(ci, head + Vector2(0.0, -s * 0.2), "pfff", 22)
+				if u > 0.3 and u < 0.75:   # rosy, about to burst
+					for side in [-1.0, 1.0]:
+						ci.draw_circle(c["centre"] + Vector2(side * s * 0.24, s * 0.05), s * 0.07, Color(1.0, 0.5, 0.55, 0.45), true, -1.0, true)
+				if u > 0.75:
+					_say(ci, head + Vector2(0.0, -s * 0.2), "pfff", 22, since - float(ANTICS["puff"]) * 0.75)
+					for k in 4:   # the air rushing out
+						var d := (u - 0.75) / 0.25
+						ci.draw_line(c["centre"] + Vector2(facing * (s * 0.35 + d * 30.0), -10.0 + float(k) * 7.0), c["centre"] + Vector2(facing * (s * 0.35 + d * 30.0 + 16.0), -10.0 + float(k) * 7.0), Color(INK, 0.6 * (1.0 - d)), 2.5, true)
 
 
-## A little speech bubble with `text`, its middle at `at`.
-func _say(ci: CanvasItem, at: Vector2, text: String, size_px: int) -> void:
+## A puff of dust kicked up at `at`, `age` 0..1 through it.
+func _dust(ci: CanvasItem, at: Vector2, age: float, s: float) -> void:
+	for k in 4:
+		var side := -1.0 if k % 2 == 0 else 1.0
+		var p := at + Vector2(side * (s * 0.12 + age * s * (0.25 + 0.1 * float(k))), -age * s * (0.08 + 0.05 * float(k)))
+		ci.draw_circle(p, s * (0.06 + 0.05 * age) , Color(0.96, 0.92, 0.86, 0.85 * (1.0 - age)), true, -1.0, true)
+
+
+func _note(ci: CanvasItem, at: Vector2, colour: Color) -> void:
+	ci.draw_set_transform(at, -0.3, Vector2(1.0, 0.75))
+	ci.draw_circle(Vector2.ZERO, 6.0, colour, true, -1.0, true)
+	ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_line(at + Vector2(5.0, -1.0), at + Vector2(5.0, -22.0), colour, 2.5, true)
+	ci.draw_line(at + Vector2(5.0, -22.0), at + Vector2(13.0, -16.0), colour, 2.5, true)
+
+
+## A little speech bubble with `text`, its middle at `at`. It pops in over
+## its first moments (`age` seconds since it showed), wobbling a little.
+func _say(ci: CanvasItem, at: Vector2, text: String, size_px: int, age := 1.0) -> void:
+	var pop := 1.0
+	if age < 0.18:
+		pop = 0.3 + 0.9 * sin(age / 0.18 * PI * 0.5) + 0.0
+	elif age < 0.3:
+		pop = 1.2 - 0.2 * (age - 0.18) / 0.12
+	ci.draw_set_transform(at, sin(_t * 6.0) * 0.04, Vector2.ONE * pop)
 	var font := TSToon.hand_font()
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-	var box := Rect2(at - Vector2(w * 0.5 + 10.0, size_px * 0.6 + 6.0), Vector2(w + 20.0, size_px + 10.0))
-	_round_rect(ci, box, 12.0, Color(1.0, 0.99, 0.95), INK)
-	ci.draw_colored_polygon(PackedVector2Array([Vector2(at.x - 6.0, box.end.y - 1.0), Vector2(at.x + 6.0, box.end.y - 1.0), Vector2(at.x, box.end.y + 9.0)]), Color(1.0, 0.99, 0.95))
-	ci.draw_string(font, Vector2(at.x - w * 0.5, box.end.y - 9.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, INK)
+	var box := Rect2(-Vector2(w * 0.5 + 11.0, size_px * 0.6 + 7.0), Vector2(w + 22.0, size_px + 12.0))
+	var tail := PackedVector2Array([Vector2(-7.0, box.end.y - 2.0), Vector2(7.0, box.end.y - 2.0), Vector2(0.0, box.end.y + 10.0)])
+	ci.draw_colored_polygon(tail, Color(1.0, 0.99, 0.95))
+	ci.draw_polyline(PackedVector2Array([tail[0], tail[2], tail[1]]), INK, 2.5, true)
+	_round_rect(ci, box, 13.0, Color(1.0, 0.99, 0.95), INK)
+	ci.draw_rect(Rect2(Vector2(-6.0, box.end.y - 4.0), Vector2(12.0, 4.0)), Color(1.0, 0.99, 0.95))   # the tail joins the bubble
+	ci.draw_string(font, Vector2(-w * 0.5, box.end.y - 10.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, INK)
+	ci.draw_set_transform(Vector2.ZERO)

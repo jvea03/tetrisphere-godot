@@ -55,6 +55,10 @@ var _puff_t := 0.0
 var _tint := Color.WHITE
 var _bits: Array = []     # per event: leaves' throws, and the like
 var _rng := RandomNumberGenerator.new()
+var _was: Array = []      # per critter: [x, lift] last frame (dust, landings)
+var _landed: Array = []   # per critter: when it last touched down
+var _dust: Array = []     # [where, when]: little puffs kicked up behind running feet
+const SQUASH_SECONDS := 0.13
 
 
 func _ready() -> void:
@@ -105,7 +109,33 @@ func _process(delta: float) -> void:
 	for icon: TSIcon in _actors:
 		icon.visible = true
 	_pose()
+	_feel(delta)
 	queue_redraw()
+
+
+## Life on top of the poses: a squash as a critter lands from a hop, and
+## puffs of dust behind running feet.
+func _feel(delta: float) -> void:
+	while _was.size() < _actors.size():
+		_was.append(Vector2(-9999.0, 0.0))
+		_landed.append(-9.0)
+	for k in _actors.size():
+		var icon: TSIcon = _actors[k]
+		var x := icon.position.x + PX * 0.5
+		var lift := FEET - PX - icon.position.y
+		var was: Vector2 = _was[k]
+		if lift < 2.0 and was.y >= 2.0:
+			_landed[k] = _t
+		var since := _t - float(_landed[k])
+		if since < SQUASH_SECONDS and icon.visible:
+			var sq := sin(since / SQUASH_SECONDS * PI) * 0.16
+			icon.scale *= Vector2(1.0 + sq, 1.0 - sq)
+			icon.position.y += PX * sq * 0.5   # feet kept on the ground
+		if icon.visible and lift < 4.0 and was.x > -9000.0 and absf(x - was.x) > 60.0 * delta and _rng.randf() < delta * 9.0:
+			_dust.append([Vector2(x - signf(x - was.x) * PX * 0.22, FEET - 4.0), _t])
+		_was[k] = Vector2(x, lift)
+	while not _dust.is_empty() and _t - float(_dust[0][1]) > 0.5:
+		_dust.pop_front()
 
 
 ## Starts one (if `which` is empty: one of the season's, or one for any time).
@@ -147,6 +177,9 @@ func _end() -> void:
 
 
 func _clear() -> void:
+	_was.clear()
+	_landed.clear()
+	_dust.clear()
 	for a: Node in _actors:
 		a.queue_free()
 	_actors.clear()
@@ -341,6 +374,18 @@ func _pose() -> void:
 func _draw() -> void:
 	if not playing or _actors.is_empty():
 		return
+	# Soft shadows on the ground, smaller as they go up; the dust behind them.
+	for icon: TSIcon in _actors:
+		var lift := FEET - PX - icon.position.y
+		if lift < -PX * 0.3:
+			continue   # buried
+		var k := clampf(1.0 - lift / 140.0, 0.35, 1.0)
+		draw_set_transform(Vector2(icon.position.x + PX * 0.5, FEET - 1.0), 0.0, Vector2(1.0, 0.28))
+		draw_circle(Vector2.ZERO, PX * 0.36 * k, Color(0.25, 0.15, 0.3, 0.16 * k), true, -1.0, true)
+		draw_set_transform(Vector2.ZERO)
+	for d: Array in _dust:
+		var age := (_t - float(d[1])) / 0.5
+		draw_circle(d[0] + Vector2(0.0, -age * 10.0), 4.0 + age * 6.0, Color(1.0, 0.98, 0.95, 0.75 * (1.0 - age)), true, -1.0, true)
 	var u := _t / _len
 	match event:
 		"parade":
