@@ -2360,6 +2360,35 @@ static var sets_rank: Dictionary = {}
 ## stars], so the leaderboard can animate a climb (or a slip) since then.
 static var board_seen: Dictionary = {}
 static var blocked_players: Array = []
+
+# -- invite a friend (in the Inbox; online.gd's invite section) ----------------
+## Each player has a friend code; a newer player enters it in their Inbox (any
+## time before level 10) and gets a welcome gift. A friend counts for the one
+## who invited them once they reach level 10, and five tiers of rewards come to
+## the inviter's Inbox as their friends count up.
+const INVITE_FRIEND_LEVEL := 10
+const INVITE_TIERS := [
+	{"friends": 1, "rewards": {"coins": 2000}},
+	{"friends": 2, "rewards": {"coins": 3000, "bomb": 2}},
+	{"friends": 3, "rewards": {"coins": 5000, "materials": 300}},
+	{"friends": 4, "rewards": {"coins": 7500, "swap": 3, "rocks": 3}},
+	{"friends": 5, "rewards": {"coins": 15000, "materials": 1000, "bomb": 3, "swap": 3, "rocks": 3}},
+]
+const INVITE_WELCOME := {"coins": 1000, "bomb": 1}   # for entering a friend's code
+static var invite_code := ""         # this player's friend code ("" till made online)
+static var invited_by := ""          # the inviter's player id, once a code is entered
+static var invite_level_sent := 0    # the level last told to the inviter (up to 10)
+static var invite_friends: Array = []   # who this player invited, last fetched: {uid, name, avatar, level}
+
+
+## How many invited friends have reached level 10.
+static func invite_friends_done() -> int:
+	return invite_friends.filter(func(f: Dictionary) -> bool: return int(f.get("level", 0)) >= INVITE_FRIEND_LEVEL).size()
+
+
+## A friend's code can be entered once, before level 10 (they climb to 10 after).
+static func can_enter_invite_code() -> bool:
+	return invited_by == "" and last_level < INVITE_FRIEND_LEVEL
 ## Boards this player's row was written to online. Only these can pay a prize:
 ## a board from before the online leaderboards (the simulated ones, or the
 ## local day and week before the switch to UTC) has nobody on it online, and
@@ -3730,6 +3759,10 @@ static func ensure_loaded() -> void:
 			pending_board_results.append(r)
 	stickers_owned = (g.call("stickers_owned", []) as Array).filter(func(id: Variant) -> bool: return TSStickers.ALL.has(str(id)))
 	blocked_players = (g.call("blocked_players", []) as Array).duplicate()
+	invite_code = str(g.call("invite_code", ""))
+	invited_by = str(g.call("invited_by", ""))
+	invite_level_sent = int(g.call("invite_level_sent", 0))
+	invite_friends = (g.call("invite_friends", []) as Array).duplicate(true)
 	sets_claimed = (g.call("sets_claimed", []) as Array).duplicate()
 	sets_rank = (g.call("sets_rank", {}) as Dictionary).duplicate()
 	var auto: Variant = g.call("battle_pass_auto_claimed", {})
@@ -3892,6 +3925,10 @@ static func save() -> void:
 	s.call("pass_tickets", pass_tickets)
 	s.call("battle_pass_auto_claimed", battle_pass_auto_claimed)
 	s.call("blocked_players", blocked_players)
+	s.call("invite_code", invite_code)
+	s.call("invited_by", invited_by)
+	s.call("invite_level_sent", invite_level_sent)
+	s.call("invite_friends", invite_friends)
 	s.call("battle_pass_key", battle_pass_key)
 	s.call("battle_pass_xp", battle_pass_xp)
 	s.call("battle_pass_cost", battle_pass_star_percent(_season_of_key(battle_pass_key)))

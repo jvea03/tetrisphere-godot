@@ -209,6 +209,44 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // Invite a friend. A player's friend code: the first to create it holds it.
+    match /invite_codes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['uid', 't'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.t is int;
+      allow update, delete: if false;
+    }
+
+    // The one code a player entered (so they count for one inviter only),
+    // and only a code that is the inviter's.
+    match /invited/{friend} {
+      allow read: if signedIn() && request.auth.uid == friend;
+      allow create: if signedIn() && request.auth.uid == friend
+        && request.resource.data.keys().hasOnly(['inviter', 'code', 't'])
+        && request.resource.data.inviter != friend
+        && request.resource.data.code is string
+        && get(/databases/$(database)/documents/invite_codes/$(request.resource.data.code)).data.uid == request.resource.data.inviter
+        && request.resource.data.t is int;
+      allow update, delete: if false;
+    }
+
+    // An invited friend's progress, written by the friend (only towards the
+    // inviter they entered the code of, and only upwards), read by the inviter.
+    match /invites/{inviter}/friends/{friend} {
+      allow read: if signedIn() && (request.auth.uid == inviter || request.auth.uid == friend);
+      allow create, update: if signedIn() && request.auth.uid == friend
+        && get(/databases/$(database)/documents/invited/$(friend)).data.inviter == inviter
+        && request.resource.data.keys().hasOnly(['name', 'avatar', 'level', 't'])
+        && okName(request.resource.data.name)
+        && request.resource.data.avatar is int
+        && request.resource.data.level is int && request.resource.data.level >= 1 && request.resource.data.level <= 10
+        && (resource == null || request.resource.data.level >= resource.data.level)
+        && request.resource.data.t is int;
+      allow delete: if false;
+    }
+
     // Name reports, for review in the console. Write-only.
     match /reports/{id} {
       allow create: if signedIn() && request.resource.data.by == request.auth.uid

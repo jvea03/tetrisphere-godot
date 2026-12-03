@@ -31,6 +31,18 @@ and iOS work the same way, with no plugin.
   a new one replaces it, so nobody can be flooded. The receiver's game shows them
   when the player opens Ranks (never anywhere else) and deletes them. Only the sticker ids in `firestore.rules`
   can be sent, so there is no free text.
+- **Invite a friend** (in the Inbox): each player gets a 6-character friend
+  code, registered as `invite_codes/{code}` = `{uid}` the first time they open
+  Invite Friends. A player before level 10 can enter a friend's code once:
+  that writes `invited/{their uid}` = `{inviter, code}` (create-only, so a
+  player counts for one inviter; the rules check the code is the inviter's)
+  and they get a welcome gift (1,000 coins + 1 bomb). As they win levels their
+  game writes `invites/{inviter}/friends/{uid}` = `{name, avatar, level}` (level
+  up to 10, only upwards). The inviter's game reads that list; each friend at
+  level 10 counts, and five reward tiers (1-5 friends,
+  `TSProfile.INVITE_TIERS`) arrive in the inviter's Inbox. Copy Invite puts the
+  code and this platform's store link on the clipboard. Tiers and gifts:
+  `TSProfile.INVITE_TIERS` / `INVITE_WELCOME`.
 - **Sending, as in Duckdoku:** tap a rival's row and a speech bubble opens
   over it with the stickers you own; the one you tap arcs onto their row and
   slaps down. One sticker per player every 10 minutes (`STICKER_COOLDOWN` in
