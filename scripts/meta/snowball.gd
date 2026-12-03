@@ -205,10 +205,12 @@ static func note_pieces(n: int) -> void:
 
 # -- top throwers ------------------------------------------------------------------
 # Each team has its own online board each week, "snowball_M<week>_<team>"
-# ("M" for the Monday fights; the weekend ones before them used "W"),
-# on Online's boards (a row's "stars" are the snowballs thrown; firestore.rules
-# takes any board, up to 100,000), so the Top Throwers tab can show either
-# team's best without a team field on the row.
+# ("M" for these Monday-to-Friday fights). firestore.rules allows that write
+# from Sunday 10:00 UTC through Saturday 13:00 UTC — Monday to Friday in every
+# timezone from UTC+14 to UTC-12, plus an hour of slack — up to the phone's
+# own 100,000 clamp. A snowball_W row, from the weekend fights before this, is
+# rejected. The Top Throwers tab can show either team's best without a team
+# field on the row.
 
 const PUSH_EVERY := 60.0                 # seconds between row writes while playing
 ## Coins for each team's top three throwers, paid once the fight's over
