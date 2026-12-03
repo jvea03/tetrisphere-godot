@@ -36,8 +36,31 @@ func tab_id() -> String:
 	return "clubs"
 
 
+## A BETA tag just past the title's text (the title fills the row, so the tag
+## rides on it, placed by the text's width).
+func _beta_beside_title() -> void:
+	var t: Label = null
+	for c in header_row.get_children():
+		if c is Label:
+			t = c
+			break
+	if t == null:
+		return
+	var beta := TSNav.beta_tag(18)
+	t.add_child(beta)
+	var place := func() -> void:
+		var fs := t.get_theme_font_size("font_size")
+		var w := t.get_theme_font("font").get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		beta.position = Vector2(w + 14.0, (t.size.y - beta.size.y) * 0.5)
+	t.resized.connect(place)
+	beta.resized.connect(place)
+	place.call_deferred()
+
+
 func build() -> void:
 	add_header("Clubs", false, true, _open_intro)
+	if TSNav.CLUBS_BETA:
+		_beta_beside_title()
 	_join_view = TSUI.vbox(12)
 	_join_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(_join_view)

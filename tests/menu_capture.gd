@@ -26,6 +26,8 @@ func _ready() -> void:
 			t0.root.get_texture().get_image().save_png(OS.get_environment("OUT").path_join(OS.get_environment("SHOT") if OS.get_environment("SHOT") != "" else "shot.png"))
 			t0.quit())
 	TSProfile.use_test_profile(30)
+	if args_has("double"):
+		TSTunables.apply({"weekend_star_multiplier": 2})   # `double`: on a Saturday or Sunday, the 2x stars badges
 	if args_has("released"):
 		TSNav.as_released = true   # `released`: what players see, not the editor's everything-open view
 	if args_has("newbie"):

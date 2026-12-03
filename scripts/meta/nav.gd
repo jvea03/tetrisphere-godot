@@ -41,10 +41,11 @@ static func social_enabled() -> bool:
 ## then their tabs say so.
 const LEADERBOARDS_OPEN_DATE := "2026-11-11"
 const LEADERBOARDS_SOON := "Leaderboards open November 11!"
-## No date for Clubs: they stay "Coming soon" until they have a real backend
-## (their teams are simulated on the phone). Set a "YYYY-MM-DD" to open them.
-const CLUBS_OPEN_DATE := ""
-const CLUBS_SOON := "Teams are coming soon!"
+## Clubs open January 7, 2027 (as a beta: their teams are simulated on the phone).
+## "" would keep them "coming soon" with no date.
+const CLUBS_OPEN_DATE := "2027-01-07"
+const CLUBS_SOON := "Clubs open January 7!"
+const CLUBS_SOON_TAG := "JAN 7"
 
 
 static func leaderboards_open() -> bool:
@@ -84,6 +85,16 @@ static func gate(btn: BaseButton, unlocked: bool, unlock_level: int, screen: Con
 		btn.pressed.connect(go)
 	else:
 		btn.pressed.connect(func(): TSUI.note(screen, btn, "Unlocks at level %d" % unlock_level))
+
+
+## Clubs open as a beta (their teams are simulated on the phone): a BETA tag
+## on their tab and beside their title.
+const CLUBS_BETA := true
+
+static func beta_tag(size := 15) -> PanelContainer:
+	var tag := TSUI.pill("BETA", TSUI.SKY, size, TSUI.INK)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tag
 
 
 ## As gate, for a feature not open yet: the tab dimmed under a `tag_text` tag

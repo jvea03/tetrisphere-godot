@@ -18,6 +18,7 @@ extends Node
 ## Duckdoku's store listing and must not be reused.
 
 signal rewarded_result(earned: bool)
+signal rewarded_shown(placement: String)   # a rewarded ad really went on screen
 signal interstitial_closed()
 signal interstitial_started(source: String)   # an interstitial really went on screen
 
@@ -50,6 +51,9 @@ const ADMOB_ADDON_MARKER := "res://addons/admob/plugin.cfg"
 var simulated: bool = true
 var last_interstitial_source := ""   # "Level" or "Home", see show_interstitial
 var last_interstitial_filled := false   # false: none was loaded, it closed at once
+var last_rewarded_placement := ""   # the name passed to the show_rewarded in progress
+var last_rewarded_shown := false   # true once that ad was actually on screen
+var last_rewarded_fail_reason := ""   # GameAnalytics ad_fail_show_reason when it never appeared
 var _backend: Node = null
 var _busy: bool = false
 
@@ -62,6 +66,8 @@ func _ready() -> void:
 			_backend = script.new()
 			add_child(_backend)
 			_backend.rewarded_result.connect(_finish_rewarded)
+			_backend.rewarded_shown.connect(_on_rewarded_shown)
+			_backend.rewarded_show_failed.connect(_on_rewarded_show_failed)
 			_backend.interstitial_closed.connect(_finish_interstitial)
 			_backend.setup(_units())
 			simulated = false
@@ -95,13 +101,23 @@ func is_busy() -> bool:
 	return _busy
 
 
-## Emits rewarded_result(true) once the reward is earned, false if closed
-## early or failed. Exactly one signal per call.
-func show_rewarded() -> void:
+## Emits rewarded_shown(placement) when the ad is actually on screen, then
+## rewarded_result(true) once the reward is earned, or false if it was closed
+## early or never appeared. A failure to load or show leaves last_rewarded_shown
+## false and sets last_rewarded_fail_reason. Exactly one rewarded_result per
+## call that starts. `placement` is a short stable name for analytics
+## ("win_double", "extra_heart"); omitted, it is reported as "unknown".
+func show_rewarded(placement: String = "") -> void:
 	if _busy:
 		return
 	_busy = true
+	last_rewarded_placement = placement
+	last_rewarded_shown = false
+	last_rewarded_fail_reason = ""
 	if simulated:
+		# The editor's stand-in is on screen at once (the caller's own bar)
+		# and always pays, the same as the design events already record.
+		_on_rewarded_shown()
 		get_tree().create_timer(SIMULATED_SECONDS).timeout.connect(func(): _finish_rewarded(true))
 		return
 	_backend.show_rewarded()
@@ -122,12 +138,21 @@ func show_interstitial(source: String = "Level") -> void:
 		_finish_interstitial()
 		return
 	TSProfile.interstitial_open = true
-	TSProfile.save()
+	TSProfile.note_interstitial_shown()
 	interstitial_started.emit(source)
 	if simulated:
 		get_tree().create_timer(SIMULATED_SECONDS).timeout.connect(_finish_interstitial)
 		return
 	_backend.show_interstitial()
+
+
+func _on_rewarded_shown() -> void:
+	last_rewarded_shown = true
+	rewarded_shown.emit(last_rewarded_placement)
+
+
+func _on_rewarded_show_failed(reason: String) -> void:
+	last_rewarded_fail_reason = reason
 
 
 func _finish_rewarded(earned: bool) -> void:

@@ -42,9 +42,13 @@ var _bonus_coins_before := -1
 func build() -> void:
 	add_header("Battle Pass", true, true, _open_info)
 	var timer_pill := TSUI.pill("", TSUI.CARD, 22)
-	timer_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_timer = timer_pill.get_meta("label")
-	content.add_child(timer_pill)
+	var top_row := TSUI.hbox(10)
+	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_row.add_child(timer_pill)
+	if TSProfile.star_multiplier() > 1:
+		top_row.add_child(TSUI.pill("%dx Stars Weekend!" % TSProfile.star_multiplier(), TSUI.BUTTER, 22))
+	content.add_child(top_row)
 	# The season's banner: the critters' autumn feast, its title in the sky
 	# over them, inked round like the cards.
 	var banner := _season_banner()
@@ -605,7 +609,7 @@ func _quest_row(q: Dictionary) -> Control:
 	row.add_child(name_lbl)
 	var pts := TSUI.hbox(4)
 	pts.add_child(TSIcon.make("star", 30))
-	pts.add_child(TSUI.label("+%d" % int(q["points"]), 22))
+	pts.add_child(TSUI.label("+%d" % int(q["stars"]), 22))
 	row.add_child(pts)
 	if done and not claimed:
 		var b := TSUI.button("Collect", TSUI.GREEN, 22, Vector2(130, 56), 4)

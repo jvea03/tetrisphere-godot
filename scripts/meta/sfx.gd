@@ -18,6 +18,10 @@ const LEVEL_MUSIC := [
 	"res://audio/level_song_3.mp3",
 	"res://audio/level_song_4.mp3",
 ]
+## Songs that join the level rotation in a season (TSProfile.season_theme).
+const SEASON_MUSIC := {
+	"christmas": ["res://audio/christmas_puzzle_jingle.mp3"],
+}
 const MUSIC_VOLUME_DB := {"menu": -8.0, "level": -10.0}   # under the sound effects, which carry the feedback
 const MUSIC_SILENT_DB := -40.0
 const MUSIC_FADE_IN := 1.2
@@ -75,9 +79,16 @@ static func release() -> void:
 	_music_mode = ""
 
 
+## The level songs this season: LEVEL_MUSIC, plus the season's own.
+static func level_songs(theme := "") -> Array:
+	if theme == "":
+		theme = TSProfile.season_theme()
+	return LEVEL_MUSIC + (SEASON_MUSIC.get(theme, []) as Array)
+
+
 static func next_level_song() -> String:
 	if _level_bag.is_empty():
-		_level_bag = LEVEL_MUSIC.duplicate()
+		_level_bag = level_songs()
 		_level_bag.shuffle()
 		if _level_bag.size() > 1 and _level_bag[0] == _last_level_song:
 			_level_bag.push_back(_level_bag.pop_front())
@@ -162,6 +173,21 @@ static func play(name: String, pitch: float = 1.0) -> void:
 		return # still being added; its first play is already queued
 	player.pitch_scale = pitch
 	player.play()
+
+
+## The sounds are synthesised, each the first time it plays -- up to 65 ms of
+## work (a few times that on a cheap phone), a stall in the middle of play (the
+## win fanfare, the shatter). So they're made ahead, one a frame from the
+## start (SceneFlow calls this), while the splash and loading screen show.
+const WARM := ["click", "drop", "pop", "pop1", "pop2", "match", "chain", "aim", "crack", "shimmer",
+	"miss", "tink", "clink", "win", "shatter", "popper", "magic", "whoosh", "windup", "ding", "tick",
+	"coin", "rainbow", "clang", "knock", "snap", "snip", "sprout", "unlock", "prism", "puff",
+	"rock_launch", "rock_fly", "rock_hit", "bomb", "lose", "heartbreak", "groan", "revive", "upgrade"]
+static var _warmed := 0
+static func warm_next() -> void:
+	if _warmed < WARM.size():
+		_stream(WARM[_warmed])
+		_warmed += 1
 
 
 static func ensure_buses() -> void:

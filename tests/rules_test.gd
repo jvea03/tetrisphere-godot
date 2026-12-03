@@ -33,6 +33,8 @@ func _ready() -> void:
 	_test_locks()
 	_test_prisms()
 	_test_fog()
+	_test_blast()
+	_test_boss()
 	_test_pieces_stay_whole()
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
@@ -756,7 +758,7 @@ func _test_vines() -> void:
 	# The schedule, and a generated egg.
 	var lvl := TSLevels.VINE_FROM_LEVEL
 	var rules := TSLevels.rules_for_level(lvl)
-	_check("vines arrive at level %d and come every third level" % lvl, rules.has("vines") and not TSLevels.rules_for_level(lvl - 1).has("vines") and not TSLevels.rules_for_level(lvl + 1).has("vines") and TSLevels.rules_for_level(lvl + 3).has("vines"))
+	_check("vines arrive at level %d and come every 5th level" % lvl, rules.has("vines") and not TSLevels.rules_for_level(lvl - 1).has("vines") and not TSLevels.rules_for_level(lvl + 2).has("vines") and TSLevels.rules_for_level(lvl + 1).has("vines") and TSLevels.rules_for_level(lvl + 6).has("vines"))
 	_check("...in place of tie-downs", not rules.has("ties"))
 	var ball := TSBoard.new()
 	var baked := TSLevels.baked_board(lvl)
@@ -815,9 +817,9 @@ func _test_locks() -> void:
 	# The schedule, and a generated egg: the key a layer down, no padlock above it.
 	var lvl := TSLevels.LOCK_FROM_LEVEL
 	var rules := TSLevels.rules_for_level(lvl)
-	_check("padlocks arrive at level %d and come every third level, never with vines" % lvl, rules.has("locks") and not rules.has("vines") and not TSLevels.rules_for_level(lvl - 3).has("locks") and not TSLevels.rules_for_level(lvl + 1).has("locks") and TSLevels.rules_for_level(lvl + 3).has("locks"))
+	_check("padlocks arrive at level %d and come every 5th level, never with vines" % lvl, rules.has("locks") and not rules.has("vines") and not TSLevels.rules_for_level(lvl - 3).has("locks") and not TSLevels.rules_for_level(lvl + 1).has("locks") and TSLevels.rules_for_level(lvl + 2).has("locks") and TSLevels.rules_for_level(lvl + 7).has("locks"))
 	var fair := 0
-	for l in [lvl, lvl + 3, lvl + 6, lvl + 9, lvl + 12]:
+	for l in [lvl, lvl + 2, lvl + 7, lvl + 12, lvl + 17]:
 		var ball := TSBoard.new()
 		var r := TSLevels.rules_for_level(l)
 		ball.generate(TSLevels.seed_for_level(l), r)
@@ -886,9 +888,9 @@ func _test_prisms() -> void:
 	_check("prisms survive saving and copying", back.prisms == b.prisms and b.clone().prisms == b.prisms)
 
 	var lvl := TSLevels.PRISM_FROM_LEVEL
-	_check("prisms arrive at level %d and come every third level, a breather first" % lvl, TSLevels.rules_for_level(lvl).has("prisms") and not TSLevels.rules_for_level(lvl - 3).has("prisms") and TSLevels.rules_for_level(lvl + 3).has("prisms") and TSLevels.difficulty_for_level(lvl) <= 1)
+	_check("prisms arrive at level %d and come every 5th level, a breather first" % lvl, TSLevels.rules_for_level(lvl).has("prisms") and not TSLevels.rules_for_level(lvl - 2).has("prisms") and not TSLevels.rules_for_level(lvl + 1).has("prisms") and TSLevels.rules_for_level(lvl + 3).has("prisms") and TSLevels.rules_for_level(lvl + 8).has("prisms") and TSLevels.difficulty_for_level(lvl) <= 1)
 	var ok := 0
-	for l in [lvl, lvl + 3, lvl + 6]:
+	for l in [lvl, lvl + 3, lvl + 8]:
 		var r := TSLevels.rules_for_level(l)
 		var ball := TSBoard.new()
 		ball.generate(TSLevels.seed_for_level(l), r)
@@ -900,6 +902,148 @@ func _test_prisms() -> void:
 		if good:
 			ok += 1
 	_check("generated prisms: the level's count, in colours it deals, no two alike touching", ok == 3)
+
+
+# The aim near fog: a drop that can't match whatever the clouds hide is known to
+# be a miss (the game shows its X); one the hidden colours might decide is not,
+# whichever way it would really go.
+func _test_fog_aim() -> void:
+	var flat_shape: Array = TSBoard.SHAPES[FLAT]["offsets"]
+	var b := _empty_board()
+	var near := _flat(b, 0, 2)
+	var far := _upright(b, 8, 2)
+	for r in range(2, 6):
+		b.fog[Vector2i(8, r)] = 0
+	var at := Vector2i(0, 3)   # on layer 0, against the flat below it only
+	_check("a piece wholly under fog is hidden, one in view is not", b.hidden_by_fog(far) and not b.hidden_by_fog(near))
+	_check("one piece to touch and nothing hidden within reach: a certain miss", not b.could_match(flat_shape, at, FLAT, 0))
+	_check("of another colour too, and for the Any Piece", not b.could_match(flat_shape, at, UP, 0) and not b.could_match(flat_shape, at, TSBoard.WILD, 0))
+	var beside := Vector2i(0, 2)
+	b = _empty_board()
+	_flat(b, 4, 2)
+	var cloaked := _upright(b, 8, 2)
+	for r in range(2, 6):
+		b.fog[Vector2i(8, r)] = 0
+	_check("a hidden piece in the group might be the colour: unsure, though it is a miss", b.could_match(flat_shape, beside, FLAT, 0) and b.combo_preview(flat_shape, beside, FLAT, 0) == 0)
+	b.fog.erase(Vector2i(8, 2))
+	_check("with a cell of it in view its colour counts: a certain miss", not b.hidden_by_fog(cloaked) and not b.could_match(flat_shape, beside, FLAT, 0))
+	b = _empty_board()
+	_flat(b, 0, 2)
+	_flat(b, 4, 2)
+	b.fog[Vector2i(4, 2)] = 0
+	_check("a real match is never called a certain miss", b.combo_preview(flat_shape, Vector2i(0, 3), FLAT, 0) > 0 and b.could_match(flat_shape, Vector2i(0, 3), FLAT, 0))
+	var sound := true
+	var ruled_out := 0
+	for level in [200, 203, 206, 209, 212]:
+		var egg := TSBoard.new()
+		egg.generate(TSLevels.seed_for_level(level), TSLevels.rules_for_level(level))
+		for c in TSBoard.COLS:
+			for r in TSBoard.ROWS:
+				for kind in [0, 1, 2, TSBoard.WILD]:
+					var shape: Array = TSBoard.SHAPES[kind]["offsets"]
+					if not egg.footprint_valid(shape, Vector2i(c, r)):
+						continue
+					var d := egg.landing_depth(shape, Vector2i(c, r))
+					if not egg.could_match(shape, Vector2i(c, r), kind, d):
+						ruled_out += 1
+						sound = sound and egg.combo_preview(shape, Vector2i(c, r), kind, d) == 0
+	_check("on generated fog eggs, no spot ruled out ever matches (%d ruled out)" % ruled_out, sound and ruled_out > 0)
+
+
+# Bombs (a blocker) and explosives levels: a bomb piece that breaks goes off on the next beat, breaking
+# what is round it (the layer below too); one caught in a blast goes off in
+# turn; each wave is a step of the chain.
+func _test_blast() -> void:
+	var flat_shape: Array = TSBoard.SHAPES[FLAT]["offsets"]
+	var b := _empty_board()
+	_flat(b, 0, 2)
+	var fuse := _flat(b, 4, 2)
+	var near := _upright(b, 8, 3)        # one cell from the fuse's end, not in the match
+	var far := _upright(b, 14, 2)        # out of reach
+	b.charged[fuse] = true
+	var single := b.clone()
+	var res := b.place_and_resolve(flat_shape, Vector2i(0, 3), FLAT)
+	var bangs := (res["fx"] as Array).filter(func(e: Array) -> bool: return e.size() > 5 and str(e[5]) == "blast")
+	_check("a blast piece in a match goes off on the next beat: chain 2", int(res["chain"]) == 2 and not b.plate_kind.has(near) and b.plate_kind.has(far) and bangs.size() == 1 and int(bangs[0][4]) == 2)
+	_check("copies and saves keep the fuses", single.charged.has(fuse) and single.clone().charged.has(fuse))
+	var back := TSBoard.new()
+	back.load_dict(single.to_dict())
+	_check("...through to_dict and back", back.charged.has(fuse) and back.charged.size() == 1)
+	single.charged[near] = true
+	var next := _flat(single, 9, 6)      # within a cell of the second fuse only
+	res = single.place_and_resolve(flat_shape, Vector2i(0, 3), FLAT)
+	_check("a blast that catches another blast piece sets it off: chain 3", int(res["chain"]) == 3 and not single.plate_kind.has(next) and single.plate_kind.has(far))
+	var deep := _empty_board()
+	var under := _flat(deep, 4, 2)
+	var top := _flat(deep, 4, 2, 1)
+	deep.charged[top] = true
+	deep.detonate(Vector2i(5, 2), 0)
+	_check("a bomb sets one off too, and it breaks the layer below", not deep.plate_kind.has(top) and not deep.plate_kind.has(under))
+
+	var lvl := TSLevels.BLAST_FROM_LEVEL
+	_check("bombs arrive at level %d and come every third level, its first a breather" % lvl, TSLevels.rules_for_level(lvl).has("charges") and TSLevels.rules_for_level(lvl + 3).has("charges") and not TSLevels.rules_for_level(lvl - 3).has("charges") and TSLevels.difficulty_for_level(lvl) <= 1)
+	var bombed := TSBoard.new()
+	bombed.generate(TSLevels.seed_for_level(lvl + 3), TSLevels.rules_for_level(lvl + 3))
+	var share := float(bombed.charged.size()) / float(bombed.plate_kind.keys().filter(func(id: int) -> bool: return not TSBoard.is_obstacle(int(bombed.plate_kind[id]))).size())
+	_check("an egg with bombs has them on about one coloured piece in ten (%.2f)" % share, share > 0.04 and share < 0.16)
+
+	var ex := TSLevels.EXPLOSIVE_FROM_LEVEL
+	var ex_share := 0
+	for n in range(251, 701):
+		if TSLevels.is_explosive(n):
+			ex_share += 1
+	_check("explosives levels on every 5th level from %d (%d of levels 251-700)" % [ex, ex_share], TSLevels.is_explosive(ex) and TSLevels.is_explosive(25) and TSLevels.is_explosive(30) and not TSLevels.is_explosive(21) and not TSLevels.is_explosive(10) and ex_share >= 85 and ex_share <= 95)
+	var moved := true
+	var ties_kept := true
+	for n in range(50, 701, TSLevels.BLOCKER_EVERY):
+		if TSLevels.difficulty_for_level(n) == TSLevels.DIFF_EXTREME and not TSLevels.is_debut(n):
+			moved = moved and TSLevels.is_explosive(n - 1) and TSLevels.rules_for_level(n).has("ties")
+	for n in range(50, 701):
+		var main := 0
+		for k in ["ties", "vines", "locks", "prisms"]:
+			if TSLevels.rules_for_level(n).has(k):
+				main += 1
+		if TSLevels.is_explosive(n) or TSLevels.is_debut(n) or TSLevels.is_boss(n):
+			ties_kept = ties_kept and main <= 1
+		else:
+			ties_kept = ties_kept and main == 1
+	_check("an Extreme level's turn moves to the level before, and it plays tie-downs", moved)
+	_check("from level 50 every other level (not explosives, a debut or a boss) has one of tie-downs, vines, padlocks or prisms", ties_kept)
+	var counts := {}
+	for n in range(50, 400):
+		var tr := TSLevels.rules_for_level(n)
+		var tier := TSLevels.difficulty_for_level(n)
+		if not tr.has("ties") or counts.has(tier):
+			continue
+		var tied := TSBoard.new()
+		tied.generate(TSLevels.seed_for_level(n), tr)
+		counts[tier] = tied.ties.size() == int(TSLevels.TIE_COUNT_MAIN[tier])
+	_check("from level 50 the eggs get their tie-downs, up to five on Extreme (%s)" % [counts], counts.size() == 4 and not counts.values().has(false) and int(TSLevels.TIE_COUNT_MAIN.max()) == 5)
+	var never := true
+	for n in range(1, 700):
+		if TSLevels.is_explosive(n) and (TSLevels.difficulty_for_level(n) == TSLevels.DIFF_EXTREME or TSLevels.is_debut(n)):
+			never = false
+	_check("never an Extreme level or a blocker's first egg", never and not TSLevels.is_explosive(70) and not TSLevels.is_explosive(50) and not TSLevels.is_explosive(250))
+	_check("never a challenge", int(TSLevels.challenge_rules(40)["seed_group_max"]) != TSLevels.EXPLOSIVE_GROUP and TSLevels.challenge_rules(40).get("shell_depth", 3) == 3)
+	var r := TSLevels.rules_for_level(30)
+	var egg := TSBoard.new()
+	egg.generate(TSLevels.seed_for_level(30), r)
+	var kinds := {}
+	for id in egg.plate_kind:
+		if not TSBoard.is_obstacle(int(egg.plate_kind[id])):
+			kinds[int(egg.plate_kind[id])] = true
+	_check("an explosives level is %d deep in %d colours, with no other blockers or landscape" % [TSLevels.EXPLOSIVE_DEPTH, TSLevels.EXPLOSIVE_COLOURS], egg.shell_depth == TSLevels.EXPLOSIVE_DEPTH and kinds.size() == TSLevels.EXPLOSIVE_COLOURS and r["pieces"].size() == TSLevels.EXPLOSIVE_COLOURS \
+		and egg.ties.is_empty() and egg.charged.is_empty() and not r.has("terrain") and TSLevels.baked_board(20).is_empty())
+	_check("the next explosives level has other colours", TSLevels.explosive_colours(30) != TSLevels.explosive_colours(40))
+	var both := -1
+	for n in range(TSLevels.BLAST_FROM_LEVEL, 700):
+		if TSLevels.is_explosive(n) and TSLevels.has_blasts(n):
+			both = n
+			break
+	_check("one that falls on a bombs level has bombs too (level %d)" % both, both > 0 and TSLevels.rules_for_level(both).has("charges"))
+	var plain := TSBoard.new()
+	plain.generate(TSLevels.seed_for_level(31), TSLevels.rules_for_level(31))
+	_check("other eggs have no bombs and three layers", plain.charged.is_empty() and plain.shell_depth == 3)
 
 
 # Fog: hides colours; a pop beside a fogged cell clears it, a bomb clears the
@@ -925,6 +1069,19 @@ func _test_fog() -> void:
 	back.load_dict(b.to_dict())
 	_check("fog survives saving and copying", back.fog == b.fog and b.clone().fog == b.fog)
 
+	_test_fog_aim()
+
+	# A drop onto a cloud: that part blows away and the piece stays in view.
+	b = _empty_board()
+	_flat(b, 0, 2)
+	for c in [Vector2i(0, 3), Vector2i(1, 3), Vector2i(0, 4), Vector2i(1, 4)]:
+		b.fog[c] = 0
+	var onto := b.place_and_resolve(TSBoard.SHAPES[UP]["offsets"], Vector2i(0, 3), UP)
+	var dropped := b.top_piece(0, 3)
+	var wisps := (onto["fx"] as Array).filter(func(e: Array) -> bool: return e.size() > 5 and str(e[5]) == "fog")
+	_check("a piece dropped onto fog blows away the cells it covers, and only those", int(onto["chain"]) == 0 and not b.fog.has(Vector2i(0, 3)) and not b.fog.has(Vector2i(0, 4)) and b.fog.has(Vector2i(1, 3)) and b.fog.has(Vector2i(1, 4)))
+	_check("with a wisp from each, and the piece in plain view", wisps.size() == 2 and dropped != TSBoard.HOLE and not b.hidden_by_fog(dropped))
+
 	var lvl := TSLevels.FOG_FROM_LEVEL
 	_check("fog arrives at level %d and comes every third level, a breather first" % lvl, TSLevels.rules_for_level(lvl).has("fog") and not TSLevels.rules_for_level(lvl - 3).has("fog") and TSLevels.rules_for_level(lvl + 3).has("fog") and TSLevels.difficulty_for_level(lvl) <= 1)
 	var ball := TSBoard.new()
@@ -932,3 +1089,93 @@ func _test_fog() -> void:
 	ball.generate(TSLevels.seed_for_level(lvl + 3), r)
 	var key_ok := ball.key_piece == TSBoard.HOLE or not (ball.plate_cols[ball.key_piece] as Array).any(func(c) -> bool: return ball.fog.has(c))
 	_check("a generated egg gets its clouds (2x2 each), never over the key", ball.fog.size() == int(r["fog"]) * 4 and key_ok)
+
+
+## The Shell Keeper (TSLevels.is_boss, TSBoard.boss_turn): level 11 is its
+## lesson, the one boss level on the track (easy: less health, more pieces);
+## after it the Keeper comes back in boss fights between levels -- after 25,
+## then every 20, never on a challenge's slot -- an Extreme egg, tougher
+## every fourth fight, which must be beaten to go on. Its egg has its weak spots showing and its health; a pop beside
+## a spot hits it (a bomb twice as hard) and the spot stays; it acts every
+## BOSS_EVERY drops, rubble then a hop, and angry every BOSS_RAGE_EVERY with a
+## vine; it saves, loads and clones; beaten, the egg is won and it acts no
+## more; a slide stops at a spot.
+func _test_boss() -> void:
+	var on_track := []
+	for n in range(1, 401):
+		if TSLevels.is_boss(n):
+			on_track.append(n)
+	_check("level 11 is the one boss level on the track, and nothing else", on_track == [11] and not TSLevels.is_explosive(11) and not TSLevels.has_ties(11) and not TSLevels.has_geodes(11))
+	_check("the lesson is easy: a Beginner egg, less health, more pieces, and not the baked ball", TSLevels.difficulty_for_level(11) == 0 and int(TSLevels.rules_for_level(11)["boss_hp"]) == TSLevels.BOSS_LESSON_HP and TSLevels.BOSS_LESSON_HP < TSLevels.BOSS_FIGHT_HP + 1 and TSLevels.piece_budget(11) == TSLevels.BOSS_LESSON_PIECES and TSLevels.baked_board(11).is_empty())
+	var slots := []
+	var clash := false
+	for n in range(1, 200):
+		if TSLevels.is_boss_fight_slot(n):
+			slots.append(n)
+			clash = clash or TSLevels.is_challenge_slot(n)
+	_check("boss fights come after levels 25, 45, 65... never where a challenge is", slots.slice(0, 5) == [25, 45, 65, 85, 105] and not clash and TSLevels.boss_fight_slot_at(24) == -1 and TSLevels.boss_fight_slot_at(50) == 45)
+	var fight := TSLevels.boss_fight_rules(25)
+	_check("a boss fight is a plain Extreme egg with the Keeper, tougher every fourth fight up to a cap", TSLevels.BOSS_FIGHT_TIER == TSLevels.DIFF_EXTREME and int(fight["boss_hp"]) == TSLevels.BOSS_FIGHT_HP and int(TSLevels.boss_fight_rules(85)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP and int(TSLevels.boss_fight_rules(105)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP + 1 and int(TSLevels.boss_fight_rules(2000)["boss_hp"]) == TSLevels.BOSS_FIGHT_HP_MAX and not fight.has("ties") and not fight.has("geodes") and not fight.has("vines"))
+	var saved_last := TSProfile.last_level
+	var saved_done := TSProfile.boss_done_through
+	TSProfile.last_level = 26
+	TSProfile.boss_done_through = 0
+	var due := TSProfile.boss_due()
+	TSProfile.boss_done_through = 25
+	_check("one is due once its level is beaten, and stays due till it's won", due == 25 and TSProfile.boss_due() == -1)
+	TSProfile.last_level = saved_last
+	TSProfile.boss_done_through = saved_done
+	var b := TSBoard.new()
+	b.generate(TSLevels.seed_for_level(11), TSLevels.rules_for_level(11))
+	var showing: bool = b.boss_spots.size() == TSLevels.BOSS_SPOTS
+	for id in b.boss_spots:
+		var v: Vector2i = b.plate_cols[id][0]
+		showing = showing and b.top_piece(v.x, v.y) == id
+	_check("the Keeper's weak spots all show on the shell", showing)
+	var hp := TSLevels.BOSS_LESSON_HP
+	_check("it starts at full health, the egg not won and no match ready-made", b.boss_hp == hp and b.boss_max == hp and not b.has_escape(3) and b.largest_group() < TSBoard.MIN_MATCH)
+	var spot: int = b.boss_spots.keys()[0]
+	var fx: Array = []
+	b._destroy({spot: true}, 1, fx)
+	var one: bool = b.boss_hp == hp - 1 and b.plate_kind.has(spot) and fx.size() == 1 and fx[0][5] == "boss"
+	b._blast = true
+	b._destroy({spot: true}, 1, fx)
+	b._blast = false
+	_check("a hit on a weak spot costs the Keeper 1 health (a bomb 2), and the spot stays", one and b.boss_hp == hp - 3)
+	var acts := []
+	for k in TSBoard.BOSS_EVERY * 2:
+		var a := b.boss_turn()
+		if not a.is_empty():
+			acts.append(a["act"])
+	_check("it acts every %d drops, rubble then a hop, keeping its weak spots" % TSBoard.BOSS_EVERY, acts == ["rubble", "hop"] and b.boss_spots.size() == TSLevels.BOSS_SPOTS)
+	b.boss_hp = hp / 2
+	b.boss_clock = 0
+	var angry := {}
+	for k in TSBoard.BOSS_RAGE_EVERY:
+		angry = b.boss_turn()
+	_check("angry (half health), it acts every %d drops and wraps a piece in a vine" % TSBoard.BOSS_RAGE_EVERY, angry.has("vine") and b.vined.has(int(angry["vine"])))
+	var c := TSBoard.new()
+	c.load_dict(b.to_dict())
+	var k2 := b.clone()
+	_check("the Keeper saves, loads and clones", c.boss_hp == b.boss_hp and c.boss_max == b.boss_max and c.boss_spots == b.boss_spots and k2.boss_hp == b.boss_hp and k2.boss_spots == b.boss_spots)
+	# A slide into a weak spot is stopped, as by armour.
+	var stops := true
+	for id in b.boss_spots:
+		var v: Vector2i = b.plate_cols[id][0]
+		for dir in TSBoard.DIRS:
+			var dv: Vector2i = dir
+			var n := b.top_piece(v.x - dv.x, v.y - dv.y)
+			if n != TSBoard.HOLE and b.depth_of(n) == b.depth_of(id) and b.slide_preview(n, dv) > 0:
+				stops = false
+	_check("a slide can't smash a weak spot", stops)
+	b.boss_hp = 0
+	_check("beaten, the egg is won (hole or no hole) and the Keeper acts no more", b.has_escape(3) and b.boss_turn().is_empty())
+	var blocks := b.count_blocks()
+	var burst := b.shatter()
+	_check("beaten, its whole shell bursts apart (every block in the fx) and the egg is empty", burst.size() == blocks and b.count_blocks() == 0 and b.plate_kind.is_empty() and b.boss_spots.is_empty())
+	var hole := TSBoard.new()
+	hole.generate(TSLevels.boss_fight_seed(25), TSLevels.boss_fight_rules(25))
+	for col in TSBoard.COLS:
+		for row in TSBoard.ROWS:
+			(hole.cells[col][row] as Array).clear()
+	_check("on a boss level a hole alone never wins: only beating the Keeper", hole.has_escape_hole(3) and not hole.has_escape(3))

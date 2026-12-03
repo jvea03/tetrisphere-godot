@@ -1,12 +1,13 @@
-# Plays the Collection walkthrough as a brand-new player. Its "Tap Doc" step
-# spotlights one critter far down the alphabetical list, and the walkthrough
-# blocks scrolling, so that tile has to be on screen -- clear of the bottom bar --
-# when the step arrives, and a tap on it has to get through. Run with:
+# Plays the Collection walkthrough as a brand-new player: two cards. The first
+# gives the coins, with Doc already on the stage and only that card lit, and
+# waits for Buy; the second's Play goes on to the next level. A replay is one
+# card that buys nothing. Run with:
 #   Godot.exe --path . res://tests/collection_lesson_test.tscn
 extends "res://scripts/screens/collection.gd"
 
 var _frames := 0
 var _failures := 0
+var _played := 0
 
 
 func _ready() -> void:
@@ -19,6 +20,11 @@ func _ready() -> void:
 	TSProfile.avatar_critter = 0
 	TSProfile.coin_count = 600
 	super()
+
+
+# Counted instead of leaving for the level.
+func _play() -> void:
+	_played += 1
 
 
 func _process(_delta: float) -> void:
@@ -34,35 +40,32 @@ func _check(label: String, cond: bool) -> void:
 
 
 func _run() -> void:
-	_check("a new player gets the walkthrough", _tutorial.visible)
-	_tutorial._advance()   # past "This is your Collection"
-	await get_tree().create_timer(0.6).timeout
-	_tutorial._advance()   # past the gift of coins
+	_check("a new player gets the walkthrough: two cards", _tutorial.visible and _tutorial.steps.size() == 2)
+	_check("with the coins, and Doc already on the stage", TSProfile.coin_count == 600 + TSProfile.COLLECTION_GIFT_COINS and _sel_critter == TUTORIAL_CRITTER)
+	_check("the first asks for Buy", _tutorial.steps[0].get("gate", false) and str(_tutorial._text.text).ends_with("Tap Buy to adopt Doc."))
 	await get_tree().create_timer(0.8).timeout
-	_check("it reaches the Tap Doc step", _tutorial.visible and _tutorial.steps[_tutorial.step_index].get("gate", false))
-	var rect := _tile_rect(TUTORIAL_CRITTER)
-	var view := get_viewport().get_visible_rect()
-	var scroll_box := _critter_scroll.get_global_rect()
-	_check("the Doc tile is on screen", view.encloses(rect))
-	_check("and inside the critter list, not under the bottom bar", scroll_box.encloses(rect))
-	_check("and the tile is not hidden under the navigation bar", not rect.intersects(nav.get_global_rect()))
-	# The spotlight must leave the tile reachable: no dark panel over its centre.
-	var at := rect.get_center()
+	var rect := _feature_btn.get_global_rect()
 	var covered := false
 	for m in _tutorial._masks:
-		if (m as Control).get_global_rect().has_point(at):
+		if (m as Control).get_global_rect().intersects(rect.grow(-2.0)):
 			covered = true
-	_check("no dark panel covers the tile, so a tap reaches it", not covered)
-	# Pressing the tile (what a tap does) moves the walkthrough on to Buy.
-	var button := _tile_button_for(TUTORIAL_CRITTER)
-	_check("the Doc tile has a button", button != null)
-	if button != null:
-		button.pressed.emit()
-	await get_tree().create_timer(1.0).timeout
-	_check("tapping the tile moves the walkthrough on to Buy", _tutorial.visible and str(_tutorial.steps[_tutorial.step_index].get("text", "")).begins_with("Tap Buy"))
-	while _tutorial.visible:
-		_tutorial._advance()
-		await get_tree().create_timer(0.3).timeout
+	_check("Buy is on screen with no dark panel over it", get_viewport().get_visible_rect().encloses(rect) and not covered and not _feature_btn.disabled)
+	_feature_btn.pressed.emit()
+	await get_tree().create_timer(0.8).timeout
+	_check("buying Doc moves on to the last card", TSProfile.is_critter_unlocked(TUTORIAL_CRITTER) and _tutorial.visible and str(_tutorial._text.text).begins_with("Doc is yours!"))
+	_check("whose one button says Play", _tutorial._next.visible and _tutorial._next.text == "Play" and not _tutorial._skip.visible)
+	_tutorial._next.pressed.emit()
+	_check("Play ends the walkthrough and goes on to play", _played == 1 and not _tutorial.visible and TSProfile.collection_tutorial_seen)
+	# A tap on the dark closes the last card and stays on the Collection.
+	TSProfile.critter_unlocked[TUTORIAL_CRITTER] = false
+	TSProfile.collection_tutorial_seen = false
+	TSProfile.collection_gift_claimed = false
+	_maybe_start_tutorial()
+	await get_tree().create_timer(0.8).timeout
+	_feature_btn.pressed.emit()
+	await get_tree().create_timer(0.8).timeout
+	_tutorial._advance()
+	_check("a tap elsewhere closes it without leaving", _played == 1 and not _tutorial.visible and TSProfile.collection_tutorial_seen)
 	# Replayed (Settings' Replay Tips): the gift's long gone and Doc unbought,
 	# with coins to spare -- no walking them into spending their own.
 	TSProfile.critter_unlocked[TUTORIAL_CRITTER] = false
@@ -70,16 +73,8 @@ func _run() -> void:
 	TSProfile.replay_tips()
 	_maybe_start_tutorial()
 	await get_tree().create_timer(0.8).timeout
-	_check("a replay shows the walkthrough, with no gift and no buying step", _tutorial.visible and TSProfile.coin_count == 100000 \
-		and not _tutorial.steps.any(func(s): return s.get("gate", false) or str(s.get("text", "")).contains("Tap Buy")))
+	_check("a replay is one card, with no gift and no buying", _tutorial.visible and _tutorial.steps.size() == 1 and TSProfile.coin_count == 100000 \
+		and not _tutorial.steps[0].get("gate", false) and not str(_tutorial._text.text).contains("Tap Buy") and _tutorial._next.text == "Got it!")
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
-
-
-func _tile_button_for(i: int) -> Button:
-	for g in [_owned_grid, _locked_grid]:
-		for t in g.get_children():
-			if t.get_meta("index", -1) == i:
-				return t.get_child(0) as Button
-	return null

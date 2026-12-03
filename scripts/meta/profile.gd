@@ -25,6 +25,8 @@ const SAVE_VERSION := 1
 ## in the binary -- but it stops casual coin editing.
 const SAVE_KEY := "tetrisphere-profile-v1-2c9e"
 const DEFAULT_NAME := "Hatchling"
+const NAME_MAX_LENGTH := 18
+const NAME_MIN_LENGTH := 2
 
 ## False for tests, so they never touch the player's real save.
 static var persist: bool = true
@@ -39,9 +41,13 @@ static func use_test_profile(level := 1) -> void:
 	intro_seen = true
 	ship_story_seen = true
 	review_done = true
+	naming_off = true   # no name card unless a test asks for it
 	notify_asked = true
 	challenge_done_through = 1 << 30   # no challenge levels unless a test asks for one
 	challenge_intro_seen = true
+	boss_done_through = 1 << 30   # nor boss fights
+	boss_tutorial_seen = true
+	boss_fight_intro_seen = true
 	pieces_intro_seen = true
 	streak_intro_seen = true
 	tie_tutorial_seen = true
@@ -50,6 +56,7 @@ static func use_test_profile(level := 1) -> void:
 	lock_tutorial_seen = true
 	prism_tutorial_seen = true
 	fog_tutorial_seen = true
+	blast_tutorial_seen = true
 	bomb_tutorial_seen = true
 	slide_tutorial_seen = true
 	bombs_unlocked = true
@@ -61,6 +68,7 @@ static func use_test_profile(level := 1) -> void:
 	rocks_unlocked = true
 	rock_count = 2
 	last_level = level
+	TSTunables.apply({"weekend_star_multiplier": 1})   # so a test's stars don't depend on the day it runs
 
 ## Preset avatar ring colours to choose from on the Profile card.
 const AVATAR_COLORS := [
@@ -137,8 +145,9 @@ static func ad_skip_build(i: int) -> bool:
 	return true
 
 
-## The Shop's No Ads pass: every "watch an ad" step is skipped and its reward
-## granted outright, and earned coins get a bonus on top (boost_earned_coins).
+## The Shop's No Ads pass ($4.99, $7.99 from 6 Dec 2026): every "watch an ad"
+## step is skipped and its reward granted outright, and earned coins get a
+## bonus on top (boost_earned_coins).
 static var no_ads: bool = false
 const NO_ADS_PASS_COINS := 40000 # bundled into the pass
 ## True once any real-money purchase has gone through. Payers are never
@@ -152,18 +161,20 @@ static var interstitial_win_count: int = 0
 ## counted as a valuable player (TSAnalytics.valuable_player: level 10 won or
 ## the 3rd rewarded ad), which Google Ads can bid on.
 static var rewarded_earned_count: int = 0
+## Interstitials that actually went on screen, ever (not a no-fill). With
+## rewarded_earned_count, reported beside each purchase. See docs/analytics.md.
+static var interstitials_shown_count: int = 0
+## Real-money purchases granted. A save from before this field loads as 0;
+## record_purchase() then treats an existing payer's next buy as not their first.
+static var purchase_count: int = 0
 static var valuable_player_sent: bool = false
-## Won story level 10 at least once. Shared by Android and iOS (this save).
-static var reached_level_10: bool = false
-## level_10_won has been emitted once. A replay or a restart does not emit it
-## again. Stays false until analytics are allowed, so the one send can wait
-## for consent.
+## level_10_won (and, through it, Meta's fb_mobile_level_achieved for level 10)
+## has been emitted once. Shared by Android and iOS. A replay or a restart
+## does not emit it again. Stays false until analytics are allowed, so the
+## one send can wait for a later win after Allow.
 static var level_10_won_sent: bool = false
-## Won a story level 1 at least once. Not tutorial_seen (that is the lesson card).
-static var won_level_1: bool = false
-## Meta standard events handed to the Android SDK. Stay false until analytics
-## are allowed, so a win before consent is sent on the later Allow.
-static var meta_level_sent: bool = false
+## Meta's fb_mobile_tutorial_completion has been handed to the SDK once.
+## Firebase's tutorial_complete still fires on every level-1 win.
 static var meta_tutorial_sent: bool = false
 ## A watched double-coins ad whose win had no interstitial due buys off the
 ## next one that comes due (game.gd _take_interstitial_skip).
@@ -186,7 +197,48 @@ static func no_ads_coin_bonus_percent() -> int:
 
 
 static func record_purchase() -> void:
+	# Already a payer, but the count was never stored (a save from before it
+	# existed). This buy is not their first.
+	if is_payer and purchase_count == 0:
+		purchase_count = 1
+	purchase_count += 1
 	is_payer = true
+
+
+## An interstitial went on screen. Counted whether or not analytics is on, so
+## a later purchase still knows how many this player had seen.
+static func note_interstitial_shown() -> void:
+	interstitials_shown_count += 1
+	save()
+
+
+## The purchase just granted (record_purchase already ran) is this player's
+## first. A report that never went through a grant counts as a first buy only
+## when they have never paid.
+static func purchase_was_first() -> bool:
+	if purchase_count == 1:
+		return true
+	return purchase_count == 0 and not is_payer
+
+
+## The No Ads pass price: $4.99 until the Christmas season starts (UTC day
+## 20793, 6 Dec 2026), then $7.99. The stores hold the real price (the Shop
+## shows theirs); this is for analytics and the Shop label before they answer.
+const NO_ADS_PRICE_UP_DAY := 20793
+## Tests pin the unix time (seconds) the price is read from. Negative uses the
+## device clock, Time.get_unix_time_from_system(), so the day is UTC, the same
+## instant the consoles' price change is measured from.
+static var no_ads_price_unix := -1.0
+
+
+static func no_ads_price_cents() -> int:
+	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else Time.get_unix_time_from_system()
+	return 799 if int(unix / 86400.0) >= NO_ADS_PRICE_UP_DAY else 499
+
+
+## "$4.99" or "$7.99": the label shown before the store has answered.
+static func no_ads_price_label() -> String:
+	return "$%.2f" % (no_ads_price_cents() / 100.0)
 
 
 ## Grants the No Ads pass and its coin bundle (bought, not earned, so no bonus).
@@ -365,12 +417,18 @@ static var vine_tutorial_seen: bool = false # the creeping-vines card, once, on 
 static var lock_tutorial_seen: bool = false # the lock-and-key card, once, on the first egg with padlocks
 static var prism_tutorial_seen: bool = false # the prism card, once, on the first egg with prisms
 static var fog_tutorial_seen: bool = false # the fog card, once, on the first egg with fog
+static var blast_tutorial_seen: bool = false # the bombs card, once, on the first egg with bombs
 static var bomb_tutorial_seen: bool = false # the bomb walkthrough, once, when bombs arrive
 static var slide_tutorial_seen: bool = false # the sliding walkthrough, once, at level 2
 static var club_intro_seen: bool = false
 static var collection_tutorial_seen: bool = false
 static var daily_callout_seen: bool = false
-static var name_callout_seen: bool = false   # Home's nudge to pick a name for the leaderboards, once
+## Test profiles are never asked to name themselves unless a test sets this false.
+static var naming_off: bool = false
+## The key (Online.name_key) of the name the server holds for this player.
+static var name_claim: String = ""
+static var name_taken: bool = false   # somebody else has player_name: choose another
+static var name_later: bool = false    # this run only (not saved)
 static var ship_story_seen: bool = false   # the first Home visit's "we have to rebuild the camp and ship", once
 static var camp_callout_seen: bool = false   # Home's one-time pointer to the camp's build nodes
 
@@ -1043,9 +1101,10 @@ static func _fill_parts() -> void:
 ## (CAMP_WAVES), with the ship last.
 const PART_MATERIALS := [44, 88, 132, 176]   # +10% (was 40, 80, 120, 160)
 const SHIP_MATERIALS := 220   # +10% (was 200)
-## Build time for a step, in seconds: this times the level it builds up to.
-const PART_BUILD_SECONDS := [30, 120, 300, 600]
-const SHIP_BUILD_SECONDS := 1200
+## Build time for a step, in seconds: this times the level it builds up to, by
+## wave (Camp Lv 1 to 4), with the ship last.
+const PART_BUILD_SECONDS := [30, 120, 360, 720]   # Camp Lv 3 and 4 +20% (were 300, 600)
+const SHIP_BUILD_SECONDS := 1440   # +20% (was 1200)
 ## Finishing a build early: coins a minute of what is left (at least one minute's).
 const BUILD_SKIP_COINS_PER_MINUTE := 20
 ## Materials a win pays (the Daily Egg pays more).
@@ -1947,6 +2006,10 @@ static var win_streak_best: int = 0
 # Challenge levels (TSLevels.CHALLENGE_*): the newest one played, won or lost.
 static var challenge_done_through: int = 0
 static var challenge_intro_seen: bool = false
+# Boss fights (TSLevels.BOSS_FIGHT_*): the newest one beaten (each must be, to go on).
+static var boss_done_through: int = 0
+static var boss_tutorial_seen: bool = false     # the Keeper's walkthrough (level 11, or the first fight)
+static var boss_fight_intro_seen: bool = false  # the first boss fight's card: it must be beaten
 static var pieces_intro_seen: bool = false   # the piece counter's card, once
 static var streak_intro_seen: bool = false   # the win streak's card, once, as its pill first shows
 static var starter_chest_given: bool = false   # Home's walkthrough's free chest: never twice, even on a replay
@@ -1962,7 +2025,6 @@ static func replay_tips() -> void:
 	ship_story_seen = false
 	home_tutorial_seen = false
 	daily_callout_seen = false
-	name_callout_seen = false
 	camp_callout_seen = false
 	collection_tutorial_seen = false
 	club_intro_seen = false
@@ -1972,9 +2034,12 @@ static func replay_tips() -> void:
 	lock_tutorial_seen = false
 	prism_tutorial_seen = false
 	fog_tutorial_seen = false
+	blast_tutorial_seen = false
 	pieces_intro_seen = false
 	streak_intro_seen = false
 	challenge_intro_seen = false
+	boss_tutorial_seen = false
+	boss_fight_intro_seen = false
 	starter_chest_given = true
 	save()
 
@@ -1984,6 +2049,19 @@ static func replay_tips() -> void:
 static func challenge_due() -> int:
 	var slot := TSLevels.challenge_slot_at(last_level - 1)
 	return slot if slot > challenge_done_through else -1
+
+
+## The boss fight waiting before the next level -- the newest one behind the
+## player not yet beaten -- or -1.
+static func boss_due() -> int:
+	var slot := TSLevels.boss_fight_slot_at(last_level - 1)
+	return slot if slot > boss_done_through else -1
+
+
+## A boss fight is done once it is won (lost, it waits: the next level is behind it).
+static func mark_boss_beaten(after: int) -> void:
+	boss_done_through = maxi(boss_done_through, after)
+	save()
 
 
 ## A challenge counts as played the moment it starts, so quitting can't buy a retry.
@@ -2151,6 +2229,109 @@ static func is_daily_completed_today() -> bool:
 	return daily_completed_date == TSClock.date_string()
 
 
+# -- the leaderboard name -------------------------------------------------------------
+
+const NAME_TAKEN := "That name is taken -- try another"
+const NAME_OFFLINE := "Connect to the internet to check that name"
+
+static var _checking_name := false
+
+
+## Without a name of their own: still the default one, or one that turned out to
+## be somebody else's.
+static func needs_name() -> bool:
+	return name_taken or Online.name_key(player_name) == Online.name_key(DEFAULT_NAME)
+
+
+## The leaderboards are theirs, and they must name themselves first (not again
+## this run once they couldn't be checked and said "Not now").
+static func must_name() -> bool:
+	return not naming_off and not name_later and needs_name() and TSNav.leaderboards_open() and stars_open()
+
+
+## A name the studio has ruled out (store/inbox.json "blocked_names").
+static func name_blocked(name: String) -> bool:
+	TSInbox.load_cache()
+	var key := Online.name_key(name)
+	return TSInbox.blocked_names.any(func(n: String) -> bool: return Online.name_key(n) == key)
+
+
+## The computer players' names are spoken for.
+static func _bot_name(name: String) -> bool:
+	var key := Online.name_key(name)
+	return TSBots.NAMES.any(func(n: String) -> bool: return Online.name_key(n) == key)
+
+
+## Why `raw` can't be a name, as far as the phone can tell ("" if it might be).
+static func name_problem(raw: String) -> String:
+	var wanted := raw.strip_edges()
+	if wanted.length() < NAME_MIN_LENGTH:
+		return "Type a name of at least %d letters" % NAME_MIN_LENGTH
+	if Online.name_key(wanted) == Online.name_key(DEFAULT_NAME):
+		return "Pick a name of your own"
+	if not TSFilter.is_clean(wanted) or name_blocked(wanted):
+		return "That name isn't allowed -- please choose another"
+	if _bot_name(wanted):
+		return NAME_TAKEN
+	return ""
+
+
+## Takes `raw` as the player's name if nobody else has it: done("") once it is
+## theirs, or done(why not). Asking needs a connection.
+static func choose_name(raw: String, done: Callable) -> void:
+	var problem := name_problem(raw)
+	if problem != "":
+		done.call(problem)
+		return
+	var wanted := raw.strip_edges().left(NAME_MAX_LENGTH)
+	var key := Online.name_key(wanted)
+	if key == name_claim and not name_taken:   # theirs already (new capitals or spaces)
+		_set_name(wanted, key)
+		done.call("")
+		return
+	Online.claim_name(wanted, func(result: String) -> void:
+		if result == "ok":
+			if name_claim != key:
+				Online.release_name(name_claim)
+			_set_name(wanted, key)
+			done.call("")
+		else:
+			done.call(NAME_TAKEN if result == "taken" else NAME_OFFLINE))
+
+
+static func _set_name(wanted: String, key: String) -> void:
+	player_name = wanted
+	name_claim = key
+	name_taken = false
+	save()
+	push_boards()   # the boards show the new name
+
+
+## A name from before names were unique (or saved while the server couldn't be
+## asked): claims it, and if somebody else has it, asks for a new one.
+static func verify_name() -> void:
+	if _checking_name or needs_name():
+		return
+	var mine := player_name
+	var key := Online.name_key(mine)
+	if not name_blocked(mine) and key == name_claim:
+		return
+	if name_blocked(mine) or _bot_name(mine):
+		name_taken = true
+		save()
+		return
+	_checking_name = true
+	Online.claim_name(mine, func(result: String) -> void:
+		_checking_name = false
+		if player_name != mine or result == "unavailable":
+			return
+		if result == "ok":
+			name_claim = key
+		else:
+			name_taken = true
+		save())
+
+
 # -- leaderboards ("stars") ---------------------------------------------------------
 # A local placeholder, not a real cross-player board: rivals are fictional,
 # their scores seeded from the date, so they are the same for everyone on a
@@ -2233,8 +2414,8 @@ static func _resolve_leaderboard_day(date_str: String, player_total: int) -> voi
 	pending_board_results.append({"period": "daily", "board": Online.board_id("daily", date_str), "stars": player_total})
 
 
-## Places each finished board online, as the real players finished it; a top-3
-## place queues its coins (Home's results card pays them). Boards it can't
+## Places each finished board online, as its players (and bots) finished it; a
+## top-3 place queues its coins (Home's results card pays them). Boards it can't
 ## ask about yet wait for the next try. done() runs after each one placed.
 static func resolve_board_results(done := Callable()) -> void:
 	if pending_board_results.is_empty() or not Online.enabled():
@@ -2252,7 +2433,10 @@ static func resolve_board_results(done := Callable()) -> void:
 				Online.board_size(str(r["board"]), func(n: int) -> void:
 					if n < 0 or not pending_board_results.has(r):
 						return
-					_settle_board_result(r, place if n >= BOARD_MIN_FOR_PRIZES else 0)
+					# The bots that topped the board up count too, as the player saw it.
+					var bots := TSBots.fill_count(str(r["board"]), n)
+					var final_place := place + TSBots.beating(str(r["board"]), bots, int(r["stars"]))
+					_settle_board_result(r, final_place if n + bots >= BOARD_MIN_FOR_PRIZES else 0)
 					if done.is_valid():
 						done.call())
 				return
@@ -2405,15 +2589,16 @@ static func add_stars(lives_remaining: int, bonus: int = 0, difficulty: int = 0)
 		save()
 		return 0
 	add_battle_pass_xp(earned)
-	add_lifetime("stars", earned)
+	add_lifetime("stars", earned)   # lifetime stats count each star once
+	var counted := earned * star_multiplier()
 	if TSNav.leaderboards_open():
 		settle_boards()
-		daily_star_total += earned
-		period_star_total["weekly"] += earned
-		period_star_total["season"] += earned
+		daily_star_total += counted
+		period_star_total["weekly"] += counted
+		period_star_total["season"] += counted
 		push_boards()
 	save()
-	return earned
+	return counted
 
 
 ## The board a period is on now (its Online id).
@@ -2432,15 +2617,24 @@ static func my_board_stars(period: String) -> int:
 
 ## Writes this player's row on every board (after a win, a new name or avatar).
 static func push_boards() -> void:
+	verify_name()
+	if needs_name():
+		return   # no row under the default name, or somebody else's
 	for period in ["daily", "weekly", "season"]:
 		Online.push(current_board(period), my_board_stars(period))
 
 
-## A board's rows as last fetched from Online (none from blocked players),
-## with this player's own row, as it stands on the phone, in its place.
+## A board's rows as last fetched from Online, topped up with bots while there
+## are few players (TSBots), none from blocked players, with this player's own
+## row, as it stands on the phone, in its place.
 static func standings_for(period: String) -> Array:
 	var board := current_board(period)
-	var entries: Array = Online.entries(board).filter(func(e: Dictionary) -> bool: return not e.get("is_player", false) and not blocked_players.has(e.get("uid", "")))
+	var others: Array = Online.entries(board).filter(func(e: Dictionary) -> bool: return not e.get("is_player", false))
+	var entries: Array = others.duplicate()
+	if Online.boards.has(board):   # only once the board has been fetched: nothing made up offline
+		var real := others.size() + (1 if my_board_stars(period) > 0 else 0)
+		entries.append_array(TSBots.rows(board, TSBots.fill_count(board, real), TSBots.progress(board)))
+	entries = entries.filter(func(e: Dictionary) -> bool: return not blocked_players.has(e.get("uid", "")))
 	entries.append({"uid": Online.uid, "name": player_name, "avatar": avatar(), "stars": my_board_stars(period), "is_player": true})
 	entries.sort_custom(func(a, b): return int(a["stars"]) > int(b["stars"]) or (int(a["stars"]) == int(b["stars"]) and a.get("is_player", false) and not b.get("is_player", false)))
 	return entries
@@ -2563,6 +2757,16 @@ const BATTLE_PASS_FIRST_KEY := "BP740"
 const BATTLE_PASS_TIER_COUNT := 30
 const BATTLE_PASS_TIER_BASE := 30
 const BATTLE_PASS_TIER_STEP := 1
+## From season BATTLE_PASS_DEARER_SEASON on (Christmas, 1 Dec 2026) each tier
+## asks BATTLE_PASS_STAR_PERCENT of BASE + STEP a tier, to the nearest star:
+## 1,921 stars for all 30 tiers, up from the autumn season's 1,276 (with the
+## weekends' double stars, about 17% more play than autumn asked)
+## (battle_pass_star_percent). The save records the percent its stars were
+## banked under ("battle_pass_cost"): a build without the change records none,
+## so a player who updates partway through a dearer season keeps their tier
+## (_rescaled_pass_xp).
+const BATTLE_PASS_STAR_PERCENT := 150
+const BATTLE_PASS_DEARER_SEASON := 2
 const BATTLE_PASS_PRICE_LABEL := "$4.99"
 const TIER_BUY_COINS_PER_STAR := 250
 
@@ -2581,17 +2785,44 @@ const BONUS_CHEST_MATERIALS := 150
 const BONUS_CHEST_PREMIUM_TIMES := 2   # the premium track doubles each chest
 
 
-static func battle_pass_tier_cost(tier: int) -> int:
+## What season `n`'s tiers ask (this one's for 0), as a percent.
+static func battle_pass_star_percent(n := 0) -> int:
+	var season := n if n > 0 else battle_pass_season_number()
+	return BATTLE_PASS_STAR_PERCENT if season >= BATTLE_PASS_DEARER_SEASON else 100
+
+
+## A tier's stars at `percent` (this season's for 0).
+static func battle_pass_tier_cost(tier: int, percent := 0) -> int:
 	if tier <= 1:
 		return 0
-	return BATTLE_PASS_TIER_BASE + (tier - 2) * BATTLE_PASS_TIER_STEP
+	if percent <= 0:
+		percent = battle_pass_star_percent()
+	return roundi((BATTLE_PASS_TIER_BASE + (tier - 2) * BATTLE_PASS_TIER_STEP) * percent / 100.0)
 
 
-static func battle_pass_stars_for_tier(tier: int) -> int:
+static func battle_pass_stars_for_tier(tier: int, percent := 0) -> int:
+	if percent <= 0:
+		percent = battle_pass_star_percent()
 	var total := 0
 	for t in range(1, tier + 1):
-		total += battle_pass_tier_cost(t)
+		total += battle_pass_tier_cost(t, percent)
 	return total
+
+
+## Stars banked when the tiers asked `from` percent, as they stand at `to`: the
+## same tier reached and the same share of the way to the next; past the last
+## tier, the same stars over it (so the Bonus Chests stay as they were).
+static func _rescaled_pass_xp(xp: int, from: int, to: int) -> int:
+	if from == to or xp <= 0:
+		return xp
+	var tier := 0
+	while tier < BATTLE_PASS_TIER_COUNT and xp >= battle_pass_stars_for_tier(tier + 1, from):
+		tier += 1
+	var over := xp - battle_pass_stars_for_tier(tier, from)
+	if tier >= BATTLE_PASS_TIER_COUNT:
+		return battle_pass_stars_for_tier(tier, to) + over
+	@warning_ignore("integer_division")
+	return battle_pass_stars_for_tier(tier, to) + over * battle_pass_tier_cost(tier + 1, to) / battle_pass_tier_cost(tier + 1, from)
 
 
 static func _battle_pass_key() -> String:
@@ -2653,7 +2884,8 @@ static func _roll_battle_pass() -> void:
 	battle_pass_bonus_claimed = 0
 	if old_key != "":
 		_collect_left_behind(_season_of_key(old_key), old_xp, old_bought, old_free, old_paid)
-		for _i in maxi(_bonus_chests_for(old_xp) - old_bonus, 0):
+		var old_percent := battle_pass_star_percent(_season_of_key(old_key))
+		for _i in maxi(_bonus_chests_for(old_xp, old_percent) - old_bonus, 0):
 			_collect_reward(battle_pass_bonus_reward(old_bought))
 	save()
 
@@ -2665,7 +2897,8 @@ static var battle_pass_auto_claimed: Dictionary = {}
 
 static func _collect_left_behind(season_n: int, xp: int, bought: bool, free_claimed: Array, paid_claimed: Array) -> void:
 	var reached := 0
-	while reached < BATTLE_PASS_TIER_COUNT and xp >= battle_pass_stars_for_tier(reached + 1):
+	var percent := battle_pass_star_percent(season_n)
+	while reached < BATTLE_PASS_TIER_COUNT and xp >= battle_pass_stars_for_tier(reached + 1, percent):
 		reached += 1
 	for t in range(1, reached + 1):
 		if t - 1 < free_claimed.size() and not bool(free_claimed[t - 1]):
@@ -2725,11 +2958,27 @@ static func battle_pass_open() -> bool:
 	return TSNav.features_unlocked() and battle_pass_seconds_remaining() > 0
 
 
-static func add_battle_pass_xp(amount: int) -> int:
+## How many times a star counts toward the leaderboards and the Battle Pass
+## now: on Saturday and Sunday (local time) the "weekend_star_multiplier"
+## tunable's 2 (1 turns it off; never more than MAX_STAR_MULTIPLIER).
+const MAX_STAR_MULTIPLIER := 5
+
+
+static func star_multiplier() -> int:
+	@warning_ignore("integer_division")
+	var weekday := (TSClock.local_unix() / 86400 + 3) % 7   # Monday is 0
+	if weekday < 5:
+		return 1
+	return clampi(TSTunables.get_int("weekend_star_multiplier"), 1, MAX_STAR_MULTIPLIER)
+
+
+## Stars for the pass, counted `times` over (0: as stars earned now count,
+## star_multiplier). Returns what was credited.
+static func add_battle_pass_xp(amount: int, times := 0) -> int:
 	if not battle_pass_open():
 		return 0
 	_roll_battle_pass()
-	var credited: int = maxi(amount, 0)
+	var credited: int = maxi(amount, 0) * (times if times > 0 else star_multiplier())
 	battle_pass_xp += credited
 	return credited
 
@@ -2842,9 +3091,10 @@ static func season_banner() -> Texture2D:
 	return load(path) if ResourceLoader.exists(path) else load("res://icons/battle_pass_banner.png")
 
 
-## The season running now, from 1 (BATTLE_PASS_CALENDAR).
-static func battle_pass_season_number() -> int:
-	var now := int(TSClock.now())
+## The season running now (or `at`, in TSClock seconds), from 1
+## (BATTLE_PASS_CALENDAR).
+static func battle_pass_season_number(at := -1) -> int:
+	var now := at if at >= 0 else int(TSClock.now())
 	var starts := _season_starts()
 	var n := 1
 	for i in starts.size():
@@ -2978,9 +3228,9 @@ static func can_claim_battle_pass_paid(tier: int) -> bool:
 
 ## Bonus Chests (past the last tier): how many `xp` stars fill, the stars into
 ## the next one, how many wait to be opened, what one holds, and opening one.
-static func _bonus_chests_for(xp: int) -> int:
-	var over := xp - battle_pass_stars_for_tier(BATTLE_PASS_TIER_COUNT)
-	("integer_division")
+static func _bonus_chests_for(xp: int, percent := 0) -> int:
+	var over := xp - battle_pass_stars_for_tier(BATTLE_PASS_TIER_COUNT, percent)
+	@warning_ignore("integer_division")
 	return maxi(over, 0) / BONUS_CHEST_STARS
 
 
@@ -3075,6 +3325,11 @@ static var quest_daily_date: String = ""
 static var quest_daily_progress: Dictionary = {}
 static var quest_daily_done: Array = []
 static var quest_daily_claimed: Array = []
+## Quests finished on a double-star day: index -> how many times their stars
+## count, whenever they are collected (the weekly sets keep theirs in
+## "boost"). A quest finished on a weekday counts once, even collected at a
+## weekend.
+static var quest_daily_boost: Dictionary = {}
 static var quest_weekly: Dictionary = {}
 
 
@@ -3089,6 +3344,7 @@ static func _roll_quests() -> void:
 		quest_daily_progress = {}
 		quest_daily_done = []
 		quest_daily_claimed = []
+		quest_daily_boost = {}
 	_pad_quest_flags(quest_daily_done, quest_daily_claimed, DAILY_QUESTS.size())
 	var week := _period_key("weekly")
 	if not quest_weekly.has(week):
@@ -3135,11 +3391,13 @@ static func record_quest_event(stat: String, amount: int = 1) -> Array:
 	_roll_quests()
 	var completed: Array = []
 	quest_daily_progress[stat] = int(quest_daily_progress.get(stat, 0)) + amount
-	completed += _complete_quests(DAILY_QUESTS, quest_daily_progress, quest_daily_done)
+	completed += _complete_quests(DAILY_QUESTS, quest_daily_progress, quest_daily_done, quest_daily_boost)
 	for key in quest_weekly:
 		var week: Dictionary = quest_weekly[key]
 		week["progress"][stat] = int(week["progress"].get(stat, 0)) + amount
-		completed += _complete_quests(WEEKLY_QUESTS, week["progress"], week["done"])
+		if not week.has("boost"):
+			week["boost"] = {}
+		completed += _complete_quests(WEEKLY_QUESTS, week["progress"], week["done"], week["boost"])
 	TSHunt.record_event(stat, amount)
 	if stat == "clear":
 		TSSnowball.note_pieces(amount)
@@ -3147,7 +3405,7 @@ static func record_quest_event(stat: String, amount: int = 1) -> Array:
 	return completed
 
 
-static func _complete_quests(defs: Array, progress: Dictionary, done: Array) -> Array:
+static func _complete_quests(defs: Array, progress: Dictionary, done: Array, boost: Dictionary) -> Array:
 	var completed: Array = []
 	for i in defs.size():
 		if done[i]:
@@ -3155,6 +3413,8 @@ static func _complete_quests(defs: Array, progress: Dictionary, done: Array) -> 
 		var q: Dictionary = defs[i]
 		if int(progress.get(q["stat"], 0)) >= int(q["target"]):
 			done[i] = true
+			if star_multiplier() > 1:
+				boost[i] = star_multiplier()
 			completed.append(q)
 	return completed
 
@@ -3169,7 +3429,8 @@ static func claim_quest(week_key: String, index: int) -> int:
 	if index < 0 or index >= done.size() or not done[index] or claimed[index]:
 		return -1
 	claimed[index] = true
-	var credited := add_battle_pass_xp(int(defs[index]["points"]))   # stars only: no materials
+	var boost: Dictionary = quest_daily_boost if week_key == "" else quest_weekly.get(week_key, {}).get("boost", {})
+	var credited := add_battle_pass_xp(int(defs[index]["points"]), int(boost.get(index, 1)))   # stars only: no materials
 	save()
 	return credited
 
@@ -3224,7 +3485,7 @@ static func has_unclaimed_weekly_quests() -> bool:
 
 static func daily_quest_rows() -> Array:
 	_roll_quests()
-	return _quest_rows(DAILY_QUESTS, quest_daily_progress, quest_daily_done, quest_daily_claimed, "")
+	return _quest_rows(DAILY_QUESTS, quest_daily_progress, quest_daily_done, quest_daily_claimed, "", quest_daily_boost)
 
 
 static func weekly_quest_groups() -> Array:
@@ -3238,12 +3499,12 @@ static func weekly_quest_groups() -> Array:
 		groups.append({
 			"week_key": key,
 			"weeks_ago": this_week - _quest_week_number(key),
-			"rows": _quest_rows(WEEKLY_QUESTS, week["progress"], week["done"], week["claimed"], key),
+			"rows": _quest_rows(WEEKLY_QUESTS, week["progress"], week["done"], week["claimed"], key, week.get("boost", {})),
 		})
 	return groups
 
 
-static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed: Array, week_key: String) -> Array:
+static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed: Array, week_key: String, boost: Dictionary) -> Array:
 	var rows: Array = []
 	for i in defs.size():
 		var q: Dictionary = defs[i].duplicate()
@@ -3252,31 +3513,59 @@ static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed:
 		q["claimed"] = bool(claimed[i])
 		q["index"] = i
 		q["week_key"] = week_key
+		# What it pays: as counted when it was finished, or as finishing it now would.
+		q["stars"] = int(q["points"]) * (int(boost.get(i, 1)) if q["done"] else star_multiplier())
 		rows.append(q)
 	return rows
 
 
 # -- saving -----------------------------------------------------------------------
 
-## A save written before level_10_won_sent / won_level_1 existed. True when a
-## flag changed. has_* is whether that key is in the file (a false this version
-## saved still counts as present). Past level 10 already produced level_10_won
-## in 1.3.6, so it is not emitted again and neither is the new Meta event.
-static func note_legacy_analytics_flags(has_level_10_key: bool, has_won_level_1_key: bool) -> bool:
+## A save written before these once-flags. True when a flag changed. has_* is
+## whether that key is in the file (a false this version saved still counts).
+## Past level 10 already produced level_10_won on every win, so it is not
+## emitted again; past level 1 does not emit another Meta tutorial.
+static func note_legacy_analytics_flags(has_level_10_key: bool, has_tutorial_key: bool) -> bool:
 	var changed := false
 	if not has_level_10_key and last_level > 10:
-		reached_level_10 = true
 		level_10_won_sent = true
-		meta_level_sent = true
 		changed = true
-	if not has_won_level_1_key and last_level > 1:
-		won_level_1 = true
+	if not has_tutorial_key and last_level > 1:
 		meta_tutorial_sent = true
 		changed = true
 	return changed
 
 
 ## Idempotent -- safe to call from every screen's _ready().
+## `-- fresh level=N` (the editor's build only): the level being tested, 0 if none.
+static var test_level := 0
+## Every one-time lesson, card and callout, marked seen for a level test.
+static func _mark_all_seen() -> void:
+	tutorial_seen = true
+	intro_seen = true
+	slide_tutorial_seen = true
+	swap_tutorial_seen = true
+	rocks_tutorial_seen = true
+	tie_tutorial_seen = true
+	geode_tutorial_seen = true
+	vine_tutorial_seen = true
+	lock_tutorial_seen = true
+	prism_tutorial_seen = true
+	fog_tutorial_seen = true
+	blast_tutorial_seen = true
+	bomb_tutorial_seen = true
+	club_intro_seen = true
+	collection_tutorial_seen = true
+	daily_callout_seen = true
+	ship_story_seen = true
+	camp_callout_seen = true
+	home_tutorial_seen = true
+	challenge_intro_seen = true
+	pieces_intro_seen = true
+	streak_intro_seen = true
+	# (not the Keeper's walkthrough: a level-11 or boss-fight test shows it)
+
+
 static func ensure_loaded() -> void:
 	if _loaded:
 		return
@@ -3287,13 +3576,25 @@ static func ensure_loaded() -> void:
 	if OS.has_feature("editor") and OS.get_cmdline_user_args().has("fresh"):
 		persist = false
 		print("[TSProfile] fresh start: nothing is loaded or saved")
-		# `-- fresh level=13`: start on that level, its lessons still to see.
+		# `-- fresh level=100`: a test of that level -- straight into it (no
+		# Home, no challenge before it) with every lesson, card and callout
+		# already seen.
 		for a: String in OS.get_cmdline_user_args():
 			if a.begins_with("level="):
 				last_level = maxi(int(a.trim_prefix("level=")), 1)
-				tutorial_seen = last_level > 1
-				intro_seen = last_level > 1
-				slide_tutorial_seen = last_level > 2
+				test_level = last_level
+				challenge_done_through = last_level
+				boss_done_through = last_level
+				_mark_all_seen()
+			# `-- fresh boss=25`: the boss fight after level 25, straight in (as a player who has met the Keeper before).
+			elif a.begins_with("boss="):
+				var after := maxi(int(a.trim_prefix("boss=")), TSLevels.BOSS_FIGHT_FIRST_AFTER)
+				last_level = after + 1
+				challenge_done_through = last_level
+				boss_done_through = after - 1
+				_mark_all_seen()
+				boss_tutorial_seen = true   # the fight itself, not the lesson a first-time player gets
+				boss_fight_intro_seen = true
 	var cfg := _read_save() if persist else null
 	if cfg == null:
 		planet_theme = season_theme()   # a new player starts on this season's planet
@@ -3302,6 +3603,8 @@ static func ensure_loaded() -> void:
 	player_name = str(g.call("name", DEFAULT_NAME))
 	if not TSFilter.is_clean(player_name):
 		player_name = DEFAULT_NAME
+	name_claim = str(g.call("name_claim", ""))
+	name_taken = bool(g.call("name_taken", false))
 	avatar_index = clampi(int(g.call("avatar_index", 0)), 0, AVATAR_COLORS.size() - 1)
 	avatar_critter = clampi(int(g.call("avatar_critter", 0)), 0, CRITTER_COUNT - 1)
 	last_level = maxi(int(g.call("last_level", 1)), 1)
@@ -3324,19 +3627,16 @@ static func ensure_loaded() -> void:
 	interstitial_owed = bool(g.call("interstitial_owed", false))
 	interstitial_win_count = int(g.call("interstitial_win_count", 0))
 	rewarded_earned_count = int(g.call("rewarded_earned_count", 0))
+	interstitials_shown_count = int(g.call("interstitials_shown_count", 0))
+	purchase_count = int(g.call("purchase_count", 0))
 	valuable_player_sent = bool(g.call("valuable_player_sent", false))
-	reached_level_10 = bool(g.call("reached_level_10", false))
 	level_10_won_sent = bool(g.call("level_10_won_sent", false))
-	won_level_1 = bool(g.call("won_level_1", false))
-	meta_level_sent = bool(g.call("meta_level_sent", false))
 	meta_tutorial_sent = bool(g.call("meta_tutorial_sent", false))
-	# A save from before these keys: anyone already past the milestone has had
-	# the Firebase event (1.3.6 logged every win) and must not emit a new Meta
-	# "just reached level 10" / tutorial on the update. Keys this version wrote
-	# are left as saved, so a win before consent still sends after Allow.
+	# Keys this version wrote are left as saved, including a false from a win
+	# before consent, so that win can still send on a later allowed win.
 	var analytics_backfill := note_legacy_analytics_flags(
 		cfg.has_section_key("profile", "level_10_won_sent"),
-		cfg.has_section_key("profile", "won_level_1"))
+		cfg.has_section_key("profile", "meta_tutorial_sent"))
 	interstitial_skip = bool(g.call("interstitial_skip", false))
 	analytics_enabled = bool(g.call("analytics_enabled", true))
 	analytics_consent = str(g.call("analytics_consent", ""))
@@ -3359,12 +3659,12 @@ static func ensure_loaded() -> void:
 	lock_tutorial_seen = bool(g.call("lock_tutorial_seen", false))
 	prism_tutorial_seen = bool(g.call("prism_tutorial_seen", false))
 	fog_tutorial_seen = bool(g.call("fog_tutorial_seen", false))
+	blast_tutorial_seen = bool(g.call("blast_tutorial_seen", false))
 	bomb_tutorial_seen = bool(g.call("bomb_tutorial_seen", false))
 	slide_tutorial_seen = bool(g.call("slide_tutorial_seen", false))
 	club_intro_seen = bool(g.call("club_intro_seen", false))
 	collection_tutorial_seen = bool(g.call("collection_tutorial_seen", false))
 	daily_callout_seen = bool(g.call("daily_callout_seen", false))
-	name_callout_seen = bool(g.call("name_callout_seen", false))
 	camp_callout_seen = bool(g.call("camp_callout_seen", false))
 	# A save from before the story existed: anyone past level 1 has started without it.
 	ship_story_seen = bool(g.call("ship_story_seen", last_level > 1))
@@ -3427,6 +3727,9 @@ static func ensure_loaded() -> void:
 	win_streak_best = maxi(win_streak, int(g.call("win_streak_best", 0)))
 	challenge_done_through = int(g.call("challenge_done_through", 0))
 	challenge_intro_seen = bool(g.call("challenge_intro_seen", false))
+	boss_done_through = int(g.call("boss_done_through", 0))
+	boss_tutorial_seen = bool(g.call("boss_tutorial_seen", false))
+	boss_fight_intro_seen = bool(g.call("boss_fight_intro_seen", false))
 	pieces_intro_seen = bool(g.call("pieces_intro_seen", false))
 	streak_intro_seen = bool(g.call("streak_intro_seen", false))
 	starter_chest_given = bool(g.call("starter_chest_given", false))
@@ -3472,7 +3775,8 @@ static func ensure_loaded() -> void:
 			if b.ends_with(TSClock.utc_date_string()) or b.begins_with("weekly") or b.begins_with("season"):
 				board_seen[b] = seen[b]
 	battle_pass_key = str(g.call("battle_pass_key", ""))
-	battle_pass_xp = int(g.call("battle_pass_xp", 0))
+	battle_pass_xp = _rescaled_pass_xp(int(g.call("battle_pass_xp", 0)), int(g.call("battle_pass_cost", 100)),
+		battle_pass_star_percent(_season_of_key(battle_pass_key)))
 	battle_pass_purchased = bool(g.call("battle_pass_purchased", false))
 	battle_pass_free_claimed = g.call("battle_pass_free_claimed", [])
 	battle_pass_paid_claimed = g.call("battle_pass_paid_claimed", [])
@@ -3481,6 +3785,7 @@ static func ensure_loaded() -> void:
 	quest_daily_progress = g.call("quest_daily_progress", {})
 	quest_daily_done = g.call("quest_daily_done", [])
 	quest_daily_claimed = g.call("quest_daily_claimed", [])
+	quest_daily_boost = g.call("quest_daily_boost", {})
 	quest_weekly = g.call("quest_weekly", {})
 	TSChests.from_save(g.call("chests", {}))
 	TSHunt.from_save(g.call("hunt", {}))
@@ -3497,6 +3802,8 @@ static func save() -> void:
 	var cfg := ConfigFile.new()
 	var s := func(key: String, value: Variant) -> void: cfg.set_value("profile", key, value)
 	s.call("name", player_name)
+	s.call("name_claim", name_claim)
+	s.call("name_taken", name_taken)
 	s.call("avatar_index", avatar_index)
 	s.call("avatar_critter", avatar_critter)
 	s.call("last_level", last_level)
@@ -3516,11 +3823,10 @@ static func save() -> void:
 	s.call("interstitial_owed", interstitial_owed)
 	s.call("interstitial_win_count", interstitial_win_count)
 	s.call("rewarded_earned_count", rewarded_earned_count)
+	s.call("interstitials_shown_count", interstitials_shown_count)
+	s.call("purchase_count", purchase_count)
 	s.call("valuable_player_sent", valuable_player_sent)
-	s.call("reached_level_10", reached_level_10)
 	s.call("level_10_won_sent", level_10_won_sent)
-	s.call("won_level_1", won_level_1)
-	s.call("meta_level_sent", meta_level_sent)
 	s.call("meta_tutorial_sent", meta_tutorial_sent)
 	s.call("interstitial_skip", interstitial_skip)
 	s.call("interstitial_open", interstitial_open)
@@ -3542,12 +3848,12 @@ static func save() -> void:
 	s.call("lock_tutorial_seen", lock_tutorial_seen)
 	s.call("prism_tutorial_seen", prism_tutorial_seen)
 	s.call("fog_tutorial_seen", fog_tutorial_seen)
+	s.call("blast_tutorial_seen", blast_tutorial_seen)
 	s.call("bomb_tutorial_seen", bomb_tutorial_seen)
 	s.call("slide_tutorial_seen", slide_tutorial_seen)
 	s.call("club_intro_seen", club_intro_seen)
 	s.call("collection_tutorial_seen", collection_tutorial_seen)
 	s.call("daily_callout_seen", daily_callout_seen)
-	s.call("name_callout_seen", name_callout_seen)
 	s.call("camp_callout_seen", camp_callout_seen)
 	s.call("ship_story_seen", ship_story_seen)
 	s.call("review_next_level", review_next_level)
@@ -3587,6 +3893,9 @@ static func save() -> void:
 	s.call("win_streak_best", win_streak_best)
 	s.call("challenge_done_through", challenge_done_through)
 	s.call("challenge_intro_seen", challenge_intro_seen)
+	s.call("boss_done_through", boss_done_through)
+	s.call("boss_tutorial_seen", boss_tutorial_seen)
+	s.call("boss_fight_intro_seen", boss_fight_intro_seen)
 	s.call("pieces_intro_seen", pieces_intro_seen)
 	s.call("streak_intro_seen", streak_intro_seen)
 	s.call("starter_chest_given", starter_chest_given)
@@ -3619,6 +3928,7 @@ static func save() -> void:
 	s.call("blocked_players", blocked_players)
 	s.call("battle_pass_key", battle_pass_key)
 	s.call("battle_pass_xp", battle_pass_xp)
+	s.call("battle_pass_cost", battle_pass_star_percent(_season_of_key(battle_pass_key)))
 	s.call("battle_pass_purchased", battle_pass_purchased)
 	s.call("battle_pass_free_claimed", battle_pass_free_claimed)
 	s.call("battle_pass_paid_claimed", battle_pass_paid_claimed)
@@ -3627,6 +3937,7 @@ static func save() -> void:
 	s.call("quest_daily_progress", quest_daily_progress)
 	s.call("quest_daily_done", quest_daily_done)
 	s.call("quest_daily_claimed", quest_daily_claimed)
+	s.call("quest_daily_boost", quest_daily_boost)
 	s.call("quest_weekly", quest_weekly)
 	s.call("chests", TSChests.to_save())
 	s.call("hunt", TSHunt.to_save())

@@ -53,7 +53,9 @@ const CAP_STYLES := [
 	[Color(1.0, 0.87, 0.78), Color(0.95, 0.56, 0.44), Color(0.84, 0.44, 0.34), "stripes"],
 	[Color(0.9, 0.84, 1.0), Color(0.66, 0.52, 0.92), Color(0.6, 0.48, 0.86), "studs"],
 	[Color(0.4, 0.32, 0.46), Color(1.0, 0.76, 0.28), Color(1.0, 0.62, 0.36), "crown"],
+	[Color(0.6, 0.62, 0.72), Color(0.34, 0.36, 0.48), Color(0.78, 0.8, 0.88), ""],   # BOSS_CAPS: the Shell Keeper's grey fur
 ]
+const BOSS_CAPS := 5
 const CAP_GOLD := Color(1.0, 0.8, 0.32)
 const CAP_RUBY := Color(0.94, 0.3, 0.42)
 
@@ -112,6 +114,13 @@ const KEY_GLINT := Color(1.0, 0.93, 0.62)
 const PRISM_GLASS := 0.55
 const FOG_GREY := Color(0.9, 0.91, 0.95)
 const FOG_PUFF := Color(0.98, 0.98, 1.0)
+## The Shell Keeper's weak spots (TSBoard.boss_spots): a glowing coral eye on
+## the grey, a white glint in it.
+const BOSS_SPOT := Color(1.0, 0.36, 0.42)
+const BOSS_GLINT := Color(1.0, 0.95, 0.9)
+## A blast piece (TSBoard.charged): a little round bomb on it, a spark on top.
+const BLAST_BOMB := Color(0.3, 0.26, 0.36)
+const BLAST_SPARK := Color(1.0, 0.62, 0.22)
 ## Tie-down chains (see _build_tie_wires): steel links, each a torus
 ## stretched along the chain, every other one turned a quarter round.
 const CHAIN_COLOR := Color(0.68, 0.72, 0.8)
@@ -128,11 +137,19 @@ var max_radius := CORE_RADIUS   # outermost occupied layer, used to frame the ca
 
 var _tile_sets := {}   # tile shape key -> MultiMeshInstance3D
 var _studs: MultiMeshInstance3D   # the mini squares on armoured blockers
+var _spot_studs: MultiMeshInstance3D   # the Keeper's weak spots: their own, so they can glow and pulse
+var _spot_pulse: Tween
 var _pips: MultiMeshInstance3D    # the layer pips on tie-downs
 var _fx_root: Node3D
 var _fx_rng := RandomNumberGenerator.new()
 var _wires: MultiMeshInstance3D   # every tie-down chain link: straps, chains in, loops round the critter
 var critter_scale := 1.0   # the critter's size (the game sets it), for the loops round it
+var boss_face: Node3D       # the Shell Keeper's wolf face (eyes and ears up top, paws below), turned to the camera by the game
+var _upper_jaw: Node3D      # the top teeth, which lift as the beaten Keeper opens its jaws
+var _lower_jaw: Node3D      # and the bottom ones, which drop
+var _eye_parts: Array = []  # the eyes, pupils and brows, hidden when it is knocked out
+var _x_eyes: Array = []     # the X eyes it shows then
+var _boss_eyes: Array = []  # the eyes' materials, red once it is angry
 var _caps: Array = []      # the cap meshes, rebuilt for a ball of another depth
 var _caps_depth := -1
 ## Which CAP_STYLES the caps wear (the game sets it to the difficulty, then rebuilds).
@@ -161,6 +178,11 @@ func _build_caps() -> void:
 	_caps_style = cap_style
 	var look: Array = CAP_STYLES[clampi(cap_style, 0, CAP_STYLES.size() - 1)]
 	var cap_r := _cap_radius()
+	if boss_face != null:
+		boss_face.queue_free()
+		boss_face = null
+	if board.boss_max > 0:
+		_build_boss_face(cap_r)
 	var dome_mat := make_material(look[0], 1.0)
 	var trim_mat := make_material(look[1], 1.0, 0.0, false)
 	var wall_mat := make_material((look[1] as Color).darkened(0.25), 1.0, 0.0, false)
@@ -547,6 +569,7 @@ func rebuild() -> void:
 	var tallest := 1
 	var sets := {}   # tile key -> [[colour, custom], ...]
 	var studs: Array = []
+	var spots: Array = []
 	var pips: Array = []
 
 	for c in TSBoard.COLS:
@@ -586,6 +609,12 @@ func rebuild() -> void:
 				if board.prisms.has(p) and open:
 					studs.append([TYPE_COLORS[int(board.prisms[p])], Color(c, r, d + ARMOR_STUD_RISE, shade)])
 					pips.append([Color.WHITE, Color(c - 0.12, r - 0.12, d + ARMOR_STUD_RISE * 2.0, shade)])
+				if board.charged.has(p) and open:
+					studs.append([BLAST_BOMB, Color(c, r, d + ARMOR_STUD_RISE, shade)])
+					pips.append([BLAST_SPARK, Color(c + 0.14, r + 0.14, d + ARMOR_STUD_RISE * 2.0, shade)])
+				if board.boss_spots.has(p) and open:
+					spots.append([BOSS_SPOT, Color(c, r, d + ARMOR_STUD_RISE, shade)])
+					pips.append([BOSS_GLINT, Color(c - 0.1, r - 0.1, d + ARMOR_STUD_RISE * 2.0, shade)])
 				if board.locked.has(p) and open:
 					studs.append([LOCK_GOLD, Color(c, r, d + ARMOR_STUD_RISE, shade)])
 					pips.append([LOCK_HOLE, Color(c, r, d + ARMOR_STUD_RISE * 2.0, shade)])
@@ -622,6 +651,14 @@ func rebuild() -> void:
 	if _studs == null:
 		_studs = _bent_tiles(0, make_material(Color.WHITE, 1.0, 0.0, true, true), ARMOR_STUD_GAP)
 	_fill_multi(_studs.multimesh, studs)
+	if _spot_studs == null:
+		var glow_mat := make_material(Color.WHITE, 1.0, 0.3, true, true)
+		_spot_studs = _bent_tiles(0, glow_mat, ARMOR_STUD_GAP)
+		# The weak spots breathe: a glow swelling and fading, so they read as "hit here".
+		_spot_pulse = create_tween().set_loops()
+		_spot_pulse.tween_method(func(v: float) -> void: glow_mat.set_shader_parameter("glow", v), 0.15, 0.75, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_spot_pulse.tween_method(func(v: float) -> void: glow_mat.set_shader_parameter("glow", v), 0.75, 0.15, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_fill_multi(_spot_studs.multimesh, spots)
 	if _pips == null:
 		_pips = _bent_tiles(0, make_material(Color.WHITE, 1.0, 0.0, true, true), TIE_PIP_GAP)
 	_fill_multi(_pips.multimesh, pips)
@@ -727,9 +764,10 @@ func spawn_clear_fx(fx: Array) -> void:
 			colour = VINE_LEAF      # the vine flies off; the piece stays
 		elif event == "unlock":
 			colour = LOCK_GOLD      # the padlock flies off; a plain blocker stays
-		elif event in ["locked", "prism", "fog"]:
+		elif event in ["locked", "prism", "fog", "blast", "boss"]:
 			# A padlock or a prism shrugs the hit off, or a wisp of fog blows
-			# away: nothing breaks -- it only clinks, chimes or puffs.
+			# away, or a blast piece goes off (what it breaks has its own
+			# entries): nothing breaks here -- it only clinks, chimes, puffs or bangs.
 			var at := _fx_root.to_global(xf.origin)
 			var out := (at - global_position).normalized()
 			var wait := create_tween()
@@ -827,3 +865,319 @@ func spawn_vine_growth(id: int) -> void:
 	for col in board.plate_cols[id]:
 		var v: Vector2i = col
 		_shatter(cell_transform(v.x, v.y, float(d)), VINE_LEAF, TSBoard.TIE, loose, true)
+
+
+# -- the Shell Keeper's face (TSBoard.boss_max) -----------------------------------
+#
+# On a boss level the egg is the boss: a wolf. Its eyes -- yellow, slit,
+# under scowling brows -- and pointed ears sit on the top cap, and two paws
+# grip the bottom cap with their claws. All of it hangs on `boss_face`, which
+# the game turns about the egg's axis to face the camera (front is +Z), so the
+# wolf always glares at the player whichever way the egg is turned.
+
+const WOLF_FUR := Color(0.44, 0.46, 0.58)
+const WOLF_DARK := Color(0.2, 0.2, 0.28)
+const WOLF_EAR := Color(0.96, 0.66, 0.7)
+const WOLF_EYE := Color(1.0, 0.84, 0.25)
+const WOLF_EYE_ANGRY := Color(1.0, 0.3, 0.26)
+const WOLF_CLAW := Color(0.97, 0.94, 0.86)
+const JAW_OPEN_UP := 1.7     # how far the top of a beaten Keeper lifts
+const JAW_OPEN_DOWN := 1.4   # and its bottom drops
+
+
+func _build_boss_face(cap_r: float) -> void:
+	boss_face = Node3D.new()
+	add_child(boss_face)
+	_boss_eyes.clear()
+	_eye_parts.clear()
+	_x_eyes.clear()
+	# Two jaws: everything up top (eyes, brows, ears, top teeth) and below
+	# (paws, bottom teeth), which swing apart when the Keeper is beaten.
+	_upper_jaw = Node3D.new()
+	boss_face.add_child(_upper_jaw)
+	_lower_jaw = Node3D.new()
+	boss_face.add_child(_lower_jaw)
+	var fur := make_material(WOLF_FUR, 1.0)
+	var dark := make_material(WOLF_DARK, 1.0, 0.0, false)
+	var ear_in := make_material(WOLF_EAR, 1.0, 0.0, false)
+	var claw := make_material(WOLF_CLAW, 1.0)
+	for side in [-1.0, 1.0]:
+		var s: float = side
+		# An eye peeking over the top: a slanted almond of glowing yellow
+		# standing up to face the player, a slit pupil, a scowling brow.
+		var eye := _facing(0.32 * s, 1.12, cap_r, 0.32, -0.25)
+		var eye_mat := make_material(WOLF_EYE, 1.0, 0.6)
+		_boss_eyes.append(eye_mat)
+		_eye_parts.append(_blob(Transform3D(eye.basis.rotated(eye.basis.z, -0.3 * s), eye.origin), Vector3(1.25, 0.66, 0.26), eye_mat, _upper_jaw))
+		_eye_parts.append(_blob(Transform3D(eye.basis, eye.origin + eye.basis.z * 0.1), Vector3(0.17, 0.56, 0.12), dark, _upper_jaw))
+		# Knocked out: an X in place of the eye (hidden till then).
+		for turn in [0.8, -0.8]:
+			var x := _blob(Transform3D(eye.basis.rotated(eye.basis.z, turn), eye.origin + eye.basis.z * 0.12), Vector3(1.0, 0.2, 0.16), dark, _upper_jaw)
+			x.visible = false
+			_x_eyes.append(x)
+		_eye_parts.append(_blob(Transform3D(eye.basis.rotated(eye.basis.z, 0.4 * s), eye.origin + eye.basis.y * 0.46 + eye.basis.x * 0.08 * s + eye.basis.z * 0.08), Vector3(1.2, 0.18, 0.16), dark, _upper_jaw))
+		# An ear: a fur cone standing up off the dome, pink inside.
+		var ear := _facing(0.55 * s, 1.34, cap_r, 0.0, 0.0)
+		var up := (Vector3.UP + ear.basis.z * 0.35 + ear.basis.x * 0.25 * s).normalized()
+		var ear_basis := Basis(up.cross(ear.basis.z).normalized(), up, ear.basis.z)
+		_cone(Transform3D(ear_basis, ear.origin + up * 0.55), 0.55, 1.3, fur, _upper_jaw)
+		_cone(Transform3D(ear_basis, ear.origin + up * 0.5 + ear.basis.z * 0.2), 0.3, 0.85, ear_in, _upper_jaw)
+		# A paw gripping the bottom: a pad facing the player, three claws
+		# hooked up over the shell.
+		var paw := _facing(0.4 * s, -1.06, cap_r, 0.35, 0.25)
+		_blob(paw, Vector3(1.3, 0.7, 0.5), fur, _lower_jaw)
+		for k in 3:
+			var off := float(k - 1)
+			var dir := (paw.basis.y * 0.85 + paw.basis.z * 0.5 + paw.basis.x * off * 0.15).normalized()
+			var b := Basis(dir.cross(paw.basis.z).normalized(), dir, paw.basis.z)
+			_cone(Transform3D(b, paw.origin + paw.basis.x * off * 0.38 + paw.basis.y * 0.28 + dir * 0.36), 0.14, 0.72, claw, _lower_jaw)
+	# Its jaws: teeth hanging from the top cap's rim over the shell, two big
+	# fangs among them, and a row pointing up from the bottom rim -- the shell
+	# caught between them.
+	var tooth := make_material(WOLF_CLAW, 1.0)
+	for k in 7:
+		var th := (float(k) - 3.0) * 0.13
+		var fang := k == 2 or k == 4
+		var top := _facing(th, 1.03, cap_r, 0.26, 0.0)
+		var down := Basis(-top.basis.x, -top.basis.y, top.basis.z)
+		var h := 0.75 if fang else 0.42
+		_cone(Transform3D(down, top.origin + down.y * h * 0.5), 0.17 if fang else 0.12, h, tooth, _upper_jaw)
+	for k in 6:
+		var th := (float(k) - 2.5) * 0.13
+		var low := _facing(th, -1.03, cap_r, 0.26, 0.0)
+		var h := 0.55 if k == 1 or k == 4 else 0.38
+		_cone(Transform3D(low.basis, low.origin + low.basis.y * h * 0.5), 0.12, h, tooth, _lower_jaw)
+	set_boss_angry(board.boss_raging())
+
+
+## A frame at the shell's (theta, phi) -- theta from the face's front --
+## `lift` out from it, standing upright to face out (z) the way the face
+## looks, leaning back by `lean` (radians; negative leans with the dome).
+func _facing(theta: float, phi: float, cap_r: float, lift: float, lean: float) -> Transform3D:
+	var p := egg(_sphere_dir(theta, phi) * cap_r)
+	var b := Basis(Vector3.UP, theta) * Basis(Vector3.RIGHT, lean)
+	var out := Vector3(p.x, 0.0, p.z).normalized()
+	return Transform3D(b, p + out * lift + Vector3.UP * lift * 0.3 * signf(phi))
+
+
+## The Keeper's wolf face (the boss bar's), `k` times its bar size, centred at
+## `at`: "calm", "angry" (red eyes, a frown), "ko" (X eyes, tongue out, ears
+## down) or "smug" (laughing: eyes shut in arcs, a big grin with fangs).
+static func draw_keeper_face(ci: CanvasItem, at: Vector2, k: float, mood: String, tilt := 0.0) -> void:
+	ci.draw_set_transform(at, tilt, Vector2.ONE * k)
+	var f := Vector2.ZERO
+	var droop := 8.0 if mood == "ko" else 0.0
+	for side in [-1.0, 1.0]:
+		var ear := PackedVector2Array([f + Vector2(side * 6.0, -14.0), f + Vector2(side * (20.0 + droop * 0.6), -30.0 + droop * 1.6), f + Vector2(side * 21.0, -6.0)])
+		ci.draw_colored_polygon(ear, TSBoardView.WOLF_FUR)
+		ear.append(ear[0])
+		ci.draw_polyline(ear, TSToon.INK, 3.0 / sqrt(k), true)
+		ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 10.0, -14.0), f + Vector2(side * (18.0 + droop * 0.4), -24.0 + droop * 1.2), f + Vector2(side * 18.0, -11.0)]), TSBoardView.WOLF_EAR)
+	ci.draw_circle(f, 21.0, TSToon.INK, true, -1.0, true)
+	ci.draw_circle(f, 21.0 - 3.0 / sqrt(k), TSBoardView.WOLF_FUR, true, -1.0, true)
+	ci.draw_circle(f + Vector2(0.0, 9.0), 9.0, Color(0.86, 0.86, 0.92), true, -1.0, true)   # the muzzle
+	var lw := 3.0 / sqrt(k)
+	match mood:
+		"ko":
+			for side in [-1.0, 1.0]:   # X eyes
+				var eye := f + Vector2(side * 8.0, -5.0)
+				ci.draw_line(eye + Vector2(-3.5, -3.5), eye + Vector2(3.5, 3.5), TSToon.INK, lw, true)
+				ci.draw_line(eye + Vector2(-3.5, 3.5), eye + Vector2(3.5, -3.5), TSToon.INK, lw, true)
+			ci.draw_circle(f + Vector2(3.0, 17.5), 4.0, Color(1.0, 0.5, 0.58), true, -1.0, true)   # the tongue lolling out
+			ci.draw_arc(f + Vector2(0.0, 14.0), 6.0, 0.2, PI - 0.2, 10, TSToon.INK, lw, true)
+		"smug":
+			for side in [-1.0, 1.0]:   # eyes shut tight with laughing
+				ci.draw_arc(f + Vector2(side * 8.0, -3.0), 4.5, PI + 0.3, TAU - 0.3, 10, TSToon.INK, lw, true)
+			var grin := PackedVector2Array()
+			for j in 9:
+				var a := 0.15 + float(j) / 8.0 * (PI - 0.3)
+				grin.append(f + Vector2(cos(a) * 11.0, 10.0 + sin(a) * 9.0))
+			ci.draw_colored_polygon(grin, Color(0.45, 0.16, 0.22))
+			grin.append(grin[0])
+			ci.draw_polyline(grin, TSToon.INK, lw, true)
+			for side in [-1.0, 1.0]:   # its fangs in the grin
+				ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 4.0, 11.0), f + Vector2(side * 9.0, 11.0), f + Vector2(side * 6.5, 16.0)]), Color.WHITE)
+		_:
+			var angry := mood == "angry"
+			for side in [-1.0, 1.0]:
+				var eye := f + Vector2(side * 8.0, -5.0)
+				ci.draw_circle(eye, 5.0, TSToon.INK, true, -1.0, true)
+				ci.draw_circle(eye, 3.6, TSBoardView.WOLF_EYE_ANGRY if angry else TSBoardView.WOLF_EYE, true, -1.0, true)
+				ci.draw_line(eye + Vector2(side * 7.0, -8.0 if angry else -7.0), eye + Vector2(-side * 5.0, -5.0 if angry else -8.0), TSToon.INK, lw, true)
+			for side in [-1.0, 1.0]:
+				ci.draw_colored_polygon(PackedVector2Array([f + Vector2(side * 2.5, 14.0), f + Vector2(side * 8.5, 14.0), f + Vector2(side * 5.5, 22.0)]), Color.WHITE)
+	ci.draw_circle(f + Vector2(0.0, 5.0), 3.5, TSToon.INK, true, -1.0, true)   # the nose
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## A weak spot hit: the Keeper winces -- its eyes flash white and squeeze
+## shut, its top jolts up and the whole face shudders -- then glares again.
+var _hurt_tween: Tween
+var _eye_scales: Array = []
+func boss_hurt() -> void:
+	if boss_face == null or board.boss_hp <= 0:
+		return
+	if _eye_scales.size() != _eye_parts.size():
+		_eye_scales.clear()
+		for p: Node3D in _eye_parts:
+			_eye_scales.append(p.scale)
+	if _hurt_tween != null and _hurt_tween.is_valid():
+		_hurt_tween.kill()
+	for m in _boss_eyes:
+		(m as ShaderMaterial).set_shader_parameter("albedo", Color.WHITE)
+	for k in _eye_parts.size():
+		var sc: Vector3 = _eye_scales[k]
+		(_eye_parts[k] as Node3D).scale = Vector3(sc.x * 1.1, sc.y * 0.22, sc.z)
+	_hurt_tween = boss_face.create_tween()
+	_hurt_tween.tween_property(_upper_jaw, "position", Vector3.UP * 0.4, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hurt_tween.parallel().tween_property(boss_face, "scale", Vector3(1.08, 0.93, 1.08), 0.06)
+	_hurt_tween.parallel().tween_property(boss_face, "rotation:z", 0.09, 0.06)
+	_hurt_tween.tween_property(boss_face, "rotation:z", -0.07, 0.08)
+	_hurt_tween.tween_property(_upper_jaw, "position", Vector3.ZERO, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hurt_tween.parallel().tween_property(boss_face, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hurt_tween.parallel().tween_property(boss_face, "rotation:z", 0.0, 0.2)
+	_hurt_tween.tween_interval(0.12)
+	_hurt_tween.tween_callback(func() -> void:
+		for k in _eye_parts.size():
+			(_eye_parts[k] as Node3D).scale = _eye_scales[k]
+		set_boss_angry(board.boss_raging()))
+
+
+## A weak spot hit, at `at` (global) on the shell facing `outward`: a coral
+## flash swells off it and fades, with a white core.
+func spot_hit(at: Vector3, outward: Vector3) -> void:
+	for layer in 2:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 12
+		sm.rings = 6
+		mi.mesh = sm
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(BOSS_SPOT, 0.8) if layer == 0 else Color(1.0, 0.97, 0.9, 0.95)
+		mat.no_depth_test = layer == 1
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		mi.global_position = at + outward * 0.3
+		mi.scale = Vector3.ONE * 0.2
+		var big := 1.5 if layer == 0 else 0.6
+		var tw := mi.create_tween().set_parallel()
+		tw.tween_property(mi, "scale", Vector3.ONE * big, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.3).set_delay(0.06)
+		tw.chain().tween_callback(mi.queue_free)
+
+
+## The Keeper beaten: knocked out, its eyes turn to X's and it jolts.
+func knock_out() -> void:
+	if boss_face == null:
+		return
+	if _hurt_tween != null and _hurt_tween.is_valid():
+		_hurt_tween.kill()   # no wince finishing over the knockout
+		for k in mini(_eye_parts.size(), _eye_scales.size()):
+			(_eye_parts[k] as Node3D).scale = _eye_scales[k]
+		boss_face.rotation.z = 0.0
+		_upper_jaw.position = Vector3.ZERO
+	for p: Node3D in _eye_parts:
+		p.visible = false
+	for x: Node3D in _x_eyes:
+		x.visible = true
+	var tw := boss_face.create_tween()
+	tw.tween_property(boss_face, "scale", Vector3.ONE * 1.06, 0.07)
+	tw.tween_property(boss_face, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The Keeper beaten (its health at 0): its eyes go dark and its jaws swing
+## open over `seconds` -- the top of the shell with its eyes, ears and teeth
+## lifting, the bottom with its paws and teeth dropping.
+func open_jaws(seconds := 0.6) -> void:
+	if boss_face == null:
+		return
+	for m in _boss_eyes:
+		(m as ShaderMaterial).set_shader_parameter("albedo", WOLF_DARK)
+		(m as ShaderMaterial).set_shader_parameter("glow", 0.0)
+	var tw := boss_face.create_tween().set_parallel()
+	for part: Node3D in [_upper_jaw, _lower_jaw] + _caps:
+		var top := part == _upper_jaw or (part != _lower_jaw and _cap_height(part) > 0.0)
+		tw.tween_property(part, "position", part.position + Vector3.UP * (JAW_OPEN_UP if top else -JAW_OPEN_DOWN), seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Gone in a poof: the beaten Keeper -- its caps and face -- shrinks away to
+## nothing in `seconds` (the game puffs a cloud over it). The next egg's
+## caps are built afresh (reset_caps).
+func poof_egg(seconds := 0.18, delay := 0.0) -> void:
+	var parts: Array = _caps.duplicate()
+	if boss_face != null:
+		parts.append(boss_face)
+	for part: Node3D in parts:
+		var tw := part.create_tween()
+		tw.tween_interval(delay)
+		tw.tween_property(part, "scale", Vector3.ONE * 0.01, seconds).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tw.tween_callback(part.hide)
+
+
+## Builds the caps (and a boss's face) afresh at the next rebuild -- after a
+## beaten Keeper's opened jaws and poof.
+func reset_caps() -> void:
+	_caps_depth = -1
+
+
+## Where a cap part sits up or down the egg: above the middle for the top cap.
+func _cap_height(part: Node3D) -> float:
+	if part is MeshInstance3D and (part as MeshInstance3D).mesh != null:
+		return part.position.y + (part as MeshInstance3D).get_aabb().get_center().y
+	return part.position.y
+
+
+## The wolf's eyes: yellow, or red once the Keeper is angry.
+func set_boss_angry(angry: bool) -> void:
+	for m in _boss_eyes:
+		(m as ShaderMaterial).set_shader_parameter("albedo", WOLF_EYE_ANGRY if angry else WOLF_EYE)
+
+
+## A frame on the shell at (theta, phi) -- theta from the face's front --
+## `lift` off it: x along the shell to the right, y up the shell, z outward.
+func _on_shell(theta: float, phi: float, cap_r: float, lift: float) -> Transform3D:
+	var p := egg(_sphere_dir(theta, phi) * cap_r)
+	var right := (egg(_sphere_dir(theta + 0.01, phi) * cap_r) - p).normalized()
+	var up := (egg(_sphere_dir(theta, phi + 0.01) * cap_r) - p).normalized()
+	var out := right.cross(up).normalized()
+	if out.dot(p) < 0.0:
+		out = -out
+	up = out.cross(right).normalized()
+	return Transform3D(Basis(right, up, out), p + out * lift)
+
+
+## A squashed ball of `size` (width, height, depth) at `xf`.
+func _blob(xf: Transform3D, size: Vector3, mat: Material, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 16
+	sm.rings = 8
+	mi.mesh = sm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = Transform3D(xf.basis.scaled_local(size), xf.origin)
+	(parent if parent != null else boss_face).add_child(mi)
+	return mi
+
+
+## A cone `height` tall on a base of `radius`, centred at `xf`, pointing along its y.
+func _cone(xf: Transform3D, radius: float, height: float, mat: Material, parent: Node3D = null) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0
+	cm.bottom_radius = radius
+	cm.height = height
+	cm.radial_segments = 12
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = xf
+	(parent if parent != null else boss_face).add_child(mi)

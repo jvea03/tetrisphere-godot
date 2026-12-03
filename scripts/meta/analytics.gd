@@ -38,104 +38,73 @@ static func _ready_plugin() -> Object:
 	return _plugin
 
 
-## The Meta SDK (Android, EggMeta + the EggAnalytics plugin's setMeta) runs only
-## while analytics are allowed, the same rule as Firebase: it is told on every
-## change, and on every event as a backstop. On Android, Allow starts the
-## EggAnalytics plugin if a level has not done so yet, then setMeta.
-## Standard events (level 10, the first lesson) go through logMetaEvent, which
-## the plugin ignores unless setMeta(true) has run. iOS has no Meta SDK: the
-## call is a no-op there and does not count as delivered.
+## The Meta SDK (Android: EggMeta + the EggAnalytics plugin's setMeta; iOS: the
+## FacebookCore Swift package + the same setMeta) runs only while analytics are
+## allowed, the same rule as Firebase: it is told on every change, and on every
+## event as a backstop. On iOS the advertising ID also needs a yes on the tracking
+## prompt, so a change in that answer is passed on too. Never starts the plugin itself.
+## On Android, setMeta returns at once. The plugin waits until after the next
+## frame, then initializes the SDK on a background thread, and still logs the
+## install and the app activation once that finishes. logMetaEvent holds its
+## event until that init finishes.
 static var _meta_on := false
-static var _meta_flushing := false
-
-## AppEventsConstants.EVENT_NAME_ACHIEVED_LEVEL / EVENT_PARAM_LEVEL /
-## EVENT_NAME_COMPLETED_TUTORIAL. Firebase never sees these names.
-const META_LEVEL_ACHIEVED := "fb_mobile_level_achieved"
-const META_LEVEL_PARAM := "fb_level"
-const META_TUTORIAL := "fb_mobile_tutorial_completion"
-## Firebase event names Google Ads imports. Stable on purpose: 40 characters
-## or fewer, a letter first, no firebase_ / google_ / ga_ prefix.
-const LEVEL_10_WON := "level_10_won"
-const VALUABLE_PLAYER := "valuable_player"
+static var _meta_att := false
 
 
 static func sync_meta() -> void:
+	var os_name := OS.get_name()
+	if _plugin == null or (os_name != "Android" and os_name != "iOS") or not _plugin.has_method("setMeta"):
+		return
 	var want := _allowed()
-	if OS.get_name() == "Android":
-		if want:
-			_ready_plugin()
-		if _plugin != null and _plugin.has_method("setMeta") and want != _meta_on:
-			_meta_on = want
-			_plugin.setMeta(want)
-	if _meta_flushing:
+	var att := true
+	if os_name == "iOS":
+		att = _plugin.has_method("attAuthorized") and bool(_plugin.attAuthorized())
+	if want != _meta_on or (want and att != _meta_att):
+		_meta_on = want
+		_meta_att = att
+		_plugin.setMeta(want)
+
+
+## The few events that also go to Meta (Android and iOS, while the Meta SDK is
+## on: same consent rule as Firebase), so Meta's install campaign can learn
+## which installs become players and later optimize for them. Meta's standard
+## names where there is one: the first lesson done is fb_mobile_tutorial_completion,
+## levels 5/10/20 are fb_mobile_level_achieved (fb_level), and valuable_player
+## (level 10 or 3 rewarded ads, once per player) is a custom event. Only the
+## level number or the reason goes with them. Returns [name, params] or [].
+static func meta_event_for(name: String, params: Dictionary) -> Array:
+	match name:
+		"tutorial_complete":
+			return ["fb_mobile_tutorial_completion", {"fb_success": 1}]
+		"level_5_won", "level_10_won", "level_20_won":
+			return ["fb_mobile_level_achieved", {"fb_level": int(name.split("_")[1])}]
+		"valuable_player":
+			return ["valuable_player", {"why": str(params.get("why", ""))}]
+	return []
+
+
+static func _to_meta(name: String, params: Dictionary) -> void:
+	# Firebase's tutorial_complete still fires on every level-1 win. Meta's
+	# standard tutorial event is once per player.
+	if name == "tutorial_complete" and TSProfile.meta_tutorial_sent:
 		return
-	_meta_flushing = true
-	# Level 10's Firebase event waits until analytics are allowed, then fires
-	# once. A win before consent (or before the plugin exists) is sent from
-	# here on the later Allow, not on a replay.
-	_firebase_level_10()
-	_meta_level_achieved()
-	_meta_tutorial_completed()
-	_meta_flushing = false
-
-
-## Hands one standard event to the Android bridge. True only when it counted:
-## analytics allowed, and (on Android) the bridge is on. Desktop and the
-## editor count it so the once-flag sticks in tests; iOS does not, so a later
-## SDK can still send the milestone once.
-static func _hand_meta(name: String, params: Dictionary) -> bool:
-	if not _allowed():
-		return false
-	var os := OS.get_name()
-	if os == "iOS":
-		return false
-	if os == "Android":
-		if _plugin == null:
-			_ready_plugin()
-		if _plugin == null or not _meta_on or not _plugin.has_method("logMetaEvent"):
-			return false
-		_plugin.logMetaEvent(name, params)
-	recent.append([name, params])
-	if recent.size() > 20:
-		recent.pop_front()
-	return true
-
-
-## level_10_won, once per player, only while analytics are allowed. The
-## milestone is reached_level_10; the sent flag is what blocks replays.
-static func _firebase_level_10() -> void:
-	if TSProfile.level_10_won_sent or not TSProfile.reached_level_10 or not _allowed():
+	if _plugin == null or not _meta_on or not _plugin.has_method("logMetaEvent"):
 		return
-	TSProfile.level_10_won_sent = true
-	TSProfile.save()
-	event(LEVEL_10_WON)
-
-
-## fb_mobile_level_achieved with fb_level "10", once, after level_10_won has
-## been decided. A win before consent waits; the next sync_meta after Allow
-## sends it. Replays do not send it again.
-static func _meta_level_achieved() -> void:
-	if TSProfile.meta_level_sent or not TSProfile.level_10_won_sent:
+	var m := meta_event_for(name, params)
+	if m.is_empty():
 		return
-	if _hand_meta(META_LEVEL_ACHIEVED, {META_LEVEL_PARAM: "10"}):
-		TSProfile.meta_level_sent = true
-		TSProfile.save()
-
-
-## fb_mobile_tutorial_completion, once, after the first level-1 win. Same
-## consent wait as the level event. Firebase's tutorial_complete is separate
-## and still fires on every level-1 win.
-static func _meta_tutorial_completed() -> void:
-	if TSProfile.meta_tutorial_sent or not TSProfile.won_level_1:
-		return
-	if _hand_meta(META_TUTORIAL, {}):
+	if name == "tutorial_complete":
 		TSProfile.meta_tutorial_sent = true
 		TSProfile.save()
+	_plugin.logMetaEvent(m[0], m[1])
 
 
-## Starts Firebase as the game opens, so its first_open counts every install.
+## Starts Firebase as the game opens, so its first_open counts every install,
+## and the Meta SDK with it (where allowed), so Meta counts every app open, not
+## only sessions that reach a level or another event.
 static func start() -> void:
 	_ready_plugin()
+	sync_meta()
 
 
 static func event(name: String, params := {}) -> void:
@@ -146,12 +115,31 @@ static func event(name: String, params := {}) -> void:
 	sync_meta()
 	if p != null and _allowed():
 		p.logEvent(name, params)
+	_to_meta(name, params)
 	_to_ga(name, params)
 
 
-## Firebase may run: the kill switch, the Settings switch and the consent.
+## Firebase may run: a player's phone, the kill switch, the Settings switch and
+## the consent.
 static func _allowed() -> bool:
-	return TSTunables.get_bool("analytics_enabled") and TSPrivacyRegion.analytics_allowed()
+	return not is_test_device() and TSTunables.get_bool("analytics_enabled") and TSPrivacyRegion.analytics_allowed()
+
+
+static var test_device_override := -1   # tests: 0 a player's phone, 1 a test device; -1 asks the plugin
+static var _test_device := -1
+
+
+## Google's automated test phones (Play's pre-launch report and the runs on each
+## new version) and Android emulators aren't players, so nothing is reported from
+## them: not to Firebase, Meta or GameAnalytics. The Android plugin knows them
+## (isTestDevice) and has already stopped Firebase's own events on one.
+static func is_test_device() -> bool:
+	if test_device_override >= 0:
+		return test_device_override == 1
+	if _test_device < 0:
+		var p: Object = Engine.get_singleton("EggAnalytics") if Engine.has_singleton("EggAnalytics") else null
+		_test_device = 1 if p != null and p.has_method("isTestDevice") and bool(p.isTestDevice()) else 0
+	return _test_device == 1
 
 
 ## The GameAnalytics autoload, or null (looked up rather than named, so this
@@ -217,6 +205,9 @@ static func _to_ga(name: String, params: Dictionary) -> void:
 			g.progression("Complete" if str(params.get("success", "0")) == "1" else "Fail", kind, "Level_%03d" % int(params.get("level", "0")), int(params.get("hearts_left", 0)))
 			g.design("Level:Seconds:" + kind, int(params.get("seconds", 0)))
 			g.design("Level:Drops:" + kind, int(params.get("drops", 0)))
+			if params.has("pieces_left"):
+				# A win's spare pieces, level by level (and summed up per kind).
+				g.design("Win:PiecesLeft:%s:Level_%03d" % [kind, int(params.get("level", "0"))], int(params["pieces_left"]))
 		"intro_end":
 			g.design("FirstRun:Intro:" + str(params.get("how", "")).capitalize(), int(params.get("seconds", 0)))
 		"level_loaded":
@@ -277,28 +268,27 @@ static func level_start(level: int, kind: String) -> void:
 
 
 ## A level won or lost (Firebase's level_end), with how long it took (play
-## time, cards and pauses aside), the pieces dropped and the hearts left;
-## and the first level won (tutorial_complete: past the first lesson).
-## level_10_won is once per player (saved, so a restart or a replay does not
-## send it again) on Android and iOS, which share this script. Level 5 and
-## level 20 still fire on every win of that level.
-static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops := 0, hearts := 0) -> void:
-	event("level_end", {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind, "success": "1" if won else "0",
-		"seconds": roundi(seconds), "drops": drops, "hearts_left": hearts})
+## time, cards and pauses aside), the pieces dropped, the hearts left and --
+## on a win with a piece counter -- the pieces left on it (pieces_left, -1 for
+## none); and the first level won (tutorial_complete: past the first lesson).
+## level_10_won is once per player on Android and iOS (this script and the
+## profile save). Meta's fb_mobile_level_achieved for level 10 follows it, so
+## that is once too. A win while analytics are off does not consume the flag.
+## Level 5 and level 20 still fire on every win.
+static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops := 0, hearts := 0, pieces_left := -1) -> void:
+	var params := {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind, "success": "1" if won else "0",
+		"seconds": roundi(seconds), "drops": drops, "hearts_left": hearts}
+	if won and pieces_left >= 0:
+		params["pieces_left"] = pieces_left
+	event("level_end", params)
 	if won and kind == "level":
 		if level == 1:
-			if not TSProfile.won_level_1:
-				TSProfile.won_level_1 = true
-				TSProfile.save()
 			event("tutorial_complete")
 		elif level == 10:
-			if not TSProfile.reached_level_10:
-				TSProfile.reached_level_10 = true
+			if not TSProfile.level_10_won_sent and _allowed():
+				TSProfile.level_10_won_sent = true
 				TSProfile.save()
-			# Once, and only while analytics are allowed. A win before consent
-			# stays pending until Allow (sync_meta), then still fires once.
-			_firebase_level_10()
-			# Own once-flag: still the first of level 10 or the 3rd rewarded ad.
+				event("level_10_won")
 			valuable_player("level_10")
 		elif level in [5, 20]:
 			event("level_%d_won" % level)
@@ -325,4 +315,4 @@ static func valuable_player(why: String) -> void:
 		return
 	TSProfile.valuable_player_sent = true
 	TSProfile.save()
-	event(VALUABLE_PLAYER, {"why": why})
+	event("valuable_player", {"why": why})

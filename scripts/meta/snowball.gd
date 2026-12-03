@@ -1,27 +1,27 @@
 class_name TSSnowball
 extends RefCounted
 
-## The Snowball Fight: a weekend team event in the Christmas season. Every
-## weekend (Friday to Sunday, local time) while the Christmas Battle Pass
-## season runs, the player joins Team Gingerbread (id "red") or Team Snowman ("green"); every piece they pop
-## in a level throws a snowball for their team. The two teams' totals race on
-## a tug-of-war bar. The player's own throws pay milestone prizes along the
-## way, and when the weekend ends everyone who threw at least MIN_TO_PLACE
-## gets the team prize -- more for the winning side.
+## The Snowball Fight: a weekday team event in the Christmas season. Every
+## week (Monday to Friday, local time) while the Christmas Battle Pass season
+## runs, the player joins Team Gingerbread (id "red") or Team Snowman
+## ("green"); every piece they pop in a level throws a snowball for their team.
+## The two teams' totals race on a tug-of-war bar. The player's own throws pay
+## milestone prizes along the way, and when Friday ends everyone who threw at
+## least MIN_TO_PLACE gets the team prize -- more for the winning side. A week
+## the season ends before Friday has no fight. (Weekends are for double stars:
+## TSProfile.star_multiplier.)
 ##
-## The other players' throws are simulated for now (a steady, seeded climb
-## per weekend, each team surging at its own moments, so the lead changes
-## hands); the player's own throws are added to their team's.
+## A team's score is what its real players threw: the sum of its Top
+## Throwers board this week (refresh_totals), with the player's own throws
+## counted as they are now rather than as their row last said.
 ##
 ## Snowballs come from every piece popped in a level, and from the Giant
 ## Snowball the event screen offers every six hours (blast).
 
-const LENGTH_DAYS := 3                   # Friday, Saturday, Sunday
-const FRIDAY := 4                        # Monday is 0
+const LENGTH_DAYS := 5                   # Monday to Friday (_weekday: Monday is 0)
 const TEAMS := ["red", "green"]
 const TEAM_NAMES := {"red": "Team Gingerbread", "green": "Team Snowman"}
 const TEAM_COLORS := {"red": Color(1.0, 0.46, 0.48), "green": Color(0.42, 0.8, 0.5)}
-const CROWD := 1_200_000                 # roughly what each team throws in a weekend, without the player
 ## The player's own milestones: {at, coins} or {at, bombs}.
 const MILESTONES := [
 	{"at": 150, "coins": 500},
@@ -37,26 +37,37 @@ const LOSE_COINS := 1000
 ## button for BLAST_SECONDS; it throws BLAST_MIN to BLAST_MAX snowballs for
 ## their team, more the faster they tap (BLAST_TAPS taps for the most).
 const BLAST_COOLDOWN := 6 * 3600
-const BLAST_SECONDS := 5.0
+const BLAST_SECONDS := 3.0
 const BLAST_MIN := 5
 const BLAST_MAX := 15
-const BLAST_TAPS := 30
+const BLAST_TAPS := 18   # 6 taps a second over BLAST_SECONDS
 
-static var week := -1                    # the weekend joined (TSProfile's week index); -1 none
+static var week := -1                    # the week joined (TSProfile's week index); -1 none
 static var team := ""
 static var thrown := 0
 static var claimed: Array = []           # milestone indexes claimed
-## A finished weekend's result, waiting to be shown and paid:
+## A finished fight's result, waiting to be shown and paid:
 ## {"team", "won", "coins", "bombs", "mine", "theirs"}; empty when none.
 static var result := {}
 ## Set to force the event on (captures, tests), whatever the date.
 static var force_live := false
 ## When the last Giant Snowball was thrown (TSClock seconds); 0 never.
 static var blast_at := 0.0
+## Each team's score as last asked (board id -> snowballs: the sum of its
+## board), kept in the save so a fight settled offline has the last known one.
+static var totals := {}
+## What the player's own row on their board said when last written online.
+static var row := 0
+## Online.board_sum(board, done) unless a test swaps it.
+static var sum_players: Callable
+const TOTALS_EVERY := 30.0               # seconds between asking for the scores
+static var _totals_at := -1.0e9
+static var _settling := false
 
 
 static func to_save() -> Dictionary:
-	return {"week": week, "team": team, "thrown": thrown, "claimed": claimed.duplicate(), "result": result.duplicate(), "blast_at": blast_at}
+	return {"week": week, "team": team, "thrown": thrown, "claimed": claimed.duplicate(), "result": result.duplicate(), "blast_at": blast_at,
+		"totals": totals.duplicate(), "row": row}
 
 
 static func from_save(data: Dictionary) -> void:
@@ -66,6 +77,8 @@ static func from_save(data: Dictionary) -> void:
 	claimed = (data.get("claimed", []) as Array).duplicate()
 	result = (data.get("result", {}) as Dictionary).duplicate()
 	blast_at = float(data.get("blast_at", 0.0))
+	totals = (data.get("totals", {}) as Dictionary).duplicate()
+	row = int(data.get("row", 0))
 
 
 # -- the calendar ------------------------------------------------------------------
@@ -84,40 +97,100 @@ static func _week_now() -> int:
 	return (_day() + 3) / 7
 
 
-## Whether a fight is on now: a weekend in the Christmas season.
+## Whether a fight is on now: Monday to Friday in the Christmas season.
 static func is_live() -> bool:
 	if force_live:
 		return true
-	return TSNav.features_unlocked() and TSProfile.season_theme() == "christmas" and _weekday() >= FRIDAY
+	return TSNav.features_unlocked() and TSProfile.season_theme() == "christmas" and _weekday() < LENGTH_DAYS \
+		and _season_lasts_to_friday(0)
 
 
-## Seconds into this weekend's fight (from Friday's local midnight).
+## Whether the Christmas season is still on the Friday of the week `weeks`
+## from this one: a fight gets all five days or doesn't start.
+static func _season_lasts_to_friday(weeks: int) -> bool:
+	var friday := TSClock.now() + (weeks * 7 + LENGTH_DAYS - 1 - _weekday()) * 86400
+	return str(TSProfile.season_rewards(TSProfile.battle_pass_season_number(int(friday))).get("theme", "")) == "christmas"
+
+
+## Whether another fight starts next Monday.
+static func another_next_week() -> bool:
+	return _season_lasts_to_friday(1)
+
+
+## Seconds into this week's fight (from Monday's local midnight).
 static func elapsed() -> int:
-	return TSClock.local_unix() - (_day() - (_weekday() - FRIDAY)) * 86400 if _weekday() >= FRIDAY else 0
+	return TSClock.local_unix() - (_day() - _weekday()) * 86400 if _weekday() < LENGTH_DAYS else 0
 
 
 static func seconds_left() -> int:
 	return maxi(LENGTH_DAYS * 86400 - elapsed(), 0)
 
 
-## How far through the weekend, 0..1.
+## How far through the fight, 0..1.
 static func fraction() -> float:
 	return clampf(float(elapsed()) / float(LENGTH_DAYS * 86400), 0.0, 1.0)
 
 
 # -- joining and throwing ------------------------------------------------------------
 
-## Settles a finished weekend (its result waits to be shown) and joins this
-## one -- on a team picked at random, kept all weekend.
+## Settles a finished fight (its result waits to be shown) and joins this
+## week's -- on a team picked at random, then balanced (_balance), and kept
+## all week.
 static func roll() -> void:
 	var now_week := _week_now()
-	if week >= 0 and week != now_week:
-		_settle()
+	if week >= 0 and (week != now_week or (_weekday() >= LENGTH_DAYS and not force_live)):
+		# The final scores first (the last known ones if they can't be had).
+		if _settling:
+			return
+		_settling = true
+		refresh_totals(true, func() -> void:
+			_settling = false
+			if week >= 0:
+				_settle()
+				roll())
+		return
 	if is_live() and week != now_week:
 		week = now_week
 		team = TEAMS[randi() % 2]
 		thrown = 0
+		row = 0
+		totals = {}
 		claimed = []
+		TSProfile.save()
+		_balance()
+	refresh_totals()   # the scores, at most every TOTALS_EVERY seconds
+
+
+## Teams are kept even: a player who has just joined (by the coin flip, so
+## there's a team at once) asks how many players are on each team's Top
+## Throwers board this week, and -- if both counts come back, differ, and they
+## haven't thrown a snowball yet -- moves to the smaller team. A tie, or no
+## answer (offline, boards closed), keeps the coin flip. `count_players` is
+## Online.board_size(board, done) unless a test swaps it.
+static var count_players: Callable
+
+
+static func _balance() -> void:
+	var w := week
+	var counts := {}
+	var ask: Callable = count_players if count_players.is_valid() else Callable(Online, "board_size")
+	for t: String in TEAMS:
+		ask.call(board(t), func(n: int) -> void:
+			counts[t] = n
+			if counts.size() == TEAMS.size():
+				_join_smaller(w, counts))
+
+
+static func _join_smaller(w: int, counts: Dictionary) -> void:
+	if w != week or thrown > 0 or team == "":
+		return
+	var red := int(counts.get("red", -1))
+	var green := int(counts.get("green", -1))
+	if red < 0 or green < 0 or red == green:
+		return
+	var smaller := "red" if red < green else "green"
+	if smaller != team:
+		team = smaller
 		TSProfile.save()
 
 
@@ -131,13 +204,16 @@ static func note_pieces(n: int) -> void:
 
 
 # -- top throwers ------------------------------------------------------------------
-# Each team has its own online board each weekend, "snowball_W<week>_<team>",
-# on Online's boards (a row's "stars" are the snowballs thrown; firestore.rules
-# takes any board, up to 100,000), so the Top Throwers tab can show either
-# team's best without a team field on the row.
+# Each team has its own online board each week, "snowball_M<week>_<team>"
+# ("M" for these Monday-to-Friday fights). firestore.rules allows that write
+# from Sunday 10:00 UTC through Saturday 13:00 UTC — Monday to Friday in every
+# timezone from UTC+14 to UTC-12, plus an hour of slack — up to the phone's
+# own 100,000 clamp. A snowball_W row, from the weekend fights before this, is
+# rejected. The Top Throwers tab can show either team's best without a team
+# field on the row.
 
 const PUSH_EVERY := 60.0                 # seconds between row writes while playing
-## Coins for each team's top three throwers, paid once the weekend's over
+## Coins for each team's top three throwers, paid once the fight's over
 ## (through TSProfile's board results: placed online, on a board of at least
 ## TSProfile.BOARD_MIN_FOR_PRIZES players, collected on Home).
 const TOP_COINS := [5000, 3000, 2000]
@@ -145,7 +221,7 @@ static var _pushed_at := -1.0e9
 
 
 static func board(t: String) -> String:
-	return Online.board_id("snowball", "W%d_%s" % [week, t])
+	return Online.board_id("snowball", "M%d_%s" % [week, t])
 
 
 ## Writes the player's row on their team's board: at most once a minute
@@ -158,9 +234,11 @@ static func push_board(now := false) -> void:
 		return
 	_pushed_at = t
 	Online.push(board(team), mini(thrown, 100000))
+	if Online.enabled() and not Online.fake():
+		row = mini(thrown, 100000)
 
 
-## A team's top throwers this weekend, best first: the board's rows (minus
+## A team's top throwers this week, best first: the board's rows (minus
 ## anyone the player blocked), with the player's own row on their team.
 static func standings(t: String) -> Array:
 	var rows: Array = Online.entries(board(t)).filter(func(e: Dictionary) -> bool: return not e.get("is_player", false) and not TSProfile.blocked_players.has(e.get("uid", "")))
@@ -199,16 +277,35 @@ static func blast(taps: int) -> int:
 	return n
 
 
-## What a team has thrown so far (the crowd's, plus the player's for theirs).
-static func team_total(t: String, at := -1.0) -> int:
-	var f := fraction() if at < 0.0 else at
-	var seed_v := hash("%d:%s" % [week, t])
-	var size := CROWD * (0.92 + 0.16 * float(seed_v % 1000) / 1000.0)
-	@warning_ignore("integer_division")
-	var phase := float((seed_v / 1000) % 628) / 100.0
-	# A steady climb with a surge or two of its own; never goes backwards.
-	var curve := f + 0.03 * (sin(f * TAU * 2.0 + phase) - sin(phase))
-	return int(size * maxf(curve, 0.0)) + (thrown if t == team else 0)
+## Asks for both teams' scores (at most every TOTALS_EVERY seconds, unless
+## `force`), then done() -- also when they can't be had, keeping the last.
+static func refresh_totals(force := false, done := Callable()) -> void:
+	var now := Time.get_unix_time_from_system()
+	if week < 0 or (not force and now - _totals_at < TOTALS_EVERY):
+		if done.is_valid():
+			done.call()
+		return
+	_totals_at = now
+	var w := week
+	var left := [TEAMS.size()]
+	var ask: Callable = sum_players if sum_players.is_valid() else Callable(Online, "board_sum")
+	for t: String in TEAMS:
+		var b := board(t)
+		ask.call(b, func(n: int) -> void:
+			if n >= 0 and w == week:
+				totals[b] = n
+			left[0] -= 1
+			if left[0] == 0 and done.is_valid():
+				done.call())
+
+
+## What a team has thrown this week: its board's sum, with the player's own
+## throws as they are now in place of what their row last said.
+static func team_total(t: String) -> int:
+	var n := int(totals.get(board(t), 0))
+	if t == team:
+		n = maxi(n - row, 0) + thrown
+	return n
 
 
 static func rival() -> String:
@@ -263,12 +360,12 @@ static func _pay(m: Dictionary) -> String:
 	return "+%s coins" % TSProfile.fmt_coins(coins)
 
 
-## The weekend just over: who won, and what the player gets -- the team prize
+## The fight just over: who won, and what the player gets -- the team prize
 ## if they threw enough, and any milestones they left unclaimed. Paid now;
 ## `result` keeps it to show.
 static func _settle() -> void:
-	var mine := team_total(team, 1.0)
-	var theirs := team_total(rival(), 1.0)
+	var mine := team_total(team)
+	var theirs := team_total(rival())
 	var won := mine >= theirs
 	var coins := 0
 	var bombs := 0
@@ -287,11 +384,16 @@ static func _settle() -> void:
 	result = {"team": team, "won": won, "coins": coins, "bombs": bombs, "mine": mine, "theirs": theirs, "thrown": thrown}
 	# Top Throwers: the team's board is placed online like the other boards,
 	# and a top-3 place pays TOP_COINS (only if the row was written online).
-	if thrown > 0 and TSProfile.boards_joined.has(board(team)):
-		TSProfile.pending_board_results.append({"period": "snowball", "board": board(team), "stars": thrown, "team": team})
+	var joined := board(team)
+	if not TSProfile.boards_joined.has(joined):
+		joined = Online.board_id("snowball", "W%d_%s" % [week, team])   # a weekend fight, from the version before
+	if thrown > 0 and TSProfile.boards_joined.has(joined):
+		TSProfile.pending_board_results.append({"period": "snowball", "board": joined, "stars": thrown, "team": team})
 	week = -1
 	team = ""
 	thrown = 0
+	row = 0
+	totals = {}
 	claimed = []
 	TSProfile.save()
 

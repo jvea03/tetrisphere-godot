@@ -51,6 +51,7 @@ var _settings: Dictionary
 const PRIVACY_URL := "https://jvea03.github.io/duckdoku-privacy/egg-escape.html"
 const EXTREME_RED := Color(0.86, 0.22, 0.3)   # PLAY on an Extreme level
 const CHALLENGE_PURPLE := Color(0.56, 0.38, 0.86)   # PLAY with a challenge level waiting
+const BOSS_RED := Color(0.7, 0.2, 0.3)   # FIGHT! with a boss waiting (the boss sky's crimson)
 const STORE_URL := "https://play.google.com/store/apps/details?id=com.jvea.eggescape"
 var _review: Dictionary   # the rating ask, and the one-time reminders ask
 var _inbox: Dictionary
@@ -98,11 +99,15 @@ func build() -> void:
 	_refresh_side()
 	TSInbox.fetch(self, func() -> void:
 		_refresh_inbox()
+		TSProfile.verify_name()   # the file may rule a name out
+		if TSProfile.must_name() and not tutorial.visible:
+			_start_naming()   # asked on this visit, not the next
 		_check_update())
 	_check_update.call_deferred()
 	# The leaderboards: finished boards placed (prizes). Stickers wait for the
 	# player to open Ranks.
 	TSProfile.resolve_board_results()
+	TSProfile.verify_name()   # a name from before they were unique
 	side.minimum_size_changed.connect(_fit_side, CONNECT_DEFERRED)   # a tile shown or hidden
 	tray.item_rect_changed.connect(_fit_side, CONNECT_DEFERRED)
 	_fit_side.call_deferred()
@@ -118,6 +123,7 @@ func build() -> void:
 	var results := not walkthrough and not pass_left and not season_done and not TSProfile.pending_board_prizes.is_empty()
 	var sale_up := not TSSales.current().is_empty() and not TSSales.popup_shown
 	_setup_sale(walkthrough or results or pass_left or season_done)
+	Billing.prices_updated.connect(_on_store_answered)
 	if season_done:
 		_open_season_complete.call_deferred()
 	elif pass_left:
@@ -593,7 +599,7 @@ func _on_mine_ad() -> void:
 		TSSfx.play("coin")
 		_refresh_materials()
 		TSFX.pop_coin_change(self, materials_pill, n)
-		TSFX.sparkle_burst(self, materials_pill))
+		TSFX.sparkle_burst(self, materials_pill), "mine_double")
 
 
 ## A node was tapped: a finished build is collected on the spot; anything else
@@ -795,7 +801,7 @@ func _on_build_ad() -> void:
 			TSUI.conceal(_part["root"])
 			_finish_build(i)
 		elif _part["root"].visible:
-			_fill_part_card())
+			_fill_part_card(), "camp_speedup")
 
 ## A finished build, collected from its node: the part goes up a level.
 func _finish_build(i: int) -> void:
@@ -928,6 +934,21 @@ func _refresh_chest_tray() -> void:
 		(s["band"] as Label).text = band
 
 
+## The Keeper's face glaring off FIGHT!'s left end, bobbing, with a scowl.
+func _keeper_badge() -> void:
+	var badge := Control.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size = Vector2(120, 124)
+	badge.position = Vector2(12, 0)
+	var born := Time.get_ticks_msec()
+	badge.draw.connect(func() -> void:
+		var t := float(Time.get_ticks_msec() - born) / 1000.0
+		TSBoardView.draw_keeper_face(badge, Vector2(48, 66 + sin(t * 3.0) * 3.0), 1.7, "angry", sin(t * 1.5) * 0.08))
+	play_btn.add_child(badge)
+	var tick := badge.create_tween().set_loops()
+	tick.tween_method(func(_v: float) -> void: badge.queue_redraw(), 0.0, 1.0, 1.0)
+
+
 ## A tilted tag on PLAY's top-right corner (EXTREME).
 func _play_tag(text: String) -> void:
 	var tag := TSUI.pill(text, TSUI.INK, 22, Color.WHITE)
@@ -952,7 +973,7 @@ func _build_play() -> void:
 	plate_row.add_child(level_label)
 	# The win streak beside the level, once it has started -- not beside a
 	# challenge, which neither counts for it nor breaks it.
-	var challenge_next := TSProfile.challenge_due() >= 0 or (TSSession.has_saved_game and bool(TSSession.state.get("challenge", false)))
+	var challenge_next := TSProfile.challenge_due() >= 0 or TSProfile.boss_due() >= 0 or (TSSession.has_saved_game and bool(TSSession.state.get("challenge", false)))
 	if TSProfile.win_streak > 0 and TSProfile.win_streak_counts(TSProfile.last_level) and not challenge_next:
 		plate_row.add_child(TSIcon.make("flame", 34))
 		plate_row.add_child(TSUI.label(str(TSProfile.win_streak), 28, TSUI.CORAL))
@@ -989,7 +1010,17 @@ func _build_play() -> void:
 	# A challenge waiting (or parked) before the next level: "Challenge" above
 	# a purple PLAY. An Extreme level says so too: deep red, EXTREME.
 	var challenge := bool(TSSession.state.get("challenge", false)) if resuming else TSProfile.challenge_due() >= 0
-	if challenge:
+	# A boss fight waiting (or parked) -- the game starts a challenge first if
+	# both are due -- and level 11, the Keeper's lesson: "Boss Fight" (or
+	# "Boss Level") over a deep red FIGHT!, said once.
+	var boss := bool(TSSession.state.get("boss_fight", false)) if resuming else (not challenge and TSProfile.boss_due() >= 0)
+	if boss or (not challenge and TSLevels.is_boss(level)):
+		level_label.text = "Boss Fight" if boss else "Boss Level"
+		TSUI.restyle(play_btn, BOSS_RED, 10)
+		if not resuming:
+			play_btn.text = "FIGHT!"
+		_keeper_badge()
+	elif challenge:
 		level_label.text = "Challenge"
 		TSUI.restyle(play_btn, CHALLENGE_PURPLE, 10)
 	elif TSLevels.difficulty_for_level(level) >= TSLevels.DIFF_EXTREME:
@@ -1106,7 +1137,7 @@ func _on_chest_ad() -> void:
 		TSSfx.play("coin")
 		TSFX.sparkle_burst(self, _skip["ad"])
 		_refresh_chest_tray()
-		_refresh_skip())
+		_refresh_skip(), "chest_speedup")
 
 
 func _on_skip_confirmed() -> void:
@@ -1217,6 +1248,13 @@ func _setup_sale(walkthrough: bool) -> void:
 	_refresh_sale_icon()
 	if not TSSales.current().is_empty() and not TSSales.popup_shown and not walkthrough:
 		_open_sale.call_deferred()
+
+
+## The store's products arrived after Home opened: a sale that waited for them
+## starts, its tile showing now and its pop-up on the next visit.
+func _on_store_answered() -> void:
+	if TSSales.roll():
+		_refresh_sale_icon()
 
 
 ## Asks for a rating on the way back from a win, a few levels apart, with
@@ -1597,6 +1635,11 @@ func _open_season_complete() -> void:
 	TSHaptics.medium()
 
 
+## The trophy hint's width, the Profile card's inside. A flow gives a wrapping
+## label no width of its own: without one it stands a letter to a line.
+const TROPHY_HINT_WIDTH := 500.0
+
+
 ## The profile's trophies: one plate a season completed, or how to win one.
 func _fill_trophies() -> void:
 	var flow: HFlowContainer = _profile.get("trophies")
@@ -1605,7 +1648,7 @@ func _fill_trophies() -> void:
 	for c in flow.get_children():
 		c.queue_free()
 	if TSProfile.season_trophies.is_empty():
-		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED)))
+		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 		return
 	for t in TSProfile.season_trophies:
 		var theme := str((t as Dictionary).get("theme", "autumn"))
@@ -1947,7 +1990,7 @@ func _build_profile() -> void:
 	_profile["trophies"] = trophies
 	box.add_child(TSUI.label("NAME", 20, TSUI.MUTED))
 	_name_edit = LineEdit.new()
-	_name_edit.max_length = 18
+	_name_edit.max_length = TSProfile.NAME_MAX_LENGTH
 	_name_edit.custom_minimum_size = Vector2(0, 64)
 	_name_edit.add_theme_font_override("font", TSToon.hand_font())
 	_name_edit.add_theme_font_size_override("font_size", 28)
@@ -2019,8 +2062,6 @@ func _fill_stats() -> void:
 
 
 func _open_profile() -> void:
-	if tutorial.on_step("profile"):
-		tutorial.gate_passed()   # the name nudge: done once the profile opens
 	_fill_stats()
 	_name_edit.text = TSProfile.player_name
 	_avatar_choice = TSProfile.avatar_index
@@ -2034,12 +2075,20 @@ func _on_profile_save() -> void:
 	if not TSFilter.is_clean(new_name):
 		TSUI.note(self, _name_edit, "That name isn't allowed -- please choose another")
 		return
-	TSProfile.player_name = new_name if new_name != "" else TSProfile.DEFAULT_NAME
 	TSProfile.avatar_index = _avatar_choice
 	TSProfile.save()
-	TSProfile.push_boards()   # the boards show the new name and critter
+	TSProfile.push_boards()   # the boards show the new critter
 	_refresh_avatar()
-	TSUI.conceal(_profile["root"])
+	# Left blank or unchanged, the name stays; a new one is checked (names are unique).
+	if new_name == "" or new_name == TSProfile.player_name:
+		TSUI.conceal(_profile["root"])
+		return
+	TSProfile.choose_name(new_name, func(problem: String) -> void:
+		if problem != "":
+			TSUI.note(self, _name_edit, problem)
+			return
+		_refresh_avatar()
+		TSUI.conceal(_profile["root"]))
 
 
 # -- walkthroughs -----------------------------------------------------------------------
@@ -2089,38 +2138,30 @@ func _tutorial_chest_slot() -> int:
 func _start_walkthrough() -> bool:
 	if not TSProfile.ship_story_seen:
 		_start_ship_story()
+	elif TSNameCard.is_open(self):
+		return true
+	elif TSProfile.must_name():
+		_start_naming()
 	elif TSNav.features_unlocked() and not TSProfile.home_tutorial_seen:
 		_start_home_tutorial()
 	elif daily_btn.visible and not TSProfile.daily_callout_seen:
 		_start_daily_callout()
 	elif _world.nodes_enabled and not TSProfile.camp_callout_seen:
 		_start_camp_callout()
-	elif _wants_name_callout():
-		_start_name_callout()
 	else:
 		return false
 	return true
 
 
-## The name nudge: the player is on the leaderboards (a star earned while
-## they're open) still under the default name, and hasn't been shown it.
-func _wants_name_callout() -> bool:
-	return not TSProfile.name_callout_seen and TSNav.leaderboards_open() and TSProfile.stars_open() \
-		and TSProfile.lifetime_of("stars") > 0 and TSProfile.player_name == TSProfile.DEFAULT_NAME \
-		and avatar_btn.is_visible_in_tree()
-
-
-## Spotlights the profile picture: a tap on it opens the profile (name and
-## critter), and that ends the walkthrough (_open_profile).
-func _start_name_callout() -> void:
+## On the leaderboards without a name: that first (the card only has Save),
+## then on to whatever else is new here.
+func _start_naming() -> void:
 	await _settled()
-	if not is_inside_tree():
+	if not is_inside_tree() or not TSProfile.must_name() or TSNameCard.is_open(self):
 		return
-	tutorial.finished.connect(func():
-		TSProfile.name_callout_seen = true
-		TSProfile.save(), CONNECT_ONE_SHOT)
-	tutorial.start([{"rect": func() -> Rect2: return avatar_btn.get_global_rect(), "id": "profile", "gate": true,
-		"text": "You're on the leaderboards as \"%s\"! Tap your picture to choose a name and a critter, so everyone can spot you." % TSProfile.DEFAULT_NAME}])
+	TSNameCard.open(self, func() -> void:
+		_refresh_avatar()
+		_start_walkthrough.call_deferred())
 
 
 func _start_ship_story() -> void:

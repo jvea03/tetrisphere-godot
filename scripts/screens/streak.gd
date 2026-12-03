@@ -197,7 +197,7 @@ func _on_login_ad(ad: Button) -> void:
 	TSAdReward.watch(self, ad, func():
 		before[0] = TSProfile.coin_count
 		TSProfile.double_login_reward(),
-	func(): _celebrate(_login_card, _login["icon"], before[0]))
+	func(): _celebrate(_login_card, _login["icon"], before[0]), "login_double")
 
 
 func _on_daily_tap() -> void:

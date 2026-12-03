@@ -77,6 +77,8 @@ var current_level := 1
 var is_daily := false       # a Daily Egg: never touches level progress
 var is_challenge := false   # a challenge level (TSLevels.CHALLENGE_*): between two levels, against the clock, played once
 var challenge_left := 0.0   # seconds left on a challenge's clock
+var _boss_lesson := false   # this boss fight is the player's first Keeper: level 11's easy lesson egg and walkthrough
+var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, to be won before the next -- a kind of challenge (is_challenge too: no level number), with no clock
 var _timer_pill: PanelContainer   # under the hearts on a challenge: its clock
 var _timer_label: Label
 var _pieces_pill: PanelContainer   # the piece counter, under the tray
@@ -118,13 +120,20 @@ var _key_light: DirectionalLight3D
 var _sky_mat: ShaderMaterial   # the background: a sky for the time of day (TSToon.SKIES)
 var _sleigh: TSSleigh          # at Christmas: Santa's sleigh, now and then, across the sky behind the egg
 var _sleigh_quad: MeshInstance3D
+var _stage: TSCritterStage     # now and then, critters up to something on the ground behind the egg
+var _stage_quad: MeshInstance3D
+const STAGE_DEPTH := 84.0      # behind the egg, in front of the paper (90)
+const STAGE_FEET := 0.86       # their ground, down the screen at most: on the snow or grass between the egg and the booster buttons
 const SLEIGH_DEPTH := 80.0     # in front of the paper (90), well behind the egg
 const LOSE_CARD_DELAY := 0.9   # the loss sinks in before its card shows...
 const LOSE_CARD_LOCK := 0.6    # ...and the card's buttons wait a moment more
 var _lose_seq := 0          # each loss; a card due from an earlier one stays away
 var _escaping := false    # true while it flies out, before the win banner shows
 var _escape_tween: Tween
-const ESCAPE_RISE := 40.0   # how far up the camera's screen the critter flies off: well past the top
+var _catch_root: Control   # the catch escape's flat critters, while it plays
+const CATCH_CREW := 5       # critters in the gang that catches it
+const CATCH_PX := 112.0     # ...their size
+const CATCH_HERO_PX := 150.0   # the escaped critter's flat self
 var _cam_theta := 0.0
 var _cam_phi := 0.0
 var _cam_dist := 21.0
@@ -165,6 +174,8 @@ var _pointer_at := Vector2i(-1, -1)   # the aim it points at; it goes once the a
 var _point_note := ""   # a miss on level 1 or 2: said as the arrow points the next piece
 var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
 var _tie_label: Label
+var _boss_bar: Control           # the Shell Keeper's health and its next turn, on a boss level
+var _boss_raged := false         # the note that it is angry was shown this ball
 var _ties_seen := -1            # tie-downs standing at the last HUD refresh (-1: a new ball)
 var _level_ties := 0            # how many this ball started with
 var _hud: Control
@@ -215,6 +226,8 @@ func _ready() -> void:
 		_resume()
 	elif TSProfile.challenge_due() >= 0:   # a challenge waits between two levels
 		_start_challenge(TSProfile.challenge_due())
+	elif TSProfile.boss_due() >= 0:   # or a boss fight
+		_start_boss_fight(TSProfile.boss_due())
 	else:
 		_start_level(TSProfile.last_level)
 	TSAnalytics.level_loaded()   # straight after the cutscene: how long the wait was
@@ -264,6 +277,7 @@ func _build_environment() -> void:
 	_camera.add_child(paper)
 	if TSSleigh.in_season():
 		_make_sleigh()
+	_make_stage()
 
 	# The prize buried under the shell: a wide-eyed creature sealed inside, with
 	# moods of its own (TSCreature); each size has its own colour and look.
@@ -368,6 +382,15 @@ func _build_hud() -> void:
 	_timer_label = TSUI.label("", 24, TSUI.INK)
 	timer_row.add_child(_timer_label)
 	streak_at.add_child(_timer_pill)
+	# The Shell Keeper's bar on a boss level: its face, its health, its next turn.
+	var boss_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-BOSS_BAR.x * 0.5, _top + 104.0))
+	_boss_bar = Control.new()
+	_boss_bar.size = BOSS_BAR
+	_boss_bar.pivot_offset = BOSS_BAR * 0.5
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.visible = false
+	_boss_bar.draw.connect(_draw_boss_bar)
+	boss_at.add_child(_boss_bar)
 	var pause_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-96.0, _top - 4.0))
 	_pause_btn = TSUI.icon_button("pause", 76, TSUI.CARD)
 	_pause_btn.pressed.connect(_open_pause)
@@ -462,10 +485,15 @@ func _pin(parent: Control, preset: Control.LayoutPreset, offset: Vector2) -> Con
 # Tapping it arms a bomb, so the next double-tap blasts instead of dropping;
 # tapping again stows it. It is the one control on screen, and touches that
 # land on it are kept out of the gestures (see _touch_input).
+## The booster buttons' tops, up from the bottom of the screen (above the
+## phone's safe area): low, leaving room between them and the egg.
+const BOOSTER_TOP := 186.0
+
+
 func _build_bomb_button(anchor: Control) -> void:
 	const SIZE := 124.0
 	_btn_bomb = Button.new()
-	_btn_bomb.position = Vector2(-SIZE * 0.5, -258.0)
+	_btn_bomb.position = Vector2(-SIZE * 0.5, -BOOSTER_TOP - TSUI.safe_bottom())
 	_btn_bomb.size = Vector2(SIZE, SIZE)
 	_btn_bomb.pivot_offset = Vector2(SIZE, SIZE) * 0.5
 	# No keyboard focus: a focused button would swallow Space on desktop.
@@ -502,7 +530,7 @@ func _build_bomb_button(anchor: Control) -> void:
 func _build_booster_button(anchor: Control, id: String, x: float, action: Callable) -> Button:
 	const SIZE := 124.0
 	var btn := Button.new()
-	btn.position = Vector2(x - SIZE * 0.5, -258.0)
+	btn.position = Vector2(x - SIZE * 0.5, -BOOSTER_TOP - TSUI.safe_bottom())
 	btn.size = Vector2(SIZE, SIZE)
 	btn.pivot_offset = Vector2(SIZE, SIZE) * 0.5
 	btn.focus_mode = Control.FOCUS_NONE
@@ -593,6 +621,7 @@ func _start_level(level_number: int) -> void:
 	TSProfile.coin_notices.clear()
 	is_daily = false
 	is_challenge = false
+	is_boss_fight = false
 	current_level = level_number
 	TSProfile.last_level = maxi(TSProfile.last_level, level_number)
 	TSProfile.note_level_started(level_number)
@@ -613,6 +642,7 @@ func _start_daily() -> void:
 	TSProfile.coin_notices.clear()
 	is_daily = true
 	is_challenge = false
+	is_boss_fight = false
 	current_level = TSLevels.daily_level()
 	difficulty = TSLevels.difficulty_for_level(current_level)
 	TSProfile.record_daily_play()
@@ -626,6 +656,7 @@ func _start_challenge(after: int) -> void:
 	TSProfile.coin_notices.clear()
 	is_daily = false
 	is_challenge = true
+	is_boss_fight = false
 	current_level = after
 	difficulty = TSLevels.challenge_tier(after)
 	TSProfile.mark_challenge_played(after)
@@ -634,24 +665,44 @@ func _start_challenge(after: int) -> void:
 		_start_challenge_intro.call_deferred()
 
 
+## A boss fight (TSLevels.boss_fight_rules), between level `after` and the
+## next: the Shell Keeper again, no clock -- and the next level waits till it
+## is beaten (marked done on the win: TSProfile.mark_boss_beaten).
+func _start_boss_fight(after: int) -> void:
+	TSProfile.coin_notices.clear()
+	is_daily = false
+	is_challenge = true
+	is_boss_fight = true
+	current_level = after
+	_boss_lesson = not TSProfile.boss_tutorial_seen   # never met the Keeper: its lesson first
+	difficulty = TSLevels.difficulty_for_level(TSLevels.BOSS_LEVELS[0]) if _boss_lesson else TSLevels.BOSS_FIGHT_TIER
+	_start(TSLevels.boss_fight_seed(after))
+	if _boss_lesson:
+		_start_boss_tutorial.call_deferred()
+	elif not TSProfile.boss_fight_intro_seen:
+		_start_boss_fight_intro.call_deferred()
+
+
 ## A fresh ball: the baked one when the level has one (levels 1-50), else
 ## generated from the seed.
 func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	if not TSSession.has_saved_game:
 		TSSession.forget()   # a fresh ball: nothing to continue
-	level = TSLevels.challenge_rules(current_level) if is_challenge else TSLevels.rules_for_level(current_level)
+	level = _rules_now()
 	challenge_left = float(TSLevels.challenge_seconds(current_level))
 	if baked.is_empty():
 		board.generate(seed_value, level)
 	else:
 		board.load_dict(baked)
 	board.shape_terrain(str(level.get("terrain", "")), seed_value, float(level.get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))   # the egg's landscape, baked or not
+	view.reset_caps()   # whole again after a Keeper's poof
 	_set_level_text()
 	_ties_seen = -1
 	_apply_sky()
 	state = State.PLAYING
 	if _escape_tween != null:
 		_escape_tween.kill()
+	_clear_catch()
 	_escaping = false
 	_creature.position = Vector3.ZERO
 	_restyle_creature()
@@ -677,6 +728,11 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	drops = 0
 	play_seconds = 0.0
 	TSAnalytics.level_start(current_level, _analytics_kind())
+	if TSLevels.is_explosive(current_level) and not is_challenge:
+		_explosive_note()
+	_boss_raged = false
+	if board.boss_max > 0:
+		_boss_note()
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
 		_pieces_pending = TSProfile.win_streak_pieces()   # the streak's tier 2 on: shown flying in with its rocks
@@ -697,6 +753,13 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	TSProfile.record_quest_event("match")
 
 
+## This egg's rules: a boss fight's, a challenge's or the level's.
+func _rules_now() -> Dictionary:
+	if is_boss_fight:
+		return TSLevels.boss_lesson_rules() if _boss_lesson else TSLevels.boss_fight_rules(current_level)
+	return TSLevels.challenge_rules(current_level) if is_challenge else TSLevels.rules_for_level(current_level)
+
+
 ## Puts a ball parked by _park() back exactly as it was.
 func _resume() -> void:
 	var s: Dictionary = TSSession.state
@@ -705,9 +768,11 @@ func _resume() -> void:
 	view.board = board
 	is_daily = bool(s["daily"])
 	is_challenge = bool(s.get("challenge", false))
+	is_boss_fight = bool(s.get("boss_fight", false))
+	_boss_lesson = bool(s.get("boss_lesson", false))
 	current_level = int(s["level"])
 	difficulty = int(s["difficulty"])
-	level = TSLevels.challenge_rules(current_level) if is_challenge else TSLevels.rules_for_level(current_level)
+	level = _rules_now()
 	challenge_left = float(s.get("challenge_left", TSLevels.challenge_seconds(current_level)))
 	cur_type = int(s["cur_type"])
 	next_type = int(s["next_type"])
@@ -724,6 +789,7 @@ func _resume() -> void:
 	_pieces_pending = 0
 	_ball_seq += 1
 	state = State.PLAYING
+	_clear_catch()
 	_escaping = false
 	_creature.position = Vector3.ZERO
 	_restyle_creature()
@@ -763,7 +829,7 @@ func _snapshot() -> Dictionary:
 		"first_attempt": is_first_attempt, "lose_ad_used": lose_ad_used, "continues_bought": continues_bought,
 		"pieces_left": pieces_left, "drops": drops, "play_seconds": play_seconds,
 		"streak_rocks_due": _streak_rocks_due,
-		"challenge": is_challenge, "challenge_left": challenge_left,
+		"challenge": is_challenge, "boss_fight": is_boss_fight, "boss_lesson": _boss_lesson, "challenge_left": challenge_left,
 	}
 
 
@@ -1102,6 +1168,9 @@ func _drop() -> void:
 		var grew := int(res.get("vine_grew", TSBoard.HOLE))
 		if grew != TSBoard.HOLE:
 			_vines_spread(grew)
+		var act: Dictionary = res.get("boss", {})
+		if not act.is_empty():
+			_boss_acted(act)
 		if wild:
 			# The Any Piece lands: a burst of every colour where it becomes one.
 			_fx.burst(landing_at, TSFxLayer.RAINBOW, 24, 620.0, 0.7, 9.0, 0.0, true)
@@ -1151,7 +1220,11 @@ func _missed() -> void:
 func _hearts_note(text: String) -> void:
 	if is_instance_valid(_hearts_note_label):
 		_hearts_note_label.queue_free()
-	_hearts_note_label = _note_at(text, Vector2(_hearts_rect().get_center().x - 320.0, _hearts_rect().end.y + 6.0), 640.0)
+	# On a boss level the Keeper's bar sits under the hearts: the note goes under it.
+	var y := _hearts_rect().end.y + 6.0
+	if _boss_bar != null and _boss_bar.visible:
+		y = _boss_bar.get_global_rect().end.y + 6.0
+	_hearts_note_label = _note_at(text, Vector2(_hearts_rect().get_center().x - 320.0, y), 640.0)
 
 
 ## Level 1, before the first drop (_point_first), after every drop and after a
@@ -1354,7 +1427,9 @@ func _has_piece_limit() -> bool:
 ## The pieces this egg starts with: a challenge's TSLevels.CHALLENGE_PIECES, else
 ## the level's own budget (0: no counter).
 func _piece_budget() -> int:
-	return TSLevels.CHALLENGE_PIECES if is_challenge else TSLevels.piece_budget(current_level)
+	if is_boss_fight:
+		return (TSLevels.BOSS_LESSON_PIECES if _boss_lesson else TSLevels.BOSS_PIECES) + TSTunables.get_int("piece_budget_extra")
+	return TSLevels.CHALLENGE_PIECES if is_challenge else TSLevels.piece_budget(current_level, is_daily)
 
 
 ## Out of pieces with the egg still shut: a heart buys one more piece, dealt
@@ -1577,13 +1652,14 @@ func _show_aim() -> void:
 	var shown := board.wild_kind(current_offsets(), cursor, _current_depth()) if cur_type == TSBoard.WILD else cur_type
 	if cur_type == TSBoard.WILD and _near_fog(cols):
 		shown = TSBoard.WILD   # it would give away the colours hidden under the fog
-	# Fog hides what is under it, the aim's glow included.
+	# Fog hides what is under it, the aim's glow included: near a cloud the
+	# footprint is plain unless it is a miss whatever the hidden colours are.
 	if aim_combo > 0 and not _near_fog(cols):
 		_ghost_root.add_child(view.make_plate(shown, cols, depths, 0.85, 0.45))
 		if _aim_help():
 			_light_match(board.match_preview(current_offsets(), cursor, cur_type, _current_depth()))
 			_show_aim_bubble(cols, "match")
-	elif _near_fog(cols):
+	elif _near_fog(cols) and board.could_match(current_offsets(), cursor, cur_type, _current_depth()):
 		_ghost_root.add_child(view.make_plate(shown, cols, depths, 0.45, 0.0))
 	else:
 		# A miss: the footprint goes grey, an X across it.
@@ -1864,6 +1940,7 @@ func _draw_piece(box: Control, kind: int, offsets: Array, px: float) -> Vector2:
 
 func _refresh_hud() -> void:
 	_note_ties()
+	_refresh_boss()
 	_refresh_bomb_button()
 	for i in _hearts.size():
 		_hearts[i].color = HEART_ALIVE if i < lives else HEART_LOST
@@ -1905,7 +1982,7 @@ func _refresh_bomb_button() -> void:
 ## card or a lesson is up, or the critter is escaping -- and at 0 the
 ## challenge is lost.
 func _tick_challenge(delta: float) -> void:
-	if not is_challenge or state != State.PLAYING or _escaping or _any_card_open() or _tutorial.visible:
+	if not is_challenge or is_boss_fight or state != State.PLAYING or _escaping or _any_card_open() or _tutorial.visible:
 		return
 	var before := ceili(challenge_left)
 	challenge_left -= delta
@@ -1923,7 +2000,7 @@ func _tick_challenge(delta: float) -> void:
 func _refresh_timer() -> void:
 	if _timer_pill == null:
 		return
-	_timer_pill.visible = is_challenge and state == State.PLAYING
+	_timer_pill.visible = is_challenge and not is_boss_fight and state == State.PLAYING
 	var secs := ceili(maxf(challenge_left, 0.0))
 	_timer_label.text = "%d:%02d" % [secs / 60, secs % 60]
 	_timer_label.add_theme_color_override("font_color", TSUI.CORAL if secs <= 30 else TSUI.INK)
@@ -2188,7 +2265,9 @@ func _process(delta: float) -> void:
 	_place_aim_bubble()
 	_place_miss_x()
 	_fly_sleigh()
+	_place_stage()
 	_tick_challenge(delta)
+	_storm(delta)
 	_track_pointer()
 	if state == State.PLAYING and not _any_card_open():
 		play_seconds += delta
@@ -2212,6 +2291,8 @@ func _process(delta: float) -> void:
 	_cam_dist = lerpf(_cam_dist, want_dist, minf(1.0, delta * 2.0))
 	_camera.position = dir * _cam_dist
 	_camera.look_at(Vector3.ZERO, Vector3.UP)
+	if view.boss_face != null:
+		view.boss_face.rotation.y = _cam_theta   # the wolf glares at the player
 
 	_creature.face_toward(dir, _camera.position)
 
@@ -2534,7 +2615,7 @@ func _restyle_creature() -> void:
 	_creature.set_kind(TSCreature.kind_for_scale(s))
 	if view != null and view.board != null:
 		view.critter_scale = s   # the tie-down chains loop round it
-		view.cap_style = difficulty   # the egg's top and bottom wear its difficulty
+		view.cap_style = TSBoardView.BOSS_CAPS if view.board.boss_max > 0 else difficulty   # the egg's top and bottom wear its difficulty (a boss, its fur)
 		view.rebuild()
 
 
@@ -2558,7 +2639,7 @@ func _update_creature() -> void:
 # celebration, so leaving mid-animation cannot lose them (as in Duckdoku).
 func _win() -> void:
 	state = State.WON
-	TSAnalytics.level_end(current_level, true, _analytics_kind(), play_seconds, drops, lives)
+	TSAnalytics.level_end(current_level, true, _analytics_kind(), play_seconds, drops, lives, maxi(pieces_left, 0) if _has_piece_limit() else -1)
 	if not TSSession.has_saved_game:
 		TSSession.forget()
 	_creature.react(TSCreature.Mood.HAPPY, 9999.0)
@@ -2570,32 +2651,60 @@ func _win() -> void:
 	var k := _escape_size()
 	var at: Vector2i = board.best_escape_patch(k)["at"]
 	var mid := Vector2i(board.wrap_col(at.x + k / 2), at.y + k / 2)
-	_face(Vector2(float(at.x) + float(k - 1) * 0.5, float(at.y) + float(k - 1) * 0.5))
 	var out := TSBoardView.cell_transform(mid.x, mid.y, 0.0).origin.normalized()
+	var boss := board.boss_max > 0
+	if boss:
+		# The Keeper beaten: it opens its jaws and lets the critter go, straight
+		# out at the player between them -- no hole to face.
+		_cam_target_phi = 0.0
+		out = Vector3(sin(_cam_theta), 0.0, cos(_cam_theta))
+		TSSfx.play("unlock")
+		TSHaptics.medium()
+		# Knocked out first: X eyes and a "!" over its head for a beat. Then all
+		# at once its jaws swing open, the shell bursts apart and it goes in a
+		# poof -- what's left of it shrinking away once the jaws are open, under
+		# the cloud -- and the critter (out of sight till now) pops out.
+		_creature.visible = false
+		_refresh_boss()
+		_refresh_piece()   # no aim during the knock-out
+		view.knock_out()
+		_boss_exclaim()
+		get_tree().create_timer(BOSS_KO_SECONDS).timeout.connect(func() -> void:
+			if not is_inside_tree():
+				return
+			view.open_jaws(BOSS_JAWS_SECONDS)
+			var fx := board.shatter()
+			view.rebuild()
+			view.spawn_clear_fx(fx)
+			TSSfx.play("shatter")
+			_boss_poof())
+	else:
+		_face(Vector2(float(at.x) + float(k - 1) * 0.5, float(at.y) + float(k - 1) * 0.5))
 
 	# The score: a fanfare over ducked music, a wind-up as the critter crouches,
 	# a whoosh as it shoots out of the egg (and the popper as the card lands).
 	_escape_tween = _creature.create_tween()
-	_escape_tween.tween_interval(0.5)
+	_escape_tween.tween_interval(BOSS_KO_SECONDS + 0.3 if boss else 0.5)
+	if boss:
+		# The critter pops out of the poof.
+		var full := _creature.scale
+		_escape_tween.tween_callback(func() -> void:
+			_creature.scale = full * 0.05
+			_creature.visible = true)
+		_escape_tween.tween_property(_creature, "scale", full * 1.3, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_escape_tween.tween_property(_creature, "scale", full, 0.15)
+		_escape_tween.tween_interval(0.45)
 	_escape_tween.tween_callback(func() -> void: TSSfx.play("windup"))
 	_escape_tween.tween_property(_creature, "scale", Vector3.ONE * 0.25, 0.5) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	_escape_tween.tween_callback(func() -> void: TSSfx.play("whoosh"))
-	# Out of the hole -- which the camera faces, so straight at it -- then
-	# up and away off the top of the screen. (Flying on out alone it stopped
-	# short of the camera and hung there, big, behind the win card.)
 	var clear := out * (view.max_radius + 3.0)   # just outside the shell
-	var away := clear + _camera.transform.basis.y * ESCAPE_RISE + out * 4.0
+	# Out of the hole, then it turns from its 3D self into its flat 2D self,
+	# drops, and a gang of critters catches it (one way or another) and runs
+	# off with it.
 	_escape_tween.tween_property(_creature, "position", clear, 0.45) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_escape_tween.tween_property(_creature, "position", away, 0.65) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_escape_tween.parallel().tween_property(_creature, "scale", Vector3.ONE * 0.18, 0.65)
-	_escape_tween.tween_callback(func() -> void:
-		_creature.visible = false   # gone: nothing left to hang about on screen
-		_escaping = false
-		_refresh_hud()
-		_show_win_card())
+	_escape_tween.tween_callback(_catch_to_middle)
 	TSSfx.play("win")
 	TSSfx.duck(3.2)
 
@@ -2622,6 +2731,16 @@ func _pay_win() -> void:
 	if is_daily:
 		TSProfile.mark_daily_completed()
 		TSProfile.record_quest_event("daily_puzzle")
+	elif is_boss_fight:
+		# The Keeper beaten: the way on is open, and the bonus on top. No level
+		# progress, no streak.
+		TSProfile.mark_boss_beaten(current_level)
+		TSProfile.record_quest_event("win")
+		TSProfile.won_since_home = true
+		var prize := TSProfile.boost_earned_coins(TSLevels.BOSS_FIGHT_BONUS_COINS)
+		TSProfile.coin_count += prize
+		TSAnalytics.earned("Boss", "Bonus", prize)
+		_win_prize = prize
 	elif is_challenge:
 		# Beaten against the clock: the bonus on top. No level progress, no streak.
 		TSProfile.record_quest_event("win")
@@ -2692,19 +2811,23 @@ func _debug_win() -> void:
 func _restart() -> void:
 	if is_daily:
 		_start_daily()
+	elif is_boss_fight:
+		_start_boss_fight(current_level)
 	else:
 		_start_level(current_level)
 
 
 ## What TSAnalytics calls this egg.
 func _analytics_kind() -> String:
+	if is_boss_fight:
+		return "boss"
 	return "daily" if is_daily else ("challenge" if is_challenge else "level")
 
 
 func _lose() -> void:
 	state = State.LOST
 	TSProfile.add_lifetime("loss")
-	if is_challenge:
+	if is_challenge and not is_boss_fight:
 		TSProfile.record_quest_event("challenge_played")   # played counts, won or lost (the 7-day event)
 	TSAnalytics.level_end(current_level, false, _analytics_kind(), play_seconds, drops, lives)
 	if not TSSession.has_saved_game:
@@ -2824,7 +2947,9 @@ func _open_pause() -> void:
 	bomb_armed = false
 	var streak_on := _streak_level() and TSProfile.win_streak > 0
 	(_pause["restart"] as Button).text = "Restart (ends your streak)" if streak_on else "Restart Level"
-	(_pause["restart"] as Button).visible = not is_challenge   # a challenge is played once
+	(_pause["restart"] as Button).visible = not is_challenge or is_boss_fight   # a challenge is played once (a boss fight, till it's won)
+	if is_boss_fight:
+		(_pause["restart"] as Button).text = "Restart Boss Fight"
 	TSUI.reveal(_pause["root"], _pause["panel"])
 
 
@@ -2858,13 +2983,16 @@ func _show_win_card() -> void:
 	top.add_child(TSUI.spacer(60))
 	var banner_text := "Rescued!"
 	var banner_color := TSUI.PINK
-	if _win_first:
+	if board.boss_max > 0:
+		banner_text = "Boss Defeated!"
+		banner_color = TSUI.CORAL
+	elif _win_first:
 		banner_text = "First Try!"
 		banner_color = TSUI.GOLD
 	elif is_challenge:
 		banner_text = "Challenge Beaten!"
 		banner_color = TSUI.CORAL
-	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge else (44 if _win_first else 48), 420.0)
+	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge or board.boss_max > 0 else (44 if _win_first else 48), 420.0)
 	banner.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	top.add_child(banner)
 	var close := TSUI.close_button()
@@ -2877,7 +3005,9 @@ func _show_win_card() -> void:
 	close.modulate.a = 0.0 if early else 1.0
 	close.disabled = early
 	# The creature that was sealed in the egg: a Milky, safe and sound.
-	if _win_first:
+	if board.boss_max > 0:
+		_fill_boss_win_top(box)
+	elif _win_first:
 		_fill_first_win_top(box)
 	elif is_challenge:
 		_fill_challenge_win_top(box)
@@ -2908,6 +3038,8 @@ func _show_win_card() -> void:
 	box.add_child(rewards)
 	if is_first_attempt and _win_features:
 		box.add_child(TSUI.label(("+%d first-try bonus stars" if _win_first else "First try! +%d bonus stars") % FIRST_ATTEMPT_STAR_BONUS, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
+	if _win_features and TSProfile.star_multiplier() > 1:
+		box.add_child(TSUI.label("%dx Stars Weekend!" % TSProfile.star_multiplier(), 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	if _win_bonus != "":
 		box.add_child(TSUI.label(_win_bonus, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	if _streak_level() and TSProfile.win_streak > 0:
@@ -2929,7 +3061,7 @@ func _show_win_card() -> void:
 	TSUI.reveal(_win_card["root"], _win_card["panel"])
 	TSFX.confetti(_hud)
 	TSSfx.play("popper")
-	if _win_first or is_challenge:
+	if _win_first or is_challenge or board.boss_max > 0:
 		# A bigger moment: a second burst of confetti as the card settles.
 		get_tree().create_timer(0.45).timeout.connect(func():
 			if is_inside_tree() and _win_card["root"].visible:
@@ -2965,19 +3097,8 @@ func _fill_first_win_top(box: VBoxContainer) -> void:
 	box.add_child(hero)
 
 
-## A challenge beaten: the trophy with the rescued critter beside it, the time
-## left on the clock, and the challenge's bonus on a gold plate of its own,
-## counting up.
-func _fill_challenge_win_top(box: VBoxContainer) -> void:
-	var hero := _hero_stage(Vector2(440, 250))
-	_stage_center(hero, TSUI.halo(TSIcon.make("trophy", 170), 250.0, TSUI.GOLD))
-	var critter := TSIcon.make("milky", 128, _creature.kind + 1, "rescued")
-	critter.position = Vector2(290, 118)
-	hero.add_child(critter)
-	_pop_in(critter, 0.5)
-	for s in [[Vector2(70, 60), 30.0, 0.0], [Vector2(96, 190), 22.0, 0.8], [Vector2(356, 40), 24.0, 0.4]]:
-		_twinkle_star(hero, s[0], s[1], s[2])
-	box.add_child(hero)
+## A challenge's time left on the clock, on the win card.
+func _fill_clock_left(box: VBoxContainer) -> void:
 	box.add_child(TSUI.label("You beat the clock!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	var clock := TSUI.card(Color(1.0, 0.88, 0.86), 22, 10, 3)
 	clock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -2988,11 +3109,27 @@ func _fill_challenge_win_top(box: VBoxContainer) -> void:
 	clock_row.add_child(TSUI.label("to spare", 24, TSUI.INK))
 	clock.add_child(clock_row)
 	box.add_child(clock)
+
+
+## A challenge or boss fight beaten: the trophy with the rescued critter beside
+## it, the time left on the clock (a challenge), and the bonus on a gold plate
+## of its own, counting up.
+func _fill_challenge_win_top(box: VBoxContainer) -> void:
+	var hero := _hero_stage(Vector2(440, 250))
+	_stage_center(hero, TSUI.halo(TSIcon.make("trophy", 170), 250.0, TSUI.GOLD))
+	var critter := TSIcon.make("milky", 128, _creature.kind + 1, "rescued")
+	critter.position = Vector2(290, 118)
+	hero.add_child(critter)
+	_pop_in(critter, 0.5)
+	for s in [[Vector2(70, 60), 30.0, 0.0], [Vector2(96, 190), 22.0, 0.8], [Vector2(356, 40), 24.0, 0.4]]:
+		_twinkle_star(hero, s[0], s[1], s[2])
+	box.add_child(hero)
+	_fill_clock_left(box)
 	if _win_prize <= 0:
 		return
 	var plate := TSUI.card(Color(1.0, 0.88, 0.5), 24, 12, 4)
 	var col := TSUI.vbox(0)
-	col.add_child(TSUI.label("CHALLENGE BONUS", 20, TSUI.GOLD_DARK.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(TSUI.label("BOSS BONUS" if is_boss_fight else "CHALLENGE BONUS", 20, TSUI.GOLD_DARK.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER))
 	var row := TSUI.hbox(12)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(TSIcon.make("coin", 58))
@@ -3156,7 +3293,7 @@ func _double_win_coins(button: Button, coin_amount: Label) -> void:
 			TSFX.sparkle_burst(_hud, _prize_label)
 			var plate_count := _prize_label.create_tween()
 			plate_count.tween_method(func(v: float): _prize_label.text = "+%s" % TSProfile.fmt_coins(int(v)), float(prize), float(prize * 2), 0.5)
-		_refresh_hud())
+		_refresh_hud(), "win_double")
 
 
 func _reward_stack(icon: String, amount: Label) -> Control:
@@ -3203,13 +3340,17 @@ func _on_next_pressed() -> void:
 		_play_after(current_level)
 
 
-## What follows level `n`: the challenge waiting there, if there is one, else
-## level n + 1. (After a challenge, its own n: the level it sits behind.)
+## What follows level `n`: the challenge waiting there, if there is one;
+## else a boss fight not yet beaten (wherever it sits: one must be won to go
+## on); else level n + 1 -- or, after a challenge or fight, the player's next
+## level (one that waited behind them sits further back than that).
 func _play_after(n: int) -> void:
 	if not is_challenge and TSProfile.challenge_due() == n:
 		_start_challenge(n)
+	elif not is_boss_fight and TSProfile.boss_due() >= 0:
+		_start_boss_fight(TSProfile.boss_due())
 	else:
-		_start_level(n + 1)
+		_start_level(TSProfile.last_level if is_challenge else n + 1)
 
 
 func _refresh_lose_card() -> void:
@@ -3217,6 +3358,9 @@ func _refresh_lose_card() -> void:
 	for c in box.get_children():
 		box.remove_child(c)   # gone at once, not at the end of the frame: the card is rebuilt in place
 		c.queue_free()
+	if board.boss_max > 0:   # a boss fight, or level 11's Keeper
+		_fill_boss_lose(box)
+		return
 	if is_challenge:
 		_fill_challenge_lose(box)
 		return
@@ -3435,6 +3579,225 @@ func _fill_challenge_lose(box: VBoxContainer) -> void:
 	TSUI.juice(box)
 
 
+## A boss egg lost (a fight, or level 11's): the Keeper laughing, the health it
+## had left, then a refill of hearts to keep fighting (coins, or the smallest
+## coin pack that covers them), Try Again, or Home. A boss fight must be won,
+## so there is no way past it.
+func _fill_boss_lose(box: VBoxContainer) -> void:
+	var overload := lose_reason == "SHELL OVERLOADED"
+	box.add_child(TSUI.ribbon("The Keeper won!", TSUI.LILAC, 40, 500.0))
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(440, 230)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var born := Time.get_ticks_msec()
+	stage.draw.connect(func() -> void:
+		var t := float(Time.get_ticks_msec() - born) / 1000.0
+		_draw_keeper_glow(stage, Vector2(220, 122), 112.0, Color(0.72, 0.6, 0.9, 0.35), t)
+		_draw_keeper_face(stage, Vector2(220, 128) + Vector2(0.0, -absf(sin(t * 9.0)) * 6.0), 3.6, "smug", sin(t * 9.0) * 0.06)
+		var font := TSToon.hand_font()
+		for k in 2:   # "ha!" bubbling up either side
+			var age := fposmod(t * 0.9 + float(k) * 0.5, 1.0)
+			var side := -1.0 if k == 0 else 1.0
+			var at := Vector2(220 + side * (120.0 + age * 20.0), 110.0 - age * 70.0)
+			stage.draw_string_outline(font, at - Vector2(26, 0), "ha!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(1, 1, 1, 1.0 - age))
+			stage.draw_string(font, at - Vector2(26, 0), "ha!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(TSUI.INK, 1.0 - age)))
+	var spin := stage.create_tween().set_loops()
+	spin.tween_method(func(_v: float) -> void: stage.queue_redraw(), 0.0, 1.0, 1.0)
+	box.add_child(stage)
+	# How close it was: the health it had left.
+	var hp_row := TSUI.hbox(10)
+	hp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var meter := Control.new()
+	meter.custom_minimum_size = Vector2(220, 24)
+	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frac := float(board.boss_hp) / float(maxi(board.boss_max, 1))
+	meter.draw.connect(func() -> void:
+		var r := Rect2(Vector2.ZERO, meter.size)
+		meter.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 12, 2, 0, 0), r)
+		if frac > 0.0:
+			meter.draw_style_box(TSUI.sb(TSBoardView.BOSS_SPOT, 12, 2, 0, 0), Rect2(r.position, Vector2(maxf(r.size.x * frac, 24.0), r.size.y))))
+	hp_row.add_child(TSUI.label("Keeper's health", 22, TSUI.MUTED))
+	hp_row.add_child(meter)
+	hp_row.add_child(TSUI.label("%d/%d" % [board.boss_hp, board.boss_max], 22, TSUI.CORAL.darkened(0.2)))
+	box.add_child(hp_row)
+	if frac <= 0.34:
+		box.add_child(TSUI.label("So close -- it's nearly beaten!", 22, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER))
+	if not overload:
+		var cost := _continue_cost()
+		var short := cost - TSProfile.coin_count
+		var pack := _coin_pack_for(short) if short > 0 else {}
+		var price := "%s coins" % TSProfile.fmt_coins(cost) if pack.is_empty() else "Get %s coins  ·  %s" % [TSProfile.fmt_coins(int(pack["coins"])), pack["price"]]
+		var buy := TSUI.button("Keep fighting  +%d hearts\n%s" % [LIVES, price], TSUI.GREEN, 28, Vector2(0, 112))
+		buy.disabled = short > 0 and pack.is_empty()
+		buy.pressed.connect(func():
+			if TSProfile.coin_count >= _continue_cost():
+				_buy_continue()
+			elif not pack.is_empty():   # Billing turns down a second buy while one is pending
+				_lose_pack = str(pack["product_id"])
+				Billing.purchase(_lose_pack))
+		box.add_child(buy)
+		TSUI.breathe(buy, 1.8)
+		var wallet := TSUI.hbox(6)
+		wallet.alignment = BoxContainer.ALIGNMENT_CENTER
+		wallet.add_child(TSIcon.make("coin", 26))
+		wallet.add_child(TSUI.label("You have %s" % TSProfile.fmt_coins(TSProfile.coin_count), 20, TSUI.MUTED))
+		box.add_child(wallet)
+		if not lose_ad_used and not TSProfile.is_payer and not TSProfile.no_ads:
+			var ad := TSUI.button("", TSUI.SKY, 26, Vector2(0, 76))
+			ad.name = "WatchAd"
+			var ad_tag := TextureRect.new()
+			ad_tag.texture = TSUI.AD_ICON
+			ad_tag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ad_tag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ad_tag.custom_minimum_size = Vector2(64, 40)
+			_fill_button(ad, _icon_row([TSUI.label("Watch", 28), ad_tag, TSIcon.make("heart", 38), TSUI.label("x1", 28)]))
+			ad.pressed.connect(func(): _open_ad("life"))
+			box.add_child(ad)
+	if _streak_lost > 0:
+		box.add_child(TSUI.label("Your %d-win streak ended" % _streak_lost, 22, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER))
+	if is_boss_fight:
+		box.add_child(TSUI.wrap(TSUI.label("Beat the Keeper to go on to Level %d." % TSProfile.last_level, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	var again := TSUI.button("Try Again", TSUI.GREY if not overload else TSUI.GREEN, 26 if not overload else 30, Vector2(0, 70 if not overload else 84))
+	again.pressed.connect(func():
+		TSUI.conceal(_lose_card["root"])
+		if not is_boss_fight:
+			TSSession.retried_level = current_level
+		_restart())
+	box.add_child(again)
+	var home := TSUI.button("Home", TSUI.GREY, 24, Vector2(0, 60))
+	home.pressed.connect(func():
+		TSSession.clear()
+		SceneFlow.go(SceneFlow.HOME))
+	box.add_child(home)
+	TSUI.juice(box)
+
+
+## A boss egg won: the Keeper knocked out -- X eyes, tongue out, stars round
+## its head -- and the rescued critter cheering beside it; how many drops it
+## took; and, for a boss fight, its bonus on a gold plate, counting up.
+func _fill_boss_win_top(box: VBoxContainer) -> void:
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(440, 250)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var born := Time.get_ticks_msec()
+	stage.draw.connect(func() -> void:
+		var t := float(Time.get_ticks_msec() - born) / 1000.0
+		_draw_keeper_glow(stage, Vector2(150, 130), 118.0, Color(1.0, 0.85, 0.45, 0.5), t)
+		_draw_keeper_face(stage, Vector2(150, 140), 3.4, "ko", sin(t * 2.2) * 0.12)
+		for k in 4:   # stars going round its head
+			var a := t * 3.0 + float(k) * TAU / 4.0
+			var p := Vector2(150, 62) + Vector2(cos(a) * 74.0, sin(a) * 16.0)
+			_draw_little_star(stage, p, 11.0 + sin(a) * 3.0, TSUI.BUTTER))
+	var spin := stage.create_tween().set_loops()
+	spin.tween_method(func(_v: float) -> void: stage.queue_redraw(), 0.0, 1.0, 1.0)
+	var critter := TSIcon.make("milky", 130, _creature.kind + 1, "rescued")
+	critter.position = Vector2(290, 104)
+	stage.add_child(critter)
+	_pop_in(critter, 0.5)
+	var hop := critter.create_tween().set_loops()
+	hop.tween_property(critter, "position:y", 84.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).set_delay(0.6)
+	hop.tween_property(critter, "position:y", 104.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	box.add_child(stage)
+	box.add_child(TSUI.label("You beat the Shell Keeper!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	if drops > 0:
+		box.add_child(TSUI.label("in %d drops" % drops, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	if not is_boss_fight or _win_prize <= 0:
+		return
+	var plate := TSUI.card(Color(1.0, 0.88, 0.5), 24, 12, 4)
+	var col := TSUI.vbox(0)
+	col.add_child(TSUI.label("BOSS BONUS", 20, TSUI.GOLD_DARK.darkened(0.35), HORIZONTAL_ALIGNMENT_CENTER))
+	var row := TSUI.hbox(12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(TSIcon.make("coin", 58))
+	var amount := TSUI.outlined(TSUI.label("+%s" % TSProfile.fmt_coins(_win_prize), 42, TSUI.INK), Color(1.0, 0.97, 0.86), 6)
+	row.add_child(amount)
+	col.add_child(row)
+	plate.add_child(col)
+	box.add_child(plate)
+	_prize_label = amount
+	_prize_doubled = false
+
+
+## Soft rays turning behind a face on a card.
+func _draw_keeper_glow(ci: CanvasItem, c: Vector2, r: float, colour: Color, t: float) -> void:
+	ci.draw_circle(c, r * 0.62, Color(colour, colour.a * 0.8), true, -1.0, true)
+	for k in 12:
+		var a := float(k) * TAU / 12.0 + t * 0.3
+		var w := 0.12
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - w), sin(a - w)) * r * 0.4, c + Vector2(cos(a), sin(a)) * r * (1.0 if k % 2 == 0 else 0.8), c + Vector2(cos(a + w), sin(a + w)) * r * 0.4]), colour)
+
+
+func _draw_little_star(ci: CanvasItem, at: Vector2, r: float, colour: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var a := -PI * 0.5 + float(k) * PI / 5.0
+		pts.append(at + Vector2(cos(a), sin(a)) * (r if k % 2 == 0 else r * 0.45))
+	ci.draw_colored_polygon(pts, colour)
+	pts.append(pts[0])
+	ci.draw_polyline(pts, TSToon.INK, 2.0, true)
+
+
+## The Keeper's wolf face (TSBoardView.draw_keeper_face).
+func _draw_keeper_face(ci: CanvasItem, at: Vector2, k: float, mood: String, tilt := 0.0) -> void:
+	TSBoardView.draw_keeper_face(ci, at, k, mood, tilt)
+
+
+## The Shell Keeper's walkthrough, the first time a player meets it -- on level
+## 11, or in their first boss fight (then on the lesson's easy egg): a weak
+## spot and how to hit it, the Keeper's health and turns, and (in a fight)
+## that it must be beaten to go on.
+func _start_boss_tutorial() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree() or board.boss_max <= 0 or board.boss_spots.is_empty() or state != State.PLAYING:
+		return
+	var spot: int = board.boss_spots.keys()[0]
+	for id: int in board.boss_spots:   # one on the surface, if any
+		var v: Vector2i = board.plate_cols[id][0]
+		if board.top_piece(v.x, v.y) == id:
+			spot = id
+			break
+	_face(Vector2(board.plate_cols[spot][0]))
+	_snap_camera()
+	_refresh_boss()
+	_tutorial.finished.connect(func():
+		TSProfile.boss_tutorial_seen = true
+		if is_boss_fight:
+			TSProfile.boss_fight_intro_seen = true
+		TSProfile.save(), CONNECT_ONE_SHOT)
+	var steps: Array = [
+		{"rect": func() -> Rect2: return _piece_rect(spot),
+			"text": "A boss! The Shell Keeper has wrapped itself round the egg. These glowing red spots are its weak spots -- nothing breaks them."},
+		{"rect": func() -> Rect2: return _piece_rect(spot),
+			"text": "Make a match right next to a weak spot to hit the Keeper. Bombs and rocks hit it twice as hard!"},
+		{"rect": _boss_bar.get_global_rect().grow(8.0),
+			"text": "This is the Keeper's health. Knock it down to zero and the Milky is free -- no hole needed!"},
+		{"rect": _boss_bar.get_global_rect().grow(8.0),
+			"text": "Watch out: every few drops the Keeper takes a turn -- it throws rubble on the shell or moves a weak spot. Angry, it gets faster."},
+	]
+	if is_boss_fight:
+		steps.append({"rect": _ball_rect(),
+			"text": "Boss fights come between levels, and you must beat the Keeper to go on -- try as often as you like. Win for a big coin bonus!"})
+	_tutorial.start(steps)
+
+
+## The first boss fight after the Keeper's lesson: one card -- it must be beaten.
+func _start_boss_fight_intro() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree() or not is_boss_fight or state != State.PLAYING:
+		return
+	_tutorial.finished.connect(func():
+		TSProfile.boss_fight_intro_seen = true
+		TSProfile.save(), CONNECT_ONE_SHOT)
+	_tutorial.start([
+		{"rect": _boss_bar.get_global_rect().grow(8.0),
+			"text": "A boss fight! The Shell Keeper is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus!"},
+	])
+
+
 ## The first challenge (the tutorial one, after level 17): the clock, then the
 ## rules -- the bonus, the buy-out, played once. The clock waits for it.
 func _start_challenge_intro() -> void:
@@ -3523,10 +3886,10 @@ func _on_lose_purchase(product_id: String, success: bool) -> void:
 	_lose_pack = ""
 	if not is_inside_tree() or state != State.LOST:
 		return
-	if is_challenge and success and TSProfile.coin_count >= TSLevels.CHALLENGE_BUYOUT_COINS:
+	if is_challenge and not is_boss_fight and success and TSProfile.coin_count >= TSLevels.CHALLENGE_BUYOUT_COINS:
 		TSSfx.play("coin")
 		_buy_challenge_time()
-	elif not is_challenge and success and TSProfile.coin_count >= _continue_cost():
+	elif (not is_challenge or is_boss_fight) and success and TSProfile.coin_count >= _continue_cost():
 		TSSfx.play("coin")
 		_buy_continue()
 	else:
@@ -3617,7 +3980,10 @@ func _open_ad(reward: String) -> void:
 		TSUI.ad_icon(watch)
 		watch.pressed.connect(_on_ad_watch)
 		buttons.add_child(watch)
-		var noads := TSUI.button("Remove Ads  ·  %s" % "$4.99", TSUI.LILAC, 22, Vector2(0, 60))
+		var shown := Billing.price_of(Billing.NO_ADS)
+		if shown == "":
+			shown = TSProfile.no_ads_price_label()
+		var noads := TSUI.button("Remove Ads  ·  %s" % shown, TSUI.LILAC, 22, Vector2(0, 60))
 		noads.pressed.connect(_on_no_ads)
 		buttons.add_child(noads)
 	var cancel := TSUI.button("Not now", TSUI.GREY, 24, Vector2(0, 60))
@@ -3644,7 +4010,7 @@ func _on_ad_watch() -> void:
 		Ads.show_interstitial()
 	else:
 		Ads.rewarded_result.connect(_on_ad_result, CONNECT_ONE_SHOT)
-		Ads.show_rewarded()
+		Ads.show_rewarded("extra_heart" if _ad_reward == "life" else "booster_" + _ad_reward)
 
 
 func _on_ad_result(earned: bool) -> void:
@@ -3721,6 +4087,8 @@ func _maybe_start_tutorials() -> void:
 		_start_tutorial()
 	elif current_level == 2 and not TSProfile.slide_tutorial_seen:
 		_start_slide_tutorial()
+	elif board.boss_max > 0 and not TSProfile.boss_tutorial_seen:
+		_start_boss_tutorial()
 	elif TSProfile.bombs_unlocked and not TSProfile.bomb_tutorial_seen and current_level >= TSProfile.BOMB_UNLOCK_LEVEL:
 		_start_bomb_tutorial()
 	elif board.ties_left() > 0 and not TSProfile.tie_tutorial_seen:
@@ -3734,6 +4102,8 @@ func _maybe_start_tutorials() -> void:
 		_start_lock_tutorial()
 	elif not board.prisms.is_empty() and not TSProfile.prism_tutorial_seen:
 		_start_blocker_card(board.prisms.keys()[0], func() -> void: TSProfile.prism_tutorial_seen = true, "Prism stones! Only a match of the prism's own colour, popped right next to it, breaks it -- bombs and rocks just bounce off. The Any Piece counts as every colour.")
+	elif not board.charged.is_empty() and not TSProfile.blast_tutorial_seen:
+		_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "Bombs! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain!")
 	elif not board.fog.is_empty() and not TSProfile.fog_tutorial_seen:
 		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud.")
 	elif TSProfile.swaps_unlocked and not TSProfile.swap_tutorial_seen:
@@ -3847,6 +4217,26 @@ func _start_blocker_card(id: int, seen: Callable, text: String) -> void:
 		seen.call()
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([{"rect": func() -> Rect2: return _piece_rect(id), "text": text}])
+
+
+## A bomb piece on the surface for the bombs card to point at (any one if
+## none shows).
+func _shown_blast_piece() -> int:
+	var ids: Array = board.charged.keys()
+	ids.sort()
+	for id in ids:
+		var v: Vector2i = board.plate_cols[id][0]
+		if board.top_piece(v.x, v.y) == id:
+			return id
+	return ids[0]
+
+
+## An explosives level (TSLevels.is_explosive) says what it is, under the hearts.
+func _explosive_note() -> void:
+	for _i in 3:
+		await get_tree().process_frame
+	if is_inside_tree() and state == State.PLAYING:
+		_hearts_note("Explosives level! Just 3 colours and a deep shell: dig down for big chains")
 
 
 ## Level 1's walkthrough: the ball, the gestures, the pieces, the aim, the hearts.
@@ -4145,8 +4535,37 @@ func _fly_sleigh() -> void:
 	_sleigh_quad.scale = Vector3(-w if _sleigh.flip else w, h, 1.0)
 
 
+## A boss egg's sky flickers with lightning now and then while it's played:
+## the sky flashes pale, twice, and fades back.
+var _storm_next := 4.0
+var _storm_tween: Tween
+func _storm(delta: float) -> void:
+	if board == null or board.boss_max <= 0 or state != State.PLAYING:
+		return
+	_storm_next -= delta
+	if _storm_next > 0.0:
+		return
+	_storm_next = randf_range(6.0, 13.0)
+	var top: Color = TSToon.BOSS_SKY["top"]
+	var flash := Color(0.95, 0.85, 0.95)
+	if _storm_tween != null:
+		_storm_tween.kill()
+	var tw := create_tween()
+	_storm_tween = tw
+	for k in 2:
+		tw.tween_method(func(c: Color) -> void: _sky_mat.set_shader_parameter("paper", c), flash, top, 0.12 if k == 0 else 0.45)
+		if k == 0:
+			tw.tween_interval(0.06)
+
+
 func _apply_sky() -> void:
+	if _storm_tween != null:
+		_storm_tween.kill()   # a flash mid-fade would leave its colour on the next sky
 	var sky := TSToon.sky_for_level(current_level)
+	if board.boss_max > 0:
+		sky = TSToon.BOSS_SKY   # a stormy red night, with lightning (_storm)
+	elif is_challenge:
+		sky = TSToon.CHALLENGE_SKY   # a violet arena dusk, gold sparks
 	TSToon.apply_sky(_sky_mat, sky)
 	_key_light.light_color = sky["light"]
 	_env.ambient_light_color = sky["ambient"]
@@ -4180,10 +4599,18 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 		sound = "shatter"
 	elif event == "fog":
 		sound = "puff"
+	elif event == "blast":
+		sound = "bomb"
+		colour = TSBoardView.BLAST_SPARK
 		colour = TSBoardView.FOG_PUFF
 	elif event == "vine":
 		sound = "snip"
 		colour = TSBoardView.VINE_LEAF
+	elif event == "boss":
+		sound = "clang"
+		colour = TSBoardView.BOSS_SPOT
+		_boss_bump()
+		_boss_hit(at, outward, seen)
 	elif event == "locked":
 		sound = "clink"
 		colour = TSBoardView.LOCK_GOLD
@@ -4229,6 +4656,11 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 			"puff":    # wisps of cloud drifting off
 				for k in 3:
 					_fx.puff(p + Vector2(randf_range(-20.0, 20.0), randf_range(-12.0, 12.0)), Color(1, 1, 1, 0.8), 18.0, 0.6, Vector2(randf_range(-40.0, 40.0), -50.0))
+			"bomb":    # a blast piece going off
+				_fx.ring(p, Color(1.0, 0.72, 0.3), 16.0, 200.0, 0.4)
+				_fx.burst(p, FUSE_SPARKS + [Color(1.0, 0.35, 0.25)], 16, 620.0, 0.55, 6.0, 700.0)
+				_fx.puff(p, Color(0.55, 0.5, 0.6), 24.0, 0.7, Vector2(0.0, -60.0))
+				_shake_screen(0.22)
 			"unlock":  # the padlock springing open
 				_fx.burst(p, [TSBoardView.LOCK_GOLD, Color(1.0, 0.95, 0.7), Color.WHITE], 9, 420.0, 0.6, 9.0, 300.0, true)
 				_fx.ring(p, Color(TSBoardView.LOCK_GOLD, 0.9), 10.0, 80.0, 0.35)
@@ -4263,7 +4695,7 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 ## grows so it never runs into the hearts (LEVEL 10000 and on).
 const LEVEL_LABEL_WIDTH := 250.0
 func _set_level_text() -> void:
-	_lbl_level.text = "DAILY EGG" if is_daily else ("CHALLENGE" if is_challenge else "LEVEL %d" % current_level)
+	_lbl_level.text = "DAILY EGG" if is_daily else ("BOSS FIGHT" if is_boss_fight else ("CHALLENGE" if is_challenge else "LEVEL %d" % current_level))
 	var font := _lbl_level.get_theme_font("font")
 	var px := 42
 	while px > 24 and font.get_string_size(_lbl_level.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > LEVEL_LABEL_WIDTH:
@@ -4297,3 +4729,522 @@ func _near_fog(cols: Array) -> bool:
 			if board.fog.has(Vector2i(board.wrap_col(v.x + dv.x), v.y + dv.y)):
 				return true
 	return false
+
+
+# -- the Shell Keeper (TSLevels.is_boss) ----------------------------------------
+
+const BOSS_BAR := Vector2(380.0, 64.0)
+const BOSS_SHELL := Color(0.93, 0.47, 0.4)
+const BOSS_KO_SECONDS := 0.6    # knocked out, X eyes and a "!", before the jaws open and it poofs
+const BOSS_JAWS_SECONDS := 0.4   # the beaten Keeper's jaws swinging open, under its poof
+
+
+## A boss level's opening note: what the Keeper is and how to beat it.
+func _boss_note() -> void:
+	for _i in 3:
+		await get_tree().process_frame
+	if is_inside_tree() and state == State.PLAYING and not _tutorial.visible and TSProfile.boss_tutorial_seen:
+		_hearts_note(("Boss fight!" if is_boss_fight else "Boss level!") + " Pop pieces next to the glowing weak spots")
+
+
+## Shows the Keeper's bar on a boss level, and says so once it turns angry.
+func _refresh_boss() -> void:
+	if _boss_bar == null:
+		return
+	_boss_bar.visible = board.boss_max > 0 and state == State.PLAYING
+	_boss_bar.queue_redraw()
+	if board.boss_max > 0 and board.boss_hp > 0:
+		view.set_boss_angry(board.boss_raging())
+	if _boss_bar.visible and board.boss_raging() and board.boss_hp > 0 and not _boss_raged:
+		_boss_raged = true
+		_hearts_note("The Keeper is angry! A turn every %d drops" % TSBoard.BOSS_RAGE_EVERY)
+
+
+## A weak spot hit: the spot flashes and throws coral sparks and a ring, the
+## Keeper's face on the egg winces, and an "Ow!" pops off its head.
+var _ouch_at := 0
+func _boss_hit(at: Vector3, outward: Vector3, seen: bool) -> void:
+	view.spot_hit(at, outward)
+	view.boss_hurt()
+	if seen:
+		var p := _camera.unproject_position(at)
+		_fx.ring(p, TSBoardView.BOSS_SPOT, 16.0, 120.0, 0.3)
+		_fx.burst(p, [TSBoardView.BOSS_SPOT, Color.WHITE, TSUI.BUTTER], 12, 420.0, 0.45, 9.0, 0.0, true)
+	var now := Time.get_ticks_msec()
+	if now - _ouch_at < 500 or board.boss_hp <= 0:
+		return   # one "Ow!" for a burst of hits, none for the knockout blow
+	_ouch_at = now
+	var head := _camera.unproject_position(view.global_position + _camera.global_transform.basis.y * view.max_radius * 1.35)   # over its head
+	var words := ["Ow!", "Ouch!", "Yowl!", "Grr!"]
+	var ow := TSUI.label(words[randi() % words.size()], 46, TSBoardView.BOSS_SPOT, HORIZONTAL_ALIGNMENT_CENTER)
+	ow.add_theme_color_override("font_outline_color", TSToon.INK)
+	ow.add_theme_constant_override("outline_size", 12)
+	ow.size = Vector2(220.0, 70.0)
+	ow.pivot_offset = ow.size * 0.5
+	var side := -1.0 if randf() < 0.5 else 1.0
+	ow.position = head - ow.pivot_offset + Vector2(side * randf_range(130.0, 170.0), 30.0)
+	ow.rotation = side * randf_range(0.1, 0.25)
+	ow.scale = Vector2.ONE * 0.3
+	ow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(ow)
+	var tw := ow.create_tween()
+	tw.tween_property(ow, "scale", Vector2.ONE * 1.15, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ow, "scale", Vector2.ONE, 0.08)
+	tw.parallel().tween_property(ow, "position:y", ow.position.y - 50.0, 0.6)
+	tw.tween_property(ow, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(ow.queue_free)
+
+
+## The bar jolts: a weak spot was hit, or the Keeper acted.
+func _boss_bump() -> void:
+	if _boss_bar == null or not _boss_bar.visible:
+		return
+	_boss_bar.queue_redraw()
+	var tw := _boss_bar.create_tween()
+	tw.tween_property(_boss_bar, "scale", Vector2.ONE * 1.08, 0.06)
+	tw.tween_property(_boss_bar, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The Keeper's turn (TSBoard.boss_turn), played a beat after the drop: a
+## thud, a puff of grey where its rubble landed (or where a weak spot went),
+## and a note of what it did.
+func _boss_acted(act: Dictionary) -> void:
+	get_tree().create_timer(0.45).timeout.connect(func() -> void:
+		if not is_inside_tree() or state != State.PLAYING:
+			return
+		TSSfx.play("knock" if act["act"] == "rubble" else "tink")
+		TSHaptics.medium()
+		for cell_v in act["cells"]:
+			var cell: Vector2i = cell_v
+			var top := float(maxi(board.height(cell.x, cell.y) - 1, 0))
+			var at := _camera.unproject_position(view.to_global(TSBoardView.cell_transform(cell.x, cell.y, top).origin))
+			_fx.burst(at, [TSBoardView.ARMOR_COLOR, TSBoardView.BOSS_SPOT], 10, 300.0, 0.6, 8.0, 300.0)
+		var text := "Rubble on the shell!" if act["act"] == "rubble" else "A weak spot moved!"
+		if act.has("vine"):
+			text += " And a vine!"
+		_hearts_note(text)
+		if act.has("vine"):
+			_vines_spread(int(act["vine"]))
+		_boss_bump())
+
+
+## The Keeper's bar: its face on the left (scowling once it's angry), its
+## name over its health, and how many drops until its next turn.
+func _draw_boss_bar() -> void:
+	var c := _boss_bar
+	var font := TSToon.hand_font()
+	c.draw_style_box(TSUI.sb(TSUI.CARD, 20, 3, 2, 6), Rect2(Vector2.ZERO, BOSS_BAR))
+	# The face: a wolf's grey head, pointed ears, yellow eyes (red when angry).
+	_draw_keeper_face(c, Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0), 1.0, "angry" if board.boss_raging() else "calm")
+	# The name and its health.
+	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
+	c.draw_string(font, Vector2(bar.position.x, 26.0), "SHELL KEEPER", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	var hp_text := "%d/%d" % [board.boss_hp, board.boss_max]
+	c.draw_string(font, Vector2(bar.end.x - font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 26.0), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TSUI.MUTED)
+	c.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 9, 2, 0, 0), bar)
+	var frac := float(board.boss_hp) / float(maxi(board.boss_max, 1))
+	if frac > 0.0:
+		c.draw_style_box(TSUI.sb(TSBoardView.BOSS_SPOT, 9, 2, 0, 0), Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 18.0), bar.size.y)))
+		# a shine along its top
+		c.draw_line(bar.position + Vector2(8.0, 5.0), bar.position + Vector2(maxf(bar.size.x * frac, 18.0) - 8.0, 5.0), Color(1.0, 1.0, 1.0, 0.45), 3.0, true)
+	# a notch for each point of health, so a hit reads as one step down
+	for n in range(1, board.boss_max):
+		var x := bar.position.x + bar.size.x * float(n) / float(board.boss_max)
+		c.draw_line(Vector2(x, bar.position.y + 3.0), Vector2(x, bar.end.y - 3.0), Color(TSUI.INK, 0.28), 2.0, true)
+	# Its next turn: the drops to go, over "drops".
+	var due := str(board.boss_due())
+	var right := BOSS_BAR.x - 46.0
+	c.draw_string(font, Vector2(right - font.get_string_size(due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x * 0.5, 36.0), due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, TSUI.CORAL if board.boss_due() == 1 else TSUI.INK)
+	var word := "turn in"
+	c.draw_string(font, Vector2(right - font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 54.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TSUI.MUTED)
+
+
+## The beaten Keeper goes in a poof: its caps and face shrink away under a
+## big white cloud, with a ring and a puff of sound.
+func _boss_poof() -> void:
+	view.poof_egg(0.18, BOSS_JAWS_SECONDS)   # once the jaws are open
+	var at := _camera.unproject_position(view.global_position)
+	_fx.burst(at, [Color.WHITE, TSBoardView.FOG_PUFF, Color(0.9, 0.9, 0.96)], 70, 900.0, 1.6, 60.0, 0.0)
+	_fx.ring(at, Color.WHITE, 60.0, 620.0, 0.7)
+	# A soft cloud that lingers over where it was, swelling as it fades.
+	var rng := RandomNumberGenerator.new()
+	for k in 14:
+		var off := Vector2(rng.randf_range(-160.0, 160.0), rng.randf_range(-200.0, 200.0))
+		_fx.puff(at + off, Color(1.0, 1.0, 1.0, 0.95), rng.randf_range(70.0, 120.0), rng.randf_range(1.4, 2.0), off * 0.25)
+	TSSfx.play("puff")
+	TSHaptics.medium()
+
+
+## A big "!" popping up over the knocked-out wolf's head, gone with the poof.
+func _boss_exclaim() -> void:
+	var head := view.to_global(Vector3(0.0, view._cap_radius() * TSBoardView.EGG_TALL + 2.2, 0.0))
+	var at := _camera.unproject_position(head)
+	var mark := TSUI.label("!", 120, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER)
+	mark.add_theme_color_override("font_outline_color", TSToon.INK)
+	mark.add_theme_constant_override("outline_size", 18)
+	mark.size = Vector2(120.0, 150.0)
+	mark.position = at - Vector2(60.0, 140.0)
+	mark.pivot_offset = Vector2(60.0, 140.0)
+	mark.scale = Vector2.ONE * 0.1
+	_hud.add_child(mark)
+	TSSfx.play("clang")
+	TSHaptics.medium()
+	var tw := mark.create_tween()
+	tw.tween_property(mark, "scale", Vector2.ONE * 1.25, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mark, "scale", Vector2.ONE, 0.1)
+	tw.tween_property(mark, "rotation", 0.12, 0.08)
+	tw.tween_property(mark, "rotation", -0.12, 0.08)
+	tw.tween_property(mark, "rotation", 0.0, 0.08)
+	tw.tween_interval(BOSS_KO_SECONDS - 0.4)
+	tw.tween_property(mark, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(mark.queue_free)
+
+
+# -- the catch escape --------------------------------------------------------------
+
+## How the catch goes, at random: "catch" (caught clean), "miss" (it
+## bonks off them, lands in a heap, and they pick it up) or "bounce" (they
+## bounce it up like a trampoline, then catch it). Set to force one.
+var catch_variant := ""
+const CATCH_VARIANTS := ["catch", "miss", "bounce"]
+
+
+func _clear_catch() -> void:
+	if _catch_root != null and is_instance_valid(_catch_root):
+		_catch_root.queue_free()
+	_catch_root = null
+
+
+## Out of the hole: it flies to the middle of the screen (straight in front
+## of the camera, nearer than the egg), and turns flat there.
+func _catch_to_middle() -> void:
+	if not is_inside_tree() or state != State.WON:
+		return
+	var depth := _camera.global_position.distance_to(view.global_position) * 0.55
+	var mid := to_local(_camera.project_position(get_viewport().get_visible_rect().size * 0.5, depth))
+	_escape_tween = _creature.create_tween()
+	_escape_tween.tween_property(_creature, "position", mid, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_escape_tween.parallel().tween_property(_creature, "scale", Vector3.ONE * 0.3, 0.4)
+	# Down there it crouches, springs up, and turns flat at the top of the jump.
+	var view_size := get_viewport().get_visible_rect().size
+	var top := to_local(_camera.project_position(view_size * 0.5 - Vector2(0.0, view_size.y * 0.16), depth))
+	_escape_tween.tween_property(_creature, "scale", Vector3(0.36, 0.21, 0.36), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_escape_tween.tween_callback(func() -> void: TSSfx.play("whoosh"))
+	_escape_tween.tween_property(_creature, "position", top, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_escape_tween.parallel().tween_property(_creature, "scale", Vector3(0.25, 0.37, 0.25), 0.12)
+	_escape_tween.parallel().tween_property(_creature, "scale", Vector3.ONE * 0.3, 0.2).set_delay(0.14)
+	_escape_tween.parallel().tween_property(_creature, "rotation:y", _creature.rotation.y + TAU, 0.38).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_escape_tween.tween_callback(_catch_critter)
+
+
+## The gang that catches it, all different: shown critters only, never a
+## hidden one.
+func _catch_picks() -> Array:
+	var pool: Array = []
+	for i in TSProfile.CRITTERS.size():
+		if not TSProfile.CRITTERS[i].get("hidden", false):
+			pool.append(i)
+	pool.shuffle()
+	return pool.slice(0, CATCH_CREW)
+
+
+## Just out of the egg: the 3D critter squashes away as its flat self (the
+## rescued critter on the win card) unfolds
+## in its place, in a sparkle. The gang runs in from both sides along the
+## bottom, it drops onto them, they squish, cheer, and run off with it held
+## high -- then the win card.
+func _catch_critter() -> void:
+	if not is_inside_tree() or state != State.WON:
+		return
+	_clear_catch()
+	var area := _hud.size
+	var at := _camera.unproject_position(_creature.global_position)
+	var edge := _camera.unproject_position(_creature.global_position + _camera.global_transform.basis.x * TSCreature.R * _creature.scale.x)
+	var from_px := maxf(at.distance_to(edge) * 2.4, 30.0)
+	var picks := _catch_picks()
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fx.add_sibling(root)   # over the HUD, under the cards
+	_catch_root = root
+	get_tree().create_timer(0.2).timeout.connect(_vanish_egg)   # out: the egg goes
+
+	# Flat: 3D away, 2D unfolds.
+	var squash := _creature.create_tween()
+	squash.tween_property(_creature, "scale", Vector3(0.01, _creature.scale.y * 1.2, 0.01), 0.12)
+	squash.tween_callback(func() -> void: _creature.visible = false)
+	var hero := TSIcon.make("milky", CATCH_HERO_PX, _creature.kind + 1, "rescued")   # its flat self: the one the win card shows
+	hero.size = Vector2.ONE * CATCH_HERO_PX
+	hero.pivot_offset = hero.size * 0.5
+	hero.position = at - hero.pivot_offset
+	hero.scale = Vector2(0.0, from_px / CATCH_HERO_PX)
+	root.add_child(hero)
+	# A sunny glow of rays turning behind it, till it is caught.
+	var glow := Control.new()
+	glow.show_behind_parent = true
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.size = hero.size
+	glow.pivot_offset = hero.pivot_offset
+	glow.draw.connect(func() -> void: _draw_catch_glow(glow, CATCH_HERO_PX * 0.95))
+	hero.add_child(glow)
+	var turn := glow.create_tween().set_loops()
+	turn.tween_property(glow, "rotation", TAU, 6.0).from(0.0)
+	_fx.burst(at, [Color.WHITE, TSUI.BUTTER, TSUI.PINK], 26, 520.0, 0.6, 14.0, 0.0, true)
+	_fx.ring(at, Color.WHITE, 20.0, 170.0, 0.35)
+	TSSfx.play("magic")
+	var unfold := hero.create_tween()
+	unfold.tween_property(hero, "scale", Vector2.ONE * 1.15, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	unfold.tween_property(hero, "scale", Vector2.ONE, 0.12)
+
+	# The gang runs in, hopping, huddled under where it will land.
+	var feet := area.y - TSUI.safe_bottom() - 26.0
+	var mid_x := area.x * 0.5   # caught in the middle
+	var gap := CATCH_PX * 0.62
+	var crew: Array = []
+	for k in CATCH_CREW:
+		var holder := Control.new()
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.size = Vector2.ONE * CATCH_PX
+		holder.pivot_offset = Vector2(CATCH_PX * 0.5, CATCH_PX)   # squish at the feet
+		var x := mid_x + (float(k) - float(CATCH_CREW - 1) * 0.5) * gap - CATCH_PX * 0.5
+		var from_left := k < CATCH_CREW / 2 or (k == CATCH_CREW / 2 and randf() < 0.5)
+		holder.position = Vector2(-CATCH_PX - 60.0 * float(k) if from_left else area.x + 60.0 * float(CATCH_CREW - k), feet - CATCH_PX)
+		root.add_child(holder)
+		var shadow := Control.new()
+		shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shadow.draw.connect(func() -> void:
+			shadow.draw_set_transform(Vector2(CATCH_PX * 0.5, CATCH_PX - 4.0), 0.0, Vector2(1.0, 0.26))
+			shadow.draw_circle(Vector2.ZERO, CATCH_PX * 0.4, Color(0.25, 0.15, 0.3, 0.2), true, -1.0, true))
+		holder.add_child(shadow)
+		var icon := TSIcon.make("critter", CATCH_PX, picks[k])
+		icon.size = Vector2.ONE * CATCH_PX
+		icon.pivot_offset = icon.size * 0.5
+		icon.scale.x = 1.0 if from_left else -1.0   # facing the way it runs
+		holder.add_child(icon)
+		var hop := icon.create_tween().set_loops()
+		hop.tween_property(icon, "position:y", -16.0, 0.14 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		hop.tween_property(icon, "position:y", 0.0, 0.14 + 0.01 * float(k)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		var run := holder.create_tween()
+		run.tween_property(holder, "position:x", x, 0.8 + 0.06 * float(k % 2)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		run.parallel().tween_method(func(_v: float) -> void: _catch_dust(holder), 0.0, 1.0, 0.7)
+		# there: it turns to face the middle and looks up, arms out (a lean back)
+		run.tween_callback(func() -> void: icon.scale.x = 1.0 if x + CATCH_PX * 0.5 < mid_x else -1.0)
+		run.tween_property(icon, "rotation", (-0.18 if x + CATCH_PX * 0.5 < mid_x else 0.18), 0.15)
+		crew.append(holder)
+
+	# ...caught: everyone squishes, hearts fly.
+	var squish := func(crew_too: bool) -> void:
+		var hs := hero.create_tween()
+		hs.tween_property(hero, "scale", Vector2(1.22, 0.8), 0.07)
+		hs.tween_property(hero, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if crew_too:
+			for h: Control in crew:
+				(h.get_child(1) as Control).rotation = 0.0
+				var cs := h.create_tween()
+				cs.tween_property(h, "scale", Vector2(1.12, 0.8), 0.07)
+				cs.tween_property(h, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var caught := func(at: Vector2) -> void:
+		hero.rotation = 0.0
+		var fade := glow.create_tween()
+		fade.tween_property(glow, "modulate:a", 0.0, 0.3)
+		_catch_cheer(at + Vector2(0.0, -CATCH_HERO_PX * 0.75))
+		TSSfx.play("popper")
+		TSHaptics.light()
+		_fx.burst(at, [TSUI.PINK, TSUI.CORAL, TSUI.BUTTER], 18, 420.0, 0.7, 12.0, 600.0, true)
+		squish.call(true)
+
+	# It drops onto them, spinning...
+	var land := Vector2(mid_x, feet - CATCH_PX * 0.8 - CATCH_HERO_PX * 0.35)
+	var dir := 1.0 if randf() < 0.5 else -1.0
+	var variant: String = catch_variant if catch_variant != "" else CATCH_VARIANTS[randi() % CATCH_VARIANTS.size()]
+	var tw := root.create_tween()
+	tw.tween_interval(0.5)
+	tw.tween_property(hero, "position", land - hero.pivot_offset, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(hero, "rotation", TAU, 0.6)
+	tw.parallel().tween_method(func(_v: float) -> void:
+		if randf() < 0.6:
+			_fx.sparkle(hero.position + hero.pivot_offset + Vector2(randf_range(-40.0, 40.0), randf_range(-60.0, 0.0)), [TSUI.BUTTER, Color.WHITE, TSUI.PINK][randi() % 3], randf_range(10.0, 18.0), 0.5), 0.0, 1.0, 0.6)
+	match variant:
+		"bounce":
+			# Boing! They squish and spring it high, flipping, then catch it.
+			tw.tween_callback(func() -> void:
+				hero.rotation = 0.0
+				squish.call(true)
+				TSSfx.play("snap")
+				TSHaptics.light()
+				_catch_cheer(land + Vector2(0.0, -CATCH_HERO_PX * 0.75), ["Wheee!", "Boing!"]))
+			var high := land.y - hero.pivot_offset.y - area.y * 0.3
+			tw.tween_property(hero, "position:y", high, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(hero, "rotation", -PI, 0.45)
+			tw.tween_property(hero, "position:y", land.y - hero.pivot_offset.y, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_property(hero, "rotation", -TAU, 0.45)
+		"miss":
+			# Bonk! It bounces off their heads and lands in a heap beside them...
+			var side := 1.0 if randf() < 0.5 else -1.0
+			var ground := Vector2(mid_x + side * area.x * 0.3, feet - CATCH_HERO_PX * 0.42)
+			var edge_room := float(CATCH_CREW - 1) * 0.5 * gap + CATCH_PX * 0.5 + 8.0
+			var huddle := clampf(ground.x, edge_room, area.x - edge_room)   # where the gang gathers, all on screen
+			tw.tween_callback(func() -> void:
+				hero.rotation = 0.0
+				squish.call(true)
+				TSSfx.play("miss")
+				_catch_cheer(land + Vector2(0.0, -CATCH_HERO_PX * 0.75), ["Oops!", "Whoops!", "Uh-oh!"]))
+			tw.tween_method(func(u: float) -> void:
+				hero.position = land.lerp(ground, u) + Vector2(0.0, -160.0 * 4.0 * u * (1.0 - u)) - hero.pivot_offset, 0.0, 1.0, 0.55)
+			tw.parallel().tween_property(hero, "rotation", side * (TAU + 0.7), 0.55)
+			tw.tween_callback(func() -> void:
+				root.move_child(hero, -1)   # in front of the gang
+				TSSfx.play("puff")
+				TSHaptics.medium()
+				squish.call(false)
+				for k in 4:
+					_fx.puff(ground + Vector2(randf_range(-50.0, 50.0), CATCH_HERO_PX * 0.4), Color(1.0, 0.98, 0.94, 0.9), randf_range(18.0, 30.0), 0.5, Vector2(randf_range(-60.0, 60.0), -30.0))
+				for k in 3:   # seeing stars
+					_fx.sparkle(ground + Vector2(randf_range(-40.0, 40.0), -CATCH_HERO_PX * 0.5 + randf_range(-10.0, 10.0)), TSUI.BUTTER, 16.0, 0.8)
+				# ...the gang scrambles over to it, a little sheepish...
+				for k in crew.size():
+					var h: Control = crew[k]
+					var icon := h.get_child(1) as Control
+					icon.rotation = 0.0
+					var to := huddle + (float(k) - float(CATCH_CREW - 1) * 0.5) * gap - CATCH_PX * 0.5
+					icon.scale.x = signf(to - h.position.x) if absf(to - h.position.x) > 1.0 else icon.scale.x
+					var go := h.create_tween()
+					go.tween_property(h, "position:x", to, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+					go.parallel().tween_method(func(_v: float) -> void: _catch_dust(h), 0.0, 1.0, 0.45)
+					go.tween_callback(func() -> void: icon.scale.x = 1.0 if to + CATCH_PX * 0.5 < huddle else -1.0))
+			tw.tween_interval(0.75)
+			# ...and they pick it up, high over their heads.
+			land = Vector2(huddle, land.y)
+			tw.tween_property(hero, "position", land - hero.pivot_offset, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(hero, "rotation", side * TAU, 0.3)
+	tw.tween_callback(caught.bind(land))
+	tw.tween_interval(0.4)
+	# Off they run with it, held up and wiggling with joy.
+	tw.tween_callback(func() -> void:
+		var dx := dir * (area.x + CATCH_PX * 4.0)
+		var wig := hero.create_tween().set_loops()
+		wig.tween_property(hero, "rotation", 0.16, 0.14)
+		wig.tween_property(hero, "rotation", -0.16, 0.14)
+		var off := root.create_tween().set_parallel()
+		off.tween_property(hero, "position:x", hero.position.x + dx, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		for h: Control in crew:
+			(h.get_child(1) as Control).scale.x = dir
+			off.tween_property(h, "position:x", h.position.x + dx, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			off.tween_method(func(_v: float) -> void: _catch_dust(h), 0.0, 1.0, 0.8))
+	tw.tween_interval(0.8)   # the card comes up as the last of them leave
+	tw.tween_callback(func() -> void:
+		_escaping = false
+		_refresh_hud()
+		_show_win_card())
+	tw.tween_interval(0.5)
+	tw.tween_callback(_clear_catch)
+
+
+# -- critters behind the egg ---------------------------------------------------------
+
+## The background's goings-on (TSCritterStage), drawn into a strip texture
+## worn by a quad that rides with the camera behind the egg, as the sleigh is.
+func _make_stage() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(TSCritterStage.SIZE)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(vp)
+	_stage = TSCritterStage.new()
+	vp.add_child(_stage)
+	_stage_quad = MeshInstance3D.new()
+	_stage_quad.mesh = QuadMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = vp.get_texture()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_stage_quad.material_override = mat
+	_stage_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stage_quad.visible = false
+	_camera.add_child(_stage_quad)
+
+
+## Lets the critters out only while the egg is in play (not under a card or
+## a lesson), and spans the strip across the screen, its ground at STAGE_FEET.
+## The texture is redrawn only while something is on.
+func _place_stage() -> void:
+	if _stage == null:
+		return
+	_stage.allowed = state == State.PLAYING and not _escaping and not _any_card_open() and not _tutorial.visible and board.boss_max == 0   # none on a boss egg
+	var vp := _stage.get_parent() as SubViewport
+	_stage_quad.visible = _stage.playing
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _stage.playing else SubViewport.UPDATE_DISABLED
+	if not _stage.playing:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var half_w := STAGE_DEPTH * tan(deg_to_rad(_camera.fov * 0.5))
+	var half_h := half_w * view.y / view.x
+	var w := half_w * 2.0
+	var h := w * TSCritterStage.SIZE.y / TSCritterStage.SIZE.x
+	var feet_at := minf(STAGE_FEET, (_btn_bomb.get_global_rect().position.y + 4.0) / view.y) if _btn_bomb != null else STAGE_FEET
+	var feet := half_h - 2.0 * half_h * feet_at
+	_stage_quad.position = Vector3(0.0, feet - h * (0.5 - TSCritterStage.FEET / TSCritterStage.SIZE.y), -STAGE_DEPTH)
+	_stage_quad.scale = Vector3(w, h, 1.0)
+
+
+## The critter out, the whole egg bursts: every block on it flies apart, the
+## shell's top and bottom go in a poof, and a cloud swells where it was.
+func _vanish_egg() -> void:
+	if not is_inside_tree() or state != State.WON:
+		return
+	var at := _camera.unproject_position(view.global_position)
+	var fx := board.shatter()
+	view.rebuild()
+	view.spawn_clear_fx(fx)
+	view.poof_egg(0.22)
+	_fx.burst(at, [Color.WHITE, TSBoardView.FOG_PUFF, Color(0.9, 0.9, 0.96)], 50, 800.0, 1.2, 50.0, 0.0)
+	_fx.ring(at, Color.WHITE, 60.0, 560.0, 0.5)
+	var rng := RandomNumberGenerator.new()
+	for k in 10:
+		var off := Vector2(rng.randf_range(-170.0, 170.0), rng.randf_range(-220.0, 220.0))
+		_fx.puff(at + off, Color(1.0, 1.0, 1.0, 0.95), rng.randf_range(60.0, 110.0), rng.randf_range(1.0, 1.5), off * 0.25)
+	_fx.burst(at, TSBoardView.TYPE_COLORS.slice(0, 5), 34, 950.0, 1.1, 16.0, 900.0, true)
+	TSSfx.play("shatter")
+	TSHaptics.medium()
+
+
+## The catch's sunny rays, round the middle of `ci`.
+func _draw_catch_glow(ci: Control, r: float) -> void:
+	var c := ci.size * 0.5
+	ci.draw_circle(c, r * 0.55, Color(1.0, 0.95, 0.7, 0.45), true, -1.0, true)
+	for k in 12:
+		var a := float(k) * TAU / 12.0
+		var w := 0.11
+		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(cos(a - w), sin(a - w)) * r * 0.3, c + Vector2(cos(a), sin(a)) * r * (0.95 if k % 2 == 0 else 0.75), c + Vector2(cos(a + w), sin(a + w)) * r * 0.3]),
+			Color(1.0, 0.9, 0.5, 0.55))
+
+
+## Now and then a puff of dust at a running catcher's feet.
+func _catch_dust(holder: Control) -> void:
+	if randf() < 0.3:
+		var at := holder.position + Vector2(CATCH_PX * 0.5 + randf_range(-20.0, 20.0), CATCH_PX - 6.0)
+		_fx.puff(at, Color(1.0, 0.98, 0.94, 0.85), randf_range(14.0, 24.0), 0.45, Vector2(randf_range(-30.0, 30.0), -30.0))
+
+
+## A cheer (by default the rescued critter's "Yay!", "I'm free!" or "Thanks!") popping up over the catch, wobbling, floating off.
+func _catch_cheer(at: Vector2, words: Array = ["Yay!", "I'm free!", "Thanks!"]) -> void:
+	if _catch_root == null:
+		return
+	var cheer := TSUI.label(words[randi() % words.size()], 54, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER)
+	cheer.add_theme_color_override("font_outline_color", TSToon.INK)
+	cheer.add_theme_constant_override("outline_size", 14)
+	cheer.size = Vector2(320.0, 80.0)
+	cheer.position = at - Vector2(160.0, 40.0)
+	cheer.pivot_offset = Vector2(160.0, 40.0)
+	cheer.scale = Vector2.ONE * 0.2
+	_catch_root.add_child(cheer)
+	var tw := cheer.create_tween()
+	tw.tween_property(cheer, "scale", Vector2.ONE * 1.15, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cheer, "scale", Vector2.ONE, 0.08)
+	tw.tween_property(cheer, "rotation", 0.08, 0.1)
+	tw.tween_property(cheer, "rotation", -0.08, 0.1)
+	tw.tween_property(cheer, "rotation", 0.0, 0.1)
+	tw.parallel().tween_property(cheer, "position:y", cheer.position.y - 40.0, 0.7)
+	tw.tween_property(cheer, "modulate:a", 0.0, 0.3)

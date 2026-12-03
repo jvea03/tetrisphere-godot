@@ -13,6 +13,9 @@ func _ready() -> void:
 		if a.begins_with("--level="):   # tools/store_shot.gd: which level to show
 			level = int(a.substr(8))
 	TSProfile.use_test_profile(level)
+	if OS.get_cmdline_user_args().has("--scene=win"):   # tools/store_shot.gd: no Double Coins button in the store art
+		TSProfile.ad_rewards_date = TSClock.date_string()
+		TSProfile.ad_rewards_used = {"win_coins": 1000000000}   # past any limit (a test profile's is huge)
 	if OS.get_cmdline_user_args().has("--challenge"):   # tools/store_shot.gd: the challenge behind --level
 		TSProfile.challenge_done_through = 0
 	super()

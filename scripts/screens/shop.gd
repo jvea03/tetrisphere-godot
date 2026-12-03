@@ -36,7 +36,6 @@ const MATERIAL_PACKS := [
 	{"materials": 32000, "price": "$29.99", "product_id": "egg_materials_32000"},
 ]
 const STARTER_PACK_LIMIT := 3 # per day: 1 free + 2 ads
-const NO_ADS_PRICE := "$4.99"
 ## The lifetime memberships (TSProfile.MEMBERSHIPS), as the Shop lists them.
 const MEMBER_CARDS := [
 	{"kind": "coins", "product_id": "egg_member_coins", "price": "$6.99", "icon": "coin", "tint": Color(1.0, 0.86, 0.45)},
@@ -225,9 +224,15 @@ static func _per_dollar(p: Dictionary, kind: String) -> float:
 	return float(p[kind]) / dollars if dollars > 0.0 else 0.0
 
 
+## The store's own localized price when it has answered, otherwise the
+## catalog's USD string (editor, or before the store answers).
 func _price(item: Dictionary) -> String:
 	var live := Billing.price_of(str(item.get("product_id", "")))
-	return live if live != "" else str(item["price"])
+	if live != "":
+		return live
+	if item.get("product_id", "") == Billing.NO_ADS: # $4.99, then $7.99 from the Christmas season
+		return TSProfile.no_ads_price_label()
+	return str(item["price"])
 
 
 func _buy_button(text: String, on_press: Callable) -> Button:
@@ -413,7 +418,7 @@ func _no_ads_card() -> Control:
 	if TSProfile.no_ads:
 		row.add_child(TSUI.label("Active", 26, Color(0.3, 0.64, 0.3)))
 	else:
-		var nb := _buy_button(_price({"product_id": Billing.NO_ADS, "price": NO_ADS_PRICE}), func(): Billing.purchase(Billing.NO_ADS))
+		var nb := _buy_button(_price({"product_id": Billing.NO_ADS, "price": TSProfile.no_ads_price_label()}), func(): Billing.purchase(Billing.NO_ADS))
 		nb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(nb)
 	return card
@@ -720,7 +725,7 @@ func _open_ad(pack: Dictionary) -> void:
 			status.text = "You earned %s!" % _pack_text(_ad_pack)
 			close.text = "Done"
 			_refresh(), CONNECT_ONE_SHOT)
-		Ads.show_rewarded())
+		Ads.show_rewarded("shop_materials" if pack.has("materials") else "shop_coins"))
 	close.pressed.connect(func():
 		if not _ad_watching:
 			TSUI.conceal(_ad["root"]))
