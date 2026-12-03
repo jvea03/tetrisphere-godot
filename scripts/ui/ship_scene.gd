@@ -294,7 +294,16 @@ var _props_layer: Control       # over the ship: the heap, ladder and flag
 var _glass_layer: Control       # the dome glass and porthole rims, over the crew inside
 var _lip_layer: Control         # the crater's front lip
 var _overlay: Control           # tools, lines, smoke: over everything
-var _crew: Array = []           # {icon, job, size, phase, centre, feet}
+var _crew: Array = []           # {icon, job, size, phase, centre, feet} (and antic, antic_at while it does one)
+## Antics: now and then (every ANTIC_GAP seconds) a ground critter in view
+## breaks off its job to do something silly for a moment -- a backflip, a
+## sneeze, a spin till it's dizzy, a trip, a wave, a doze, a jelly wobble,
+## hiccups, a moonwalk, puffing up -- then gets back to it.
+const ANTICS := {"flip": 0.9, "sneeze": 1.6, "spin": 2.4, "trip": 2.4, "wave": 2.0, "doze": 3.2,
+	"jelly": 1.4, "hiccup": 2.0, "moonwalk": 2.4, "puff": 1.8}
+const ANTIC_GAP := Vector2(4.0, 10.0)
+var _next_antic := 3.0
+var _antic_rng := RandomNumberGenerator.new()
 var _jobs := {}                 # job -> its crew entry, for the props
 var _hull := Color(1.0, 0.74, 0.82)   # the ship's pink and cream
 var _trim := Color(1.0, 0.97, 0.9)
@@ -1118,6 +1127,7 @@ func _process(delta: float) -> void:
 			launched.emit()
 	elif _launch_start < -1.0:
 		_xf.origin.y -= 100000.0
+	_pick_antic()
 	for c in _crew:
 		_place(c)
 	_sort()
@@ -1253,6 +1263,8 @@ func _place(c: Dictionary) -> void:
 			"perch":
 				centre = Vector2(PAD.x + 180.0, PAD.y - 520.0 - stand)
 				depth = PAD.y + 1.0
+	if c.has("antic"):
+		centre = _antic_pose(c, icon, centre, s)
 	# A tapped critter hops and spins.
 	if c.has("hop"):
 		var since := _t - float(c["hop"])
@@ -2842,6 +2854,7 @@ func _draw_falling_leaves(ci: CanvasItem) -> void:
 
 func _draw_overlay() -> void:
 	var ci := _overlay
+	_draw_antics(ci)
 	if _launch_start < 0.0:
 		_draw_falling_leaves(ci)
 	var nozzle := _xf * NOZZLE
@@ -3038,3 +3051,131 @@ func _heart(ci: CanvasItem, c: Vector2, r: float, fill: Color) -> void:
 	ci.draw_colored_polygon(pts, fill)
 	pts.append(pts[0])
 	ci.draw_polyline(pts, INK, 2.0, true)
+
+
+# -- antics ----------------------------------------------------------------------
+
+## Every ANTIC_GAP seconds, one ground critter in view (not busy with an antic
+## or a tap's hop) starts a random antic. Ends the ones that are done.
+func _pick_antic() -> void:
+	for c in _crew:
+		if c.has("antic") and _t - float(c["antic_at"]) >= float(ANTICS[c["antic"]]):
+			c.erase("antic")
+	if _t < _next_antic or _launch_start >= 0.0:
+		return
+	_next_antic = _t + _antic_rng.randf_range(ANTIC_GAP.x, ANTIC_GAP.y)
+	var seen := _visible_world().grow(-40.0)
+	var pool: Array = []
+	for c in _crew:
+		var job: String = c["job"]
+		if ON_SHIP.has(job) or job == "crater" or c.has("antic") or c.has("hop"):
+			continue
+		if seen.has_point(c["centre"]):
+			pool.append(c)
+	if pool.is_empty():
+		return
+	var who: Dictionary = pool[_antic_rng.randi_range(0, pool.size() - 1)]
+	var names: Array = ANTICS.keys()
+	who["antic"] = names[_antic_rng.randi_range(0, names.size() - 1)]
+	who["antic_at"] = _t
+	_awake_until = maxf(_awake_until, _t + float(ANTICS[who["antic"]]))   # smooth while it plays
+
+
+## A critter's pose during its antic, on top of its job's: returns where its
+## middle goes, and sets the icon's turn and squash.
+func _antic_pose(c: Dictionary, icon: TSIcon, centre: Vector2, s: float) -> Vector2:
+	var since := _t - float(c["antic_at"])
+	var u := clampf(since / float(ANTICS[c["antic"]]), 0.0, 1.0)
+	var facing := signf(icon.scale.x) if icon.scale.x != 0.0 else 1.0
+	match c["antic"]:
+		"flip":   # a backflip
+			centre.y -= sin(u * PI) * 90.0
+			icon.rotation = -facing * u * TAU
+		"sneeze":   # winds up, then ACHOO! jolts back
+			if since < 0.6:
+				icon.scale = Vector2(facing * (1.0 - 0.08 * since / 0.6), 1.0 + 0.15 * since / 0.6)
+				icon.rotation = -facing * 0.18 * since / 0.6
+			elif since < 0.85:
+				centre.x -= facing * 22.0
+				icon.scale = Vector2(facing * 1.22, 0.8)
+				icon.rotation = facing * 0.15
+			else:
+				centre.x -= facing * 22.0 * (1.0 - (since - 0.85) / 0.75)
+		"spin":   # spins like a top, slowing, then wobbles dizzy
+			icon.rotation = since * 16.0 * maxf(1.0 - since / 1.4, 0.0)
+			if since > 1.4:
+				icon.rotation = sin(since * 9.0) * 0.18
+		"trip":   # falls flat, lies there, hops back up
+			var down := clampf(since / 0.2, 0.0, 1.0) * clampf((2.4 - since) / 0.35, 0.0, 1.0)
+			icon.rotation = facing * PI * 0.5 * down
+			centre.y += s * 0.22 * down
+		"wave":   # bounces about, saying hi
+			centre.y -= absf(sin(since * 10.0)) * 9.0
+			icon.rotation = sin(since * 10.0) * 0.12
+		"doze":   # nods off standing up, swaying
+			icon.rotation = sin(since * 1.4) * 0.22 * minf(since, 1.0)
+			icon.scale = Vector2(facing, 1.0 + sin(since * 2.4) * 0.04)
+		"jelly":   # a wobbly squish
+			var w := sin(since * 20.0) * 0.26 * (1.0 - u)
+			icon.scale = Vector2(facing * (1.0 + w), 1.0 - w)
+		"hiccup":   # little jumps, one each half second
+			centre.y -= sin(fposmod(since, 0.5) / 0.5 * PI) * 22.0 * (1.0 if fposmod(since, 0.5) < 0.25 else 0.6)
+		"moonwalk":   # glides backwards and back again
+			centre.x -= facing * sin(u * PI) * 80.0
+			centre.y -= absf(sin(since * 12.0)) * 3.0
+			icon.rotation = -facing * 0.08
+		"puff":   # swells up, holding its breath, then lets it go
+			var big := sin(minf(u / 0.75, 1.0) * PI * 0.5) * 0.45 if u < 0.75 else 0.45 * (1.0 - (u - 0.75) / 0.25)
+			icon.scale = Vector2(facing * (1.0 + big), 1.0 + big)
+			icon.rotation = sin(since * 30.0) * 0.03 * big
+	return centre
+
+
+## What the antics say and show over the critters: a bubble (ACHOO!, hi!, hic!,
+## z z z), dizzy stars, a sneeze's spray.
+func _draw_antics(ci: CanvasItem) -> void:
+	for c in _crew:
+		if not c.has("antic"):
+			continue
+		var since := _t - float(c["antic_at"])
+		var s: float = c["size"]
+		var head: Vector2 = c["centre"] + Vector2(0.0, -s * 0.62)
+		var facing := signf((c["icon"] as TSIcon).scale.x)
+		match c["antic"]:
+			"sneeze":
+				if since > 0.6:
+					_say(ci, head + Vector2(facing * 34.0, -14.0), "ACHOO!", 26)
+					for k in 5:
+						var a := float(k) * 0.35 - 0.7
+						var d := (since - 0.6) * 160.0
+						ci.draw_circle(c["centre"] + Vector2(facing * (s * 0.4 + d), d * a * 0.4), maxf(6.0 - (since - 0.6) * 4.0, 1.0), Color(1, 1, 1, 0.8), true, -1.0, true)
+			"spin":
+				if since > 1.2:
+					for k in 3:
+						var a := since * 4.0 + float(k) * TAU / 3.0
+						_sparkle(ci, head + Vector2(cos(a) * 26.0, sin(a) * 8.0 - 6.0), 9.0, BUTTER)
+			"trip":
+				if since > 0.3 and since < 2.0:
+					_say(ci, head + Vector2(0.0, s * 0.2), "oof!", 22)
+			"wave":
+				_say(ci, head + Vector2(0.0, -6.0), "hi!", 26)
+			"doze":
+				for k in 3:
+					var age := fposmod(since * 0.7 + float(k) / 3.0, 1.0)
+					_text(ci, head + Vector2(18.0 + age * 26.0, -age * 50.0), "z", 18.0 + age * 14.0, Color(INK, 1.0 - age))
+			"hiccup":
+				if fposmod(since, 0.5) < 0.3:
+					_say(ci, head + Vector2(facing * 26.0, -8.0), "hic!", 22)
+			"puff":
+				if since / float(ANTICS["puff"]) > 0.75:
+					_say(ci, head + Vector2(0.0, -s * 0.2), "pfff", 22)
+
+
+## A little speech bubble with `text`, its middle at `at`.
+func _say(ci: CanvasItem, at: Vector2, text: String, size_px: int) -> void:
+	var font := TSToon.hand_font()
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	var box := Rect2(at - Vector2(w * 0.5 + 10.0, size_px * 0.6 + 6.0), Vector2(w + 20.0, size_px + 10.0))
+	_round_rect(ci, box, 12.0, Color(1.0, 0.99, 0.95), INK)
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(at.x - 6.0, box.end.y - 1.0), Vector2(at.x + 6.0, box.end.y - 1.0), Vector2(at.x, box.end.y + 9.0)]), Color(1.0, 0.99, 0.95))
+	ci.draw_string(font, Vector2(at.x - w * 0.5, box.end.y - 9.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, INK)
