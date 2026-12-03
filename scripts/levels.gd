@@ -697,14 +697,14 @@ static func challenge_seed(after: int) -> int:
 ## next level waits till the Keeper is beaten (retries and continues as a
 ## level's). No level number, no clock. An Extreme egg with a plain shell; the
 ## Keeper starts on BOSS_FIGHT_HP and gains BOSS_FIGHT_HP_STEP every fourth
-## fight, up to BOSS_FIGHT_HP_MAX (the casual bot wins 20-80% of a fight at 8,
-## by the fight's pieces: `tests/sim.gd -- bossfight`).
+## fight, up to BOSS_FIGHT_HP_MAX (the casual bot, with no boosters, wins
+## 10-60% of a fight at 10, by the fight's pieces: `tests/sim.gd -- bossfight`).
 const BOSS_FIGHT_FIRST_AFTER := 25
 const BOSS_FIGHT_EVERY := 20
 const BOSS_FIGHT_TIER := 4   # Extreme
-const BOSS_FIGHT_HP := 8
+const BOSS_FIGHT_HP := 10
 const BOSS_FIGHT_HP_STEP := 1
-const BOSS_FIGHT_HP_MAX := 10
+const BOSS_FIGHT_HP_MAX := 12
 const BOSS_FIGHT_BONUS_COINS := 3000
 
 

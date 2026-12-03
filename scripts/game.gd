@@ -4634,6 +4634,7 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 		sound = "clang"
 		colour = TSBoardView.BOSS_SPOT
 		_boss_bump()
+		_boss_hit(at, outward, seen)
 	elif event == "locked":
 		sound = "clink"
 		colour = TSBoardView.LOCK_GOLD
@@ -4781,6 +4782,40 @@ func _refresh_boss() -> void:
 	if _boss_bar.visible and board.boss_raging() and board.boss_hp > 0 and not _boss_raged:
 		_boss_raged = true
 		_hearts_note("The Keeper is angry! A turn every %d drops" % TSBoard.BOSS_RAGE_EVERY)
+
+
+## A weak spot hit: the spot flashes and throws coral sparks and a ring, the
+## Keeper's face on the egg winces, and an "Ow!" pops off its head.
+var _ouch_at := 0
+func _boss_hit(at: Vector3, outward: Vector3, seen: bool) -> void:
+	view.spot_hit(at, outward)
+	view.boss_hurt()
+	if seen:
+		var p := _camera.unproject_position(at)
+		_fx.ring(p, TSBoardView.BOSS_SPOT, 16.0, 120.0, 0.3)
+		_fx.burst(p, [TSBoardView.BOSS_SPOT, Color.WHITE, TSUI.BUTTER], 12, 420.0, 0.45, 9.0, 0.0, true)
+	var now := Time.get_ticks_msec()
+	if now - _ouch_at < 500 or board.boss_hp <= 0:
+		return   # one "Ow!" for a burst of hits, none for the knockout blow
+	_ouch_at = now
+	var head := _camera.unproject_position(view.global_position + _camera.global_transform.basis.y * view.max_radius * 1.35)   # over its head
+	var words := ["Ow!", "Ouch!", "Yowl!", "Grr!"]
+	var ow := TSUI.label(words[randi() % words.size()], 46, TSBoardView.BOSS_SPOT, HORIZONTAL_ALIGNMENT_CENTER)
+	ow.add_theme_color_override("font_outline_color", TSToon.INK)
+	ow.add_theme_constant_override("outline_size", 12)
+	ow.size = Vector2(220.0, 70.0)
+	ow.pivot_offset = ow.size * 0.5
+	ow.position = head - ow.pivot_offset + Vector2(randf_range(-60.0, 60.0), 0.0)
+	ow.rotation = randf_range(-0.2, 0.2)
+	ow.scale = Vector2.ONE * 0.3
+	ow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(ow)
+	var tw := ow.create_tween()
+	tw.tween_property(ow, "scale", Vector2.ONE * 1.15, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ow, "scale", Vector2.ONE, 0.08)
+	tw.parallel().tween_property(ow, "position:y", ow.position.y - 50.0, 0.6)
+	tw.tween_property(ow, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(ow.queue_free)
 
 
 ## The bar jolts: a weak spot was hit, or the Keeper acted.
@@ -5154,7 +5189,7 @@ func _make_stage() -> void:
 func _place_stage() -> void:
 	if _stage == null:
 		return
-	_stage.allowed = state == State.PLAYING and not _escaping and not _any_card_open() and not _tutorial.visible
+	_stage.allowed = state == State.PLAYING and not _escaping and not _any_card_open() and not _tutorial.visible and board.boss_max == 0   # none on a boss egg
 	var vp := _stage.get_parent() as SubViewport
 	_stage_quad.visible = _stage.playing
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _stage.playing else SubViewport.UPDATE_DISABLED

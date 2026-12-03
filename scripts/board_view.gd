@@ -949,6 +949,67 @@ func _facing(theta: float, phi: float, cap_r: float, lift: float, lean: float) -
 	return Transform3D(b, p + out * lift + Vector3.UP * lift * 0.3 * signf(phi))
 
 
+## A weak spot hit: the Keeper winces -- its eyes flash white and squeeze
+## shut, its top jolts up and the whole face shudders -- then glares again.
+var _hurt_tween: Tween
+var _eye_scales: Array = []
+func boss_hurt() -> void:
+	if boss_face == null or board.boss_hp <= 0:
+		return
+	if _eye_scales.size() != _eye_parts.size():
+		_eye_scales.clear()
+		for p: Node3D in _eye_parts:
+			_eye_scales.append(p.scale)
+	if _hurt_tween != null and _hurt_tween.is_valid():
+		_hurt_tween.kill()
+	for m in _boss_eyes:
+		(m as ShaderMaterial).set_shader_parameter("albedo", Color.WHITE)
+	for k in _eye_parts.size():
+		var sc: Vector3 = _eye_scales[k]
+		(_eye_parts[k] as Node3D).scale = Vector3(sc.x * 1.1, sc.y * 0.22, sc.z)
+	_hurt_tween = boss_face.create_tween()
+	_hurt_tween.tween_property(_upper_jaw, "position", Vector3.UP * 0.4, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hurt_tween.parallel().tween_property(boss_face, "scale", Vector3(1.08, 0.93, 1.08), 0.06)
+	_hurt_tween.parallel().tween_property(boss_face, "rotation:z", 0.09, 0.06)
+	_hurt_tween.tween_property(boss_face, "rotation:z", -0.07, 0.08)
+	_hurt_tween.tween_property(_upper_jaw, "position", Vector3.ZERO, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hurt_tween.parallel().tween_property(boss_face, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hurt_tween.parallel().tween_property(boss_face, "rotation:z", 0.0, 0.2)
+	_hurt_tween.tween_interval(0.12)
+	_hurt_tween.tween_callback(func() -> void:
+		for k in _eye_parts.size():
+			(_eye_parts[k] as Node3D).scale = _eye_scales[k]
+		set_boss_angry(board.boss_raging()))
+
+
+## A weak spot hit, at `at` (global) on the shell facing `outward`: a coral
+## flash swells off it and fades, with a white core.
+func spot_hit(at: Vector3, outward: Vector3) -> void:
+	for layer in 2:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 12
+		sm.rings = 6
+		mi.mesh = sm
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(BOSS_SPOT, 0.8) if layer == 0 else Color(1.0, 0.97, 0.9, 0.95)
+		mat.no_depth_test = layer == 1
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		mi.global_position = at + outward * 0.3
+		mi.scale = Vector3.ONE * 0.2
+		var big := 1.5 if layer == 0 else 0.6
+		var tw := mi.create_tween().set_parallel()
+		tw.tween_property(mi, "scale", Vector3.ONE * big, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.3).set_delay(0.06)
+		tw.chain().tween_callback(mi.queue_free)
+
+
 ## The Keeper beaten: knocked out, its eyes turn to X's and it jolts.
 func knock_out() -> void:
 	if boss_face == null:
