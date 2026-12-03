@@ -757,13 +757,13 @@ func _test_level_music() -> void:
 	_check("the order is shuffled round to round", distinct.size() > 1)
 
 
-# The sky behind the egg moves on every ten levels: morning, day, sunset,
+# The sky behind the egg moves on every five levels: morning, day, sunset,
 # night, dawn, then round again.
 func _test_skies() -> void:
 	var names: Array = []
-	for level in [1, 10, 11, 20, 21, 31, 41, 50, 51, 61]:
+	for level in [1, 5, 6, 10, 11, 16, 21, 25, 26, 31]:
 		names.append(TSToon.sky_for_level(level)["name"])
-	_check("every ten levels the sky moves on a time of day, and cycles (%s)" % ", ".join(names),
+	_check("every five levels the sky moves on a time of day, and cycles (%s)" % ", ".join(names),
 		names == ["Morning", "Morning", "Day", "Day", "Sunset", "Night", "Dawn", "Dawn", "Morning", "Day"])
 
 

@@ -4603,7 +4603,7 @@ func _note_ties() -> void:
 	_tie_label.text = str(left)
 
 
-## The sky for this level's time of day -- every ten levels the day moves on,
+## The sky for this level's time of day -- every five levels the day moves on,
 ## morning to day to sunset to night to dawn (TSToon.sky_for_level) -- and the
 ## light on the egg tinted to match.
 ## The sleigh is drawn (TSSleigh) into a small transparent texture, worn by a

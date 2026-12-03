@@ -326,7 +326,7 @@ static func ink(width: float, bent := false) -> ShaderMaterial:
 ## night), `orb` the sun or moon (alpha 0: none), `light` and `ambient` tint
 ## the light on the egg a touch -- never enough to change a piece's colour --
 ## and `world` tints the crash site on Home (moonlit at night, warm at sunset).
-const SKY_LEVELS := 10
+const SKY_LEVELS := 5
 const SKIES := [
 	{"name": "Morning", "top": Color(1.0, 0.96, 0.88), "bottom": Color(1.0, 0.88, 0.89), "grad": 0.45,
 		"dots": Color(0.99, 0.89, 0.89), "stars": 0.0, "orb": Color(1.0, 0.9, 0.66, 0.55), "orb_uv": Vector2(0.84, 0.21), "crescent": 0.0,
@@ -358,8 +358,8 @@ const CHALLENGE_SKY := {"name": "Challenge", "top": Color(0.36, 0.26, 0.62), "bo
 	"light": Color(1.0, 0.95, 0.92), "ambient": Color(0.95, 0.88, 1.0), "world": Color(0.82, 0.7, 0.9)}
 
 
-## The sky for a level: levels 1-10 morning, 11-20 day, 21-30 sunset, 31-40
-## night, 41-50 dawn, then morning again from 51.
+## The sky for a level: levels 1-5 morning, 6-10 day, 11-15 sunset, 16-20
+## night, 21-25 dawn, then morning again from 26.
 static func sky_for_level(level: int) -> Dictionary:
 	return SKIES[(maxi(level, 1) - 1) / SKY_LEVELS % SKIES.size()]
 
