@@ -18,7 +18,7 @@ const SHOTS := [
 	{"name": "01", "headline": "Spin the egg &\nmatch blocks!", "shot": "game.png", "critters": [8, 1]},
 	{"name": "02", "headline": "Free the cute\ncritters!", "shot": "win.png", "critters": [4, 15]},
 	{"name": "03", "headline": "Climb the ranks\n& send stickers!", "shot": "leaderboard.png", "critters": [11, 20]},
-	{"name": "04", "headline": "Collect 80+\nadorable critters", "shot": "collection.png", "critters": [11, 2]},
+	{"name": "04", "headline": "Collect 100+\nadorable critters", "shot": "collection.png", "critters": [11, 2]},
 	{"name": "05", "headline": "Rebuild your\ncamp & ship", "shot": "camp.png", "critters": [20, 33]},
 	{"name": "06", "headline": "A new Battle Pass\nevery season", "shot": "battle_pass.png", "critters": [15, 33]},
 	{"name": "07", "headline": "Clever blockers\nto crack", "shot": "vines.png", "critters": [1, 11]},

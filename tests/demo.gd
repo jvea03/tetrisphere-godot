@@ -30,6 +30,14 @@ func _ready() -> void:
 			break
 		_aim_best(rng)
 		_drop()
+	if OS.get_cmdline_user_args().has("--scene=catch"):
+		catch_variant = "catch"   # the gang catching it, not the miss or the bounce
+	if OS.get_cmdline_user_args().has("--scene=catch") and state == State.PLAYING:   # tools/store_shot.gd: the escape and the catch
+		_win()
+		_refresh_piece()   # no aim ghost left hanging where the egg was
+		_btn_bomb.visible = false   # the gang alone along the bottom
+		for b in _booster_badges.values():
+			(b as Control).get_parent().visible = false
 	# The camera no longer follows the aim by itself; turn to the last drop.
 	if state == State.PLAYING:
 		_face(_piece_centre())
@@ -38,6 +46,12 @@ func _ready() -> void:
 			_face(Vector2(board.plate_cols[board.prisms.keys()[0]][0]))
 		elif a == "--face=fog" and not board.fog.is_empty():
 			_face(Vector2(board.fog.keys()[0]))
+
+
+## No "Tap to skip" in the store art (--scene=catch).
+func _show_skip_hint() -> void:
+	if not OS.get_cmdline_user_args().has("--scene=catch"):
+		super()
 
 
 func _aim_best(rng: RandomNumberGenerator) -> void:

@@ -19,12 +19,12 @@ const BULBS := [Color(1.0, 0.36, 0.38), Color(1.0, 0.82, 0.3), Color(0.45, 0.82,
 # 37 Cocoa, 56 Flurry.
 const SHOTS := [
 	{"name": "01", "headline": "Spin the egg &\nmatch blocks!", "shot": "game.png", "critters": [91, 70]},
-	{"name": "02", "headline": "Free the cute\ncritters!", "shot": "win.png", "critters": [29, 71]},
-	{"name": "03", "headline": "Christmas is\nhere!", "shot": "camp_out.png", "critters": [88, 3]},
-	{"name": "04", "headline": "Join the\nSnowball Fight!", "shot": "snow.png", "critters": [3]},
-	{"name": "05", "headline": "A festive\nBattle Pass", "shot": "pass.png", "critters": [91, 71]},
-	{"name": "06", "headline": "Collect 84\nadorable critters", "shot": "collection.png", "critters": [56, 37]},
-	{"name": "07", "headline": "Clever blockers\nto crack", "shot": "vines.png", "critters": [29, 88]},
+	{"name": "02", "headline": "Free the cute\ncritters!", "shot": "catch.png", "critters": [29, 71]},
+	{"name": "03", "headline": "Beat the\nShell Keeper!", "shot": "boss.png", "critters": [88, 70]},
+	{"name": "04", "headline": "Christmas is\nhere!", "shot": "camp_out.png", "critters": [88, 3]},
+	{"name": "05", "headline": "Join the\nSnowball Fight!", "shot": "snow.png", "critters": [3]},
+	{"name": "06", "headline": "A festive\nBattle Pass", "shot": "pass.png", "critters": [91, 71]},
+	{"name": "07", "headline": "Collect 100+\nadorable critters", "shot": "collection.png", "critters": [56, 37]},
 	{"name": "08", "headline": "Hundreds of cozy\nbrain teasers", "shot": "night.png", "critters": [71, 56]},
 ]
 

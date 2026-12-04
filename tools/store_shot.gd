@@ -10,6 +10,8 @@
 #                 a screen in res://scenes (home, shop, collection, battle_pass,
 #                 hunt, streak ...), `game` (a level part way dug) or `win`
 #                 (the same level's win card)
+# --scene=catch  the level won on the spot (after --drops): the critter popping out and its catch;
+#                 --wait picks the moment (about 2.5-4 s is the catch)
 # --level=<n>     the level for game / win (default 12)
 # --drops=<n>    greedy drops played before a game / win shot (default 6, which
 #                 clears the level; tests/demo.gd reads it)
@@ -135,7 +137,7 @@ func _ready() -> void:
 	if scene_name == "streak_double":
 		TSProfile.claim_login_reward()
 		path = "res://scenes/streak.tscn"
-	if scene_name == "game" or scene_name == "win" or game_cards.has(scene_name):
+	if scene_name == "game" or scene_name == "win" or scene_name == "catch" or game_cards.has(scene_name):
 		path = "res://tests/demo.tscn"   # the real game, six greedy drops in
 	elif home_cards.has(scene_name):
 		path = "res://scenes/home.tscn"

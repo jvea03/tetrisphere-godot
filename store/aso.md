@@ -325,7 +325,8 @@ order game, win, camp_out, snow, pass, collection, vines, night.
 Rebuild: render the raw screens into `store/screenshots_christmas_src/` with
 tools/store_shot (all with `--date=2026-12-09 --planet=christmas
 --size=1080x1920 --release`): `game --level=14 --drops=3` (game),
-`win --level=8 --wait=4` (win), `home --built --bare --zoom=0.7 --wait=3`
+`catch --level=8 --drops=4 --wait=3.7` (catch), `game --level=11 --drops=2 --wait=3`
+(boss), `home --built --bare --zoom=0.7 --wait=3`
 (camp_out), `snowball --level=30 --wait=2.5` (snow),
 `battle_pass --premium --wait=2.5` (pass, with no price showing),
 `collection --collected=40 --wait=2.5` (collection),
@@ -340,7 +341,8 @@ then run `res://tools/make_christmas_store.tscn`.
   `store/screenshots_captioned/` (the egg mid-match, then the rescue, each
   with a big caption). Rebuild: render the raw screens into
   `store/screenshots_src/` with tools/store_shot (`--size=1080x1920`:
-  `game --level=14 --drops=3`, `win --level=8 --wait=4`,
+  `game --level=14 --drops=3`, `catch --level=8 --drops=4 --wait=3.7 --date=2026-10-20`,
+  `game --level=11 --drops=2 --wait=3` (boss.png),
   `collection --collected=40`, `home --built`, `game --level=50 --drops=2`,
   `game --level=37 --drops=2`), then run `res://tools/make_store_screens.tscn`.
 - **Promo video**: the YouTube trailer (https://www.youtube.com/watch?v=egDqiAWohac)

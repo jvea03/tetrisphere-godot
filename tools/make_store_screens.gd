@@ -14,11 +14,12 @@ const SIZE := Vector2i(1080, 1920)
 
 const SHOTS := [
 	{"name": "01", "headline": "Spin the egg &\nmatch blocks!", "shot": "game.png", "critters": [8, 1]},
-	{"name": "02", "headline": "Free the cute\ncritters!", "shot": "win.png", "critters": [4, 15]},
-	{"name": "03", "headline": "Collect 84\nadorable critters", "shot": "collection.png", "critters": [11, 2]},
-	{"name": "04", "headline": "Rebuild your\ncamp & ship", "shot": "camp.png", "critters": [20, 33]},
-	{"name": "05", "headline": "Clever blockers\nto crack", "shot": "vines.png", "critters": [1, 11]},
-	{"name": "06", "headline": "Hundreds of cozy\nbrain teasers", "shot": "night.png", "critters": [15, 4]},
+	{"name": "02", "headline": "Free the cute\ncritters!", "shot": "catch.png", "critters": [4, 15]},
+	{"name": "03", "headline": "Beat the\nShell Keeper!", "shot": "boss.png", "critters": [8, 20]},
+	{"name": "04", "headline": "Collect 100+\nadorable critters", "shot": "collection.png", "critters": [11, 2]},
+	{"name": "05", "headline": "Rebuild your\ncamp & ship", "shot": "camp.png", "critters": [20, 33]},
+	{"name": "06", "headline": "Clever blockers\nto crack", "shot": "vines.png", "critters": [1, 11]},
+	{"name": "07", "headline": "Hundreds of cozy\nbrain teasers", "shot": "night.png", "critters": [15, 4]},
 ]
 
 var _art: Node
