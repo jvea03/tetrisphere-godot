@@ -166,5 +166,7 @@ store/screenshots_christmas_src/ (the store_shot commands are in store/aso.md).
 Made 28 Nov 2026; uploaded on 1.4.0 (build 18, submitted 3 Dec 2026). Uploaded
 with (`tools/asc.py screenshots <loc-id>
 build/store/ios_christmas/<size> <APP_IPHONE_67|APP_IPHONE_65|APP_IPAD_PRO_3GEN_129>`
-for each set). After 29 December, put the all-year set
+for each set). Re-rendered 4 Dec 2026 with the Play set's new order (02 the
+catch, 03 the Shell Keeper, 07 "Collect 100+"; "Clever blockers" dropped), to
+upload with the next iOS version. After 29 December, put the all-year set
 (`build/store/ios_captioned/`) back with the version after that.
