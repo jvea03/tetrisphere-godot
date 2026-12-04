@@ -12,6 +12,10 @@ and What's New is the 1.3.9 Christmas notes from store/aso.md.
 Live today (1.0 and 1.3.4): name "Egg Escape: Puzzle Break" (24/30), subtitle
 "Spin the egg, free critters" (27/30). Both are fine and stay.
 
+Proposed for the next version (4 Dec 2026): the name "Egg Escape: Block Puzzle
+Match" (30/30), as on Play. "Block" and "match" then come from the name, the
+strongest field, which frees keyword room (see Keywords). The subtitle stays.
+
 ## Promotional text (170 max)
 
 Set on 16 Nov 2026 (1.0 and 1.3.4), while 1.0 is what players have:
@@ -33,6 +37,11 @@ On 1.3.9 (set 28 Nov 2026; shows once 1.3.9 is released):
 
     Christmas has landed on the critters' planet! Snowball Fights, double-star weekends and 12 Days of Christmas gifts, Dec 14–25.
 
+On 1.4.0 (set once 1.4.0 is released; promotional text needs no review). No
+"double-star weekends": they are off some weekends (store/inbox.json):
+
+    NEW: Boss battles! Beat the Shell Keeper to free its critter. Christmas is here too: Snowball Fights and 12 Days of Christmas gifts, Dec 14–25.
+
 ## Keywords (100 max)
 
 Live (94 chars) repeats "critters" and "spin", which the subtitle already gives
@@ -45,6 +54,11 @@ rescue, pet, cozy:
 
     block,match,3d,cute,animal,rescue,pet,relax,brain,logic,casual,cozy,rotate,daily,collect,sphere,fun
 
+With the proposed name ("Block Puzzle Match" in it), 96 chars, no word from the name
+or subtitle; adds teaser, offline, boss (sphere dropped for room):
+
+    cute,animal,rescue,pet,relax,brain,teaser,logic,casual,cozy,3d,rotate,daily,collect,offline,boss
+
 Apple matches singular and plural, and combines keywords with the name and subtitle
 ("block puzzle", "puzzle game", "cute animal rescue"), so single words go further.
 
@@ -55,13 +69,17 @@ purchases line kept from the live iOS text. About 2,000 characters.
 
     Crack eggs, match blocks and rescue the cutest critters in this relaxing block puzzle game!
 
-    Your ship crash-landed on a strange planet, and the critters are stuck inside giant eggs. Spin each egg all the way around, aim your falling block and match three or more to dig a path through the shell. Open an escape hole and watch your critter break free!
+    Your ship crash-landed on a strange planet, and the critters are stuck inside giant eggs. Spin each egg all the way around, aim your falling block and match three or more to dig a path through the shell. Open an escape hole and catch your critter as it pops out!
 
     A FRESH TWIST ON BLOCK PUZZLES
     • Spin the 3D egg in any direction – every turn shows a new puzzle
     • Match 3 or more blocks, slide pieces into place and set off chain reactions
     • Easy to learn, with a gentle start and short levels you can finish in minutes
     • Hundreds of levels that grow into a real brain teaser
+
+    BOSS BATTLES
+    • Face the Shell Keeper: match beside its weak spots to crack its shell and free the critter inside
+    • Chain-reaction levels where one match sets off a cascade of blasts
 
     CLEVER BLOCKERS
     • Armoured stones, tie-downs, geodes, creeping vines, locks and keys, prisms and fog
@@ -72,7 +90,7 @@ purchases line kept from the live iOS text. About 2,000 characters.
     • No timers on regular levels – think as long as you like
 
     COLLECT CUTE CRITTERS
-    • Collect and level up over 80 adorable hand-drawn critters
+    • Collect and level up 100+ adorable hand-drawn critters
     • Complete themed Collection Sets for bonus coins
     • Open chests full of coins, materials and rewards
 
@@ -84,6 +102,7 @@ purchases line kept from the live iOS text. About 2,000 characters.
     • Climb the daily, weekly and season leaderboards
     • Cheer on rivals (or tease them!) with fun stickers
     • Finish in the top 3 to win coins
+    • Invite friends with your friend code and earn rewards
 
     SOMETHING NEW EVERY DAY
     • A new Daily Egg puzzle every day
@@ -93,12 +112,13 @@ purchases line kept from the live iOS text. About 2,000 characters.
     • Soft pastel art and calm music
     • Play offline, any time (leaderboards and stickers need a connection)
 
-    If you love block puzzles, match 3 games and cozy brain teasers, Egg Escape is made for you. Can you save every critter?
+    If you love block puzzles, match 3 games, logic puzzles and cozy brain teasers, Egg Escape is made for you. Can you save every critter?
 
     Egg Escape: Puzzle Break is free to play, with optional in-app purchases and ads. Remove the ads with the No Ads Pass.
 
-Check before using: "Hundreds of levels" (how many ship), and "over 80" (82 in the
-Collection today).
+Updated 4 Dec 2026 for 1.4.0 (boss battles, chain-reaction levels, the catch,
+Invite Friends, 100+ critters: 104 in the Collection). Goes in with the next iOS
+version after 1.4.0 (build 18 was submitted with the old text).
 
 ## Screenshots
 

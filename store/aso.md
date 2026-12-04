@@ -25,13 +25,17 @@ works, but "block puzzle" is the bigger search.
 
     Crack eggs, match blocks and rescue the cutest critters in this relaxing block puzzle game!
 
-    Your ship crash-landed on a strange planet, and the critters are stuck inside giant eggs. Spin each egg all the way around, aim your falling block and match three or more to dig a path through the shell. Open an escape hole and watch your critter break free!
+    Your ship crash-landed on a strange planet, and the critters are stuck inside giant eggs. Spin each egg all the way around, aim your falling block and match three or more to dig a path through the shell. Open an escape hole and catch your critter as it pops out!
 
     🧩 A FRESH TWIST ON BLOCK PUZZLES
     • Spin the 3D egg in any direction – every turn shows a new puzzle
     • Match 3 or more blocks, slide pieces into place and set off chain reactions
     • Easy to learn, with a gentle start and short levels you can finish in minutes
     • Hundreds of levels that grow into a real brain teaser
+
+    👑 BOSS BATTLES
+    • Face the Shell Keeper: match beside its weak spots to crack its shell and free the critter inside
+    • Chain-reaction levels where one match sets off a cascade of blasts
 
     🪨 CLEVER BLOCKERS
     • Armoured stones, tie-downs, geodes, creeping vines, locks and keys, prisms and fog
@@ -42,7 +46,7 @@ works, but "block puzzle" is the bigger search.
     • No timers on regular levels – think as long as you like
 
     🐣 COLLECT CUTE CRITTERS
-    • Collect and level up over 80 adorable hand-drawn critters
+    • Collect and level up 100+ adorable hand-drawn critters
     • Complete themed Collection Sets for bonus coins
     • Open chests full of coins, materials and rewards
 
@@ -54,6 +58,7 @@ works, but "block puzzle" is the bigger search.
     • Climb the daily, weekly and season leaderboards
     • Cheer on rivals (or tease them!) with fun stickers
     • Top 3 on each board win coins
+    • Invite friends with your friend code and earn rewards
 
     📅 SOMETHING NEW EVERY DAY
     • A new Daily Egg puzzle every day
@@ -63,9 +68,11 @@ works, but "block puzzle" is the bigger search.
     • Soft pastel art and calm music
     • Play offline, any time – no Wi-Fi needed to play (leaderboards and stickers need a connection)
 
-    If you love block puzzles, match 3 games and cozy brain teasers, Egg Escape is made for you. Can you save every critter?
+    If you love block puzzles, match 3 games, logic puzzles and cozy brain teasers, Egg Escape is made for you. Can you save every critter?
 
-(About 1,900 characters. Room to add a seasonal line, e.g. "NEW: the
+(About 2,200 characters; updated 4 Dec 2026 for 1.4.0: boss battles,
+chain-reaction levels, the catch, Invite Friends, 100+ critters (104 in the
+Collection). Room to add a seasonal line, e.g. "NEW: the
 Christmas planet is here!", when a season starts.)
 
 ## Release notes for version code 4 (500 max)
