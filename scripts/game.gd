@@ -129,6 +129,11 @@ const LOSE_CARD_DELAY := 0.9   # the loss sinks in before its card shows...
 const LOSE_CARD_LOCK := 0.6    # ...and the card's buttons wait a moment more
 var _lose_seq := 0          # each loss; a card due from an earlier one stays away
 var _escaping := false    # true while it flies out, before the win banner shows
+var _escape_skipped := false   # the escape and the catch cut short by a tap (skip_escape)
+var _escape_from := 0          # Time.get_ticks_msec() as it began
+var _egg_gone := false         # the egg burst (_vanish_egg) this win
+var _catch_tween: Tween        # the catch's own sequence, which ends in the win card
+const ESCAPE_SKIP_AFTER_MS := 350   # a tap counts as a skip only this long after the win (not the winning drop's own touch)
 var _escape_tween: Tween
 var _catch_root: Control   # the catch escape's flat critters, while it plays
 const CATCH_CREW := 5       # critters in the gang that catches it
@@ -714,6 +719,8 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 		_escape_tween.kill()
 	_clear_catch()
 	_escaping = false
+	_escape_skipped = false
+	_egg_gone = false
 	_creature.position = Vector3.ZERO
 	_restyle_creature()
 	_creature.visible = true
@@ -806,6 +813,8 @@ func _resume() -> void:
 	state = State.PLAYING
 	_clear_catch()
 	_escaping = false
+	_escape_skipped = false
+	_egg_gone = false
 	_creature.position = Vector3.ZERO
 	_restyle_creature()
 	_creature.visible = true
@@ -2341,6 +2350,11 @@ func _face(at: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# A tap during the escape and the catch skips straight to the win card.
+	if state == State.WON and _escaping and _is_tap_down(event) and Time.get_ticks_msec() - _escape_from >= ESCAPE_SKIP_AFTER_MS:
+		skip_escape()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		_touch_input(event)
 		return
@@ -2687,6 +2701,9 @@ func _win() -> void:
 		TSSession.forget()
 	_creature.react(TSCreature.Mood.HAPPY, 9999.0)
 	_escaping = true
+	_escape_skipped = false
+	_egg_gone = false
+	_escape_from = Time.get_ticks_msec()
 	_pay_win()
 	# A slide can open the hole; let go of the held piece.
 	_gesture = Gesture.NONE
@@ -2713,7 +2730,7 @@ func _win() -> void:
 		view.knock_out()
 		_boss_exclaim()
 		get_tree().create_timer(BOSS_KO_SECONDS).timeout.connect(func() -> void:
-			if not is_inside_tree():
+			if not is_inside_tree() or _escape_skipped:
 				return
 			view.open_jaws(BOSS_JAWS_SECONDS)
 			var fx := board.shatter()
@@ -5031,6 +5048,34 @@ func _boss_exclaim() -> void:
 
 # -- the catch escape --------------------------------------------------------------
 
+## A finger (or the mouse) coming down.
+static func _is_tap_down(event: InputEvent) -> bool:
+	return (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed)
+
+
+## Cuts the escape and the catch short: the egg gone at once, no gang, and
+## the win card up now. The win was already paid (_pay_win), so nothing else
+## changes. Each step of the escape checks _escape_skipped and stops.
+func skip_escape() -> void:
+	if state != State.WON or not _escaping or _escape_skipped:
+		return
+	_escape_skipped = true
+	if _escape_tween != null:
+		_escape_tween.kill()
+	if _catch_tween != null:
+		_catch_tween.kill()
+	_clear_catch()
+	if not _egg_gone:
+		_egg_gone = true
+		board.shatter()
+		view.rebuild()
+		view.poof_egg(0.05)
+	_creature.visible = false
+	_escaping = false
+	_refresh_hud()
+	_show_win_card()
+	TSAnalytics.event("win_skip")
+
 ## How the catch goes, at random: "catch" (caught clean), "miss" (it
 ## bonks off them, lands in a heap, and they pick it up) or "bounce" (they
 ## bounce it up like a trampoline, then catch it). Set to force one.
@@ -5047,7 +5092,7 @@ func _clear_catch() -> void:
 ## Out of the hole: it flies to the middle of the screen (straight in front
 ## of the camera, nearer than the egg), and turns flat there.
 func _catch_to_middle() -> void:
-	if not is_inside_tree() or state != State.WON:
+	if not is_inside_tree() or state != State.WON or _escape_skipped:
 		return
 	var depth := _camera.global_position.distance_to(view.global_position) * 0.55
 	var mid := to_local(_camera.project_position(get_viewport().get_visible_rect().size * 0.5, depth))
@@ -5083,7 +5128,7 @@ func _catch_picks() -> Array:
 ## bottom, it drops onto them, they squish, cheer, and run off with it held
 ## high -- then the win card.
 func _catch_critter() -> void:
-	if not is_inside_tree() or state != State.WON:
+	if not is_inside_tree() or state != State.WON or _escape_skipped:
 		return
 	_clear_catch()
 	var area := _hud.size
@@ -5187,6 +5232,7 @@ func _catch_critter() -> void:
 	var dir := 1.0 if randf() < 0.5 else -1.0
 	var variant: String = catch_variant if catch_variant != "" else CATCH_VARIANTS[randi() % CATCH_VARIANTS.size()]
 	var tw := root.create_tween()
+	_catch_tween = tw
 	tw.tween_interval(0.5)
 	tw.tween_property(hero, "position", land - hero.pivot_offset, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(hero, "rotation", TAU, 0.6)
@@ -5321,8 +5367,9 @@ func _place_stage() -> void:
 ## The critter out, the whole egg bursts: every block on it flies apart, the
 ## shell's top and bottom go in a poof, and a cloud swells where it was.
 func _vanish_egg() -> void:
-	if not is_inside_tree() or state != State.WON:
+	if not is_inside_tree() or state != State.WON or _escape_skipped or _egg_gone:
 		return
+	_egg_gone = true
 	var at := _camera.unproject_position(view.global_position)
 	var fx := board.shatter()
 	view.rebuild()
