@@ -157,3 +157,12 @@ Advertising Data were already Third-Party Advertising, linked and tracking for A
 gained Analytics, Third-Party Advertising and tracking, since Meta auto-logs in-app purchases)
 and `store/privacy.html` (done and published 26 Nov 2026: Meta on iPhone and iPad "from version 1.3.8";
 true of 1.3.7 as well, so it went live straight away); then the Meta campaign.
+
+**App Privacy, 3 Dec 2026 (for 1.4.0's Invite Friends; also covers the leaderboards):** added
+**Gameplay Content** (App Functionality, linked, not tracking: the leaderboard name, critter,
+stars and stickers, and an invited friend's name, critter and level shown to their inviter),
+and **App Functionality** on **Device ID** (the one-way hash of identifierForVendor that lets a
+phone enter one friend code). User ID (App Functionality, linked) was already there. Apple's
+product-page preview now lists Device ID under both "Linked" and "Not Linked", as it already did
+Purchases after the 25 Nov edit: a purpose added to an existing type seems to be stored unlinked.
+Re-saving with "linked" flipped is refused (Publish stays greyed), so it was left as is.
