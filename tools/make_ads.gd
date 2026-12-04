@@ -25,6 +25,10 @@ const IDEAS := [
 	{"name": "03_collect", "headline": "Collect 100+\ncute critters!", "hero": "crowd", "critters": [1, 2, 4, 8, 11, 15, 0, 20, 33]},
 	{"name": "04_adventure", "headline": "A cozy puzzle\nadventure", "hero": "ship", "critters": []},
 	{"name": "05_spin", "headline": "Spin. Match.\nEscape!", "hero": "phone", "shot": "game_prism.png", "critters": [11, 2]},
+	{"name": "06_catch", "headline": "Free the cute\ncritters!", "hero": "phone", "shot": "catch.png", "critters": [4, 15]},
+	{"name": "07_boss", "headline": "Beat the\nShell Keeper!", "hero": "phone", "shot": "boss.png", "critters": [8, 20]},
+	# Seasonal (December): the Christmas camp, Rudy and Santa.
+	{"name": "08_christmas", "headline": "Christmas is\nhere!", "hero": "phone", "shot": "christmas_camp.png", "critters": [88, 91]},
 ]
 
 const FEATHER := """
