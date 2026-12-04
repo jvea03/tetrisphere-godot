@@ -28,6 +28,11 @@ const STREAK_ROCK_DELAY := 1.2  # a level's start on a win streak: its banner, t
 # A drop that makes no combo costs a life. The reference HUD shows three slots.
 const LIVES := 3
 const UNLIMITED_LIVES_THROUGH := 5   # levels 1-5: a miss never costs a heart (_unlimited_lives)
+## Levels 6 and 7, the first where a miss costs a heart (6) and the first
+## Intermediate egg (7), were the funnel's walls (GameAnalytics, Nov 2026: 43
+## and 28 fails, most of any level): their first misses are free, as on levels
+## 1-5, before the hearts start to go. The sim never misses, so it never saw it.
+const FREE_MISSES := {6: 3, 7: 3}
 const HEART_ALIVE := Color(1.0, 0.42, 0.55)
 const HEART_LOST := Color(0.88, 0.84, 0.84)
 const TITLE_PINK := Color(1.0, 0.55, 0.70)
@@ -183,6 +188,7 @@ var _lesson_glow: Array = []   # the pieces that glow for it
 var _popped := false   # level 1 has made a match
 var _hinted_next := false
 var _hinted_hearts := false
+var _free_misses := 0   # misses left on this egg that cost no heart (FREE_MISSES)
 var _point_note := ""   # a miss on level 1 or 2: said as the arrow points the next piece
 var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
 var _tie_label: Label
@@ -740,6 +746,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	_stop_deal_animation()
 	lives = LIVES
 	lose_reason = ""
+	_free_misses = 0 if is_daily or is_challenge else int(FREE_MISSES.get(current_level, 0))
 	_point_note = ""
 	_popped = false
 	_lesson_aim = Vector2i(-1, -1)
@@ -803,6 +810,7 @@ func _resume() -> void:
 	next_type = int(s["next_type"])
 	cursor = s["cursor"]
 	lives = int(s["lives"])
+	_free_misses = int(s.get("free_misses", 0))
 	is_first_attempt = bool(s["first_attempt"])
 	lose_ad_used = bool(s["lose_ad_used"])
 	continues_bought = int(s.get("continues_bought", 0))
@@ -853,7 +861,7 @@ func _park() -> void:
 func _snapshot() -> Dictionary:
 	return {
 		"board": board, "daily": is_daily, "level": current_level, "difficulty": difficulty,
-		"cur_type": cur_type, "next_type": next_type, "cursor": cursor, "lives": lives,
+		"cur_type": cur_type, "next_type": next_type, "cursor": cursor, "lives": lives, "free_misses": _free_misses,
 		"first_attempt": is_first_attempt, "lose_ad_used": lose_ad_used, "continues_bought": continues_bought,
 		"pieces_left": pieces_left, "drops": drops, "play_seconds": play_seconds,
 		"streak_rocks_due": _streak_rocks_due,
@@ -1239,6 +1247,12 @@ func _missed() -> void:
 		_hearts_note("Free miss! Drop it on 2 or more of the same piece.")
 		if _second_egg():
 			_point_note = "Free miss! Try where the arrow points."
+		return
+	if _free_misses > 0:
+		_free_misses -= 1
+		TSSfx.play("miss")
+		TSHaptics.light()
+		_hearts_note("Free miss! The next one costs a heart." if _free_misses == 0 else "Free miss! %d more before misses cost hearts." % _free_misses)
 		return
 	lives -= 1
 	TSSfx.play("heartbreak" if lives <= 0 else "miss")   # the last heart breaks

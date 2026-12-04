@@ -15,8 +15,8 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 3 | B | plain |  |
 | 4 | B | plain |  |
 | 5 | B | plain |  |
-| 6 | B | plain |  |
-| 7 | I | plain |  |
+| 6 | B | plain, 3 free misses |  |
+| 7 | I | plain, 3 free misses |  |
 | 8 | I | plain, 2x2 hole |  |
 | 9 | B | plain |  |
 | 10 | B | ties |  |

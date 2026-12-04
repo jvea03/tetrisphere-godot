@@ -186,8 +186,11 @@ func _run() -> void:
 	_check("and on level 5", lives == LIVES and lose_reason == "")
 	_close_cards()
 	_start_level(6)
+	for _i in FREE_MISSES[6]:
+		_missed()
+	_check("level 6's first misses are free (FREE_MISSES)", lives == LIVES)
 	_missed()
-	_check("level 6's first miss costs a heart", lives == LIVES - 1)
+	_check("then a miss costs a heart", lives == LIVES - 1)
 	_missed()
 	_missed()
 	_check("and three use up the hearts", lives == 0 and lose_reason == "OUT OF LIVES")
