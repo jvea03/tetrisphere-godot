@@ -58,6 +58,32 @@ func _ready() -> void:
 	_check("two trophies, +4%%", TSProfile.season_trophies.size() == 2 and TSProfile.season_bonus_percent() == 4)
 	_check("the trophies were kept as they were", (TSProfile.season_trophies[0] as Dictionary) == (trophies[0] as Dictionary))
 
+
+	# From season 3 (New Year) the trophy also needs 3 of the season's new
+	# critters: its pass's four and its featured set's (Showtime).
+	var fresh := TSProfile.season_new_critters(3)
+	_check("New Year's new critters: the pass's four, then Showtime's (%s)" % str(fresh), fresh.slice(0, 4) == [49, 56, 32, 4] and fresh.has(23) and fresh.has(98) and fresh.count(49) == 1)
+	TSProfile.planet_season = 2
+	_check("not before season 3", TSProfile.season_critters_needed() == 0)
+	TSProfile.planet_number = 5
+	TSProfile.planet_season = 3
+	TSProfile.planet_theme = "newyear"
+	TSProfile.season_complete_pending = {}
+	for c: int in fresh:
+		TSProfile.critter_unlocked[c] = false
+		TSProfile.critter_level[c] = 0
+	_check("season 3 needs 3", TSProfile.season_critters_needed() == 3 and TSProfile.season_critters_owned() == 0)
+	TSProfile._check_planet_complete()
+	_check("built right up but no new critters: no trophy", TSProfile.is_planet_complete() and not TSProfile.has_planet_trophy())
+	TSProfile.grant_critter(49)
+	TSProfile.unlock_critter(98)
+	_check("two of three: still none", TSProfile.season_critters_owned() == 2 and not TSProfile.has_planet_trophy())
+	TSProfile.unlock_critter(23)
+	_check("the third critter brings the trophy", TSProfile.has_planet_trophy() and str(TSProfile.season_complete_pending.get("theme", "")) == "newyear")
+	TSProfile.season_trophies = TSProfile.season_trophies.slice(0, 2)
+	TSProfile.planet_number = 4
+	TSProfile.planet_season = 0
+
 	# The card on Home.
 	TSProfile.season_complete_pending = {"theme": "christmas", "critter": elf, "coins": 0}
 	# Home's first-visit walkthroughs come first.

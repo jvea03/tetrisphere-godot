@@ -158,7 +158,21 @@ func _test_battle_pass() -> void:
 	TSProfile.coin_count = 10000000
 	_check("pass-only critters can't be bought with coins", not TSProfile.is_critter_unlocked(101) and not TSProfile.unlock_critter(101))
 	TSProfile.coin_count = was_coins
-	_check("every season's premium critters are pass-only", TSProfile.BATTLE_PASS_SEASON_REWARDS.all(func(s: Dictionary) -> bool: return (s["paid_critters"] as Dictionary).values().all(func(c) -> bool: return TSProfile.is_critter_pass_exclusive(int(c)))))
+	# Premium critters are pass-only while their season runs (and before it);
+	# once it has ended coins can buy them, out of hiding.
+	var season_was := TSClock.offset
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2027-01-03T12:00:00") - Time.get_unix_time_from_system()   # season 3, New Year
+	var past_ok := [52, 82, 91, 71].all(func(c: int) -> bool: return not TSProfile.is_critter_pass_exclusive(c) and not TSProfile.is_critter_hidden(c))
+	var now_ok := [32, 4, 42, 101].all(func(c: int) -> bool: return TSProfile.is_critter_pass_exclusive(c))
+	TSProfile.coin_count = 10000000
+	var santa_bought := not TSProfile.is_critter_unlocked(91) and TSProfile.unlock_critter(91)
+	var firework_held := not TSProfile.is_critter_unlocked(32) and not TSProfile.unlock_critter(32)
+	TSProfile.critter_unlocked[91] = false
+	TSProfile.critter_level[91] = 0
+	TSProfile.coin_count = was_coins
+	TSClock.offset = season_was
+	_check("past seasons' premium critters can be bought with coins (Camper, Turkey, Santa, Frost Queen in season 3)", past_ok and santa_bought)
+	_check("this season's and later ones' premium critters stay pass-only (Firework, Goldie, Cupid, Princess)", now_ok and firework_held)
 	TSProfile._roll_battle_pass()
 	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL
 	TSProfile.battle_pass_xp = 0

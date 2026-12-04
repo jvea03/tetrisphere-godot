@@ -234,7 +234,8 @@ func _set_card(st: Dictionary) -> Control:
 		v.add_child(why)
 		why.add_child(TSUI.pill("%s Special" % SEASON_NAMES.get(str(st["season"]), "Season"), Color(0.86, 0.24, 0.3), 18))
 		why.add_child(TSUI.expand(TSUI.wrap(TSUI.label("This season's set: %dx coins!" % TSSets.FEATURED_BONUS, 18, Color(0.6, 0.14, 0.2)))))
-		_snow_cap(card)
+		if str(st["season"]) != "valentine":   # snow suits the winter seasons
+			_snow_cap(card)
 	var members: Array = st["critters"]
 	var icons := TSUI.hbox(6)
 	v.add_child(icons)

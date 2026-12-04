@@ -671,7 +671,7 @@ func _fill_part_card() -> void:
 		_fill_ad_button(_part["ad"], "build")
 		(_part["ad"] as Control).visible = (_part["ad"] as Control).visible and (_part["skips"] as Control).visible
 	if TSProfile.is_part_max_level(i):
-		note.text = "Fully upgraded!"
+		note.text = "Fully upgraded!" + _season_critters_note()
 		go.text = "Max Level"
 		go.disabled = true
 		TSUI.restyle(go, TSUI.GREY)
@@ -1919,7 +1919,7 @@ func _open_season_complete() -> void:
 	var d := TSUI.dialog(self, 600)
 	var box: VBoxContainer = d["box"]
 	box.add_child(TSUI.ribbon("Season Complete!", TSUI.GOLD, 38, 480.0))
-	box.add_child(TSUI.wrap(TSUI.label("You built the %s all the way up -- every site and the whole ship!" % TSProfile.season_title(theme), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.wrap(TSUI.label(("You built the %s all the way up -- every site and the whole ship" % TSProfile.season_title(theme)) + (" -- and found %d of its new critters!" % TSProfile.season_critters_needed() if TSProfile.season_critters_needed() > 0 else "!"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var row := TSUI.hbox(30)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var plate := TSUI.card(SEASON_TINTS.get(theme, TSUI.CARD), 24, 12, 4)
@@ -1956,6 +1956,16 @@ func _open_season_complete() -> void:
 const TROPHY_HINT_WIDTH := 500.0
 
 
+## Under "Fully upgraded!" once the planet is built: the new critters its
+## season's trophy still needs, if any.
+func _season_critters_note() -> String:
+	var need := TSProfile.season_critters_needed()
+	var have := TSProfile.season_critters_owned()
+	if not TSProfile.is_planet_complete() or TSProfile.has_planet_trophy() or have >= need:
+		return ""
+	return " Unlock %d more of this season's new critters for its trophy (%d/%d)." % [need - have, have, need]
+
+
 ## The profile's trophies: one plate a season completed, or how to win one.
 func _fill_trophies() -> void:
 	var flow: HFlowContainer = _profile.get("trophies")
@@ -1963,6 +1973,9 @@ func _fill_trophies() -> void:
 		return
 	for c in flow.get_children():
 		c.queue_free()
+	var need := TSProfile.season_critters_needed()
+	if need > 0 and not TSProfile.has_planet_trophy():
+		flow.add_child(TSUI.wrap(TSUI.label("This season's trophy: build every site and the whole ship, and unlock %d of the season's new critters (%d/%d)." % [need, mini(TSProfile.season_critters_owned(), need), need], 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 	if TSProfile.season_trophies.is_empty():
 		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 		return

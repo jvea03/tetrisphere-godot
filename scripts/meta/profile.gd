@@ -830,7 +830,9 @@ static func critter_rarity(i: int) -> int:
 
 
 static func is_critter_hidden(i: int) -> bool:
-	return bool(CRITTERS[i].get("hidden", false))
+	# A past season's premium critter comes out of hiding to buy (Santa, the
+	# Frost Queen, Cupid: held back until their pass has been).
+	return bool(CRITTERS[i].get("hidden", false)) and not _is_past_pass_critter(i)
 
 
 ## In the Collection: every critter not held back for later, and any held-back
@@ -871,6 +873,8 @@ static func unlock_critter(i: int) -> bool:
 	save()
 	record_quest_event("critter_spend")
 	_note_collection_level(level_before)
+	if _check_planet_complete():   # the season's last critter needed
+		save()
 	return true
 
 
@@ -884,6 +888,7 @@ static func grant_critter(i: int) -> bool:
 	if not new_critters.has(i):
 		new_critters.append(i)
 	_note_collection_level(level_before)
+	_check_planet_complete()   # the season's last critter needed (a trophy's own critter: already counted)
 	return true
 
 
@@ -1502,6 +1507,14 @@ const SEASON_TROPHY_BONUS_PERCENT := 2
 const SEASON_CRITTER_OWNED_COINS := 10000
 const SEASON_TITLES := {"autumn": "Autumn Camp", "christmas": "Christmas Village", "newyear": "New Year Party", "valentine": "Valentine's Village"}
 
+## From season SEASON_CRITTERS_FROM on (New Year, season 3), a planet's trophy
+## also needs SEASON_CRITTERS_NEEDED of its season's new critters
+## (season_new_critters): the Battle Pass's four (two free, two premium) and
+## the season's featured Collection Set, which coins can buy -- so a free
+## player can make it too. Any owned, whenever unlocked, count.
+const SEASON_CRITTERS_FROM := 3
+const SEASON_CRITTERS_NEEDED := 3
+
 ## The seasons completed: {"theme", "season" (the Battle Pass season), "planet"}.
 static var season_trophies: Array = []
 ## A season just completed, waiting for Home's card: {"theme", "critter", "coins"}; empty when none.
@@ -1514,6 +1527,40 @@ static func is_planet_complete() -> bool:
 		if part_level_of(i) < PART_MAX_LEVEL:
 			return false
 	return true
+
+
+## Season `n`'s new critters: its Battle Pass critters, then its featured
+## set's, each once.
+static func season_new_critters(n: int) -> Array:
+	var out: Array = []
+	var rewards := season_rewards(maxi(n, 1))
+	for c in (rewards["free_critters"] as Dictionary).values() + (rewards["paid_critters"] as Dictionary).values():
+		if not out.has(int(c)):
+			out.append(int(c))
+	for s: Dictionary in TSSets.SETS:
+		if str(s.get("season", "")) == str(rewards["theme"]):
+			for c: int in s["critters"]:
+				if not out.has(c):
+					out.append(c)
+	return out
+
+
+## How many of this planet's season's new critters the trophy needs (0 before
+## SEASON_CRITTERS_FROM).
+static func season_critters_needed() -> int:
+	var n := planet_season if planet_season > 0 else battle_pass_season_number()
+	return SEASON_CRITTERS_NEEDED if n >= SEASON_CRITTERS_FROM else 0
+
+
+## How many of this planet's season's new critters are owned.
+static func season_critters_owned() -> int:
+	var n := planet_season if planet_season > 0 else battle_pass_season_number()
+	return season_new_critters(n).filter(func(c: int) -> bool: return is_critter_unlocked(c)).size()
+
+
+## Built right up and, from SEASON_CRITTERS_FROM on, enough new critters: the trophy is due.
+static func is_season_complete() -> bool:
+	return is_planet_complete() and season_critters_owned() >= season_critters_needed()
 
 
 static func has_planet_trophy() -> bool:
@@ -1535,7 +1582,7 @@ static func season_title(theme: String) -> String:
 ## Once the planet is built right up: the trophy, the critter and the bonus,
 ## and the card for Home (season_complete_pending). Returns whether it was just earned.
 static func _check_planet_complete() -> bool:
-	if has_planet_trophy() or not is_planet_complete():
+	if has_planet_trophy() or not is_season_complete():
 		return false
 	var theme := planet_theme
 	season_trophies.append({"theme": theme, "season": planet_season if planet_season > 0 else battle_pass_season_number(), "planet": planet_number})
@@ -3137,9 +3184,11 @@ const BATTLE_PASS_SEASON_REWARDS := [
 	{"theme": "newyear", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}}, # Party, Flurry; Firework, Goldie; the fins
 	{"theme": "valentine", "free_critters": {15: 87, 30: 11}, "paid_critters": {1: 42, 30: 101}, "paid_parts": {25: PART_PORTHOLES}}, # Rosie, Smooch; Cupid, Princess; the portholes
 ]
-## Pass-only: the premium critters -- the Camper and the Turkey (autumn),
+## The premium critters -- the Camper and the Turkey (autumn),
 ## Santa and the Frost Queen (Christmas), Firework and Goldie (New Year),
 ## Cupid and the Princess (Valentine's).
+## Pass-only while their season runs (and before it); once it has ended they
+## join the Collection to buy with coins, like any other critter.
 const BATTLE_PASS_EXCLUSIVE_CRITTERS := [52, 82, 91, 71, 32, 4, 42, 101]
 
 
@@ -3185,7 +3234,21 @@ static func season_rewards(n := 0) -> Dictionary:
 
 
 static func is_critter_pass_exclusive(i: int) -> bool:
-	return BATTLE_PASS_EXCLUSIVE_CRITTERS.has(i)
+	return BATTLE_PASS_EXCLUSIVE_CRITTERS.has(i) and not _is_past_pass_critter(i)
+
+
+## The season a premium critter is first a pass reward (1-based), or 0.
+static func _pass_critter_season(i: int) -> int:
+	for n in BATTLE_PASS_SEASON_REWARDS.size():
+		if (BATTLE_PASS_SEASON_REWARDS[n]["paid_critters"] as Dictionary).values().has(i):
+			return n + 1
+	return 0
+
+
+## A premium critter whose season's pass has ended: coins can buy it now.
+static func _is_past_pass_critter(i: int) -> bool:
+	var first := _pass_critter_season(i)
+	return first > 0 and first < battle_pass_season_number()
 
 
 ## Free track: coins on the odd tiers, 500 at tier 1 and +100 a tier; 2 bombs every 5th tier
