@@ -173,7 +173,7 @@ Release name: `1.3.2 (10) – Faster start`
 
 ## Release notes for version code 17 (1.4.0)
 
-What's new since 1.3.9 (16). 372 of 500 characters. The App Store's What's New (iOS build 18) can use the same text.
+What's new since 1.3.9 (16). 386 of 500 characters. The App Store's What's New (iOS build 18) can use the same text.
 
 Release name: `1.4.0 (17) – Boss update`
 
@@ -183,7 +183,7 @@ Release name: `1.4.0 (17) – Boss update`
     • Boss battles: beat the Shell Keeper to free the critter
     • Invite Friends: share your code in the Mailbox and earn rewards
     • New chain-reaction levels
-    • A brand-new escape: catch the critter as it pops out
+    • A brand-new escape: catch the critter as it pops out (tap to skip)
     • Camp critters get up to silly antics
     • Santa's sleigh and Christmas music on the home screen
     • Smoother play and other fixes
