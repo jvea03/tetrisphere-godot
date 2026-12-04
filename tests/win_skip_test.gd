@@ -41,11 +41,14 @@ func _run() -> void:
 	var paid := TSProfile.coin_count - coins
 	_skip_tap()
 	_check("a tap on the win itself does not skip", _escaping and not _win_card["root"].visible)
+	_check("no hint straight away", _skip_hint == null)
 	# Into the catch, then a tap.
 	await get_tree().create_timer(3.0).timeout
 	_check("(the catch is playing)", _escaping and _catch_root != null)
+	_check("the Tap to skip hint is up", _skip_hint != null and is_instance_valid(_skip_hint) and _skip_hint.text == "Tap to skip")
 	_skip_tap()
 	_check("a tap skips to the win card", _win_card["root"].visible and not _escaping)
+	_check("the hint goes with the skip", _skip_hint == null)
 	_check("the gang is gone", _catch_root == null or not is_instance_valid(_catch_root) or _catch_root.is_queued_for_deletion())
 	_check("the critter is hidden", not _creature.visible)
 	_check("the win paid once (%d)" % paid, paid > 0 and TSProfile.coin_count == coins + paid)
@@ -65,6 +68,14 @@ func _run() -> void:
 	_check("and the egg is gone", _egg_gone)
 	await get_tree().create_timer(3.0).timeout
 	_check("and nothing of the catch appears later", _catch_root == null or not is_instance_valid(_catch_root))
+
+	# Not skipped: the hint goes when the card comes up.
+	_close_cards()
+	_start_level(current_level)
+	_debug_win()
+	while not _win_card["root"].visible:
+		await get_tree().process_frame
+	_check("unskipped, the hint goes as the card comes up", _skip_hint == null)
 
 	# The next level starts clean.
 	_close_cards()

@@ -133,6 +133,8 @@ var _escape_skipped := false   # the escape and the catch cut short by a tap (sk
 var _escape_from := 0          # Time.get_ticks_msec() as it began
 var _egg_gone := false         # the egg burst (_vanish_egg) this win
 var _catch_tween: Tween        # the catch's own sequence, which ends in the win card
+var _skip_hint: Label          # "Tap to skip", while the escape plays
+const SKIP_HINT_AFTER := 1.0   # seconds into the escape before the hint shows
 const ESCAPE_SKIP_AFTER_MS := 350   # a tap counts as a skip only this long after the win (not the winning drop's own touch)
 var _escape_tween: Tween
 var _catch_root: Control   # the catch escape's flat critters, while it plays
@@ -718,6 +720,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	if _escape_tween != null:
 		_escape_tween.kill()
 	_clear_catch()
+	_clear_skip_hint()
 	_escaping = false
 	_escape_skipped = false
 	_egg_gone = false
@@ -812,6 +815,7 @@ func _resume() -> void:
 	_ball_seq += 1
 	state = State.PLAYING
 	_clear_catch()
+	_clear_skip_hint()
 	_escaping = false
 	_escape_skipped = false
 	_egg_gone = false
@@ -2704,6 +2708,7 @@ func _win() -> void:
 	_escape_skipped = false
 	_egg_gone = false
 	_escape_from = Time.get_ticks_msec()
+	get_tree().create_timer(SKIP_HINT_AFTER).timeout.connect(_show_skip_hint)
 	_pay_win()
 	# A slide can open the hole; let go of the held piece.
 	_gesture = Gesture.NONE
@@ -5048,6 +5053,36 @@ func _boss_exclaim() -> void:
 
 # -- the catch escape --------------------------------------------------------------
 
+## "Tap to skip" near the top of the screen, a second into the escape: it
+## fades in and breathes till the win card comes up (or the tap).
+func _show_skip_hint() -> void:
+	if not is_inside_tree() or state != State.WON or not _escaping or _escape_skipped or _skip_hint != null:
+		return
+	var hint := TSUI.label("Tap to skip", 26, TSUI.INK)
+	hint.add_theme_color_override("font_outline_color", TSToon.PAPER)
+	hint.add_theme_constant_override("outline_size", 10)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var area := _hud.size
+	hint.size = Vector2(area.x, 40.0)
+	hint.position = Vector2(0.0, area.y * 0.17)
+	hint.modulate.a = 0.0
+	_fx.add_sibling(hint)   # over the HUD, under the cards, as the catch is
+	_skip_hint = hint
+	var tw := hint.create_tween()
+	tw.tween_property(hint, "modulate:a", 0.85, 0.4)
+	tw.tween_callback(func() -> void:
+		var breathe := hint.create_tween().set_loops()
+		breathe.tween_property(hint, "modulate:a", 0.45, 0.8).set_trans(Tween.TRANS_SINE)
+		breathe.tween_property(hint, "modulate:a", 0.85, 0.8).set_trans(Tween.TRANS_SINE))
+
+
+func _clear_skip_hint() -> void:
+	if _skip_hint != null and is_instance_valid(_skip_hint):
+		_skip_hint.queue_free()
+	_skip_hint = null
+
+
 ## A finger (or the mouse) coming down.
 static func _is_tap_down(event: InputEvent) -> bool:
 	return (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed)
@@ -5065,6 +5100,7 @@ func skip_escape() -> void:
 	if _catch_tween != null:
 		_catch_tween.kill()
 	_clear_catch()
+	_clear_skip_hint()
 	if not _egg_gone:
 		_egg_gone = true
 		board.shatter()
@@ -5309,6 +5345,7 @@ func _catch_critter() -> void:
 	tw.tween_interval(0.8)   # the card comes up as the last of them leave
 	tw.tween_callback(func() -> void:
 		_escaping = false
+		_clear_skip_hint()
 		_refresh_hud()
 		_show_win_card())
 	tw.tween_interval(0.5)
