@@ -143,8 +143,8 @@ sizes: `tools/make_ios_christmas_screens.tscn` renders the eight captioned
 shots into `build/store/ios_christmas/<size>/01.png`–`08.png` (iPhone 6.7"
 1290x2796, 6.5" 1284x2778, iPad 13" 2048x2732) from the raw screens in
 store/screenshots_christmas_src/ (the store_shot commands are in store/aso.md).
-Made 28 Nov 2026. Not on the store yet: 1.3.9 was already in review, so they go
-on with the next iOS version (`tools/asc.py screenshots <loc-id>
+Made 28 Nov 2026; uploaded on 1.4.0 (build 18, submitted 3 Dec 2026). Uploaded
+with (`tools/asc.py screenshots <loc-id>
 build/store/ios_christmas/<size> <APP_IPHONE_67|APP_IPHONE_65|APP_IPAD_PRO_3GEN_129>`
 for each set). After 29 December, put the all-year set
 (`build/store/ios_captioned/`) back with the version after that.
