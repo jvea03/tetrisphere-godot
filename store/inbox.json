@@ -199,6 +199,37 @@
       },
       "from": "2026-12-25",
       "until": "2026-12-26"
+    },
+    {
+      "id": "news-1.4-more",
+      "title": "More in 1.4",
+      "body": "New chain-reaction levels, where one match sets off a cascade of blasts. Catch your critter as it pops out of the egg, watch camp critters get up to silly antics, and enjoy Santa's sleigh!",
+      "from": "2026-12-04",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "news-1.4-boss",
+      "title": "Beat the Shell Keeper!",
+      "body": "The Shell Keeper has wrapped an egg! Match next to its glowing weak spots to crack its shell. Watch out: it drops rubble and hops around, and gets angry at half health. Win to free the critter!",
+      "from": "2026-12-04",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "news-1.4-invite",
+      "title": "Invite Friends, earn rewards",
+      "body": "Share your friend code from the Invite Friends card here in the Inbox. Friends who enter it in their first week get a gift, and each one who reaches level 10 earns you up to 15,000 coins!",
+      "from": "2026-12-04",
+      "until": "2026-12-31"
+    },
+    {
+      "id": "news-1.4-gift",
+      "title": "Egg Escape 1.4 is here!",
+      "body": "Thanks for updating! 1.4 brings boss battles, Invite Friends, chain-reaction levels and a new catch when critters escape. Here's 500 coins to celebrate. More news below!",
+      "rewards": {
+        "coins": 500
+      },
+      "from": "2026-12-04",
+      "until": "2026-12-31"
     }
   ]
 }
