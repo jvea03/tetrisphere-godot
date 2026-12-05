@@ -1446,23 +1446,51 @@ static func launch_reward() -> int:
 
 ## Whether a new season has started since the critters reached this planet --
 ## and the player is past the opening -- so the ship flies on now. A planet
-## with no season yet (a new player, or a save from before voyages) takes the
-## current one, so nobody flies off the moment they arrive.
+## with no season yet (a new player, or a save from before voyages) gets one
+## here: a brand-new player's is this season's, so nobody flies off the moment
+## they arrive.
 static func voyage_due() -> bool:
 	if planet_season <= 0:
-		planet_season = battle_pass_season_number()
 		# A brand-new player (nothing built yet) lands on this season's planet,
 		# not the autumn one the save starts with. An old save with work done
-		# keeps the camp it built.
+		# keeps the camp it built -- and that camp belongs to the season its
+		# theme last ran, so a player back after a break flies on to this
+		# season's planet like everyone else instead of waiting out a season.
 		var built := false
 		for i in PART_COUNT:
 			if part_level_of(i) > 0:
 				built = true
-		if not built:
+		var now := battle_pass_season_number()
+		if built:
+			planet_season = season_of_theme(planet_theme, now)
+		else:
+			planet_season = now
 			planet_theme = season_theme()
 		save()
-		return false
+		if not built:
+			return false
 	return intro_seen and tutorial_seen and planet_season < battle_pass_season_number()
+
+
+## The latest season, up to `upto`, whose theme is `theme` -- the season a planet
+## dressed for it belongs to. `upto` itself for a theme no season that early had.
+static func season_of_theme(theme: String, upto: int) -> int:
+	for n in range(upto, 0, -1):
+		if str(season_rewards(n).get("theme", "")) == theme:
+			return n
+	return upto
+
+
+## Saves from before season_of_theme recorded the season an old camp was first
+## given a season in as its planet's season, though the camp was dressed for an
+## earlier one (an autumn camp marked as Christmas's): no voyage came, and none
+## would until the season after. Puts the planet back in its theme's season, so
+## the voyage is due now. A planet whose theme matches its season is left alone.
+static func _repair_planet_season() -> void:
+	if planet_season <= 0:
+		return
+	if str(season_rewards(planet_season).get("theme", "")) != planet_theme:
+		planet_season = season_of_theme(planet_theme, planet_season)
 
 
 ## The voyage: pays the reward, moves the critters to the next planet --
@@ -3828,6 +3856,7 @@ static func ensure_loaded() -> void:
 	planet_number = maxi(1, int(g.call("planet_number", 1)))
 	planet_season = int(g.call("planet_season", 0))
 	planet_theme = str(g.call("planet_theme", "autumn"))
+	_repair_planet_season()
 	_blank_collection()
 	for i in CRITTER_COUNT:
 		if i < cu.size():

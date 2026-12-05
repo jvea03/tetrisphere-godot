@@ -398,6 +398,28 @@ func _test_collection() -> void:
 	TSProfile.planet_theme = "autumn"
 	_check("a planet with no season yet takes this one: no voyage straight away", not TSProfile.voyage_due() and TSProfile.planet_season == TSProfile.battle_pass_season_number())
 	_check("no voyage within the season", TSProfile.take_voyage() == 0)
+	# A player back after a break, with an old save (no season yet) and a camp
+	# built on the autumn planet: that camp is autumn's, so the voyage to
+	# Christmas is due, not held off until the season after.
+	var was_built_clock := TSClock.offset
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-12-05T10:00:00") - Time.get_unix_time_from_system()
+	TSProfile.planet_season = 0
+	TSProfile.planet_theme = "autumn"
+	_check("an old save's built autumn camp belongs to autumn's season", TSProfile.voyage_due() and TSProfile.planet_season == 1)
+	# A save already marked with the wrong season (an autumn camp as Christmas's)
+	# is put right as it loads.
+	TSProfile.planet_season = 2
+	TSProfile.planet_theme = "autumn"
+	TSProfile._repair_planet_season()
+	_check("a save with an autumn camp marked as Christmas's is put back in autumn's season", TSProfile.planet_season == 1 and TSProfile.voyage_due())
+	TSProfile.planet_season = 2
+	TSProfile.planet_theme = "christmas"
+	TSProfile._repair_planet_season()
+	_check("a planet whose theme matches its season is left alone", TSProfile.planet_season == 2 and not TSProfile.voyage_due())
+	_check("a theme's season: autumn before Christmas, New Year at its own", TSProfile.season_of_theme("autumn", 2) == 1 and TSProfile.season_of_theme("newyear", 3) == 3 and TSProfile.season_of_theme("valentine", 2) == 2)
+	TSClock.offset = was_built_clock
+	TSProfile.planet_season = 1
+	TSProfile.planet_theme = "autumn"
 	TSProfile.part_level[TSProfile.PART_NOSE] = 1
 	TSProfile.part_builds[TSProfile.PART_NOSE] = {"end": int(Time.get_unix_time_from_system()) + 999999, "critter": 0}   # mid-build at the turn of the season
 	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-12-02T10:00:00") - Time.get_unix_time_from_system()
