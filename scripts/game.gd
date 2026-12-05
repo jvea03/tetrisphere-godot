@@ -760,8 +760,6 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	drops = 0
 	play_seconds = 0.0
 	TSAnalytics.level_start(current_level, _analytics_kind())
-	if TSLevels.is_explosive(current_level) and not is_challenge:
-		_explosive_note()
 	_boss_raged = false
 	if board.boss_max > 0:
 		_boss_note()
@@ -4311,14 +4309,6 @@ func _shown_blast_piece() -> int:
 		if board.top_piece(v.x, v.y) == id:
 			return id
 	return ids[0]
-
-
-## An explosives level (TSLevels.is_explosive) says what it is, under the hearts.
-func _explosive_note() -> void:
-	for _i in 3:
-		await get_tree().process_frame
-	if is_inside_tree() and state == State.PLAYING:
-		_hearts_note("Explosives level! Just 3 colours and a deep shell: dig down for big chains")
 
 
 ## Level 1's walkthrough, hands-on: the egg is already turned to a match, the
