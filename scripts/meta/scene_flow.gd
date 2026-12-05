@@ -47,6 +47,25 @@ func _notification(what: int) -> void:
 	elif what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		if TSProfile._loaded:
 			TSProfile.save()
+	# Back from the background: the game may have sat there across a season's
+	# start (Home only checks for the voyage as it opens). Re-read the
+	# network's time -- the phone may have been offline at launch -- then fly
+	# on if a new season has begun.
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		TSClock.sync(self, _check_new_season)
+
+
+## A new season while the game sat in the background: on Home, the ship flies
+## on now (as it would on opening). Anywhere else -- mid-level, the Shop, a
+## tab -- it waits: Home checks again the moment it opens.
+func _check_new_season() -> void:
+	if not TSProfile._loaded or in_flight:
+		return
+	var scene := get_tree().current_scene
+	if scene == null or scene.scene_file_path != HOME or not scene.has_method("_fly_on"):
+		return
+	if TSProfile.voyage_due():
+		scene.call("_fly_on")
 
 
 func _handle_back() -> void:

@@ -63,22 +63,26 @@ static func datetime_dict() -> Dictionary:
 
 ## Asks the network for the time (one small request, no player data) and
 ## corrects the clock if the device's is off by more than TRUST. Quietly
-## does nothing offline.
-static func sync(host: Node) -> void:
+## does nothing offline. `done`, if given, runs once the request has finished
+## either way (offline too), so a caller can re-read the time afterwards.
+static func sync(host: Node, done := Callable()) -> void:
 	var http := HTTPRequest.new()
 	http.timeout = 6.0
 	host.add_child(http)
 	http.request_completed.connect(func(result: int, _code: int, headers: PackedStringArray, _body: PackedByteArray) -> void:
 		http.queue_free()
-		if result != HTTPRequest.RESULT_SUCCESS:
-			return
-		for h in headers:
-			if h.to_lower().begins_with("date:"):
-				var t := parse_http_date(h.substr(5).strip_edges())
-				if t > 0:
-					apply_network_time(float(t)))
+		if result == HTTPRequest.RESULT_SUCCESS:
+			for h in headers:
+				if h.to_lower().begins_with("date:"):
+					var t := parse_http_date(h.substr(5).strip_edges())
+					if t > 0:
+						apply_network_time(float(t))
+		if done.is_valid():
+			done.call())
 	if http.request(SYNC_URL, PackedStringArray(), HTTPClient.METHOD_HEAD) != OK:
 		http.queue_free()
+		if done.is_valid():
+			done.call()
 
 
 static func apply_network_time(network: float) -> void:
