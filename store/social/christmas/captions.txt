@@ -1,0 +1,29 @@
+EGG ESCAPE: CHRISTMAS SEASON (Facebook Page + Instagram, thelittleguygames)
+==========================================================================
+
+Images (tools/make_christmas_social.tscn):
+  christmas_post_1080x1350.png    Feed post, Facebook and Instagram (4:5)
+  christmas_story_1080x1920.png   Story (9:16), bottom clear for a link sticker
+  christmas_cover_1640x624.png    Facebook Page cover photo (phones show the middle)
+
+POST CAPTION
+------------
+Christmas is here in Egg Escape! 🎄❄️
+
+The critters have landed on a snowy new planet. Build a cozy Christmas village, join the Snowball Fight, climb the festive Battle Pass and collect Santa, Rudy, the Frost Queen and more.
+
+🎁 12 Days of Christmas: a free gift in your Inbox every day, Dec 14–25
+🛡️ NEW: Boss battles! Beat the Shell Keeper to free its critter
+
+Free on iPhone and Android. Link in bio!
+
+#EggEscape #PuzzleGame #MobileGame #CozyGames #Christmas #IndieGame #KawaiiGames
+
+(On Facebook, put the store links in place of "Link in bio!":
+ iPhone: https://apps.apple.com/app/id6819941762
+ Android: https://play.google.com/store/apps/details?id=com.jvea.eggescape)
+
+STORY
+-----
+The story image, with a link sticker over the bottom: "Play free" ->
+https://apps.apple.com/app/id6819941762 (or the Play link).
