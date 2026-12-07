@@ -23,7 +23,7 @@ static var _cache_read := false
 ## The messages in a file's text, the broken ones left out; null if it isn't
 ## an inbox file at all (so a bad edit can't wipe the last good one).
 static func parse(text: String) -> Variant:
-	var data: Variant = JSON.parse_string(text)
+	var data: Variant = TSAnalytics.parse_json(text)
 	if not data is Dictionary or not data.get("messages") is Array:
 		return null
 	var out: Array = []
@@ -219,7 +219,7 @@ static func take(text: String) -> bool:
 	if read == null:
 		return false
 	messages = read
-	var data: Dictionary = JSON.parse_string(text)
+	var data: Dictionary = TSAnalytics.parse_json(text)
 	var name: String = data["settings_name"] if data.get("settings_name") is String else ""
 	TSTunables.apply_remote(data.get("settings"), name)
 	min_version_android = str(data.get("min_version_android", "")) if data.get("min_version_android") is String else ""

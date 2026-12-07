@@ -61,7 +61,7 @@ static func forget() -> void:
 static func restore() -> void:
 	if not TSProfile.persist or has_saved_game or not FileAccess.file_exists(PATH):
 		return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var data: Variant = TSAnalytics.parse_json(FileAccess.get_file_as_string(PATH))
 	if not (data is Dictionary) or not (data as Dictionary).has("board"):
 		forget()
 		return

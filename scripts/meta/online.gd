@@ -428,7 +428,7 @@ func account_age_days() -> float:
 	var b64 := parts[1].replace("-", "+").replace("_", "/")
 	while b64.length() % 4 != 0:
 		b64 += "="
-	var claims: Variant = JSON.parse_string(Marshalls.base64_to_utf8(b64))
+	var claims: Variant = TSAnalytics.parse_json(Marshalls.base64_to_utf8(b64))
 	if not claims is Dictionary or not (claims as Dictionary).has("auth_time"):
 		return 0.0
 	return (Time.get_unix_time_from_system() - float(claims["auth_time"])) / 86400.0
@@ -585,7 +585,7 @@ func _send(method: String, url: String, body: Variant, done: Callable) -> void:
 		var ok := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
 		if not ok:
 			last_error = "%s %d %s" % [method, code, text.left(200)]
-		done.call(ok, JSON.parse_string(text) if text != "" else null))
+		done.call(ok, TSAnalytics.parse_json(text) if text != "" else null))
 	var headers := PackedStringArray(["Content-Type: application/json", "Authorization: Bearer " + _id_token])
 	if http.request(url, headers, methods[method], JSON.stringify(body) if body != null else "") != OK:
 		http.queue_free()
@@ -604,7 +604,7 @@ func _sign_in() -> void:
 	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, bytes: PackedByteArray) -> void:
 		http.queue_free()
 		_signing_in = false
-		var data: Variant = JSON.parse_string(bytes.get_string_from_utf8())
+		var data: Variant = TSAnalytics.parse_json(bytes.get_string_from_utf8())
 		if result != HTTPRequest.RESULT_SUCCESS or code != 200 or not data is Dictionary:
 			last_error = "sign-in %d" % code
 			if code == 400 and _refresh_token != "":
@@ -638,7 +638,7 @@ func _fail_waiting() -> void:
 func _load_auth() -> void:
 	if not FileAccess.file_exists(auth_path):
 		return
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(auth_path))
+	var d: Variant = TSAnalytics.parse_json(FileAccess.get_file_as_string(auth_path))
 	if d is Dictionary:
 		uid = str(d.get("uid", ""))
 		_refresh_token = str(d.get("refresh", ""))

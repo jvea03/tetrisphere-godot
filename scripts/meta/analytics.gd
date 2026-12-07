@@ -337,3 +337,12 @@ static func valuable_player(why: String) -> void:
 	TSProfile.valuable_player_sent = true
 	TSProfile.save()
 	event("valuable_player", {"why": why})
+
+
+## JSON text to a value, or null if it is not JSON, logging nothing. For text
+## from the network or disk: a Wi-Fi sign-in page or a server's HTML error page
+## read with JSON.parse_string becomes an engine error ("Parse JSON failed")
+## that the error reporter sends to GameAnalytics.
+static func parse_json(text: String) -> Variant:
+	var json := JSON.new()
+	return json.data if json.parse(text) == OK else null
