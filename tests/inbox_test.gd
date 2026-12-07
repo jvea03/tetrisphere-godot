@@ -27,6 +27,7 @@ var _failures := 0
 
 func _ready() -> void:
 	TSProfile.use_test_profile(12)
+	TSProfile.first_play_date = ""   # an old save: no welcome-back gift in the counts (checked below)
 	TSProfile.home_tutorial_seen = true
 	TSProfile.daily_callout_seen = true
 	TSProfile.camp_callout_seen = true
@@ -147,6 +148,20 @@ func _run() -> void:
 	TSProfile.persist = false
 	TSInbox.fetch(self, func() -> void: pass)
 	_check("a throwaway profile asks the network for nothing", find_children("*", "HTTPRequest", true, false).is_empty())
+
+	# The welcome-back gift: a note on the first day, the gift the next.
+	var wb_ids := func() -> Array: return TSInbox.welcome_back_gifts().map(func(m: Dictionary) -> String: return m["id"])
+	TSProfile.first_play_date = ""
+	_check("an old save gets no welcome-back", wb_ids.call().is_empty())
+	TSProfile.first_play_date = TSClock.date_string()
+	_check("day 1: the note, no reward", wb_ids.call() == ["welcome-back-note"] and (TSInbox.welcome_back_gifts()[0]["rewards"] as Dictionary).is_empty())
+	TSProfile.first_play_date = Time.get_date_string_from_unix_time(TSClock.local_unix() - 86400)
+	var wb_gift: Array = TSInbox.welcome_back_gifts()
+	_check("day 2: the gift", wb_ids.call() == ["welcome-back"] and int(wb_gift[0]["rewards"]["coins"]) == 1000)
+	_check("and it's in the Inbox", TSInbox.active().any(func(m: Dictionary) -> bool: return m["id"] == "welcome-back"))
+	TSProfile.first_play_date = Time.get_date_string_from_unix_time(TSClock.local_unix() - 86400 * (TSInbox.WELCOME_BACK_DAYS + 1))
+	_check("not after the first week", wb_ids.call().is_empty())
+	TSProfile.first_play_date = ""
 
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)

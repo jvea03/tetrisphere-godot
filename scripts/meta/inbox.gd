@@ -61,10 +61,29 @@ static func active() -> Array:
 	for m: Dictionary in messages:
 		if not TSProfile.inbox_done.has(m["id"]) and applies(m, TSProfile.last_level, TSProfile.login_streak_count, TSClock.date_string()):
 			out.push_front(m)
-	for m: Dictionary in member_gifts() + invite_gifts():
+	for m: Dictionary in member_gifts() + invite_gifts() + welcome_back_gifts():
 		if not TSProfile.inbox_done.has(m["id"]):
 			out.push_front(m)
 	return out
+
+
+## A reason to come back the day after the first: on a new player's first
+## day a note says a gift waits tomorrow; from the next day (within
+## WELCOME_BACK_DAYS of the first) the gift itself. Saves from before
+## first_play_date was kept get neither.
+const WELCOME_BACK := {"coins": 1000, "bomb": 2, "swap": 2}
+const WELCOME_BACK_DAYS := 7
+
+
+static func welcome_back_gifts() -> Array:
+	if TSProfile.first_play_date == "":
+		return []
+	var days := TSProfile.days_since_first_play()
+	if days == 0:
+		return [_gift("welcome-back-note", "A gift tomorrow!", "Come back tomorrow to open a welcome-back gift: 1,000 coins, 2 Bombs and 2 Any Pieces. See you then!", {})]
+	if days >= 1 and days <= WELCOME_BACK_DAYS:
+		return [_gift("welcome-back", "Welcome back!", "You came back! Here's your gift to help free more critters.", WELCOME_BACK)]
+	return []
 
 
 ## Invite a friend's gifts: the welcome gift for entering a friend's code, and

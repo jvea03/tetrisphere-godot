@@ -220,7 +220,9 @@ const FIRST_STEP_BIAS := {8: 0.1, 11: 0.1}
 ## tie-downs) were the casual bot's lowest before level 15: 83% and 68%, now
 ## 95% and 85% (`tests/sim.gd -- journey 7 15 60`). Their eggs were already
 ## the best of 17 tried, and a kinder deal (FIRST_STEP_BIAS) did nothing.
-const SMALL_HOLE := {8: 2, 14: 2}
+## Level 15, the first Hard egg (4x4 hole), was a wall too (GameAnalytics, Nov
+## 2026: 12 fails) at 63%: a 2x2 hole takes it to 89% (3x3: 74%).
+const SMALL_HOLE := {8: 2, 14: 2, 15: 2}
 
 
 static func _planned_tier(level: int) -> int:

@@ -98,7 +98,10 @@ static func reminders() -> Array:
 	var to_daily := DAILY_HOUR * 3600 - day
 	if to_daily < MIN_SECONDS or (TSNav.daily_unlocked() and TSProfile.is_daily_completed_today()):
 		to_daily += 86400
-	if TSNav.daily_unlocked() and TSProfile.login_streak_count >= 2:
+	# A new player's first day: tomorrow's 6 pm, for the welcome-back gift (TSInbox).
+	if TSProfile.first_play_date != "" and TSProfile.days_since_first_play() == 0:
+		out.append(_entry(DAILY, "Your welcome-back gift is ready! 🎁", "Coins, Bombs and Any Pieces are waiting in your Inbox.", 86400 - day + DAILY_HOUR * 3600, day))
+	elif TSNav.daily_unlocked() and TSProfile.login_streak_count >= 2:
 		out.append(_entry(DAILY, "Keep your %d-day streak going! 🔥" % TSProfile.login_streak_count, "A new Daily Egg is waiting to be cracked.", to_daily, day))
 	elif TSNav.daily_unlocked():
 		out.append(_entry(DAILY, "A new Daily Egg is here! 🥚", "Crack today's egg for coins and a streak.", to_daily, day))

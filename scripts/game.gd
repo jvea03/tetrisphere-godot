@@ -32,7 +32,9 @@ const UNLIMITED_LIVES_THROUGH := 5   # levels 1-5: a miss never costs a heart (_
 ## Intermediate egg (7), were the funnel's walls (GameAnalytics, Nov 2026: 43
 ## and 28 fails, most of any level): their first misses are free, as on levels
 ## 1-5, before the hearts start to go. The sim never misses, so it never saw it.
-const FREE_MISSES := {6: 3, 7: 3}
+## Levels 12 (the first tie-downs; the bot wins 97%, people failed it 13
+## times) and 15 (the first Hard egg) get the same, Dec 2026.
+const FREE_MISSES := {6: 3, 7: 3, 12: 3, 15: 3}
 const HEART_ALIVE := Color(1.0, 0.42, 0.55)
 const HEART_LOST := Color(0.88, 0.84, 0.84)
 const TITLE_PINK := Color(1.0, 0.55, 0.70)

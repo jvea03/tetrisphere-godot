@@ -31,6 +31,7 @@ func _ready() -> void:
 	_check("3 am moves to 9 am", int(N._entry(1, "", "", 2 * h, h)["seconds"]) == 8 * h)
 
 	TSProfile.use_test_profile(3)
+	TSProfile.first_play_date = "2026-01-01"   # not a first-day player (see the welcome-back check below)
 	TSChests.slots = [{}, {}, {}, {}]
 	var early := N.reminders()
 	_check("no chest, no chest reminder", _find(early, N.CHEST).is_empty())
@@ -51,6 +52,10 @@ func _ready() -> void:
 	_check("a streak names its days", str(_find(N.reminders(), N.DAILY).get("title", "")).contains("4-day"))
 	TSProfile.login_streak_count = 1
 	_check("otherwise the Daily Egg", str(_find(N.reminders(), N.DAILY).get("title", "")).contains("Daily Egg"))
+	TSProfile.first_play_date = TSClock.date_string()
+	var back := _find(N.reminders(), N.DAILY)
+	_check("a new player's first day: tomorrow's welcome-back gift", str(back.get("title", "")).contains("welcome-back") and int(back["seconds"]) > 86400 - TSClock.local_unix() % 86400)
+	TSProfile.first_play_date = "2026-01-01"
 	for r in N.reminders():
 		var at := (TSClock.local_unix() % 86400 + int(r["seconds"])) % 86400 / 3600
 		_check("%d lands in waking hours" % int(r["id"]), at >= N.QUIET_TO and at < N.QUIET_FROM)
