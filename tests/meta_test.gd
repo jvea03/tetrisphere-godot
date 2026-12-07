@@ -435,6 +435,25 @@ func _test_collection() -> void:
 	_check("once a season", not TSProfile.voyage_due() and TSProfile.take_voyage() == 0)
 	TSClock.offset = Time.get_unix_time_from_datetime_string("2027-01-03T10:00:00") - Time.get_unix_time_from_system()
 	_check("the next season, the next planet: New Year's", TSProfile.take_voyage() > 0 and TSProfile.planet_theme == "newyear" and TSProfile.planet_number == planet + 2)
+	# Weekly quests stay in their season: a new season drops the last one's sets.
+	var quests_was := TSProfile.quest_weekly.duplicate(true)
+	var clock_was := TSClock.offset
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-12-20T12:00:00") - Time.get_unix_time_from_system()   # Christmas, season 2
+	TSProfile.quest_weekly = {}
+	TSProfile.record_quest_event("win", 3)
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-12-24T12:00:00") - Time.get_unix_time_from_system()   # the next week, still Christmas
+	TSProfile.record_quest_event("win", 1)
+	var xmas_weeks := TSProfile.weekly_quest_groups().size()
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2026-12-30T12:00:00") - Time.get_unix_time_from_system()   # New Year, season 3
+	var ny: Array = TSProfile.weekly_quest_groups()
+	var fresh := ny.size() == 1 and int(TSProfile.quest_weekly.values()[0]["season"]) == 3 and (ny[0]["rows"] as Array).all(func(q: Dictionary) -> bool: return int(q["progress"]) == 0)
+	_check("weekly quests: two Christmas weeks listed, then New Year keeps none of them (%d, %d)" % [xmas_weeks, ny.size()], xmas_weeks == 2 and fresh)
+	TSClock.offset = Time.get_unix_time_from_datetime_string("2027-01-06T12:00:00") - Time.get_unix_time_from_system()   # New Year's second week (from Mon 4 Jan; the one before began Mon 28 Dec, in Christmas)
+	TSProfile.quest_weekly = {"W%d" % TSProfile._local_week_index(): {"progress": {"win": 5}, "done": [], "claimed": []}, "W%d" % (TSProfile._local_week_index() - 1): {"progress": {"win": 9}, "done": [], "claimed": []}}
+	TSProfile.weekly_quest_groups()
+	_check("an unmarked set from last season's week is dropped, this season's kept", TSProfile.quest_weekly.size() == 1 and int(TSProfile.quest_weekly.values()[0]["progress"]["win"]) == 5)
+	TSClock.offset = clock_was
+	TSProfile.quest_weekly = quests_was
 	# Still in the opening with nothing built when a season turns: no cutscene,
 	# they just wake up on the new season's planet.
 	var was_intro := TSProfile.intro_seen

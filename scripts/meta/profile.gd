@@ -3488,7 +3488,8 @@ const WEEKLY_QUESTS := [
 	{"name": "Send 5 stickers", "points": 10, "stat": "sticker", "target": 5},
 	{"name": "Win a challenge level", "points": 20, "stat": "challenge", "target": 1},
 ]
-## Each new week ADDS its set; older weeks' quests stay listed for this long.
+## Each new week ADDS its set; older weeks' quests stay listed for this long,
+## within their season (a new season starts the list again).
 const QUEST_WEEKS_KEPT := 4
 
 static var quest_daily_date: String = ""
@@ -3517,13 +3518,21 @@ static func _roll_quests() -> void:
 		quest_daily_boost = {}
 	_pad_quest_flags(quest_daily_done, quest_daily_claimed, DAILY_QUESTS.size())
 	var week := _period_key("weekly")
-	if not quest_weekly.has(week):
-		quest_weekly[week] = {"progress": {}, "done": [], "claimed": []}
 	var this_week := _quest_week_number(week)
+	var season := battle_pass_season_number()
+	# Weekly quests belong to the Battle Pass season they started in: a new
+	# season drops every set from the one before (this week's too, if it began
+	# then -- a fresh set takes its place below). A set from before sets were
+	# marked belongs to the season its week began in.
 	for key in quest_weekly.keys():
-		if this_week - _quest_week_number(key) >= QUEST_WEEKS_KEPT:
+		var marked: Dictionary = quest_weekly[key]
+		if not marked.has("season"):
+			marked["season"] = battle_pass_season_number((_quest_week_number(key) * 7 - 3) * 86400)
+		if this_week - _quest_week_number(key) >= QUEST_WEEKS_KEPT or int(marked["season"]) != season:
 			quest_weekly.erase(key)
-			continue
+	if not quest_weekly.has(week):
+		quest_weekly[week] = {"progress": {}, "done": [], "claimed": [], "season": season}
+	for key in quest_weekly.keys():
 		var week_set: Dictionary = quest_weekly[key]
 		_pad_quest_flags(week_set["done"], week_set["claimed"], WEEKLY_QUESTS.size())
 
