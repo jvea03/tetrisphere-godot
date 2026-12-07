@@ -1456,10 +1456,7 @@ static func voyage_due() -> bool:
 		# keeps the camp it built -- and that camp belongs to the season its
 		# theme last ran, so a player back after a break flies on to this
 		# season's planet like everyone else instead of waiting out a season.
-		var built := false
-		for i in PART_COUNT:
-			if part_level_of(i) > 0:
-				built = true
+		var built := _anything_built()
 		var now := battle_pass_season_number()
 		if built:
 			planet_season = season_of_theme(planet_theme, now)
@@ -1469,7 +1466,24 @@ static func voyage_due() -> bool:
 		save()
 		if not built:
 			return false
+	# A new season while the player is still in the opening (no cutscene in the
+	# middle of the walkthroughs) and nothing is built yet: they simply wake up
+	# on this season's planet. With a camp built, the voyage waits for the
+	# opening to finish, and flies them on then.
+	if planet_season < battle_pass_season_number() and not (intro_seen and tutorial_seen) and not _anything_built():
+		planet_season = battle_pass_season_number()
+		planet_theme = season_theme()
+		save()
+		return false
 	return intro_seen and tutorial_seen and planet_season < battle_pass_season_number()
+
+
+## Any camp site or ship part built on this planet.
+static func _anything_built() -> bool:
+	for i in PART_COUNT:
+		if part_level_of(i) > 0:
+			return true
+	return false
 
 
 ## The latest season, up to `upto`, whose theme is `theme` -- the season a planet

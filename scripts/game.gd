@@ -3433,6 +3433,11 @@ func _on_next_pressed() -> void:
 ## on); else level n + 1 -- or, after a challenge or fight, the player's next
 ## level (one that waited behind them sits further back than that).
 func _play_after(n: int) -> void:
+	# A new season began during the level: Home first, where the ship flies on
+	# to the new season's planet (a player going level to level never sees Home).
+	if TSProfile.voyage_due():
+		SceneFlow.go(SceneFlow.HOME)
+		return
 	if not is_challenge and TSProfile.challenge_due() == n:
 		_start_challenge(n)
 	elif not is_boss_fight and TSProfile.boss_due() >= 0:

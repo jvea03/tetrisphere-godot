@@ -14,6 +14,10 @@ const GAME := "res://main.tscn"
 var fade_rect: ColorRect
 var in_flight := false
 var _music_scene: Node   # the screen the music was last set for
+## Seconds since the last look for a new season (SEASON_CHECK_SECONDS): a
+## player sitting on Home as a season starts flies on without leaving it.
+var _season_check := 0.0
+const SEASON_CHECK_SECONDS := 60.0
 const QUIET_SCREENS := ["res://scenes/opening.tscn", "res://scenes/loading.tscn"]
 
 
@@ -21,8 +25,12 @@ const QUIET_SCREENS := ["res://scenes/opening.tscn", "res://scenes/loading.tscn"
 ## (the game screen is the only 3D one), and over the crash cutscene. The
 ## screens on the way in -- the studio splash and the loading screen -- are
 ## quiet, so the menu song starts as the main menu (or the cutscene) appears.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	TSSfx.warm_next()
+	_season_check += delta
+	if _season_check >= SEASON_CHECK_SECONDS:
+		_season_check = 0.0
+		_check_new_season()
 	var scene := get_tree().current_scene
 	if scene != _music_scene:
 		_music_scene = scene

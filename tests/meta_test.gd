@@ -435,6 +435,27 @@ func _test_collection() -> void:
 	_check("once a season", not TSProfile.voyage_due() and TSProfile.take_voyage() == 0)
 	TSClock.offset = Time.get_unix_time_from_datetime_string("2027-01-03T10:00:00") - Time.get_unix_time_from_system()
 	_check("the next season, the next planet: New Year's", TSProfile.take_voyage() > 0 and TSProfile.planet_theme == "newyear" and TSProfile.planet_number == planet + 2)
+	# Still in the opening with nothing built when a season turns: no cutscene,
+	# they just wake up on the new season's planet.
+	var was_intro := TSProfile.intro_seen
+	var was_tut := TSProfile.tutorial_seen
+	var was_levels := TSProfile.part_level.duplicate()
+	var was_number := TSProfile.planet_number
+	TSProfile.tutorial_seen = false
+	for i in TSProfile.PART_COUNT:
+		TSProfile.part_level[i] = 0
+	TSProfile.planet_season = 2
+	TSProfile.planet_theme = "christmas"
+	_check("a new season mid-opening, nothing built: moved quietly to the new planet", not TSProfile.voyage_due() and TSProfile.planet_theme == "newyear" and TSProfile.planet_season == 3 and TSProfile.planet_number == was_number)
+	TSProfile.planet_season = 2
+	TSProfile.planet_theme = "christmas"
+	TSProfile.part_level[0] = 1
+	_check("with a camp built it waits for the opening to finish", not TSProfile.voyage_due() and TSProfile.planet_theme == "christmas")
+	TSProfile.tutorial_seen = was_tut
+	TSProfile.intro_seen = true
+	_check("and flies on once it has", TSProfile.voyage_due())
+	TSProfile.intro_seen = was_intro
+	TSProfile.part_level = was_levels
 	TSClock.offset = was_clock
 	TSProfile.planet_season = 0
 	TSProfile.planet_theme = "autumn"
