@@ -103,7 +103,7 @@ func _run() -> void:
 	_check("five misses on level 1 cost no heart", lives == LIVES and lose_reason == "")
 	await get_tree().process_frame
 	var notes := _hud.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text.begins_with("No match!"))
-	_check("and show one note, not five (%d)" % notes.size(), notes.size() == 1)
+	_check("and no note on the board (%d)" % notes.size(), notes.is_empty())
 
 	# Mashing drops onto one spot, matching or not, never loses it either: a
 	# drop that would overload the shell is turned away.
@@ -167,7 +167,7 @@ func _run() -> void:
 	aimed = _aimed()
 	_check("and aims the next piece at a match (%d pieces), arrow up" % aimed, _pointer.visible and aimed >= TSBoard.MIN_MATCH)
 	notes = _hud.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text.begins_with("Free miss!"))
-	_check("and says so", notes.size() == 1)
+	_check("and no note on the board", notes.is_empty())
 	_drop()   # where the arrow points
 	await get_tree().process_frame
 	_check("a match on level 2 brings no arrow", state != State.PLAYING or not _pointer.visible)

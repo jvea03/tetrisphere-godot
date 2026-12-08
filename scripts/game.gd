@@ -182,16 +182,13 @@ var _drawn_next := -1
 var _deal_tweens: Array = [] # the deal animation (see _animate_deal)
 var _dealt: Array = []       # the latest deals, for TSBoard.deal_avoid
 var _hearts: Array[Polygon2D] = []
-var _hearts_note_label: Label   # the note under the hearts showing now, if any
 var _pointer: Node2D   # levels 1 and 2: the arrow over the held piece's best match
 var _pointer_at := Vector2i(-1, -1)   # the aim it points at; it goes once the aim moves
 var _lesson_aim := Vector2i(-1, -1)   # level 1's glowing match, while that lesson is up
 var _lesson_glow: Array = []   # the pieces that glow for it
 var _popped := false   # level 1 has made a match
-var _hinted_next := false
-var _hinted_hearts := false
 var _free_misses := 0   # misses left on this egg that cost no heart (FREE_MISSES)
-var _point_note := ""   # a miss on level 1 or 2: said as the arrow points the next piece
+var _point_next := false   # a miss on level 1 or 2: the arrow points the next piece at a match
 var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
 var _tie_label: Label
 var _boss_bar: Control           # the Shell Keeper's health and its next turn, on a boss level
@@ -750,12 +747,10 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	lives = LIVES
 	lose_reason = ""
 	_free_misses = 0 if is_daily or is_challenge else int(FREE_MISSES.get(current_level, 0))
-	_point_note = ""
+	_point_next = false
 	_popped = false
 	_lesson_aim = Vector2i(-1, -1)
 	_lesson_glow = []
-	_hinted_next = false
-	_hinted_hearts = false
 	is_first_attempt = true
 	lose_ad_used = false
 	continues_bought = 0
@@ -764,8 +759,6 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	play_seconds = 0.0
 	TSAnalytics.level_start(current_level, _analytics_kind())
 	_boss_raged = false
-	if board.boss_max > 0:
-		_boss_note()
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
 		_pieces_pending = TSProfile.win_streak_pieces()   # the streak's tier 2 on: shown flying in with its rocks
@@ -1194,7 +1187,7 @@ func _drop() -> void:
 		if _forgiving() and depth >= TSBoard.MAX_STACK and board.combo_preview(offsets, landing, cur_type, depth) == 0:
 			TSSfx.play("miss")
 			TSHaptics.light()
-			_hearts_note("Too high here: try where the arrow points!" if _point_to_match() else "Too high here: drop it somewhere else!")
+			_point_to_match()   # the arrow shows where it can go instead
 			return
 		var wild := cur_type == TSBoard.WILD
 		var was_depth := _current_depth()
@@ -1234,26 +1227,18 @@ func _missed() -> void:
 	if _forgiving():
 		TSSfx.play("miss")
 		TSHaptics.light()
-		# Hearts are a later hint, on the first miss, not a card before the first drop.
-		if not _hinted_hearts:
-			_hinted_hearts = true
-			_hearts_note("No match! It costs no heart on this egg.")
-		else:
-			_hearts_note("No match! Drop it on 2 or more of the same piece.")
-		_point_note = "No match! Try where the arrow points."   # the note changes as the arrow points the next piece (_finish_drop)
+		_point_next = true   # the arrow points the next piece at a match (_finish_drop)
 		return
 	if _unlimited_lives():
 		TSSfx.play("miss")
 		TSHaptics.light()
-		_hearts_note("Free miss! Drop it on 2 or more of the same piece.")
 		if _second_egg():
-			_point_note = "Free miss! Try where the arrow points."
+			_point_next = true
 		return
 	if _free_misses > 0:
 		_free_misses -= 1
 		TSSfx.play("miss")
 		TSHaptics.light()
-		_hearts_note("Free miss! The next one costs a heart." if _free_misses == 0 else "Free miss! %d more before misses cost hearts." % _free_misses)
 		return
 	lives -= 1
 	TSSfx.play("heartbreak" if lives <= 0 else "miss")   # the last heart breaks
@@ -1262,18 +1247,6 @@ func _missed() -> void:
 	_heart_wobble()
 	if lives <= 0:
 		lose_reason = "OUT OF LIVES"
-
-
-## A note under the hearts (the misses of levels 1 and 2, refused drops), in place of
-## the last one: quick taps show one note, not a pile.
-func _hearts_note(text: String) -> void:
-	if is_instance_valid(_hearts_note_label):
-		_hearts_note_label.queue_free()
-	# On a boss level the Keeper's bar sits under the hearts: the note goes under it.
-	var y := _hearts_rect().end.y + 6.0
-	if _boss_bar != null and _boss_bar.visible:
-		y = _boss_bar.get_global_rect().end.y + 6.0
-	_hearts_note_label = _note_at(text, Vector2(_hearts_rect().get_center().x - 320.0, y), 640.0)
 
 
 ## Level 1, before the first drop (_point_first), after every drop and after a
@@ -1307,8 +1280,7 @@ func _point_first() -> void:
 	await get_tree().process_frame
 	if not is_inside_tree() or not _forgiving() or drops > 0 or state != State.PLAYING:
 		return
-	if _point_to_match():
-		_hearts_note("Drop it where the arrow points!")
+	_point_to_match()
 
 
 ## A fat down arrow in pink and ink, bobbing; its tip is at the node's origin.
@@ -1465,11 +1437,11 @@ func _finish_drop(res: Dictionary) -> void:
 
 	# Level 1 guides every move: the next piece aimed at a match, the arrow over it.
 	# Level 2 only after a miss (and never over its sliding lesson).
-	var note := _point_note
-	_point_note = ""
+	var point := _point_next
+	_point_next = false
 	_on_first_pop(chain)
-	if state == State.PLAYING and (_forgiving() or (note != "" and _second_egg() and not _tutorial.visible)) and _point_to_match() and note != "":
-		_hearts_note(note)
+	if state == State.PLAYING and (_forgiving() or (point and _second_egg() and not _tutorial.visible)):
+		_point_to_match()
 
 	view.rebuild()
 	_refresh_piece()
@@ -1508,35 +1480,8 @@ func _buy_piece_with_heart() -> void:
 	var kinds: Array = level["pieces"]
 	cur_type = int(kinds[randi() % kinds.size()])
 	_animate_deal()   # the bought piece drops into the tray
-	_pieces_note("-1 heart: +1 piece")
 	if not TSProfile.pieces_intro_seen:
 		_start_pieces_intro.call_deferred()
-
-
-## A word floating up off the piece counter.
-func _pieces_note(text: String) -> void:
-	_note_at(text, _pieces_pill.position + Vector2(0.0, _pieces_pill.size.y + 4.0))
-
-
-## A short coral note at `at` that drifts down and fades; `width` > 0 centres
-## it in that width.
-func _note_at(text: String, at: Vector2, width := 0.0) -> Label:
-	var note := TSUI.label(text, 24, TSUI.CORAL)
-	note.add_theme_color_override("font_outline_color", TSToon.PAPER)
-	note.add_theme_constant_override("outline_size", 8)
-	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if width > 0.0:
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		note.custom_minimum_size.x = width
-	_hud.add_child(note)
-	note.position = at
-	var tw := note.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(note, "position:y", note.position.y + 36.0, 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(note, "modulate:a", 0.0, 1.4).set_delay(0.6)
-	tw.set_parallel(false)
-	tw.tween_callback(note.queue_free)
-	return note
 
 
 ## The piece counter, "12 pieces left": the one in hand included, coral near the end.
@@ -4401,10 +4346,6 @@ func _on_first_pop(chain: int) -> void:
 		_tutorial.gate_passed()
 		if _in_first_lesson():
 			_tutorial.gate_passed()
-	if first and state == State.PLAYING and not _hinted_next:
-		_hinted_next = true
-		var column := _piece_column_rect()
-		_note_at("Next piece is up here.", Vector2(column.position.x, column.position.y - 8.0), column.size.x)
 
 
 func _on_tutorial_step(index: int, id: String) -> void:
@@ -4906,14 +4847,6 @@ const BOSS_KO_SECONDS := 0.6    # knocked out, X eyes and a "!", before the jaws
 const BOSS_JAWS_SECONDS := 0.4   # the beaten Keeper's jaws swinging open, under its poof
 
 
-## A boss level's opening note: what the Keeper is and how to beat it.
-func _boss_note() -> void:
-	for _i in 3:
-		await get_tree().process_frame
-	if is_inside_tree() and state == State.PLAYING and not _tutorial.visible and TSProfile.boss_tutorial_seen:
-		_hearts_note(("Boss fight!" if is_boss_fight else "Boss level!") + " Pop pieces next to the glowing weak spots")
-
-
 ## Shows the Keeper's bar on a boss level, and says so once it turns angry.
 func _refresh_boss() -> void:
 	if _boss_bar == null:
@@ -4924,7 +4857,6 @@ func _refresh_boss() -> void:
 		view.set_boss_angry(board.boss_raging())
 	if _boss_bar.visible and board.boss_raging() and board.boss_hp > 0 and not _boss_raged:
 		_boss_raged = true
-		_hearts_note("The Keeper is angry! A turn every %d drops" % TSBoard.BOSS_RAGE_EVERY)
 
 
 ## A weak spot hit: the spot flashes and throws coral sparks and a ring, the
@@ -4998,10 +4930,6 @@ func _boss_acted(act: Dictionary) -> void:
 			var top := float(maxi(board.height(cell.x, cell.y) - 1, 0))
 			var at := _camera.unproject_position(view.to_global(TSBoardView.cell_transform(cell.x, cell.y, top).origin))
 			_fx.burst(at, [TSBoardView.ARMOR_COLOR, TSBoardView.BOSS_SPOT], 10, 300.0, 0.6, 8.0, 300.0)
-		var text := "Rubble on the shell!" if act["act"] == "rubble" else "A weak spot moved!"
-		if act.has("vine"):
-			text += " And a vine!"
-		_hearts_note(text)
 		if act.has("vine"):
 			_vines_spread(int(act["vine"]))
 		_boss_bump())
@@ -5036,14 +4964,9 @@ func _boss_rubble_attack(act: Dictionary, rubble: Array) -> void:
 			_shake_screen(0.12)
 			_fx.burst(p, [TSBoardView.ARMOR_COLOR, Color(0.78, 0.74, 0.7), TSBoardView.BOSS_SPOT], 14, 360.0, 0.6, 9.0, 420.0)
 			_fx.puff(p, Color(0.92, 0.9, 0.88, 0.9), 34.0, 0.5, Vector2(0.0, -30.0)))
-	var count := order.size()
-	var text := "The Keeper threw %d rocks!" % count if act["act"] == "rubble" else "A weak spot moved, and %d rocks!" % count
-	if act.has("vine"):
-		text += " And a vine!"
 	get_tree().create_timer(TSBoardView.ROAR_SECONDS).timeout.connect(func() -> void:
 		if not is_inside_tree() or state != State.PLAYING:
 			return
-		_hearts_note(text)
 		if act.has("vine"):
 			_vines_spread(int(act["vine"])))
 

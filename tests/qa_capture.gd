@@ -90,7 +90,7 @@ func _set_up() -> void:
 			view.rebuild()
 			wait = 1.5
 		"toohigh":
-			_hearts_note("Too high here: drop it somewhere else!")
+			pass   # notes on the board are gone
 		"win2", "win6", "win7":
 			_debug_win()
 			wait = 7.5   # the escape, the card, then the coins counting up
