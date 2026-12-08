@@ -192,7 +192,6 @@ var _point_next := false   # a miss on level 1 or 2: the arrow points the next p
 var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
 var _tie_label: Label
 var _boss_bar: Control           # the Shell Keeper's health and its next turn, on a boss level
-var _boss_raged := false         # the note that it is angry was shown this ball
 var _ties_seen := -1            # tie-downs standing at the last HUD refresh (-1: a new ball)
 var _level_ties := 0            # how many this ball started with
 var _hud: Control
@@ -758,7 +757,6 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	drops = 0
 	play_seconds = 0.0
 	TSAnalytics.level_start(current_level, _analytics_kind())
-	_boss_raged = false
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
 		_pieces_pending = TSProfile.win_streak_pieces()   # the streak's tier 2 on: shown flying in with its rocks
@@ -1191,6 +1189,12 @@ func _drop() -> void:
 			return
 		var wild := cur_type == TSBoard.WILD
 		var was_depth := _current_depth()
+		if not view.hidden_plates.is_empty():
+			# A drop while the Keeper's rubble is still falling: the rocks are
+			# on the board already, so show them now rather than let the piece
+			# land on one not drawn yet.
+			view.hidden_plates.clear()
+			view.rebuild()
 		res = board.place_and_resolve(offsets, landing, cur_type, _current_depth())
 		_trace("drop kind %d at %s depth %d: chain %d, pieces %d, geodes cracked %s" % [cur_type, landing, was_depth, int(res["chain"]), int(res["pieces"]), str(res.get("geode_shots", []))])
 		drops += 1
@@ -4812,8 +4816,6 @@ func _refresh_boss() -> void:
 	_boss_bar.queue_redraw()
 	if board.boss_max > 0 and board.boss_hp > 0:
 		view.set_boss_angry(board.boss_raging())
-	if _boss_bar.visible and board.boss_raging() and board.boss_hp > 0 and not _boss_raged:
-		_boss_raged = true
 
 
 ## A weak spot hit: the spot flashes and throws coral sparks and a ring, the
@@ -4894,8 +4896,7 @@ func _boss_acted(act: Dictionary) -> void:
 
 ## The Keeper's rubble attack, played out: it rears up and roars ("RAAWR!"
 ## over its head, the screen rumbling), then its rocks rain down one after
-## another, each landing on the shell with a thud, a puff of grit and a jolt,
-## and the note says what it did.
+## another, each landing on the shell with a thud, a puff of grit and a jolt.
 const RUBBLE_GAP := 0.13   # between one rock and the next
 func _boss_rubble_attack(act: Dictionary, rubble: Array) -> void:
 	view.boss_roar()
