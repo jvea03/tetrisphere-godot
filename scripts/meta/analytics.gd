@@ -138,8 +138,16 @@ static func is_test_device() -> bool:
 		return test_device_override == 1
 	if _test_device < 0:
 		var p: Object = Engine.get_singleton("EggAnalytics") if Engine.has_singleton("EggAnalytics") else null
-		_test_device = 1 if p != null and p.has_method("isTestDevice") and bool(p.isTestDevice()) else 0
+		var named := OS.get_name() == "Android" and is_test_model(OS.get_model_name())
+		_test_device = 1 if named or (p != null and p.has_method("isTestDevice") and bool(p.isTestDevice())) else 0
 	return _test_device == 1
+
+
+## Google's test phones and the Android emulator by model name, as the plugin
+## also checks: 1.4.0 still reported "OnePlus8Pro" and "sdk_gphone64_arm64" to
+## GameAnalytics, so the game checks the name itself too.
+static func is_test_model(model: String) -> bool:
+	return model == "OnePlus8Pro" or model.begins_with("sdk_gphone")
 
 
 ## The GameAnalytics autoload, or null (looked up rather than named, so this

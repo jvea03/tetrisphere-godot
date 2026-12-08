@@ -26,9 +26,16 @@ var _seen := {}
 ## led to it. Empty when nothing of ours was running (a timer, a plugin).
 const MAX_FRAMES := 3
 
+## Engine messages that only mean the network is down or blocked (no signal, a
+## Wi-Fi sign-in page, a firewall): not bugs, and every request already copes.
+const NETWORK_NOISE := ["TLS handshake error", "Connection to remote host failed"]
+
 func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
 	if error_type == Logger.ERROR_TYPE_WARNING:
 		return
+	for noise: String in NETWORK_NOISE:
+		if rationale.begins_with(noise) or code.begins_with(noise):
+			return
 	var message := "%s%s @ %s:%d (%s)" % [code, (": " + rationale) if rationale != "" else "", file.get_file(), line, function]
 	var where := PackedStringArray()
 	for bt in script_backtraces:
