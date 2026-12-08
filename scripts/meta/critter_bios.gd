@@ -112,6 +112,16 @@ const BIOS := {
 	"Princess": "Royalty, but happy to help carry the logs.",
 	"Bunny": "Hops everywhere. Has never once walked.",
 	"Rainbow": "Shows up right after the rain, every time.",
+	"Clover": "A walking four-leaf clover. Luck follows it everywhere.",
+	"Mossy": "Grows a little moss garden on its head. Mushrooms included.",
+	"Lucky Charm": "Carries a golden horseshoe and shares the luck around.",
+	"Gold Keeper": "Guards the pot of gold at the end of the rainbow.",
+	"Shamrock": "Wears its shamrock crown everywhere, even to bed.",
+	"Lambkin": "Bounces through the meadow in a crown of spring flowers.",
+	"Jelly Bean": "Sweet, shiny and always carrying one more candy.",
+	"Egg Hunter": "Has a map, a magnifying glass and a basket of pastel eggs.",
+	"Eggbert": "The royal egg of the meadow. Guards its golden egg closely.",
+	"Daffodil": "Wears a daffodil like a sun hat and brightens every corner.",
 }
 
 

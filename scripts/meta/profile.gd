@@ -650,8 +650,21 @@ const CRITTERS := [
 	{"name": "Princess", "art": 101, "color": Color(0.99, 0.89, 0.80), "rarity": Rarity.LEGENDARY},
 	{"name": "Bunny", "art": 102, "color": Color(0.99, 0.96, 0.93), "rarity": Rarity.RARE, "hidden": true},
 	{"name": "Rainbow", "art": 103, "color": Color(0.80, 0.94, 0.99), "rarity": Rarity.LEGENDARY},
+	# Season 5, Lucky Clover (Feb 23, 2027): appended so index == art number.
+	# Not in a Battle Pass track yet; the season's pack wires them in.
+	{"name": "Clover", "art": 104, "color": Color(0.58, 0.87, 0.64), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Mossy", "art": 105, "color": Color(0.78, 0.84, 0.71), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Lucky Charm", "art": 106, "color": Color(0.99, 0.80, 0.65), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Gold Keeper", "art": 107, "color": Color(0.99, 0.93, 0.85), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Shamrock", "art": 108, "color": Color(0.72, 0.89, 0.56), "rarity": Rarity.RARE, "hidden": true},   # S5 trophy
+	# Season 6, Egg Hunt Meadow (Mar 23, 2027): appended in order, index == art number.
+	{"name": "Lambkin", "art": 109, "color": Color(0.99, 0.94, 0.88), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Jelly Bean", "art": 110, "color": Color(0.80, 0.66, 0.94), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Egg Hunter", "art": 111, "color": Color(0.99, 0.82, 0.68), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Eggbert", "art": 112, "color": Color(0.99, 0.95, 0.86), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Daffodil", "art": 113, "color": Color(0.99, 0.90, 0.50), "rarity": Rarity.RARE, "hidden": true},   # S6 trophy
 ]
-const CRITTER_COUNT := 104
+const CRITTER_COUNT := 114
 
 ## Once bought, a critter can be levelled up to CRITTER_MAX_LEVEL.
 const CRITTER_MAX_LEVEL := 10
@@ -1543,7 +1556,7 @@ static func take_voyage() -> int:
 # (SEASON_CRITTERS; never given anywhere else), and a lasting bonus of
 # SEASON_TROPHY_BONUS_PERCENT more coins and materials from play, which adds up
 # with every season completed.
-const SEASON_CRITTERS := {"autumn": 95, "christmas": 29, "newyear": 58, "valentine": 72}   # Pilgrim, Elf, Wizard, Blossom
+const SEASON_CRITTERS := {"autumn": 95, "christmas": 29, "newyear": 58, "valentine": 72, "lucky_clover": 108, "egg_hunt_meadow": 113}   # Pilgrim, Elf, Wizard, Blossom, Shamrock, Daffodil
 const SEASON_TROPHY_BONUS_PERCENT := 2
 ## Coins instead, when the season's critter is already owned (its theme come round again).
 const SEASON_CRITTER_OWNED_COINS := 10000
