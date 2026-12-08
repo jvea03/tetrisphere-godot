@@ -135,7 +135,8 @@ const BLAST_SHARE := 0.1
 ## Explosives levels: every BLOCKER_EVERY levels from EXPLOSIVE_FROM_LEVEL,
 ## except a blocker's first egg and an Extreme level (and never a challenge).
 ## Fewer colours (EXPLOSIVE_COLOURS of the pieces, never two of the five-cell
-## ones without the square) and a deeper shell (EXPLOSIVE_DEPTH), where the
+## ones without the square), a deeper shell (EXPLOSIVE_DEPTH, 6 layers) and a
+## hole of at least 4x4 (EXPLOSIVE_MIN_HOLE) whatever the tier, where the
 ## generator may build bigger same-colour groups (EXPLOSIVE_GROUP), so a match
 ## reaches down through the layers, the pieces above fall, and fall into the
 ## next match: chains. No other blockers but bombs (when the level has them)
@@ -153,7 +154,8 @@ const BOSS_HP := 10       # hits to beat it (a bomb or rock hits twice)
 const BOSS_PIECES := 16   # its piece budget
 const BOSS_LESSON_HP := 8   # the casual bot wins 98%, in about 5 drops (`tests/sim.gd -- boss 11 8 6`)
 const BOSS_LESSON_PIECES := 24
-const EXPLOSIVE_DEPTH := 5
+const EXPLOSIVE_DEPTH := 6
+const EXPLOSIVE_MIN_HOLE := 4   # the opening a critter needs here, whatever the tier (3x3 was quick on a win streak)
 const EXPLOSIVE_COLOURS := 3
 const EXPLOSIVE_GROUP := 4
 ## A blocker's first egg (VINE_FROM_LEVEL, LOCK_FROM_LEVEL) is its lesson:
@@ -259,8 +261,12 @@ static func shifted_seed(level: int, shift: int) -> int:
 ## of nine tried (`tests/sim.gd -- probe 30,40 8 24`), the one the casual sim
 ## bot wins nearest 45% of the time, its wins taking three drops or more. Half
 ## land at 46-54%; 18 (20, 30, 160, 220, 280 among them) had nothing harder
-## than 63-83%, so they play as treats. Past 660, a level plays its own egg.
-const EXPLOSIVE_SHIFT := {20: 2, 25: 1, 30: 8, 35: 0, 40: 6, 45: 3, 55: 2, 60: 2, 65: 0, 75: 1, 80: 2, 85: 8, 95: 3, 105: 4, 115: 5, 120: 4, 125: 2, 135: 3, 140: 7, 145: 5, 149: 2, 155: 6, 160: 8, 165: 4, 169: 7, 175: 0, 180: 2, 185: 1, 189: 6, 195: 3, 200: 5, 205: 0, 209: 6, 215: 2, 220: 4, 225: 2, 229: 2, 235: 1, 240: 3, 245: 1, 249: 3, 255: 7, 260: 5, 265: 3, 269: 0, 275: 6, 280: 6, 285: 6, 289: 5, 295: 3, 300: 2, 305: 5, 309: 4, 315: 8, 320: 7, 325: 3, 329: 1, 335: 0, 340: 2, 345: 3, 349: 5, 355: 3, 360: 4, 365: 2, 369: 4, 375: 6, 380: 2, 385: 0, 389: 4, 395: 5, 400: 2, 405: 3, 409: 4, 415: 8, 420: 7, 425: 2, 429: 4, 435: 1, 440: 2, 445: 0, 449: 4, 455: 7, 460: 2, 465: 3, 469: 0, 475: 0, 480: 8, 485: 7, 489: 3, 495: 1, 500: 3, 505: 5, 509: 4, 515: 8, 520: 1, 525: 4, 529: 0, 535: 2, 540: 3, 545: 6, 549: 0, 555: 1, 560: 1, 565: 2, 569: 4, 575: 7, 580: 4, 585: 0, 589: 3, 595: 7, 600: 6, 605: 2, 609: 0, 615: 4, 620: 5, 625: 2, 629: 3, 635: 2, 640: 3, 645: 5, 649: 1, 655: 5, 660: 1}
+## than 63-83%, so they play as treats. Picked for the 5-layer egg; on 8 Dec 2026,
+## with 6 layers and the 4x4 hole, 14 that had become walls or pushovers were
+## picked again the same way (75, 140, 155, 209, 229, 275, 325, 340, 349, 500,
+## 525, 560, 615, 655), and every explosives level's piece budget redone.
+## Past 660, a level plays its own egg.
+const EXPLOSIVE_SHIFT := {20: 2, 25: 1, 30: 8, 35: 0, 40: 6, 45: 3, 55: 2, 60: 2, 65: 0, 75: 7, 80: 2, 85: 8, 95: 3, 105: 4, 115: 5, 120: 4, 125: 2, 135: 3, 140: 4, 145: 5, 149: 2, 155: 7, 160: 8, 165: 4, 169: 7, 175: 0, 180: 2, 185: 1, 189: 6, 195: 3, 200: 5, 205: 0, 209: 5, 215: 2, 220: 4, 225: 2, 229: 0, 235: 1, 240: 3, 245: 1, 249: 3, 255: 7, 260: 5, 265: 3, 269: 0, 275: 2, 280: 6, 285: 6, 289: 5, 295: 3, 300: 2, 305: 5, 309: 4, 315: 8, 320: 7, 325: 7, 329: 1, 335: 0, 340: 4, 345: 3, 349: 8, 355: 3, 360: 4, 365: 2, 369: 4, 375: 6, 380: 2, 385: 0, 389: 4, 395: 5, 400: 2, 405: 3, 409: 4, 415: 8, 420: 7, 425: 2, 429: 4, 435: 1, 440: 2, 445: 0, 449: 4, 455: 7, 460: 2, 465: 3, 469: 0, 475: 0, 480: 8, 485: 7, 489: 3, 495: 1, 500: 8, 505: 5, 509: 4, 515: 8, 520: 1, 525: 5, 529: 0, 535: 2, 540: 3, 545: 6, 549: 0, 555: 1, 560: 5, 565: 2, 569: 4, 575: 7, 580: 4, 585: 0, 589: 3, 595: 7, 600: 6, 605: 2, 609: 0, 615: 8, 620: 5, 625: 2, 629: 3, 635: 2, 640: 3, 645: 5, 649: 1, 655: 7, 660: 1}
 
 
 const SEED_SHIFT := {
@@ -552,7 +558,7 @@ static func rules_for_level(level: int) -> Dictionary:
 		rules["generator"] = "search"
 		rules["blocker_share"] = base["blocker_share"]
 		rules["armor_share"] = base["armor_share"]
-		rules["escape_size"] = int(DIFFICULTIES[tier]["escape_size"])
+		rules["escape_size"] = maxi(EXPLOSIVE_MIN_HOLE, int(DIFFICULTIES[tier]["escape_size"]))
 		rules["shell_depth"] = EXPLOSIVE_DEPTH
 		rules["seed_group_max"] = EXPLOSIVE_GROUP
 		return rules
