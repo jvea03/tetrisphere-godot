@@ -141,7 +141,7 @@ var _escape_from := 0          # Time.get_ticks_msec() as it began
 var _egg_gone := false         # the egg burst (_vanish_egg) this win
 var _catch_tween: Tween        # the catch's own sequence, which ends in the win card
 var _skip_hint: Label          # "Tap to skip", while the escape plays
-const SKIP_HINT_AFTER := 1.0   # seconds into the escape before the hint shows
+const SKIP_HINT_AFTER := 0.35  # seconds into the escape before the hint shows: as soon as a tap counts as a skip (ESCAPE_SKIP_AFTER_MS)
 const ESCAPE_SKIP_AFTER_MS := 350   # a tap counts as a skip only this long after the win (not the winning drop's own touch)
 var _escape_tween: Tween
 var _catch_root: Control   # the catch escape's flat critters, while it plays
@@ -3149,7 +3149,9 @@ func _show_win_card() -> void:
 				TSSfx.play("popper"))
 	# The coins count up once the card has settled, ticking as they go -- each
 	# tick a little higher -- and landing on a ding.
-	get_tree().create_timer(0.35).timeout.connect(func():
+	var settle := coin_amount.create_tween()   # bound to the label: gone with the card, as its timers would not be
+	settle.tween_interval(0.35)
+	settle.tween_callback(func():
 		if is_instance_valid(coin_amount):
 			TSSfx.play("coin")
 			TSFX.sparkle_burst(_hud, coin_amount)
@@ -3157,9 +3159,9 @@ func _show_win_card() -> void:
 			_win_count = count
 			count.tween_method(func(v: float): coin_amount.text = "+%s" % TSProfile.fmt_coins(int(v)), 0.0, float(_win_coins), 0.6)
 			for k in COUNT_TICKS:
-				get_tree().create_timer(0.6 * float(k) / float(COUNT_TICKS)).timeout.connect(func():
-					if is_instance_valid(coin_amount):
-						TSSfx.play("tick", pow(2.0, float(POP_SCALE[k]) / 12.0)))
+				var tick := coin_amount.create_tween()
+				tick.tween_interval(0.6 * float(k) / float(COUNT_TICKS))
+				tick.tween_callback(func(): TSSfx.play("tick", pow(2.0, float(POP_SCALE[k]) / 12.0)))
 			count.tween_callback(func(): TSSfx.play("ding")))
 
 
@@ -3222,7 +3224,9 @@ func _fill_challenge_win_top(box: VBoxContainer) -> void:
 	_prize_doubled = false
 	# After the win's own coins have counted, the bonus counts up too.
 	var prize := _win_prize
-	get_tree().create_timer(1.1).timeout.connect(func():
+	var wait := amount.create_tween()   # bound to the label, as the win's own count
+	wait.tween_interval(1.1)
+	wait.tween_callback(func():
 		if not is_instance_valid(amount) or _prize_doubled:   # doubled first: that count shows it
 			return
 		TSSfx.play("coin")
@@ -3231,9 +3235,9 @@ func _fill_challenge_win_top(box: VBoxContainer) -> void:
 		_prize_count = count
 		count.tween_method(func(v: float): amount.text = "+%s" % TSProfile.fmt_coins(int(v)), 0.0, float(prize), 0.7)
 		for k in COUNT_TICKS:
-			get_tree().create_timer(0.7 * float(k) / float(COUNT_TICKS)).timeout.connect(func():
-				if is_instance_valid(amount):
-					TSSfx.play("tick", pow(2.0, float(POP_SCALE[k]) / 12.0)))
+			var tick := amount.create_tween()
+			tick.tween_interval(0.7 * float(k) / float(COUNT_TICKS))
+			tick.tween_callback(func(): TSSfx.play("tick", pow(2.0, float(POP_SCALE[k]) / 12.0)))
 		count.tween_callback(func():
 			TSSfx.play("ding")
 			amount.pivot_offset = amount.size / 2.0
@@ -5064,7 +5068,7 @@ func _boss_exclaim() -> void:
 
 # -- the catch escape --------------------------------------------------------------
 
-## "Tap to skip" near the top of the screen, a second into the escape: it
+## "Tap to skip" near the top of the screen, as soon as a tap would skip: it
 ## fades in and breathes till the win card comes up (or the tap).
 func _show_skip_hint() -> void:
 	if not is_inside_tree() or state != State.WON or not _escaping or _escape_skipped or _skip_hint != null:
@@ -5081,7 +5085,7 @@ func _show_skip_hint() -> void:
 	_fx.add_sibling(hint)   # over the HUD, under the cards, as the catch is
 	_skip_hint = hint
 	var tw := hint.create_tween()
-	tw.tween_property(hint, "modulate:a", 0.85, 0.4)
+	tw.tween_property(hint, "modulate:a", 0.85, 0.2)
 	tw.tween_callback(func() -> void:
 		var breathe := hint.create_tween().set_loops()
 		breathe.tween_property(hint, "modulate:a", 0.45, 0.8).set_trans(Tween.TRANS_SINE)
