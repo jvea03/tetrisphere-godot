@@ -178,6 +178,24 @@ Release name: `1.3.2 (10) – Faster start`
     Thanks for playing!
     </en-US>
 
+## Release notes for version code 18 (1.4.1)
+
+What's new since 1.4.0 (17). 432 of 500 characters. The App Store's What's New (iOS build 19) can use the same text.
+
+Release name: `1.4.1 (18) – Season fixes`
+
+    <en-US>
+    Welcome back!
+
+    • A welcome-back gift for new players on their second day
+    • The Shell Keeper roars and rains rubble you can see coming
+    • Chains now clank as they break
+    • Coming back after a break? Your critters fly on to the new season's planet
+    • Past seasons' premium critters can now be bought in the Collection
+    • Weekly quests start fresh each season
+    • Fixes for the home screen, the win card and connection hiccups
+    </en-US>
+
 ## Release notes for version code 17 (1.4.0)
 
 What's new since 1.3.9 (16). 386 of 500 characters. The App Store's What's New (iOS build 18) can use the same text.
