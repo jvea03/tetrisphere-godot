@@ -178,11 +178,11 @@ Release name: `1.3.2 (10) – Faster start`
     Thanks for playing!
     </en-US>
 
-## Release notes for version code 18 (1.4.1)
+## Release notes for version code 19 (1.4.1)
 
 What's new since 1.4.0 (17). 432 of 500 characters. The App Store's What's New (iOS build 19) can use the same text.
 
-Release name: `1.4.1 (18) – Season fixes`
+Release name: `1.4.1 (19) – Season fixes`
 
     <en-US>
     Welcome back!
