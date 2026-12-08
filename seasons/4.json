@@ -1,0 +1,31 @@
+{
+  "id": 4,
+  "theme": "valentine",
+  "start": "2027-01-26",
+  "planet": "Sweetheart",
+  "background": {
+    "ground": [1.0, 0.8, 0.86],
+    "tint": 0.6,
+    "leaves": [[1.0, 0.72, 0.82], [1.0, 0.86, 0.9], [0.98, 0.56, 0.7], [1.0, 0.95, 0.96]],
+    "fall": "leaf",
+    "scatter": ["crater", "pebble", "heart", "leaves", "heart", "pebble"]
+  },
+  "rewards": {
+    "free_critters": {"15": "Rosie", "30": "Smooch"},
+    "paid_critters": {"1": "Cupid", "30": "Princess"},
+    "paid_parts": {"25": "Portholes"},
+    "banner": "res://icons/battle_pass_banner_valentine.png"
+  },
+  "sites": "valentine",
+  "antics": ["flip", "sneeze", "spin", "trip", "wave", "doze", "jelly", "hiccup", "moonwalk", "puff"],
+  "hazard": {
+    "kind": "heart",
+    "name": "a giant candy heart",
+    "hit": "BOINK! A candy heart hit the ship!",
+    "tail": [[1.0, 0.72, 0.82], [1.0, 0.86, 0.9], [0.98, 0.56, 0.7]],
+    "burst": [[1.0, 0.5, 0.66], [1.0, 0.86, 0.9], [1, 1, 1]]
+  },
+  "arrival": ["trees", "leaves"],
+  "music": "default",
+  "teams": {}
+}

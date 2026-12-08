@@ -1,0 +1,31 @@
+{
+  "id": 3,
+  "theme": "newyear",
+  "start": "2026-12-29",
+  "planet": "Starry",
+  "background": {
+    "ground": [0.7, 0.64, 0.9],
+    "tint": 0.65,
+    "leaves": [[0.86, 0.72, 1.0], [1.0, 0.84, 0.36], [0.62, 0.8, 1.0], [0.9, 0.9, 0.96]],
+    "fall": "leaf",
+    "scatter": ["crater", "pebble", "star", "confetti", "star", "pebble"]
+  },
+  "rewards": {
+    "free_critters": {"15": "Party", "30": "Flurry"},
+    "paid_critters": {"1": "Firework", "30": "Goldie"},
+    "paid_parts": {"25": "Fins"},
+    "banner": "res://icons/battle_pass_banner_newyear.png"
+  },
+  "sites": "newyear",
+  "antics": ["flip", "sneeze", "spin", "trip", "wave", "doze", "jelly", "hiccup", "moonwalk", "puff"],
+  "hazard": {
+    "kind": "firework",
+    "name": "a runaway firework",
+    "hit": "BANG! A firework hit the ship!",
+    "tail": [[1.0, 0.84, 0.36], [0.86, 0.72, 1.0], [0.62, 0.8, 1.0]],
+    "burst": [[1.0, 0.84, 0.36], [0.86, 0.72, 1.0], [1.0, 0.5, 0.5]]
+  },
+  "arrival": ["trees", "leaves", "fireworks"],
+  "music": "default",
+  "teams": {}
+}
