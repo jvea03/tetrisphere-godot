@@ -964,6 +964,7 @@ func _play_tag(text: String) -> void:
 	tag.offset_right = -10.0
 	tag.offset_top = -20.0
 	tag.rotation = 0.1
+	tag.z_index = 2   # over the Christmas snow cap (z 1), which shares its corner
 	play_btn.add_child(tag)
 
 

@@ -32,6 +32,10 @@ func _ready() -> void:
 		TSNav.as_released = true   # `released`: what players see, not the editor's everything-open view
 	if args_has("newbie"):
 		TSProfile.last_level = 3   # `newbie`: a level-3 player, before the level-7 features
+	if args_has("xmas"):
+		TSProfile.planet_theme = "christmas"   # `xmas`: Home dressed for Christmas (snow on PLAY)
+	if args_has("extreme"):
+		TSProfile.last_level = 150   # `extreme`: an Extreme level next, PLAY's EXTREME tag
 	TSProfile.home_tutorial_seen = true
 	TSProfile.daily_callout_seen = true
 	TSProfile.camp_callout_seen = not args_has("callout")   # `-- home broken callout`: the first-visit camp pointer
