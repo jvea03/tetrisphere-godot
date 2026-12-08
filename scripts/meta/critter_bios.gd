@@ -136,7 +136,7 @@ const BIOS := {
 	"Cotton": "Spun from cotton candy. Sweet, fluffy and a bit sticky.",
 	"Juggler": "Juggles three balls at once and hasn't dropped one yet.",
 	"Carnival King": "Runs the fair with a gold cane and a very curly moustache.",
-	"Ticket": "Your ticket to the fair. Hold on to it, it's gold-trimmed.",
+	"Ferris": "A butter-yellow blob with a golden Ferris wheel and a gold star.",
 	"Stego": "A baby stegosaurus with plates in peach and butter yellow.",
 	"Ptero": "Glides over the dig site on wide wings, chasing clouds.",
 	"Digger": "Digs all day with a pickaxe and finds the best bones.",
