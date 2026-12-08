@@ -2,10 +2,9 @@
   "min_version_android": "1.4.0",
   "min_version_ios": "1.4.0",
   "blocked_names": ["captain"],
-  "settings_name": "no-double-stars-wknd",
+  "settings_name": "no-double-coins-cap",
   "settings": {
-    "ad_win_coins_per_day": 1000000,
-    "weekend_star_multiplier": 1
+    "ad_win_coins_per_day": 1000000
   },
   "messages": [
     {
