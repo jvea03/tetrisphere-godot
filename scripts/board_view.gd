@@ -150,6 +150,9 @@ var _lower_jaw: Node3D      # and the bottom ones, which drop
 var _eye_parts: Array = []  # the eyes, pupils and brows, hidden when it is knocked out
 var _x_eyes: Array = []     # the X eyes it shows then
 var _boss_eyes: Array = []  # the eyes' materials, red once it is angry
+## Plates on the board not drawn yet: the Keeper's rubble while it is still in
+## the air (drop_rubble), so it appears as it lands.
+var hidden_plates := {}
 var _caps: Array = []      # the cap meshes, rebuilt for a ball of another depth
 var _caps_depth := -1
 ## Which CAP_STYLES the caps wear (the game sets it to the difficulty, then rebuilds).
@@ -578,7 +581,7 @@ func rebuild() -> void:
 			tallest = maxi(tallest, stack.size())
 			for d in stack.size():
 				var p: int = stack[d]
-				if p == TSBoard.HOLE:
+				if p == TSBoard.HOLE or hidden_plates.has(p):
 					continue
 				var kind: int = board.plate_kind[p]
 				var key := tile_key(_same_sides(c, r, d, p))
@@ -1136,6 +1139,52 @@ func _cap_height(part: Node3D) -> float:
 func set_boss_angry(angry: bool) -> void:
 	for m in _boss_eyes:
 		(m as ShaderMaterial).set_shader_parameter("albedo", WOLF_EYE_ANGRY if angry else WOLF_EYE)
+
+
+## The Keeper winds up for its turn: eyes flash red, it rears back and its
+## jaws gape wide, it shakes with a roar, then settles. About ROAR_SECONDS.
+const ROAR_SECONDS := 0.55
+func boss_roar() -> void:
+	if boss_face == null or board.boss_hp <= 0:
+		return
+	if _hurt_tween != null and _hurt_tween.is_valid():
+		_hurt_tween.kill()
+		for k in mini(_eye_parts.size(), _eye_scales.size()):
+			(_eye_parts[k] as Node3D).scale = _eye_scales[k]
+	set_boss_angry(true)
+	_hurt_tween = boss_face.create_tween()
+	_hurt_tween.tween_property(boss_face, "scale", Vector3(0.94, 1.1, 0.94), 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hurt_tween.parallel().tween_property(_upper_jaw, "position", Vector3.UP * 0.9, 0.12)
+	_hurt_tween.parallel().tween_property(_lower_jaw, "position", Vector3.DOWN * 0.5, 0.12)
+	for k in 4:   # the roar: a shudder side to side
+		_hurt_tween.tween_property(boss_face, "rotation:z", 0.06 if k % 2 == 0 else -0.06, 0.05)
+	_hurt_tween.tween_property(boss_face, "rotation:z", 0.0, 0.05)
+	_hurt_tween.tween_property(boss_face, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hurt_tween.parallel().tween_property(_upper_jaw, "position", Vector3.ZERO, 0.18)
+	_hurt_tween.parallel().tween_property(_lower_jaw, "position", Vector3.ZERO, 0.18)
+	_hurt_tween.tween_callback(func() -> void: set_boss_angry(board.boss_raging()))
+
+
+## A lump of the Keeper's rubble (plate `id`, on `cell` at `depth`) dropping
+## onto the shell from high above after `delay`: a grey block falling in
+## (the plate drawn bigger, round the egg's middle, shrinking onto its place),
+## shown for real as it lands, when `landed` is called with where.
+const RUBBLE_FALL := 0.32
+func drop_rubble(id: int, cell: Vector2i, depth: int, delay: float, landed: Callable) -> void:
+	hidden_plates[id] = true
+	var rock := make_plate(TSBoard.BLOCKER, [cell], [depth], 1.0, 0.0)
+	rock.scale = Vector3.ONE * 1.6
+	rock.visible = false
+	add_child(rock)
+	var tw := rock.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(func() -> void: rock.visible = true)
+	tw.tween_property(rock, "scale", Vector3.ONE, RUBBLE_FALL).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		hidden_plates.erase(id)
+		rock.queue_free()
+		rebuild()
+		landed.call(to_global(cell_transform(cell.x, cell.y, float(depth)).origin)))
 
 
 ## A frame on the shell at (theta, phi) -- theta from the face's front --

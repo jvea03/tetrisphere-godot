@@ -145,12 +145,15 @@ var _blasts_due: Array = []   # [cells, depth] of blast pieces broken this wave,
 ## hole or no hole. Every BOSS_EVERY drops (BOSS_RAGE_EVERY once it is down to
 ## half) it takes a turn (boss_turn): rubble -- BOSS_RUBBLE grey blockers on
 ## top of the shell -- or one weak spot hopping elsewhere, in turn; angry, it
-## also wraps a piece in a vine, which spreads as vines do.
+## also wraps a piece in a vine, which spreads as vines do. A boss fight's
+## Keeper hits harder (the level's "boss_rubble"): more rubble a turn, one more
+## once angry, and the extra over BOSS_RUBBLE thrown with each hop too.
 var boss_spots := {}       # weak spot (blocker) id -> true
 var boss_hp := 0
 var boss_max := 0          # 0: no Keeper on this egg
 var boss_clock := 0        # drops since its last turn
 var boss_moves := 0        # turns taken
+var boss_rubble := BOSS_RUBBLE   # grey blockers a rubble turn throws (the level's "boss_rubble")
 var _matching := false    # breaking pieces by a match just now (only that breaks a prism)
 var _blast := false       # breaking pieces by a bomb or rock just now (it clears whole clouds)
 var _wild_id := HOLE      # the Any Piece just dropped, which counts as every colour
@@ -218,6 +221,7 @@ func generate(seed_value: int, level: Dictionary) -> void:
 	_place_prisms(int(level.get("prisms", 0)))
 	_place_fog(int(level.get("fog", 0)))
 	_place_charges(float(level.get("charges", 0.0)))
+	boss_rubble = int(level.get("boss_rubble", BOSS_RUBBLE))
 	_place_boss(int(level.get("boss_spots", 0)), int(level.get("boss_hp", 0)))
 
 	initial_blocks = count_blocks()
@@ -701,22 +705,10 @@ func boss_turn() -> Dictionary:
 		return {}
 	boss_clock = 0
 	boss_moves += 1
-	var out := {"cells": []}
+	var out := {"cells": [], "rubble": []}
 	if boss_moves % 2 == 1 or boss_spots.is_empty():
 		out["act"] = "rubble"
-		var open: Array = []
-		for c in COLS:
-			for r in ROWS:
-				var top := top_piece(c, r)
-				if height(c, r) < MAX_STACK - 2 and not boss_spots.has(top):
-					open.append(Vector2i(c, r))
-		for k in BOSS_RUBBLE:
-			if open.is_empty():
-				break
-			var at: Vector2i = open[_rng.randi_range(0, open.size() - 1)]
-			open.erase(at)
-			_add_plate(BLOCKER, [at], height(at.x, at.y))
-			out["cells"].append(at)
+		_throw_rubble(boss_rubble + (1 if boss_raging() and boss_rubble > BOSS_RUBBLE else 0), out)
 	else:
 		out["act"] = "hop"
 		var ids: Array = boss_spots.keys()
@@ -727,6 +719,7 @@ func boss_turn() -> Dictionary:
 		out["cells"] = [plate_cols[from][0], plate_cols[to][0] if to != HOLE else plate_cols[from][0]]
 		if to == HOLE:
 			boss_spots[from] = true
+		_throw_rubble(boss_rubble - BOSS_RUBBLE, out)   # a boss fight's Keeper throws some with a hop too
 	if boss_raging():
 		var pieces: Array = []
 		for c in COLS:
@@ -740,6 +733,30 @@ func boss_turn() -> Dictionary:
 			vined[v] = true
 			out["vine"] = v
 	return out
+
+
+## Throws `count` grey blockers onto open tops of the shell (not on a weak
+## spot, not where a stack is near full), each a plate of its own. Each goes
+## in out["rubble"] as [cell, id], for the view to drop it in; on a rubble
+## turn its cell goes in out["cells"] too.
+func _throw_rubble(count: int, out: Dictionary) -> void:
+	if count <= 0:
+		return
+	var open: Array = []
+	for c in COLS:
+		for r in ROWS:
+			var top := top_piece(c, r)
+			if height(c, r) < MAX_STACK - 2 and not boss_spots.has(top):
+				open.append(Vector2i(c, r))
+	for k in count:
+		if open.is_empty():
+			break
+		var at: Vector2i = open[_rng.randi_range(0, open.size() - 1)]
+		open.erase(at)
+		var id := _add_plate(BLOCKER, [at], height(at.x, at.y))
+		if out["act"] == "rubble":
+			out["cells"].append(at)
+		out["rubble"].append([at, id])
 
 
 ## Blast pieces, after everything else (so other eggs are unchanged): each
@@ -2051,7 +2068,7 @@ func to_dict() -> Dictionary:
 	if not charged.is_empty():
 		out["charged"] = charged.keys()
 	if boss_max > 0:
-		out["boss"] = {"spots": boss_spots.keys(), "hp": boss_hp, "max": boss_max, "clock": boss_clock, "moves": boss_moves}
+		out["boss"] = {"spots": boss_spots.keys(), "hp": boss_hp, "max": boss_max, "clock": boss_clock, "moves": boss_moves, "rubble": boss_rubble}
 	if not fog.is_empty():
 		var clouds := {}
 		for c in fog:
@@ -2135,6 +2152,7 @@ func load_dict(data: Dictionary) -> void:
 	boss_max = int(boss.get("max", 0))
 	boss_clock = int(boss.get("clock", 0))
 	boss_moves = int(boss.get("moves", 0))
+	boss_rubble = int(boss.get("rubble", BOSS_RUBBLE))
 	var clouds: Dictionary = data.get("fog", {})
 	for k in clouds:
 		var xy: PackedStringArray = str(k).split(",")
@@ -2166,6 +2184,7 @@ func clone() -> TSBoard:
 	b.boss_max = boss_max
 	b.boss_clock = boss_clock
 	b.boss_moves = boss_moves
+	b.boss_rubble = boss_rubble
 	b.cells = []
 	for c in COLS:
 		var column: Array = []

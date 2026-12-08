@@ -727,6 +727,7 @@ const BOSS_FIGHT_TIER := 4   # Extreme
 const BOSS_FIGHT_HP := 10
 const BOSS_FIGHT_HP_STEP := 1
 const BOSS_FIGHT_HP_MAX := 12
+const BOSS_FIGHT_RUBBLE := 5   # grey blockers a rubble turn throws (the lesson: TSBoard.BOSS_RUBBLE); 6 once angry, and 2 with each hop
 const BOSS_FIGHT_BONUS_COINS := 3000
 
 
@@ -761,6 +762,7 @@ static func boss_fight_rules(after: int) -> Dictionary:
 		rules.erase(k)
 	rules["boss_spots"] = BOSS_SPOTS
 	rules["boss_hp"] = boss_fight_hp(after)
+	rules["boss_rubble"] = BOSS_FIGHT_RUBBLE
 	return rules
 
 

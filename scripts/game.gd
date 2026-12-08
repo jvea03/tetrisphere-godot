@@ -721,6 +721,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 		board.trim_to_depth(want_depth)
 	board.shape_terrain(str(level.get("terrain", "")), seed_value, float(level.get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))   # the egg's landscape, baked or not
 	view.reset_caps()   # whole again after a Keeper's poof
+	view.hidden_plates.clear()   # no rubble left in the air from the last egg
 	_set_level_text()
 	_ties_seen = -1
 	_apply_sky()
@@ -4975,8 +4976,20 @@ func _boss_bump() -> void:
 ## thud, a puff of grey where its rubble landed (or where a weak spot went),
 ## and a note of what it did.
 func _boss_acted(act: Dictionary) -> void:
+	# Its rubble stays out of sight till it lands (the drop's own redraw comes
+	# after this).
+	var rubble: Array = act.get("rubble", [])
+	for r: Array in rubble:
+		view.hidden_plates[int(r[1])] = true
 	get_tree().create_timer(0.45).timeout.connect(func() -> void:
 		if not is_inside_tree() or state != State.PLAYING:
+			for r: Array in rubble:
+				view.hidden_plates.erase(int(r[1]))
+			if is_inside_tree():
+				view.rebuild()
+			return
+		if not rubble.is_empty():
+			_boss_rubble_attack(act, rubble)
 			return
 		TSSfx.play("knock" if act["act"] == "rubble" else "tink")
 		TSHaptics.medium()
@@ -4992,6 +5005,70 @@ func _boss_acted(act: Dictionary) -> void:
 		if act.has("vine"):
 			_vines_spread(int(act["vine"]))
 		_boss_bump())
+
+
+## The Keeper's rubble attack, played out: it rears up and roars ("RAAWR!"
+## over its head, the screen rumbling), then its rocks rain down one after
+## another, each landing on the shell with a thud, a puff of grit and a jolt,
+## and the note says what it did.
+const RUBBLE_GAP := 0.13   # between one rock and the next
+func _boss_rubble_attack(act: Dictionary, rubble: Array) -> void:
+	view.boss_roar()
+	_boss_shout(["RAAWR!", "GRRAAH!", "ROAR!"][randi() % 3])
+	TSSfx.play("clang")
+	TSHaptics.heavy()
+	_shake_screen(0.18)
+	_boss_bump()
+	var order := rubble.duplicate()
+	order.shuffle()
+	for k in order.size():
+		var id := int(order[k][1])
+		if not board.plate_kind.has(id):
+			view.hidden_plates.erase(id)
+			continue
+		var cell: Vector2i = board.plate_cols[id][0]
+		view.drop_rubble(id, cell, board.depth_of(id), TSBoardView.ROAR_SECONDS + RUBBLE_GAP * float(k), func(at: Vector3) -> void:
+			if not is_inside_tree():
+				return
+			var p := _camera.unproject_position(at)
+			TSSfx.play("knock")
+			TSHaptics.medium()
+			_shake_screen(0.12)
+			_fx.burst(p, [TSBoardView.ARMOR_COLOR, Color(0.78, 0.74, 0.7), TSBoardView.BOSS_SPOT], 14, 360.0, 0.6, 9.0, 420.0)
+			_fx.puff(p, Color(0.92, 0.9, 0.88, 0.9), 34.0, 0.5, Vector2(0.0, -30.0)))
+	var count := order.size()
+	var text := "The Keeper threw %d rocks!" % count if act["act"] == "rubble" else "A weak spot moved, and %d rocks!" % count
+	if act.has("vine"):
+		text += " And a vine!"
+	get_tree().create_timer(TSBoardView.ROAR_SECONDS).timeout.connect(func() -> void:
+		if not is_inside_tree() or state != State.PLAYING:
+			return
+		_hearts_note(text)
+		if act.has("vine"):
+			_vines_spread(int(act["vine"])))
+
+
+## A shout popping up over the Keeper's head, as its "Ow!" does, bigger.
+func _boss_shout(word: String) -> void:
+	var head := _camera.unproject_position(view.global_position + _camera.global_transform.basis.y * view.max_radius * 1.35)
+	var shout := TSUI.label(word, 64, TSBoardView.BOSS_SPOT, HORIZONTAL_ALIGNMENT_CENTER)
+	shout.add_theme_color_override("font_outline_color", TSToon.INK)
+	shout.add_theme_constant_override("outline_size", 14)
+	shout.size = Vector2(360.0, 90.0)
+	shout.pivot_offset = shout.size * 0.5
+	shout.position = head - shout.pivot_offset + Vector2(0.0, 20.0)
+	shout.scale = Vector2.ONE * 0.3
+	shout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(shout)
+	var tw := shout.create_tween()
+	tw.tween_property(shout, "scale", Vector2.ONE * 1.2, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for k in 4:
+		tw.tween_property(shout, "rotation", 0.08 if k % 2 == 0 else -0.08, 0.05)
+	tw.tween_property(shout, "rotation", 0.0, 0.05)
+	tw.parallel().tween_property(shout, "scale", Vector2.ONE, 0.1)
+	tw.tween_property(shout, "position:y", shout.position.y - 40.0, 0.4)
+	tw.parallel().tween_property(shout, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(shout.queue_free)
 
 
 ## The Keeper's bar: its face on the left (scowling once it's angry), its
