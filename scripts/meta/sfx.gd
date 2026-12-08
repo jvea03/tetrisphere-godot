@@ -691,27 +691,34 @@ static func _knock() -> AudioStreamWAV:
 	return _make_stream(samples)
 
 
-## A tie-down breaking free: the stake snaps with a splintering crack, and its
-## cable springs loose with a wobbling "boing".
+## A tie-down's chain breaking: a link snaps with a sharp metal crack and a
+## bright clank, then the loose links jingle and rattle as they fall away.
 static func _snap() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 61
-	var n := int(SAMPLE_RATE * 0.5)
+	var n := int(SAMPLE_RATE * 0.65)
 	var samples := PackedFloat32Array()
 	samples.resize(n)
-	var grain := 0.0
-	var phase := 0.0
+	# The snap: a burst of noise and a struck steel link (inharmonic partials).
 	for i in range(n):
 		var t := float(i) / SAMPLE_RATE
-		var noise := rng.randf_range(-1.0, 1.0)
-		if rng.randf() < 0.3 * exp(-t * 40.0):
-			grain = noise
-		grain *= 0.7
-		var crack := noise * exp(-t * 250.0) * 0.7 + grain * 0.8
-		var tb := maxf(t - 0.03, 0.0)
-		phase += TAU * lerpf(620.0, 220.0, minf(tb / 0.3, 1.0)) * (1.0 + 0.06 * sin(TAU * 22.0 * tb)) / SAMPLE_RATE
-		var boing := sin(phase) * exp(-tb * 7.0) * minf(tb / 0.01, 1.0) * (1.0 if t > 0.03 else 0.0)
-		samples[i] = (crack * 0.5 + boing * 0.32) * minf(t / 0.0008, 1.0)
+		var crack := rng.randf_range(-1.0, 1.0) * exp(-t * 180.0) * 0.8
+		var clank := sin(TAU * 1180.0 * t) * exp(-t * 18.0) + 0.7 * sin(TAU * 2950.0 * t) * exp(-t * 26.0) \
+			+ 0.45 * sin(TAU * 4630.0 * t) * exp(-t * 40.0) + 0.3 * sin(TAU * 610.0 * t) * exp(-t * 12.0)
+		samples[i] = (crack * 0.55 + clank * 0.3) * minf(t / 0.0006, 1.0)
+	# The loose links: little clinks, quicker and quieter as they settle.
+	var at := 0.07
+	var loud := 0.5
+	for k in 9:
+		var f := rng.randf_range(2200.0, 3800.0)
+		var start := int(SAMPLE_RATE * at)
+		for i in range(start, mini(start + int(SAMPLE_RATE * 0.12), n)):
+			var t := float(i - start) / SAMPLE_RATE
+			var s := sin(TAU * f * t) * exp(-t * 55.0) + 0.6 * sin(TAU * f * 1.53 * t) * exp(-t * 70.0) \
+				+ rng.randf_range(-1.0, 1.0) * exp(-t * 400.0) * 0.5
+			samples[i] += s * loud * 0.22 * minf(t / 0.0005, 1.0)
+		at += rng.randf_range(0.03, 0.07)
+		loud *= 0.82
 	return _make_stream(samples)
 
 
