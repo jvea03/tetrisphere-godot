@@ -3474,7 +3474,7 @@ const DAILY_QUESTS := [
 	{"name": "Clear 30 pieces", "points": 5, "stat": "clear", "target": 30},
 	{"name": "Win 5 levels", "points": 8, "stat": "win", "target": 5},
 	{"name": "Complete a Daily Egg", "points": 10, "stat": "daily_puzzle", "target": 1},
-	{"name": "Open 5 chests", "points": 10, "stat": "chest", "target": 5},
+	{"name": "Open 3 chests", "points": 10, "stat": "chest", "target": 3},
 	{"name": "Send a sticker", "points": 3, "stat": "sticker", "target": 1},
 ]
 const WEEKLY_QUESTS := [
