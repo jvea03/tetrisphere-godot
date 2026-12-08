@@ -3111,17 +3111,13 @@ func _show_win_card() -> void:
 			count.tween_callback(func(): TSSfx.play("ding")))
 
 
-## A level won on the first try: the critter bigger, in a gold halo with a
-## "1st try" medal pinned on and stars twinkling round it.
+## A level won on the first try: the critter bigger, in a gold halo with
+## stars twinkling round it.
 func _fill_first_win_top(box: VBoxContainer) -> void:
 	var hero := _hero_stage(Vector2(440, 320))
 	_stage_center(hero, TSUI.halo(TSIcon.make("milky", 230, _creature.kind + 1, "rescued"), 320.0, TSUI.GOLD))
 	for s in [[Vector2(58, 70), 34.0, 0.0], [Vector2(352, 230), 28.0, 0.6], [Vector2(78, 236), 24.0, 1.1]]:
 		_twinkle_star(hero, s[0], s[1], s[2])
-	var medal := _medal(108.0, "1st\nTRY")
-	medal.position = Vector2(318, 18)
-	hero.add_child(medal)
-	_pop_in(medal, 0.55)
 	box.add_child(hero)
 
 
@@ -3239,45 +3235,6 @@ func _pop_in(c: Control, delay: float) -> void:
 	tw.tween_callback(func():
 		TSSfx.play("ding")
 		TSFX.sparkle_burst(_hud, c))
-
-
-## A gold rosette medal: scalloped edge, two coral tails, `text` in the middle.
-func _medal(px: float, text: String) -> Control:
-	var m := Control.new()
-	m.custom_minimum_size = Vector2(px, px * 1.25)
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.draw.connect(func():
-		var c := Vector2(px * 0.5, px * 0.48)
-		var r := px * 0.46
-		# The tails, behind the rosette.
-		for side: float in [-1.0, 1.0]:
-			var x := c.x + side * r * 0.34
-			var tail := PackedVector2Array([
-				Vector2(x - r * 0.24, c.y + r * 0.3), Vector2(x + r * 0.24, c.y + r * 0.3),
-				Vector2(x + r * 0.24 + side * r * 0.12, px * 1.22), Vector2(x + side * r * 0.12, px * 1.1),
-				Vector2(x - r * 0.24 + side * r * 0.12, px * 1.22)])
-			m.draw_colored_polygon(tail, TSUI.CORAL)
-			tail.append(tail[0])
-			m.draw_polyline(tail, TSUI.INK, 3.0, true)
-		# The scalloped rim.
-		var rim := PackedVector2Array()
-		var n := 48
-		for k in n:
-			var a := TAU * float(k) / float(n)
-			var rr := r * (1.0 if k % 2 == 0 else 0.9)
-			rim.append(c + Vector2.from_angle(a) * rr)
-		m.draw_colored_polygon(rim, TSUI.GOLD)
-		rim.append(rim[0])
-		m.draw_polyline(rim, TSUI.INK, 3.0, true)
-		m.draw_circle(c, r * 0.7, TSUI.GOLD.lerp(Color.WHITE, 0.45), true, -1.0, true)
-		m.draw_circle(c, r * 0.7, TSUI.GOLD_DARK, false, 3.0, true)
-		m.draw_arc(c, r * 0.58, PI * 1.1, PI * 1.6, 12, Color(1, 1, 1, 0.8), 4.0, true))
-	var l := TSUI.outlined(TSUI.label(text, int(px * (0.3 if text.find("\n") < 0 else 0.22)), TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER), Color(1.0, 0.98, 0.9), 6)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.position = Vector2(0, px * 0.48 - px * 0.25)
-	l.size = Vector2(px, px * 0.5)
-	m.add_child(l)
-	return m
 
 
 ## Before the Collection opens, the win card only goes on (Next Level). A save
