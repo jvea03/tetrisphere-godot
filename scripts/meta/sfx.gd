@@ -19,12 +19,12 @@ const LEVEL_MUSIC := [
 	"res://audio/level_song_4.mp3",
 ]
 ## Songs that join the level rotation in a season (TSProfile.season_theme).
-const SEASON_MUSIC := {
-	"christmas": ["res://audio/christmas_puzzle_jingle.mp3"],
-}
+## None for now: Christmas's song is Home's (SEASON_MENU_MUSIC).
+const SEASON_MUSIC := {}
 ## The menu song in a season, in place of MENU_MUSIC (Home and the other menus).
+## (Christmas: "Christmas Puzzle", 2:38.)
 const SEASON_MENU_MUSIC := {
-	"christmas": "res://audio/christmas_puzzle_jingle.mp3",
+	"christmas": "res://audio/christmas_puzzle.mp3",
 }
 ## The boss's song, looping, on any boss egg (level 11 and the boss fights) --
 ## nowhere else. Mode "boss" (game.gd's music_mode).

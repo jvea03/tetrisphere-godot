@@ -828,7 +828,7 @@ func _test_level_music() -> void:
 		distinct[orders[k]] = true
 	_check("each round of level songs plays all %d once" % TSSfx.level_songs().size(), rounds_ok)
 	var xmas := TSSfx.level_songs("christmas")
-	_check("the Christmas season adds its jingle to the rotation, and only then", xmas.size() == TSSfx.LEVEL_MUSIC.size() + 1 and xmas.has("res://audio/christmas_puzzle_jingle.mp3") and TSSfx.level_songs("autumn") == TSSfx.LEVEL_MUSIC and ResourceLoader.exists("res://audio/christmas_puzzle_jingle.mp3"))
+	_check("Christmas plays Christmas Puzzle on Home, the usual level songs in levels", xmas == TSSfx.LEVEL_MUSIC and TSSfx.menu_song("christmas") == "res://audio/christmas_puzzle.mp3" and ResourceLoader.exists("res://audio/christmas_puzzle.mp3") and TSSfx.menu_song("autumn") == TSSfx.MENU_MUSIC and not ResourceLoader.exists("res://audio/christmas_puzzle_jingle.mp3"))
 	_check("the boss song is there, looping on its own, and not in the level rotation", ResourceLoader.exists(TSSfx.BOSS_MUSIC) and not TSSfx.level_songs().has(TSSfx.BOSS_MUSIC) and TSSfx.MUSIC_VOLUME_DB.has("boss"))
 	_check("no level song plays twice in a row", no_repeat)
 	_check("the order is shuffled round to round", distinct.size() > 1)
