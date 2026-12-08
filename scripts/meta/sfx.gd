@@ -691,34 +691,38 @@ static func _knock() -> AudioStreamWAV:
 	return _make_stream(samples)
 
 
-## A tie-down's chain breaking: a link snaps with a sharp metal crack and a
-## bright clank, then the loose links jingle and rattle as they fall away.
+## A tie-down's chain breaking: a thick link snaps with a heavy metal crack,
+## a deep clank and a thud, then the loose links clatter down, low and slow.
 static func _snap() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 61
-	var n := int(SAMPLE_RATE * 0.65)
+	var n := int(SAMPLE_RATE * 0.85)
 	var samples := PackedFloat32Array()
 	samples.resize(n)
-	# The snap: a burst of noise and a struck steel link (inharmonic partials).
+	# The snap: a dark burst of noise, a struck heavy steel link (low,
+	# inharmonic partials) and a thump under it.
+	var dark := 0.0
 	for i in range(n):
 		var t := float(i) / SAMPLE_RATE
-		var crack := rng.randf_range(-1.0, 1.0) * exp(-t * 180.0) * 0.8
-		var clank := sin(TAU * 1180.0 * t) * exp(-t * 18.0) + 0.7 * sin(TAU * 2950.0 * t) * exp(-t * 26.0) \
-			+ 0.45 * sin(TAU * 4630.0 * t) * exp(-t * 40.0) + 0.3 * sin(TAU * 610.0 * t) * exp(-t * 12.0)
-		samples[i] = (crack * 0.55 + clank * 0.3) * minf(t / 0.0006, 1.0)
-	# The loose links: little clinks, quicker and quieter as they settle.
-	var at := 0.07
-	var loud := 0.5
-	for k in 9:
-		var f := rng.randf_range(2200.0, 3800.0)
+		dark = lerpf(dark, rng.randf_range(-1.0, 1.0), 0.35)   # noise with the fizz filtered off
+		var crack := dark * exp(-t * 90.0) * 1.4
+		var clank := sin(TAU * 520.0 * t) * exp(-t * 11.0) + 0.75 * sin(TAU * 1340.0 * t) * exp(-t * 17.0) \
+			+ 0.4 * sin(TAU * 2210.0 * t) * exp(-t * 28.0) + 0.6 * sin(TAU * 265.0 * t) * exp(-t * 8.0)
+		var thump := sin(TAU * lerpf(110.0, 55.0, minf(t / 0.15, 1.0)) * t) * exp(-t * 14.0)
+		samples[i] = (crack * 0.36 + clank * 0.2 + thump * 0.34) * minf(t / 0.0008, 1.0)
+	# The loose links: thick clanks, slower and quieter as they settle.
+	var at := 0.1
+	var loud := 0.6
+	for k in 7:
+		var f := rng.randf_range(900.0, 1700.0)
 		var start := int(SAMPLE_RATE * at)
-		for i in range(start, mini(start + int(SAMPLE_RATE * 0.12), n)):
+		for i in range(start, mini(start + int(SAMPLE_RATE * 0.18), n)):
 			var t := float(i - start) / SAMPLE_RATE
-			var s := sin(TAU * f * t) * exp(-t * 55.0) + 0.6 * sin(TAU * f * 1.53 * t) * exp(-t * 70.0) \
-				+ rng.randf_range(-1.0, 1.0) * exp(-t * 400.0) * 0.5
-			samples[i] += s * loud * 0.22 * minf(t / 0.0005, 1.0)
-		at += rng.randf_range(0.03, 0.07)
-		loud *= 0.82
+			var s := sin(TAU * f * t) * exp(-t * 32.0) + 0.6 * sin(TAU * f * 1.47 * t) * exp(-t * 45.0) \
+				+ 0.5 * sin(TAU * f * 0.5 * t) * exp(-t * 25.0) + rng.randf_range(-1.0, 1.0) * exp(-t * 300.0) * 0.4
+			samples[i] += s * loud * 0.2 * minf(t / 0.0006, 1.0)
+		at += rng.randf_range(0.05, 0.1)
+		loud *= 0.8
 	return _make_stream(samples)
 
 
