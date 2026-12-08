@@ -663,8 +663,68 @@ const CRITTERS := [
 	{"name": "Egg Hunter", "art": 111, "color": Color(0.99, 0.82, 0.68), "rarity": Rarity.EPIC, "hidden": true},
 	{"name": "Eggbert", "art": 112, "color": Color(0.99, 0.95, 0.86), "rarity": Rarity.LEGENDARY, "hidden": true},
 	{"name": "Daffodil", "art": 113, "color": Color(0.99, 0.90, 0.50), "rarity": Rarity.RARE, "hidden": true},   # S6 trophy
+	# Season 7, Rainforest Retreat (Apr 20, 2027): appended in order, index == art number.
+	{"name": "Ribbit", "art": 114, "color": Color(0.99, 0.55, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Fern", "art": 115, "color": Color(0.36, 0.70, 0.66), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Toucan", "art": 116, "color": Color(0.22, 0.24, 0.36), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Canopy King", "art": 117, "color": Color(0.78, 0.55, 0.38), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Sprig", "art": 118, "color": Color(0.80, 0.70, 0.96), "rarity": Rarity.RARE, "hidden": true},   # S7 trophy
+	# Season 8, Sunny Shores (May 18, 2027): appended in order, index == art number.
+	{"name": "Sandy", "art": 119, "color": Color(0.95, 0.83, 0.61), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Crabby", "art": 120, "color": Color(0.97, 0.50, 0.43), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Lifeguard", "art": 121, "color": Color(0.99, 0.80, 0.67), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Wavey", "art": 122, "color": Color(0.36, 0.81, 0.88), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Shelly", "art": 123, "color": Color(0.98, 0.80, 0.84), "rarity": Rarity.RARE, "hidden": true},   # S8 trophy
+	# Season 9, Summer Fair (Jun 15, 2027): appended in order, index == art number.
+	{"name": "Popper", "art": 124, "color": Color(1.00, 0.48, 0.56), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Cotton", "art": 125, "color": Color(1.00, 0.72, 0.82), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Juggler", "art": 126, "color": Color(0.56, 0.85, 0.78), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Carnival King", "art": 127, "color": Color(0.99, 0.93, 0.85), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Ticket", "art": 128, "color": Color(0.60, 0.80, 1.00), "rarity": Rarity.RARE, "hidden": true},   # S9 trophy
+	# Season 10, Dino Dig (Jul 13, 2027): appended in order, index == art number.
+	{"name": "Stego", "art": 129, "color": Color(0.56, 0.72, 0.94), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Ptero", "art": 130, "color": Color(0.98, 0.71, 0.63), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Digger", "art": 131, "color": Color(0.70, 0.66, 0.79), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Rexy", "art": 132, "color": Color(0.93, 0.58, 0.38), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Amber", "art": 133, "color": Color(0.96, 0.69, 0.26), "rarity": Rarity.RARE, "hidden": true},   # S10 trophy
+	# Season 11, School Days (Aug 10, 2027): appended in order, index == art number.
+	{"name": "Crayon", "art": 134, "color": Color(0.80, 0.70, 0.96), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Doodle", "art": 135, "color": Color(0.97, 0.96, 0.92), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Teacher", "art": 136, "color": Color(0.99, 0.78, 0.82), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Professor", "art": 137, "color": Color(0.86, 0.70, 0.52), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Scout", "art": 138, "color": Color(0.70, 0.90, 0.84), "rarity": Rarity.RARE, "hidden": true},   # S11 trophy
+	# Season 12, Pirate Cove (Sep 7, 2027): appended in order, index == art number.
+	{"name": "Matey", "art": 139, "color": Color(0.80, 0.65, 0.48), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Parrot", "art": 140, "color": Color(0.60, 0.80, 0.97), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Krakie", "art": 141, "color": Color(0.68, 0.62, 0.92), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Admiral", "art": 142, "color": Color(0.82, 0.66, 0.58), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Deckhand", "art": 143, "color": Color(0.99, 0.72, 0.58), "rarity": Rarity.RARE, "hidden": true},   # S12 trophy
+	# Season 13, Spooky Hollow (Oct 5, 2027): appended in order, index == art number.
+	{"name": "Bat", "art": 144, "color": Color(0.80, 0.67, 0.55), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Webster", "art": 145, "color": Color(0.83, 0.72, 0.92), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Candy Corn", "art": 146, "color": Color(1.00, 0.85, 0.45), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Count Fluff", "art": 147, "color": Color(0.55, 0.50, 0.75), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Pumpkin Pal", "art": 148, "color": Color(0.99, 0.93, 0.88), "rarity": Rarity.RARE, "hidden": true},   # S13 trophy
+	# Season 14, Harvest Feast (Nov 2, 2027): appended in order, index == art number.
+	{"name": "Acorn", "art": 149, "color": Color(0.90, 0.72, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Corn Cob", "art": 150, "color": Color(1.00, 0.90, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Farmer", "art": 151, "color": Color(0.99, 0.92, 0.80), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Harvest Queen", "art": 152, "color": Color(0.80, 0.40, 0.45), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Scarecrow", "art": 153, "color": Color(0.90, 0.80, 0.60), "rarity": Rarity.RARE, "hidden": true},   # S14 trophy
+	# Season 15, North Pole Workshop (Nov 30, 2027): appended in order, index == art number.
+	{"name": "Peppermint", "art": 154, "color": Color(0.98, 0.60, 0.65), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Tinsel", "art": 155, "color": Color(0.82, 0.84, 0.97), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Toy Maker", "art": 156, "color": Color(0.95, 0.84, 0.65), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Nutcracker", "art": 157, "color": Color(0.38, 0.55, 0.88), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Mittens", "art": 158, "color": Color(0.62, 0.85, 0.78), "rarity": Rarity.RARE, "hidden": true},   # S15 trophy
+	# Season 16, New Year 2028 Midnight Masquerade (Dec 28, 2027): appended in order, index == art number.
+	{"name": "Confetti", "art": 159, "color": Color(1.00, 0.95, 0.87), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Streamer", "art": 160, "color": Color(1.00, 0.67, 0.55), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Maskie", "art": 161, "color": Color(0.98, 0.70, 0.40), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Duchess", "art": 162, "color": Color(0.97, 0.80, 0.84), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Chime", "art": 163, "color": Color(1.00, 0.82, 0.30), "rarity": Rarity.RARE, "hidden": true},   # S16 trophy
 ]
-const CRITTER_COUNT := 114
+const CRITTER_COUNT := 164
 
 ## Once bought, a critter can be levelled up to CRITTER_MAX_LEVEL.
 const CRITTER_MAX_LEVEL := 10
@@ -1556,7 +1616,11 @@ static func take_voyage() -> int:
 # (SEASON_CRITTERS; never given anywhere else), and a lasting bonus of
 # SEASON_TROPHY_BONUS_PERCENT more coins and materials from play, which adds up
 # with every season completed.
-const SEASON_CRITTERS := {"autumn": 95, "christmas": 29, "newyear": 58, "valentine": 72, "lucky_clover": 108, "egg_hunt_meadow": 113}   # Pilgrim, Elf, Wizard, Blossom, Shamrock, Daffodil
+const SEASON_CRITTERS := {"autumn": 95, "christmas": 29, "newyear": 58, "valentine": 72, "lucky_clover": 108, "egg_hunt_meadow": 113,
+	"rainforest_retreat": 118, "sunny_shores": 123, "summer_fair": 128, "dino_dig": 133, "school_days": 138,
+	"pirate_cove": 143, "spooky_hollow": 148, "harvest_feast": 153, "north_pole_workshop": 158, "new_year_2028": 163}
+	# autumn..valentine: Pilgrim, Elf, Wizard, Blossom. 2027 keys (provisional, named after the art folders), in season order:
+	# Shamrock, Daffodil, Sprig, Shelly, Ticket, Amber, Scout, Deckhand, Pumpkin Pal, Scarecrow, Mittens, Chime.
 const SEASON_TROPHY_BONUS_PERCENT := 2
 ## Coins instead, when the season's critter is already owned (its theme come round again).
 const SEASON_CRITTER_OWNED_COINS := 10000
