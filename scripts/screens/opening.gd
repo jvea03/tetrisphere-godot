@@ -2,10 +2,12 @@ extends Control
 
 ## The first screen: the studio's splash, The Little Guy Games' logo, as in
 ## Duckdoku -- the same logo on the same pale blue, at the same share of the
-## screen -- for a moment, then on. A brand-new player sees the crash cutscene
-## next (the intro scene), which goes straight into level 1; a player still on
-## levels 1-4 goes through the loading screen (with the game's own logo) into
-## their next egg, and everyone else to Home. A tap skips the splash.
+## screen -- for a moment, then on. A brand-new player goes straight into
+## Level 1 (the crash cutscene plays once after that win, not in front of it).
+## A player still before Home's features goes through the loading screen into
+## their next egg, and everyone else to Home. Nothing here waits on the
+## network: the clock check and the inbox are started elsewhere and do not
+## hold this screen. A tap skips the splash.
 
 const SPLASH_SECONDS := 1.5
 const INTRO := "res://scenes/intro.tscn"
@@ -46,6 +48,8 @@ func _advance() -> void:
 	if _advanced:
 		return
 	_advanced = true
+	TSAnalytics.note_first_open()
+	Ads.begin_if_past_first_win()
 	if _wants_intro():
 		SceneFlow.go(INTRO)
 		return
@@ -65,6 +69,6 @@ static func _straight_in() -> bool:
 	return not TSNav.features_unlocked()
 
 
-## A brand-new player, before level 1, who has not seen the crash cutscene.
+## The crash cutscene, once, after Level 1 has been won and not before.
 func _wants_intro() -> bool:
-	return not TSProfile.intro_seen and not TSProfile.tutorial_seen and TSProfile.last_level <= 1
+	return TSProfile.cutscene_due()

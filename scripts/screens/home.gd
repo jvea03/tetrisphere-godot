@@ -98,6 +98,7 @@ func build() -> void:
 	if features:
 		TSHunt.roll()
 	_refresh_side()
+	Ads.begin_if_past_first_win()
 	Online.push_invite_level()
 	if TSProfile.invite_code != "":
 		Online.fetch_invited_friends(func(ok: bool) -> void:
@@ -138,9 +139,9 @@ func build() -> void:
 		_open_board_results.call_deferred()
 	elif walkthrough or sale_up:
 		pass   # one pop-up at a time
-	elif TSPrivacyRegion.needs_prompt():
-		_open_analytics_consent.call_deferred()   # the UK and nearby: asked before any analytics
-	elif not TSProfile.notify_asked and features and Notify.available():
+	elif TSPrivacyRegion.needs_prompt() and not TSProfile.before_first_win():
+		_open_analytics_consent.call_deferred()   # the UK and nearby: asked before any analytics, and only after Level 1 is won
+	elif not TSProfile.notify_asked and features and Notify.available() and not TSProfile.before_first_win():
 		_open_notify_ask.call_deferred()
 	elif OS.get_name() == "Android" and TSProfile.review_due():
 		if Engine.has_singleton("EggReview"):
@@ -1318,7 +1319,7 @@ func _open_review() -> void:
 ## older phones, which need none, the reminders are simply on. Asked once.
 func _open_notify_ask() -> void:
 	await _settled()
-	if not is_inside_tree():
+	if not is_inside_tree() or TSProfile.before_first_win():
 		return
 	TSProfile.notify_asked = true
 	TSProfile.save()
@@ -1327,18 +1328,18 @@ func _open_notify_ask() -> void:
 	var box: VBoxContainer = _review["box"]
 	for c in box.get_children():
 		c.queue_free()
-	box.add_child(TSUI.title("Stay in the loop?", 38))
+	box.add_child(TSUI.title(tr("NOTIFY_TITLE"), 38))
 	var art := TSIcon.make("chest", 140, 0, "rare")
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(art)
-	box.add_child(TSUI.wrap(TSUI.label("We can let you know when a chest is ready, a build is done or a new Daily Egg hatches.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
-	var yes := TSUI.button("Yes, remind me", TSUI.GREEN, 30, Vector2(0, 84))
+	box.add_child(TSUI.wrap(TSUI.label(tr("NOTIFY_BODY"), 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	var yes := TSUI.button(tr("NOTIFY_YES"), TSUI.GREEN, 30, Vector2(0, 84))
 	yes.pressed.connect(func():
 		TSProfile.set_toggle("notifications_enabled", true)
 		TSUI.conceal(_review["root"])
 		Notify.request_permission())
 	box.add_child(yes)
-	var no := TSUI.button("Not now", TSUI.GREY, 22, Vector2(0, 64))
+	var no := TSUI.button(tr("NOTIFY_NO"), TSUI.GREY, 22, Vector2(0, 64))
 	no.pressed.connect(func(): TSUI.conceal(_review["root"]))
 	box.add_child(no)
 	TSUI.juice(box)
@@ -1351,15 +1352,15 @@ func _open_notify_ask() -> void:
 ## saved and can be changed in Settings -> Share usage data.
 func _open_analytics_consent() -> void:
 	await _settled()
-	if not is_inside_tree() or not TSPrivacyRegion.needs_prompt():
+	if not is_inside_tree() or not TSPrivacyRegion.needs_prompt() or TSProfile.before_first_win():
 		return
 	var box: VBoxContainer = _review["box"]
 	for c in box.get_children():
 		c.queue_free()
-	box.add_child(TSUI.title("Help us improve the game?", 36))
-	box.add_child(TSUI.wrap(TSUI.label("May we send anonymous usage statistics (like which levels are too hard) to our analytics provider, GameAnalytics? They use a random ID stored on your phone, never your name or anything you type. The game plays the same either way, and you can change your mind any time in Settings.", 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.title(tr("CONSENT_TITLE"), 36))
+	box.add_child(TSUI.wrap(TSUI.label(tr("CONSENT_BODY"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var row := TSUI.hbox(12)
-	for choice in [["No thanks", false], ["Allow", true]]:
+	for choice in [[tr("CONSENT_NO"), false], [tr("CONSENT_YES"), true]]:
 		var allowed: bool = choice[1]
 		# The same look on both: neither is the nudged one.
 		var b := TSUI.expand(TSUI.button(choice[0], TSUI.SKY, 26, Vector2(0, 72))) as Button

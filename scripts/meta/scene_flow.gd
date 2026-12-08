@@ -54,6 +54,7 @@ func _notification(what: int) -> void:
 	# without another word.
 	elif what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		if TSProfile._loaded:
+			TSAnalytics.end_first_session()
 			TSProfile.save()
 	# Back from the background: the game may have sat there across a season's
 	# start (Home only checks for the voyage as it opens). Re-read the

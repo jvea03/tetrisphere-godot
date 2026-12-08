@@ -1,0 +1,26 @@
+# MACHINE TRANSLATION for native review. English (en) is the source.
+# Filipino (tl), Spanish (es), Brazilian Portuguese (pt_BR), Indonesian (id) and Hindi (hi)
+# were machine-translated and have not been reviewed by a native speaker.
+# Device locales: fil/tl -> tl, es* -> es, pt* -> pt_BR, id/in -> id, hi* -> hi, anything else -> en.
+keys,en,es,pt_BR,tl,id,hi
+TUT_AIM,Tap,Toca,Toque,I-tap,Ketuk,टैप
+TUT_DROP,2× tap,2 toques,2 toques,2 tap,2 ketuk,2 टैप
+TUT_NICE,Nice!,¡Bien!,Boa!,Ayos!,Bagus!,बढ़िया!
+TUT_SKIP,Skip,Saltar,Pular,Laktawan,Lewati,छोड़ें
+TUT_NEXT,Next,Siguiente,Próximo,Susunod,Lanjut,आगे
+TUT_GOT_IT,Got it!,¡Listo!,Entendi!,Gets!,Mengerti!,समझ गया!
+CUT_1,"Far, far away, a little ship full of eggs was sailing home...","Muy, muy lejos, una navecita llena de huevos volvía a casa...","Muito, muito longe, uma navezinha cheia de ovos voltava para casa...","Sa malayo, isang maliit na sasakyang puno ng itlog ang pauwi...","Jauh sekali, sebuah kapal kecil penuh telur sedang pulang...","बहुत दूर, अंडों से भरा एक छोटा जहाज़ घर लौट रहा था..."
+CUT_2,Uh-oh! Engine trouble!,¡Uy! ¡Falla el motor!,Ops! Problema no motor!,Naku! Sira ang makina!,Aduh! Mesinnya bermasalah!,ओह! इंजन में गड़बड़ी!
+CUT_3,CRASH! The eggs flew everywhere!,¡CRASH! ¡Los huevos salieron volando!,CRASH! Os ovos voaram para todo lado!,BUMAGSAK! Lumipad ang mga itlog!,JATUH! Telurnya bertebaran!,टकराया! अंडे हर तरफ उड़ गए!
+CUT_4,Crack the eggs open to free the critters inside!,¡Rompe los huevos y libera a los bichitos!,Quebre os ovos e solte os bichinhos!,Basagin ang mga itlog para palayain ang mga critter!,Pecahkan telurnya dan bebaskan makhluk di dalamnya!,अंडे तोड़ो और अंदर के जीवों को आज़ाद करो!
+CUT_TAP,Tap to start!,¡Toca para empezar!,Toque para começar!,I-tap para magsimula!,Ketuk untuk mulai!,शुरू करने के लिए टैप करें!
+CUT_TAP_SKIP,Tap to skip,Toca para saltar,Toque para pular,I-tap para laktawan,Ketuk untuk melewati,छोड़ने के लिए टैप करें
+CUT_LOADING,Loading,Cargando,Carregando,Naglo-load,Memuat,लोड हो रहा है
+CONSENT_TITLE,Help us improve the game?,¿Nos ayudas a mejorar el juego?,Quer nos ajudar a melhorar o jogo?,Tulungan kaming pagandahin ang laro?,Bantu kami membuat game ini lebih baik?,खेल को बेहतर बनाने में मदद करें?
+CONSENT_BODY,"May we send anonymous usage statistics (like which levels are too hard) to our analytics provider, GameAnalytics? They use a random ID stored on your phone, never your name or anything you type. The game plays the same either way, and you can change your mind any time in Settings.","¿Podemos enviar estadísticas de uso anónimas (por ejemplo, qué niveles son demasiado difíciles) a nuestro proveedor de analítica, GameAnalytics? Usan un ID aleatorio guardado en tu teléfono, nunca tu nombre ni lo que escribes. El juego se juega igual de cualquier forma, y puedes cambiar de opinión cuando quieras en Ajustes.","Podemos enviar estatísticas de uso anônimas (como quais níveis são difíceis demais) ao nosso provedor de análise, a GameAnalytics? Eles usam um ID aleatório salvo no seu celular, nunca o seu nome nem o que você digita. O jogo funciona igual dos dois jeitos, e você pode mudar de ideia quando quiser em Ajustes.","Maaari ba kaming magpadala ng anonymous na estadistika ng paglalaro (gaya ng kung aling level ang napakahirap) sa aming analytics provider na GameAnalytics? Gumagamit sila ng random na ID na naka-save sa telepono mo, hindi kailanman ang pangalan mo o ang tina-type mo. Pareho lang ang laro kahit alin, at puwede mong baguhin ang sagot anumang oras sa Settings.","Bolehkah kami mengirim statistik penggunaan anonim (misalnya level mana yang terlalu sulit) ke penyedia analitik kami, GameAnalytics? Mereka memakai ID acak yang tersimpan di ponselmu, bukan namamu atau apa pun yang kamu ketik. Gamenya tetap sama, dan kamu bisa berubah pikiran kapan saja di Setelan.","क्या हम अनाम उपयोग आँकड़े (जैसे कौन से स्तर बहुत कठिन हैं) अपने विश्लेषण प्रदाता GameAnalytics को भेज सकते हैं? वे आपके फ़ोन पर एक यादृच्छिक आईडी रखते हैं, आपका नाम या आपके लिखे शब्द नहीं। खेल दोनों तरह एक जैसा चलता है, और आप सेटिंग में कभी भी मन बदल सकते हैं।"
+CONSENT_NO,"No thanks","No, gracias","Não, obrigado",Huwag na,"Tidak, terima kasih","नहीं, धन्यवाद"
+CONSENT_YES,Allow,Permitir,Permitir,Payagan,Izinkan,अनुमति दें
+NOTIFY_TITLE,Stay in the loop?,¿Te avisamos?,Quer receber avisos?,Gusto mo ng paalala?,Mau kami ingatkan?,याद दिलाएँ?
+NOTIFY_BODY,"We can let you know when a chest is ready, a build is done or a new Daily Egg hatches.","Podemos avisarte cuando un cofre esté listo, una construcción termine o salga un Huevo diario nuevo.","Podemos avisar quando um baú ficar pronto, uma construção terminar ou um Ovo diário novo aparecer.","Maaari naming ipaalam kapag handa na ang chest, tapos na ang build, o may bagong Daily Egg.","Kami bisa memberi tahu saat peti siap, bangunan selesai, atau Daily Egg baru menetas.","हम बता सकते हैं जब संदूक तैयार हो, निर्माण पूरा हो, या नया दैनिक अंडा आए।"
+NOTIFY_YES,"Yes, remind me","Sí, avísame","Sim, me avise",Oo ipaalala mo,Ya ingatkan saya,हाँ याद दिलाएँ
+NOTIFY_NO,Not now,Ahora no,Agora não,Hindi muna,Jangan sekarang,अभी नहीं

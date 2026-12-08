@@ -429,7 +429,24 @@ static var unlock_floor: int = 0
 static var piece_counter_legacy: bool = false
 
 static var tutorial_seen: bool = false # the Level 1 walkthrough, once ever
-static var intro_seen: bool = false # the crash cutscene, once, before level 1
+static var intro_seen: bool = false # the crash cutscene, once, after the first Level 1 win
+## True only on a save created by this version's first launch. Older saves
+## stay false, so a player who already started is not shown the cutscene late.
+static var cutscene_after_win: bool = false
+static var first_open_noted: bool = false # GameAnalytics FirstRun:Open, once
+static var first_session_ended: bool = false # first_session_end, once
+
+
+## The crash cutscene is due: this install was told to play it after Level 1,
+## that win has happened (last_level has moved on), and it has not played.
+static func cutscene_due() -> bool:
+	return cutscene_after_win and not intro_seen and last_level > 1
+
+
+## Still on the path to the first Level 1 win. Ads, the analytics question and
+## the reminder ask wait until this is false.
+static func before_first_win() -> bool:
+	return last_level <= 1
 static var tie_tutorial_seen: bool = false # the tie-down walkthrough, once, on the first egg with them
 static var geode_tutorial_seen: bool = false # the geode walkthrough, once, on the first egg with them
 static var vine_tutorial_seen: bool = false # the creeping-vines card, once, on the first egg with them
@@ -3778,6 +3795,10 @@ static func ensure_loaded() -> void:
 	if cfg == null:
 		planet_theme = season_theme()   # a new player starts on this season's planet
 		first_play_date = TSClock.date_string()
+		# Play the crash story after Level 1, not in front of it. Tests use a
+		# throwaway profile (persist false) and opt in themselves.
+		if persist:
+			cutscene_after_win = true
 		return
 	var g := func(key: String, default: Variant) -> Variant: return cfg.get_value("profile", key, default)
 	player_name = str(g.call("name", DEFAULT_NAME))
@@ -3833,6 +3854,9 @@ static func ensure_loaded() -> void:
 	rocks_tutorial_seen = bool(g.call("rocks_tutorial_seen", false))
 	tutorial_seen = bool(g.call("tutorial_seen", false))
 	intro_seen = bool(g.call("intro_seen", false))
+	cutscene_after_win = bool(g.call("cutscene_after_win", false))
+	first_open_noted = bool(g.call("first_open_noted", false))
+	first_session_ended = bool(g.call("first_session_ended", false))
 	tie_tutorial_seen = bool(g.call("tie_tutorial_seen", false))
 	geode_tutorial_seen = bool(g.call("geode_tutorial_seen", false))
 	vine_tutorial_seen = bool(g.call("vine_tutorial_seen", false))
@@ -4049,6 +4073,9 @@ static func save() -> void:
 	s.call("rocks_tutorial_seen", rocks_tutorial_seen)
 	s.call("tutorial_seen", tutorial_seen)
 	s.call("intro_seen", intro_seen)
+	s.call("cutscene_after_win", cutscene_after_win)
+	s.call("first_open_noted", first_open_noted)
+	s.call("first_session_ended", first_session_ended)
 	s.call("tie_tutorial_seen", tie_tutorial_seen)
 	s.call("geode_tutorial_seen", geode_tutorial_seen)
 	s.call("vine_tutorial_seen", vine_tutorial_seen)

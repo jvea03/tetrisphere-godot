@@ -3,7 +3,8 @@ extends Control
 
 ## A loading screen: whoever comes here sets target_scene_path first. Loads it
 ## on a background thread with a progress bar, never for less than
-## MIN_SECONDS so it does not just flash by. The screen is the game's key art
+## MIN_SECONDS so it does not just flash by. It does not wait on remote
+## settings or the network clock. The screen is the game's key art
 ## -- the title over the pink ship of critters in space -- with the bar along
 ## the bottom, over its clouds. The art is fitted whole to the screen (see
 ## _layout_art), never cropped.
@@ -54,7 +55,7 @@ func _ready() -> void:
 	_bar.max_value = 1.0
 	_bar.step = 0.0
 	bottom.add_child(_bar)
-	_label = TSUI.outlined(TSUI.label("Loading", 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 10)
+	_label = TSUI.outlined(TSUI.label(tr("CUT_LOADING"), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 10)
 	bottom.add_child(_label)
 	if target_scene_path == "":
 		target_scene_path = SceneFlow.HOME
@@ -99,7 +100,7 @@ func _process(delta: float) -> void:
 	var status := ResourceLoader.load_threaded_get_status(target_scene_path, progress)
 	var loaded: float = progress[0] if progress.size() > 0 else 0.0
 	_bar.value = minf(loaded, clampf(_elapsed / MIN_SECONDS, 0.0, 1.0))
-	_label.text = "Loading" + ".".repeat(int(_elapsed * 3.0) % 4)
+	_label.text = tr("CUT_LOADING") + ".".repeat(int(_elapsed * 3.0) % 4)
 	if status == ResourceLoader.THREAD_LOAD_FAILED:
 		_advanced = true
 		SceneFlow.go(target_scene_path)

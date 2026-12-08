@@ -1,18 +1,21 @@
 extends Control
 
-## The opening cutscene, once, before level 1: the little pink ship full of
-## eggs cruises through space, its engine sputters, it dives into the planet
-## and crashes -- and the eggs burst out on impact and bounce across the
-## ground. Everything is drawn here in code, in the menus' cartoon style (the
-## same ship, hull and planet colours as the crash site on Home, TSShipScene).
-## Skip ends it at any time; after the last caption a tap (or a wait) goes
-## straight into level 1.
+## The crash cutscene, once, after the first Level 1 win (not before it: an
+## 8–12s story in front of that win was where most new players left). The
+## little pink ship full of eggs cruises through space, its engine sputters,
+## it dives into the planet and crashes -- and the eggs burst out on impact
+## and bounce across the ground. Everything is drawn here in code, in the
+## menus' cartoon style (the same ship, hull and planet colours as the crash
+## site on Home, TSShipScene). A tap skips it after TAP_SKIP_AFTER; the Skip
+## button and Back skip at once. After the last caption a tap (or a wait)
+## goes on into the game, which is already on the next egg.
 
 const CRUISE_END := 1.6      # seconds: calm cruising through space
 const ALARM_END := 2.8       # the engine sputters, the alarm blinks
 const IMPACT := 4.8          # the dive ends in the ground
 const EGGS_AT := IMPACT + 0.3
-const DONE := 8.0            # the last caption; a tap now starts level 1
+const DONE := 8.0            # the last caption; a tap now counts as finishing, not skipping
+const TAP_SKIP_AFTER := 1.0  # a tap before this is ignored, so the splash handoff cannot skip it
 const AUTO_ADVANCE := 12.0
 const EGG_COUNT := 7
 const GRAVITY := 2400.0
@@ -33,10 +36,10 @@ const SPACE_TOP := Color(0.16, 0.13, 0.30)
 const SPACE_LOW := Color(0.34, 0.26, 0.50)
 
 const CAPTIONS := [
-	[0.3, "Far, far away, a little ship full of eggs was sailing home..."],
-	[CRUISE_END, "Uh-oh! Engine trouble!"],
-	[IMPACT + 0.5, "CRASH! The eggs flew everywhere!"],
-	[DONE, "Crack the eggs open to free the critters inside!"],
+	[0.3, "CUT_1"],
+	[CRUISE_END, "CUT_2"],
+	[IMPACT + 0.5, "CUT_3"],
+	[DONE, "CUT_4"],
 ]
 
 var _t := 0.0
@@ -119,16 +122,16 @@ func _ready() -> void:
 	_caption_label.custom_minimum_size.x = 560.0
 	_caption.add_child(_caption_label)
 
-	var skip := TSUI.button("Skip", TSUI.CARD, 24, Vector2(120, 60), 4)
+	var skip := TSUI.button(tr("TUT_SKIP"), TSUI.CARD, 24, Vector2(200, 60), 4)
 	skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	skip.offset_left = -144.0
+	skip.offset_left = -224.0
 	skip.offset_right = -24.0
 	skip.offset_top = top
 	skip.offset_bottom = top + 60.0
 	skip.pressed.connect(_finish.bind("skip"))
 	add_child(skip)
 
-	_tap_hint = TSUI.outlined(TSUI.label("Tap to start!", 44, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 12)
+	_tap_hint = TSUI.outlined(TSUI.label(tr("CUT_TAP_SKIP"), 44, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 12)
 	_tap_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_tap_hint.offset_top = -170.0 - TSUI.safe_bottom()
 	_tap_hint.offset_bottom = -110.0 - TSUI.safe_bottom()
@@ -147,8 +150,20 @@ func _start_ahead() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var pressed := (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed) \
 		or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed)
-	if pressed and _t >= DONE:
-		_finish("tap")
+	if not pressed:
+		return
+	var how := _tap_action()
+	if how != "":
+		_finish(how)
+
+
+## What a tap does right now: "" in the first second (too easy to hit by
+## accident), "skip" after that until the story is over, "tap" once the last
+## caption is up. Tests set _t and read this.
+func _tap_action() -> String:
+	if _t < TAP_SKIP_AFTER:
+		return ""
+	return "skip" if _t < DONE else "tap"
 
 
 ## Android back skips the cutscene, like the Skip button.
@@ -182,7 +197,7 @@ func _leave_when_loaded() -> void:
 		_level_due = false
 		SceneFlow.go(SceneFlow.GAME)   # the background load failed: load it here
 	else:
-		_tap_hint.text = "Loading" + ".".repeat(int(_t * 3.0) % 4)
+		_tap_hint.text = tr("CUT_LOADING") + ".".repeat(int(_t * 3.0) % 4)
 
 
 func _process(delta: float) -> void:
@@ -200,7 +215,9 @@ func _process(delta: float) -> void:
 	_update_smoke(delta)
 	_update_eggs(delta)
 	_flash.modulate.a = clampf(1.0 - (_t - IMPACT) / 0.5, 0.0, 1.0) if _t >= IMPACT else 0.0
-	_tap_hint.visible = _t >= DONE + 0.4 or _level_due
+	_tap_hint.visible = _t >= TAP_SKIP_AFTER or _level_due
+	if not _level_due:
+		_tap_hint.text = tr("CUT_TAP") if _t >= DONE else tr("CUT_TAP_SKIP")
 	_tap_hint.modulate.a = 0.8 + 0.2 * sin(_t * 4.0)
 	_stage.position = _stage_origin() + _shake()
 	_stage.queue_redraw()
@@ -214,7 +231,7 @@ func _update_caption() -> void:
 			i = k
 	if i != _caption_i and i >= 0:
 		_caption_i = i
-		_caption_label.text = lines[i][1]
+		_caption_label.text = tr(str(lines[i][1]))
 		_caption.modulate.a = 0.0
 		_caption.create_tween().tween_property(_caption, "modulate:a", 1.0, 0.3)
 

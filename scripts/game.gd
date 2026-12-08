@@ -653,6 +653,7 @@ func _start_level(level_number: int) -> void:
 		_streak_rocks_due = true
 		_streak_rocks.call_deferred()
 	_maybe_start_tutorials()
+	Ads.begin_if_past_first_win()
 
 
 ## The Daily Egg: today's level, which never touches level progress.
@@ -1299,6 +1300,16 @@ func _make_pointer() -> Node2D:
 	fill.color = HEART_ALIVE
 	fill.antialiased = true
 	arrow.add_child(fill)
+	# A fingertip on the point, so the prompt reads as a finger as well as an arrow.
+	var tip := Polygon2D.new()
+	var tip_pts := PackedVector2Array()
+	for i in 14:
+		var a := TAU * float(i) / 14.0
+		tip_pts.append(Vector2(cos(a), sin(a)) * 16.0 + Vector2(0, 6))
+	tip.polygon = tip_pts
+	tip.color = HEART_ALIVE
+	tip.antialiased = true
+	arrow.add_child(tip)
 	var line := Line2D.new()
 	line.points = pts
 	line.closed = true
@@ -2803,6 +2814,10 @@ func _pay_win() -> void:
 ## until that second level, then one every Nth win. The count persists so the
 ## rhythm survives a restart.
 func _roll_interstitial() -> bool:
+	# Level 1 never rolls one, even if remote config lowers interstitial_from_level.
+	# The first win is not followed by an ad.
+	if current_level <= 1:
+		return false
 	if TSProfile.no_ads:
 		return false
 	var every_win_from: int = TSTunables.get_int("interstitial_every_win_from_level")
@@ -3322,6 +3337,12 @@ func _on_next_pressed() -> void:
 		return
 	if is_challenge:
 		_play_after(current_level)
+		return
+	# The crash story, once, after this win. The game comes back on the next
+	# egg: _pay_win has already moved last_level on, and the win events
+	# (including tutorial_complete) have already been sent.
+	if TSProfile.cutscene_due():
+		SceneFlow.go("res://scenes/intro.tscn")
 		return
 	var next := current_level + 1
 	if _win_ad_due and not TSProfile.no_ads:
@@ -4253,20 +4274,44 @@ func _start_tutorial() -> void:
 	_snap_camera()
 	_refresh_piece()
 	_tutorial.finished.connect(func():
+		var skipped: bool = _tutorial.ended_by_skip
 		TSProfile.tutorial_seen = true
 		TSProfile.save()
+		if not skipped:
+			_cheer_first_move()
 		_point_first(), CONNECT_ONE_SHOT)
+	# Icon and one short word. The glow and the arrow mark the target; the
+	# player has to tap it, then double-tap. A cheer follows the pop and does
+	# not hold the egg.
 	_tutorial.start([
-		{"id": "aim", "gate": true, "rect": _ball_rect(),
-			"text": "Tap the egg where it glows."},
-		{"id": "drop", "gate": true, "rect": _ball_rect(),
-			"text": "Double-tap to drop it there."},
+		{"id": "aim", "gate": true, "rect": _ball_rect(), "icon": "tap", "text": "TUT_AIM"},
+		{"id": "drop", "gate": true, "rect": _ball_rect(), "icon": "double", "text": "TUT_DROP"},
 	])
 	_refresh_piece()
 	# _snap_camera runs _process, which hides the arrow while the lesson is not
 	# up yet. Put it back now that the step is showing; it stays until the pop.
 	if _pointer != null:
 		_pointer.visible = true
+
+
+## A short "Nice!" after the first guided pop. It does not block the next drop.
+func _cheer_first_move() -> void:
+	if not is_inside_tree():
+		return
+	var cheer := TSUI.outlined(TSUI.label(tr("TUT_NICE"), 48, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 12)
+	cheer.set_anchors_preset(Control.PRESET_CENTER)
+	cheer.offset_left = -160.0
+	cheer.offset_right = 160.0
+	cheer.offset_top = -80.0
+	cheer.offset_bottom = -20.0
+	cheer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cheer.modulate.a = 0.0
+	_hud.add_child(cheer)
+	var tw := cheer.create_tween()
+	tw.tween_property(cheer, "modulate:a", 1.0, 0.12)
+	tw.tween_interval(0.65)
+	tw.tween_property(cheer, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(cheer.queue_free)
 
 
 ## Level 1's lesson is showing, so the arrow stays on the glowing match.

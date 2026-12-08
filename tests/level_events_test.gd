@@ -90,12 +90,19 @@ func _run() -> void:
 	var after_first := TSAnalytics.recent.size()
 	TSAnalytics.level_end(10, true, "level")
 	TSAnalytics.level_end(10, true, "level")
-	_check("replays do not send level_10_won or valuable_player again", _count("level_10_won") == 1 and _count("valuable_player") == 1 and TSAnalytics.recent.size() == after_first + 2)
+	_check("replays do not send level_10_won or valuable_player again", _count("level_10_won") == 1 and _count("valuable_player") == 1 and TSAnalytics.recent.size() == after_first + 4)
+	_check("those replays still send level_complete", _count("level_complete") == 3)
 
 	_reset_flags()
 	TSAnalytics.level_end(1, true, "level")
 	TSAnalytics.level_end(1, true, "level")
 	_check("tutorial_complete still fires on every level-1 win", _count("tutorial_complete") == 2)
+	_check("and each of those wins sends level_complete", _count("level_complete") == 2)
+	var named_first_open := false
+	for e in TSAnalytics.recent:
+		if e[0] == "first_open":
+			named_first_open = true
+	_check("first_open is not sent as a custom event", not named_first_open)
 
 	_reset_flags()
 	TSAnalytics.level_end(5, true, "level")
