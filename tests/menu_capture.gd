@@ -25,6 +25,10 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			t0.root.get_texture().get_image().save_png(OS.get_environment("OUT").path_join(OS.get_environment("SHOT") if OS.get_environment("SHOT") != "" else "shot.png"))
 			t0.quit())
+	if OS.get_environment("RESIZE") != "":
+		# RESIZE=1413x1000: the window changes to that size after 1.5 s, like a foldable opened mid-session.
+		var wh := OS.get_environment("RESIZE").split("x")
+		get_tree().create_timer(1.5).timeout.connect(func(): DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1]))))
 	TSProfile.use_test_profile(30)
 	if args_has("double"):
 		TSTunables.apply({"weekend_star_multiplier": 2})   # `double`: on a Saturday or Sunday, the 2x stars badges

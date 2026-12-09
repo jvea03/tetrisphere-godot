@@ -131,6 +131,8 @@ var _stage: TSCritterStage     # now and then, critters up to something on the g
 var _stage_quad: MeshInstance3D
 const STAGE_DEPTH := 84.0      # behind the egg, in front of the paper (90)
 const STAGE_FEET := 0.86       # their ground, down the screen at most: on the snow or grass between the egg and the booster buttons
+const CAMERA_FOV := 48.0      # across the width, on a portrait phone
+const WIDE_ASPECT := 0.75     # wider than this (width / height), the camera fits the height
 const SLEIGH_DEPTH := 80.0     # in front of the paper (90), well behind the egg
 const LOSE_CARD_DELAY := 0.9   # the loss sinks in before its card shows...
 const LOSE_CARD_LOCK := 0.6    # ...and the card's buttons wait a moment more
@@ -275,11 +277,9 @@ func _build_environment() -> void:
 	add_child(key)
 
 	_camera = Camera3D.new()
-	_camera.fov = 48.0
-	# Portrait: fix the field of view across the narrow width, so the ball fills
-	# the screen side to side whatever the phone's height.
-	_camera.keep_aspect = Camera3D.KEEP_WIDTH
 	add_child(_camera)
+	_fit_camera()
+	get_viewport().size_changed.connect(_fit_camera)   # a foldable opened or closed mid-level
 	# The paper: a quad far behind the ball that rides with the camera and is
 	# big enough to fill the tallest phone screen.
 	var paper := MeshInstance3D.new()
@@ -4443,6 +4443,30 @@ func _piece_rect(id: int) -> Rect2:
 	return rect.grow(34.0)
 
 
+## Portrait: the field of view is fixed across the narrow width, so the egg
+## fills the screen side to side whatever the phone's height. On a screen
+## wider than WIDE_ASPECT (a foldable opened up, an iPad) it is fixed by the
+## height instead, so the egg looks as it does on the widest portrait screen
+## rather than spilling off the top and bottom.
+func _fit_camera() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x <= vp.y * WIDE_ASPECT:
+		_camera.keep_aspect = Camera3D.KEEP_WIDTH
+		_camera.fov = CAMERA_FOV
+	else:
+		_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(CAMERA_FOV * 0.5)) / WIDE_ASPECT))
+
+
+## Half the width and height the camera sees at this depth.
+func _view_half(depth: float) -> Vector2:
+	var vp := get_viewport().get_visible_rect().size
+	var t := depth * tan(deg_to_rad(_camera.fov * 0.5))
+	if _camera.keep_aspect == Camera3D.KEEP_WIDTH:
+		return Vector2(t, t * vp.y / vp.x)
+	return Vector2(t * vp.x / vp.y, t)
+
+
 func _ball_rect() -> Rect2:
 	var vp := get_viewport().get_visible_rect().size
 	return Rect2(Vector2(60.0, vp.y * 0.28), Vector2(vp.x - 120.0, vp.y * 0.42))
@@ -4582,11 +4606,10 @@ func _fly_sleigh() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _sleigh.flying else SubViewport.UPDATE_DISABLED
 	if not _sleigh.flying:
 		return
-	# The camera keeps its width: at SLEIGH_DEPTH the view is this wide and tall.
-	var view := get_viewport().get_visible_rect().size
-	var half_w := SLEIGH_DEPTH * tan(deg_to_rad(_camera.fov * 0.5))
-	var half_h := half_w * view.y / view.x
-	var w := half_w * 2.0 * 0.42
+	var half := _view_half(SLEIGH_DEPTH)
+	var half_w := half.x
+	var half_h := half.y
+	var w := minf(half_w, half_h * WIDE_ASPECT) * 2.0 * 0.42
 	var h := w * TSSleigh.SIZE.y / TSSleigh.SIZE.x
 	var u := 1.0 - _sleigh.progress if _sleigh.flip else _sleigh.progress
 	var x := lerpf(-half_w - w * 0.6, half_w + w * 0.6, u)
@@ -5364,9 +5387,9 @@ func _place_stage() -> void:
 	if not _stage.playing:
 		return
 	var view := get_viewport().get_visible_rect().size
-	var half_w := STAGE_DEPTH * tan(deg_to_rad(_camera.fov * 0.5))
-	var half_h := half_w * view.y / view.x
-	var w := half_w * 2.0
+	var half := _view_half(STAGE_DEPTH)
+	var half_h := half.y
+	var w := minf(half.x, half_h * WIDE_ASPECT) * 2.0
 	var h := w * TSCritterStage.SIZE.y / TSCritterStage.SIZE.x
 	var feet_at := minf(STAGE_FEET, (_btn_bomb.get_global_rect().position.y + 4.0) / view.y) if _btn_bomb != null else STAGE_FEET
 	var feet := half_h - 2.0 * half_h * feet_at

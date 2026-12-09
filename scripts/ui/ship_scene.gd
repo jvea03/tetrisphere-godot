@@ -518,6 +518,8 @@ func _ready() -> void:
 	_nodes.draw.connect(_draw_nodes)
 	add_child(_nodes)
 	_home_view()
+	_last_view = _view_size()
+	resized.connect(_refit)
 	_process(0.0)
 
 
@@ -632,6 +634,26 @@ func _home_view() -> void:
 	# Centred on the ship as it stands (tall when it is upright on the pad).
 	_offset = Vector2(view.x * 0.56, view.y * (0.42 if _stage < 2 else 0.36)) - (_ship_at + Vector2(-10.0, -10.0)) * _zoom
 	_clamp_offset()
+
+
+## The screen changed size (a foldable opened or closed): the world point that
+## was in the middle stays in the middle, zoomed in if the ground would now
+## run short of the wider screen.
+var _last_view := Vector2.ZERO
+func _refit() -> void:
+	var view := _view_size()
+	if _last_view == Vector2.ZERO or view.is_equal_approx(_last_view):
+		return
+	var middle := (_last_view * 0.5 - _offset) / _zoom
+	_last_view = view
+	_zoom = maxf(_zoom, maxf(ZOOM_MIN, maxf(view.x / W, view.y / H)))
+	_world.scale = Vector2.ONE * _zoom
+	_offset = view * 0.5 - middle * _zoom
+	_glide_to = null
+	_velocity = Vector2.ZERO
+	_clamp_offset()
+	_world.position = _offset.round()
+	_process(0.0)
 
 
 func _view_size() -> Vector2:
