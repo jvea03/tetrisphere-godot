@@ -46,7 +46,7 @@ func _run() -> void:
 	_on_next_pressed()
 	await get_tree().create_timer(0.5).timeout
 	_check("then the boss fight behind them (45), not level 61", is_boss_fight and current_level == 45)
-	_check("its sky is the boss's, no stage", _stage.allowed == false)
+	_check("its stage has only scared critters", _stage.boss and TSCritterStage.BOSS.has(_stage.event if _stage.playing else "panic"))
 	# park mid-fight and come back
 	board.boss_hp -= 3
 	var hp := board.boss_hp
@@ -78,7 +78,13 @@ func _run() -> void:
 	_start_level(11)
 	await get_tree().create_timer(0.3).timeout
 	_tutorial.visible = false
-	_check("level 11: the Keeper, no stage", board.boss_max > 0 and _stage.allowed == false)
+	_check("level 11: the Keeper, scared critters only", board.boss_max > 0 and _stage.boss)
+	var picks := {}
+	for i in 30:
+		_stage.start()
+		picks[_stage.event] = true
+	_check("a boss egg's critters are always panicking, cowering or fleeing", picks.keys().all(func(e): return TSCritterStage.BOSS.has(e)) and picks.size() >= 2)
+	_stage._end()
 	lose_reason = "OUT OF HEARTS"
 	_lose()
 	await get_tree().create_timer(2.0).timeout

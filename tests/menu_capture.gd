@@ -70,6 +70,11 @@ func _ready() -> void:
 		# `-- home building camp`: a build counting down, and one done to collect.
 		var now := int(Time.get_unix_time_from_system())
 		TSProfile.part_builds = {TSProfile.CAMP_TENT: {"end": now + 95, "critter": 8}, TSProfile.CAMP_GARDEN: {"end": now - 5, "critter": 2}}
+	if args_all.has("stage"):
+		# `-- game 11 stage panic`: that critter-stage event at once (after 2 s).
+		var ev := str(args_all[args_all.find("stage") + 1])
+		var t2 := get_tree()
+		t2.create_timer(2.0).timeout.connect(func(): t2.current_scene._stage.start(ev))
 	if args_all.has("at"):
 		var spot := int(args_all[args_all.find("at") + 1])
 		var t := get_tree()

@@ -4923,6 +4923,8 @@ func _boss_acted(act: Dictionary) -> void:
 const RUBBLE_GAP := 0.13   # between one rock and the next
 func _boss_rubble_attack(act: Dictionary, rubble: Array) -> void:
 	view.boss_roar()
+	if _stage != null and _stage.allowed and not _stage.playing:
+		_stage.start("panic")   # the roar sends critters running
 	_boss_shout(["RAAWR!", "GRRAAH!", "ROAR!"][randi() % 3])
 	TSSfx.play("clang")
 	TSHaptics.heavy()
@@ -5380,7 +5382,8 @@ func _make_stage() -> void:
 func _place_stage() -> void:
 	if _stage == null:
 		return
-	_stage.allowed = state == State.PLAYING and not _escaping and not _any_card_open() and not _tutorial.visible and board.boss_max == 0   # none on a boss egg
+	_stage.allowed = state == State.PLAYING and not _escaping and not _any_card_open() and not _tutorial.visible
+	_stage.boss = board.boss_max > 0   # a boss egg: only scared critters
 	var vp := _stage.get_parent() as SubViewport
 	_stage_quad.visible = _stage.playing
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _stage.playing else SubViewport.UPDATE_DISABLED
