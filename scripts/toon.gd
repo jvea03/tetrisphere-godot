@@ -365,6 +365,17 @@ static func sky_for_level(level: int) -> Dictionary:
 
 
 ## Paints the background material (from paper()) with a sky from SKIES.
+## Part way (`t`, 0 to 1) from sky `a` to sky `b`, for a sky changing on screen.
+static func mix_sky(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	var out := b.duplicate()
+	for key: String in ["top", "bottom", "dots", "orb", "light", "ambient", "world"]:
+		out[key] = (a[key] as Color).lerp(b[key], t)
+	for key: String in ["grad", "stars", "crescent"]:
+		out[key] = lerpf(float(a[key]), float(b[key]), t)
+	out["orb_uv"] = (a["orb_uv"] as Vector2).lerp(b["orb_uv"], t)
+	return out
+
+
 static func apply_sky(mat: ShaderMaterial, sky: Dictionary) -> void:
 	mat.set_shader_parameter("paper", sky["top"])
 	mat.set_shader_parameter("blush", sky["bottom"])

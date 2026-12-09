@@ -2702,6 +2702,7 @@ func _win() -> void:
 			if not is_inside_tree() or _escape_skipped:
 				return
 			view.open_jaws(BOSS_JAWS_SECONDS)
+			_clear_sky()   # the storm lifts with it
 			var fx := board.shatter()
 			view.rebuild()
 			view.spawn_clear_fx(fx)
@@ -4661,6 +4662,21 @@ func _apply_sky() -> void:
 	TSToon.apply_sky(_sky_mat, sky)
 	_key_light.light_color = sky["light"]
 	_env.ambient_light_color = sky["ambient"]
+
+
+## The Keeper beaten: its stormy red sky fades back to the one the level had
+## before it (the time of day of the level just won, or level 11's own).
+const SKY_CLEAR_SECONDS := 1.6
+func _clear_sky() -> void:
+	if _storm_tween != null:
+		_storm_tween.kill()
+	var calm := TSToon.sky_for_level(current_level)
+	_storm_tween = create_tween()
+	_storm_tween.tween_method(func(t: float) -> void:
+		var sky := TSToon.mix_sky(TSToon.BOSS_SKY, calm, t)
+		TSToon.apply_sky(_sky_mat, sky)
+		_key_light.light_color = sky["light"]
+		_env.ambient_light_color = sky["ambient"], 0.0, 1.0, SKY_CLEAR_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## A block cracking on the ball (TSBoardView.tile_popped): sparks in its

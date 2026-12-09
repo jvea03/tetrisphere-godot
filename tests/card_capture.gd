@@ -41,6 +41,11 @@ func _process(delta: float) -> void:
 			lives = 3
 			is_first_attempt = true
 			_debug_win()
+		"bosswin":   # a boss fight after a daytime level (8), won: the storm lifting
+			TSProfile.boss_tutorial_seen = true
+			TSProfile.boss_fight_intro_seen = true
+			_start_boss_fight(8)
+			get_tree().create_timer(1.0).timeout.connect(_debug_win)
 		"challengewin":
 			is_challenge = true
 			challenge_left = 47.0
