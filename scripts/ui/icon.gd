@@ -178,6 +178,8 @@ func _draw() -> void:
 		"hunt": _draw_hunt()
 		"snowball": _draw_snowball()
 		"materials": _draw_materials()
+		"fuel": _draw_fuel()
+		"flag": _draw_flag()
 		"coin_pack": _draw_coin_pack(index)
 		"material_pack": _draw_material_pack(index)
 		"skip": _draw_skip()
@@ -676,6 +678,35 @@ func _draw_materials() -> void:
 			pts.append(Vector2(0.5, 0.42) + (c as Vector2).rotated(turn))
 		_poly(pts, wood)
 		_circle(Vector2(0.5, 0.42) + Vector2(0.28, 0.0).rotated(turn), 0.025, INK, false)
+
+
+## A fuel can: red, its handle cut through the top, a spout at the shoulder
+## and a drop on its side.
+func _draw_fuel() -> void:
+	var red := _col(Color(1.0, 0.45, 0.42))
+	_poly([Vector2(0.66, 0.22), Vector2(0.78, 0.1), Vector2(0.86, 0.18), Vector2(0.74, 0.3)], Color(0.86, 0.84, 0.9))
+	_rrect(Rect2(0.2, 0.22, 0.56, 0.66), 0.08, red)
+	_rrect(Rect2(0.3, 0.29, 0.22, 0.09), 0.04, Color(1, 1, 1))
+	_poly(_drop_pts(Vector2(0.48, 0.6), 0.13), Color(1.0, 0.86, 0.45))
+	_line([Vector2(0.26, 0.48), Vector2(0.26, 0.78)], Color(1, 1, 1, 0.6), 0.8)
+
+
+func _drop_pts(c: Vector2, r: float) -> Array:
+	var out: Array = [c + Vector2(0.0, -r * 1.7)]
+	for k in 15:
+		var a := -PI * 0.15 + PI * 1.3 * float(k) / 14.0
+		out.append(c + Vector2(cos(a), sin(a)) * r)
+	return out
+
+
+## The expeditions' flag: a pink pennant on a pole planted in a little mound.
+func _draw_flag() -> void:
+	_ellipse(Vector2(0.42, 0.86), 0.26, 0.07, Color(0.74, 0.58, 0.44))
+	_line([Vector2(0.32, 0.86), Vector2(0.32, 0.1)], INK, 1.6)
+	_line([Vector2(0.32, 0.86), Vector2(0.32, 0.1)], Color(0.82, 0.6, 0.4), 0.8)
+	_poly([Vector2(0.34, 0.14), Vector2(0.86, 0.26), Vector2(0.34, 0.44)], _col(PINK))
+	_poly(_star_pts(Vector2(0.5, 0.29), 0.07, 0.03), Color(1.0, 0.86, 0.45), false)
+	_circle(Vector2(0.32, 0.1), 0.05, GOLD)
 
 
 # -- shop packs: a picture for each size of coin and materials pack -------------

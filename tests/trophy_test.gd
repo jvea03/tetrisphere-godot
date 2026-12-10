@@ -20,6 +20,7 @@ func _ready() -> void:
 	TSProfile.planet_number = 3
 	TSProfile.season_trophies = []
 	TSProfile.season_complete_pending = {}
+	TSProfile.fuel = TSExpeditions.FUEL_GOAL   # the tank full (expedition_test checks it's needed)
 	var elf: int = TSProfile.SEASON_CRITTERS["christmas"]
 	TSProfile.critter_unlocked[elf] = false
 	TSProfile.critter_level[elf] = 0

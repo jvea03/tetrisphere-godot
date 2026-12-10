@@ -77,6 +77,23 @@ func _ready() -> void:
 		var ev := str(args_all[args_all.find("stage") + 1])
 		var t2 := get_tree()
 		t2.create_timer(2.0).timeout.connect(func(): t2.current_scene._stage.start(ev))
+	# `-- home exp`: this week's set owned at Lv 1-4 and some fuel; `exp KIND`
+	# opens the Expeditions pop-up on that tab (`out` with one out, `back` with
+	# one back, `fullfuel` with the tank full).
+	TSProfile.fuel = TSExpeditions.FUEL_GOAL if args_has("fullfuel") else 180
+	if args_all.has("exp"):
+		var crew: Array = TSExpeditions.week_set()["critters"]
+		for k in crew.size():
+			TSProfile.critter_unlocked[crew[k]] = k < crew.size() - 1
+			TSProfile.critter_level[crew[k]] = 1 + k % 4 if k < crew.size() - 1 else 0
+		var now := int(Time.get_unix_time_from_system())
+		if args_has("out") or args_has("back"):
+			TSProfile.expedition_runs = {"coins": {"level": 2, "critters": crew.slice(1, 3), "start": now - 1000, "end": now + (2600 if args_has("out") else -5), "week": TSExpeditions.week_index()}}
+			TSProfile.expedition_done = {"coins": 1, "fuel": 2}
+		var ek := str(args_all[args_all.find("exp") + 1]) if args_all.find("exp") + 1 < args_all.size() else ""
+		if ek in ["coins", "materials", "fuel", "flag"]:
+			var te := get_tree()
+			te.create_timer(1.0).timeout.connect(func(): te.current_scene._expeditions.open("" if ek == "flag" else ek))
 	if args_all.has("at"):
 		var spot := int(args_all[args_all.find("at") + 1])
 		var t := get_tree()

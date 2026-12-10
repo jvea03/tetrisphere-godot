@@ -6,6 +6,8 @@ signal launched
 ## A camp spot's or ship part's build node was tapped (TSProfile.PARTS index).
 signal part_tapped(part: int)
 signal mine_tapped
+## The expeditions' flag (kind "") or the fuel tank ("fuel") was tapped.
+signal expedition_tapped(kind: String)
 ## A present on a Christmas planet was tapped (`at` on screen): Home decides
 ## whether there's something in it (TSProfile.open_present).
 signal present_tapped(at: Vector2)
@@ -131,6 +133,13 @@ const OBSERVATORY := Vector2(560.0, 640.0)
 const MINE := Vector2(1300.0, 985.0)
 const MINE_NODE := MINE + Vector2(0.0, -90.0)
 const MINE_HIT := -1             # the mine's entry in _node_hits
+## The expeditions' flag, right of the ship, and the fuel tank on its left
+## (TSExpeditions), with their entries in _node_hits.
+const FLAG := Vector2(1600.0, 665.0)
+const FUEL_TANK := Vector2(1025.0, 795.0)
+const FLAG_HIT := -2
+const TANK_HIT := -3
+const FUEL := Color(1.0, 0.62, 0.25)
 const LEAF := Color(0.48, 0.78, 0.5)
 ## The seasons a planet can be dressed for (TSProfile.planet_theme -- the
 ## season it was reached in): the ground's tint (and how far), the trees'
@@ -457,7 +466,9 @@ func _ready() -> void:
 	_props_layer = _layer(_draw_ship_props, _ship_depth + 1.0)
 	_glass_layer = _layer(_draw_ship_glass, _ship_depth + 3.0)
 	_overlay = _layer(_draw_overlay, 99999.0)
-	var owned := _owned_critters()
+	var owned := _owned_critters().filter(func(c: int) -> bool: return not TSExpeditions.is_away(c))   # off on an expedition: not at camp
+	if owned.is_empty():
+		owned = [TSProfile.avatar()]
 	for i in mini(owned.size(), JOBS.size()):
 		var job: String = "walk" if owned.size() == 1 else JOBS[i]
 		var feet := _feet(job, 0.0)
@@ -483,6 +494,9 @@ func _ready() -> void:
 		var layer := _area_layer(Rect2(at - Vector2(SPOT_REACH, SPOT_REACH), Vector2(SPOT_REACH * 2.0, SPOT_REACH + 140.0)), painter, at.y)
 		layer.set_meta("at", at)
 		_painters.append(layer)
+	# The expeditions' flag and the fuel tank, once the camp is open (nodes_enabled).
+	_spot_layer(_draw_flag, FLAG.y)
+	_spot_layer(_draw_fuel_tank, FUEL_TANK.y)
 	# The season's dressing on some worksites, over each one (snow and lights at Christmas).
 	if SEASON_DRESS.has(theme_name()) and not TSSites.has(theme_name()):
 		for part: int in SEASON_DRESS[theme_name()]:
@@ -785,6 +799,10 @@ func _poke(at: Vector2) -> void:
 			TSSfx.play("tap")
 			if int(hit[1]) == MINE_HIT:
 				mine_tapped.emit()
+			elif int(hit[1]) == FLAG_HIT:
+				expedition_tapped.emit("")
+			elif int(hit[1]) == TANK_HIT:
+				expedition_tapped.emit("fuel")
 			else:
 				part_tapped.emit(int(hit[1]))
 			return
@@ -912,6 +930,7 @@ func _draw_nodes() -> void:
 		var mp := _world.position + MINE_NODE * _zoom
 		if inner.has_point(mp):
 			_draw_mine_node(mp + Vector2(0.0, sin(_t * 2.4) * 4.0))
+		_draw_expedition_nodes(inner)
 	var parts := _node_parts()
 	if parts.is_empty():
 		return
@@ -1023,6 +1042,173 @@ func _draw_mine_node(p: Vector2) -> void:
 	_round_rect(ci, pill, 14.0, BUTTER if full else Color(1.0, 0.98, 0.93), INK)
 	ci.draw_string(font, pill.position + Vector2(10.0, 21.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 	_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 46.0)), MINE_HIT])
+
+
+## The flag's and the tank's nodes. Over the flag: a bouncing tick when an
+## expedition is back, a clock and the time left while one is out, a
+## pulsing ring when one could go. Under the tank: its fuel, out of the goal.
+## Tapping either -- or the flag or tank themselves -- opens the expeditions.
+func _draw_expedition_nodes(inner: Rect2) -> void:
+	var ci := _nodes
+	var font := TSToon.hand_font()
+	var flag := _world.position + FLAG * _zoom
+	var top := _world.position + (FLAG + Vector2(0.0, -175.0)) * _zoom
+	if inner.grow(60.0).has_point(flag):
+		_node_hits.append([Rect2(flag + Vector2(-30.0, -175.0) * _zoom, Vector2(130.0, 185.0) * _zoom), FLAG_HIT])
+		var r := 24.0
+		var p := top + Vector2(0.0, -r - 6.0)
+		var text := ""
+		var back := TSExpeditions.any_back()
+		if back:
+			p.y -= absf(sin(_t * 5.0)) * 8.0
+			ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
+			ci.draw_circle(p, r, Color(0.56, 0.87, 0.58), true, -1.0, true)
+			var tick := PackedVector2Array([p + Vector2(-10, 0), p + Vector2(-2, 8), p + Vector2(11, -9)])
+			ci.draw_polyline(tick, INK, 9.0, true)
+			ci.draw_polyline(tick, Color.WHITE, 5.0, true)
+			text = "Back!"
+		else:
+			var soonest := -1
+			for k: String in TSExpeditions.KINDS:
+				if TSExpeditions.is_out(k):
+					var left := TSExpeditions.seconds_left(k)
+					soonest = left if soonest < 0 else mini(soonest, left)
+			if soonest >= 0:
+				ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
+				ci.draw_circle(p, r, Color(1.0, 0.98, 0.93), true, -1.0, true)
+				ci.draw_line(p, p + Vector2(0, -r * 0.55), INK, 3.0, true)
+				ci.draw_line(p, p + Vector2(r * 0.4, 0).rotated(_t * 2.0), INK, 3.0, true)
+				text = _short_time(soonest)
+			elif TSExpeditions.any_ready():
+				var ping := fmod(_t, 1.3) / 1.3
+				ci.draw_arc(p, r + 6.0 + ping * 22.0, 0.0, TAU, 40, Color(1.0, 1.0, 0.85, 0.85 * (1.0 - ping)), 6.0 - 3.0 * ping, true)
+				ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
+				ci.draw_circle(p, r * (1.0 + 0.06 * sin(_t * 5.0)), BUTTER, true, -1.0, true)
+				# a little compass needle
+				var d := Vector2(0.0, -r * 0.6).rotated(sin(_t * 1.5) * 0.4)
+				ci.draw_colored_polygon(PackedVector2Array([p + d, p + d.orthogonal() * 0.3, p - d * 0.2, p - d.orthogonal() * 0.3]), Color(1.0, 0.45, 0.5))
+				ci.draw_colored_polygon(PackedVector2Array([p - d, p + d.orthogonal() * 0.3, p - d * 0.2, p - d.orthogonal() * 0.3]), Color.WHITE)
+				ci.draw_circle(p, 3.5, INK, true, -1.0, true)
+		if text != "":
+			var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			var pill := Rect2(p + Vector2(-(tw + 18.0) * 0.5, r + 2.0), Vector2(tw + 18.0, 26.0))
+			_round_rect(ci, pill, 13.0, Color(0.56, 0.87, 0.58) if back else Color(1.0, 0.98, 0.93), INK)
+			ci.draw_string(font, pill.position + Vector2(9.0, 19.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+		if text != "" or TSExpeditions.any_ready():
+			_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 40.0)), FLAG_HIT])
+	var tank := _world.position + FUEL_TANK * _zoom
+	if inner.grow(60.0).has_point(tank):
+		_node_hits.append([Rect2(tank + Vector2(-55.0, -160.0) * _zoom, Vector2(110.0, 170.0) * _zoom), TANK_HIT])
+		var full := TSExpeditions.fuel_full()
+		var text := "%d/%d" % [mini(TSProfile.fuel, TSExpeditions.FUEL_GOAL), TSExpeditions.FUEL_GOAL]
+		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var pill := Rect2(tank + Vector2(-(tw + 44.0) * 0.5, 8.0), Vector2(tw + 44.0, 28.0))
+		_round_rect(ci, pill, 14.0, BUTTER if full else Color(1.0, 0.98, 0.93), INK)
+		# a fuel drop before the numbers
+		var dc := pill.position + Vector2(16.0, 16.0)
+		var drop := PackedVector2Array([dc + Vector2(0, -12)])
+		for k in 11:
+			var a := -PI * 0.15 + PI * 1.3 * float(k) / 10.0
+			drop.append(dc + Vector2(cos(a), sin(a)) * 7.0)
+		ci.draw_colored_polygon(drop, FUEL)
+		drop.append(drop[0])
+		ci.draw_polyline(drop, INK, 2.0, true)
+		ci.draw_string(font, pill.position + Vector2(30.0, 21.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+		_node_hits.append([pill.grow(6.0), TANK_HIT])
+
+
+## The expeditions' flag: a pole planted in a cairn of stones, a pennant
+## rippling in the wind with a star on it, a little map case at its foot.
+## Only once the camp is open.
+func _draw_flag(ci: Control) -> void:
+	if not nodes_enabled:
+		return
+	var foot := FLAG
+	var k := _depth_scale(foot.y)
+	_ellipse(ci, foot + Vector2(10.0, 6.0) * k, 60.0 * k, 14.0 * k, SHADOW, false)
+	# the cairn
+	for st in [[Vector2(-26, -6), 18.0], [Vector2(18, -4), 20.0], [Vector2(-4, -20), 17.0], [Vector2(2, 2), 15.0]]:
+		_ellipse(ci, foot + (st[0] as Vector2) * k, float(st[1]) * k, float(st[1]) * 0.7 * k, Color(0.78, 0.76, 0.82))
+	var top := foot + Vector2(0.0, -170.0) * k
+	ci.draw_line(foot + Vector2(0.0, -16.0) * k, top, INK, 9.0 * k, true)
+	ci.draw_line(foot + Vector2(0.0, -16.0) * k, top, WOOD, 5.0 * k, true)
+	# the pennant, waving: its far edge ripples
+	var pts := PackedVector2Array()
+	var n := 10
+	for i in n + 1:
+		var u := float(i) / float(n)
+		pts.append(top + Vector2(u * 95.0, 4.0 + u * 22.0 + sin(_t * 4.0 - u * 5.0) * 7.0 * u) * k)
+	for i in range(n, -1, -1):
+		var u := float(i) / float(n)
+		pts.append(top + Vector2(u * 95.0, 56.0 - u * 22.0 + sin(_t * 4.0 - u * 5.0) * 7.0 * u) * k)
+	ci.draw_colored_polygon(pts, Color(1.0, 0.62, 0.74))
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	ci.draw_polyline(outline, INK, 3.5 * k, true)
+	var mid := top + Vector2(38.0, 30.0 + sin(_t * 4.0 - 2.0) * 3.0) * k
+	var star := PackedVector2Array()
+	for i in 10:
+		var a := -PI * 0.5 + PI * float(i) / 5.0
+		star.append(mid + Vector2(cos(a), sin(a)) * (12.0 if i % 2 == 0 else 5.0) * k)
+	ci.draw_colored_polygon(star, BUTTER)
+	ci.draw_circle(top, 8.0 * k, INK, true, -1.0, true)
+	ci.draw_circle(top, 5.5 * k, GOLD, true, -1.0, true)
+	# a rolled-up map leaning on the cairn
+	var a0 := foot + Vector2(30.0, -6.0) * k
+	var a1 := foot + Vector2(52.0, -44.0) * k
+	ci.draw_line(a0, a1, INK, 15.0 * k, true)
+	ci.draw_line(a0, a1, Color(1.0, 0.95, 0.82), 10.0 * k, true)
+	ci.draw_line(a0.lerp(a1, 0.45), a0.lerp(a1, 0.55), Color(1.0, 0.45, 0.5), 10.0 * k, true)
+
+
+## The fuel tank: a round-topped tank on short legs, a gauge window up its
+## front showing how full it is (TSExpeditions.fuel_fraction) -- the fuel
+## sloshing gently -- and a dial on top. Only once the camp is open.
+func _draw_fuel_tank(ci: Control) -> void:
+	if not nodes_enabled:
+		return
+	var foot := FUEL_TANK
+	var k := _depth_scale(foot.y)
+	var w := 46.0 * k
+	var body_bottom := foot.y - 14.0 * k
+	var body_top := foot.y - 118.0 * k
+	_ellipse(ci, foot + Vector2(0.0, 4.0) * k, 60.0 * k, 13.0 * k, SHADOW, false)
+	for sx in [-0.7, 0.7]:
+		ci.draw_line(Vector2(foot.x + w * sx, body_bottom), Vector2(foot.x + w * sx * 1.15, foot.y), INK, 7.0 * k, true)
+	var body := Rect2(Vector2(foot.x - w, body_top), Vector2(w * 2.0, body_bottom - body_top))
+	ci.draw_rect(body, Color(0.94, 0.94, 0.98))
+	ci.draw_circle(Vector2(foot.x, body_top), w, Color(0.94, 0.94, 0.98), true, -1.0, true)
+	ci.draw_arc(Vector2(foot.x, body_top), w, PI, TAU, 24, INK, 4.0 * k, true)
+	ci.draw_line(body.position, body.position + Vector2(0.0, body.size.y), INK, 4.0 * k, true)
+	ci.draw_line(body.position + Vector2(body.size.x, 0.0), body.end, INK, 4.0 * k, true)
+	ci.draw_line(Vector2(body.position.x, body.end.y), body.end, INK, 4.0 * k, true)
+	# a red band round it, and a highlight down the side
+	ci.draw_rect(Rect2(body.position + Vector2(2.0 * k, body.size.y * 0.72), Vector2(body.size.x - 4.0 * k, 12.0 * k)), Color(1.0, 0.45, 0.5))
+	ci.draw_line(body.position + Vector2(9.0 * k, 4.0 * k), body.position + Vector2(9.0 * k, body.size.y * 0.66), Color(1, 1, 1, 0.8), 5.0 * k, true)
+	# the gauge window and the fuel in it
+	var glass := Rect2(Vector2(foot.x - 12.0 * k, body_top - 22.0 * k), Vector2(24.0 * k, 92.0 * k))
+	ci.draw_rect(glass, Color(0.36, 0.33, 0.42))
+	var f := TSExpeditions.fuel_fraction()
+	if f > 0.0:
+		var level := glass.end.y - glass.size.y * f
+		var slosh := PackedVector2Array()
+		for i in 7:
+			var u := float(i) / 6.0
+			slosh.append(Vector2(glass.position.x + glass.size.x * u, level + sin(_t * 3.0 + u * 4.0) * 2.0 * k * float(f < 1.0)))
+		slosh.append(glass.end)
+		slosh.append(Vector2(glass.position.x, glass.end.y))
+		ci.draw_colored_polygon(slosh, FUEL)
+		ci.draw_rect(Rect2(glass.position + Vector2(3.0 * k, maxf(level - glass.position.y, 0.0) + 4.0 * k), Vector2(4.0 * k, maxf(glass.size.y * f - 8.0 * k, 0.0))), Color(1.0, 0.86, 0.6))
+	for i in range(1, 4):
+		var y := glass.end.y - glass.size.y * float(i) / 4.0
+		ci.draw_line(Vector2(glass.position.x, y), Vector2(glass.position.x + 7.0 * k, y), Color(1, 1, 1, 0.7), 2.0 * k, true)
+	ci.draw_rect(glass, INK, false, 3.5 * k)
+	# the cap on top, glinting gold once it's full
+	var cap := Vector2(foot.x, body_top - w)
+	ci.draw_rect(Rect2(cap + Vector2(-10.0, -8.0) * k, Vector2(20.0, 12.0) * k), GOLD if TSExpeditions.fuel_full() else Color(0.78, 0.76, 0.86))
+	ci.draw_rect(Rect2(cap + Vector2(-10.0, -8.0) * k, Vector2(20.0, 12.0) * k), INK, false, 3.0 * k)
+	if TSExpeditions.fuel_full():
+		_sparkle(ci, cap + Vector2(22.0, -18.0) * k + Vector2(0.0, sin(_t * 3.0) * 3.0), 9.0 * k, Color(1.0, 1.0, 0.85))
 
 
 ## "45s", "12m", "1h 20m": short enough for a node's pill.
@@ -1430,9 +1616,7 @@ func _draw_pad(ci: Control) -> void:
 	for n in 6:
 		var a := TAU * float(n) / 6.0 + 0.3
 		ci.draw_line(PAD + Vector2(cos(a) * 140.0, sin(a) * 28.0), PAD + Vector2(cos(a) * 190.0, sin(a) * 38.0), BUTTER, 6.0, true)
-	var tank := PAD + Vector2(-260.0, 30.0)
-	_blob(ci, [tank + Vector2(-34, -80), tank + Vector2(34, -80), tank + Vector2(34, 0), tank + Vector2(-34, 0)], Color(0.94, 0.94, 0.98))
-	ci.draw_line(tank + Vector2(-34, -40), tank + Vector2(34, -40), Color(1.0, 0.45, 0.5), 8.0, true)
+	var tank := FUEL_TANK + Vector2(10.0, -30.0)   # the hose runs from the fuel tank (_draw_fuel_tank)
 	var hose := PackedVector2Array()
 	for n in 9:
 		var u := float(n) / 8.0

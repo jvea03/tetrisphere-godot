@@ -1216,6 +1216,15 @@ static func collect_mine() -> int:
 	return n
 
 
+## Expeditions (TSExpeditions): the ones out now (kind -> {level, critters,
+## start, end, week}), the week the levels done are for, and those levels.
+static var expedition_runs: Dictionary = {}
+static var expedition_week: int = -1
+static var expedition_done: Dictionary = {}
+## Fuel in the tank by the ship (TSExpeditions.FUEL_GOAL for the season's trophy). Empty on each new planet.
+static var fuel: int = 0
+
+
 ## The last haul from the mine, which a rewarded ad can double once (0 after).
 static var mine_last_haul: int = 0
 
@@ -1255,6 +1264,8 @@ static func free_builders() -> Array:
 	var busy := {}
 	for b in part_builds.values():
 		busy[int(b["critter"])] = true
+	for c in TSExpeditions.away():   # off on an expedition
+		busy[int(c)] = true
 	var out: Array = []
 	for c in [avatar()] + range(CRITTER_COUNT):
 		if is_critter_unlocked(c) and not busy.has(c) and not out.has(c):
@@ -1526,6 +1537,7 @@ static func take_voyage() -> int:
 	coin_count += reward
 	TSAnalytics.earned("Voyage", "Return", reward)
 	part_builds.clear()   # a new planet: every builder is free
+	fuel = 0   # and an empty tank: fuel doesn't carry over
 	for i in PART_COUNT:
 		part_level[i] = 0
 	planet_number += 1
@@ -1602,7 +1614,7 @@ static func season_critters_owned() -> int:
 
 ## Built right up and, from SEASON_CRITTERS_FROM on, enough new critters: the trophy is due.
 static func is_season_complete() -> bool:
-	return is_planet_complete() and season_critters_owned() >= season_critters_needed()
+	return is_planet_complete() and season_critters_owned() >= season_critters_needed() and TSExpeditions.fuel_full()
 
 
 static func has_planet_trophy() -> bool:
@@ -3869,6 +3881,16 @@ static func ensure_loaded() -> void:
 	materials = maxi(0, int(g.call("materials", 0)))
 	mine_since = maxi(0, int(g.call("mine_since", 0)))
 	mine_last_haul = maxi(0, int(g.call("mine_last_haul", 0)))
+	var er: Variant = g.call("expedition_runs", {})
+	expedition_runs = {}
+	if er is Dictionary:
+		for k in er:
+			if TSExpeditions.KINDS.has(str(k)) and er[k] is Dictionary and (er[k] as Dictionary).has("end"):
+				expedition_runs[str(k)] = er[k]
+	expedition_week = int(g.call("expedition_week", -1))
+	var ed: Variant = g.call("expedition_done", {})
+	expedition_done = ed if ed is Dictionary else {}
+	fuel = maxi(0, int(g.call("fuel", 0)))
 	time_skips = maxi(0, int(g.call("time_skips", 0)))
 	part_builds = {}
 	var pb: Variant = g.call("part_builds", {})
@@ -4083,6 +4105,10 @@ static func save() -> void:
 	s.call("materials", materials)
 	s.call("mine_since", mine_since)
 	s.call("mine_last_haul", mine_last_haul)
+	s.call("expedition_runs", expedition_runs)
+	s.call("expedition_week", expedition_week)
+	s.call("expedition_done", expedition_done)
+	s.call("fuel", fuel)
 	s.call("time_skips", time_skips)
 	s.call("planet_number", planet_number)
 	s.call("planet_season", planet_season)

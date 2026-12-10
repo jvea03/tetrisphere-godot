@@ -37,6 +37,7 @@ var tutorial: TSTutorial
 var _world: TSShipScene      # the crash site behind everything
 var _gap: Control            # the open stretch of Home the crash site shows through
 var _part: Dictionary        # the build / upgrade card for a camp spot or ship part
+var _expeditions: TSExpeditionCard   # the flag's pop-up (TSExpeditions)
 var _part_index := -1
 var camp_badge: Button       # the Camp level, centred under the wallet
 var camp_label: Label
@@ -486,6 +487,7 @@ func _build_showcase() -> void:
 	_world.nodes_enabled = TSNav.collection_unlocked()
 	_world.part_tapped.connect(_open_part)
 	_world.mine_tapped.connect(_collect_mine)
+	_world.expedition_tapped.connect(func(kind: String) -> void: _expeditions.open(kind))
 	_world.present_tapped.connect(_open_present)
 	gap.resized.connect(_update_node_area)
 	_update_node_area.call_deferred()
@@ -575,6 +577,23 @@ func _build_part_card() -> void:
 	var close := TSUI.button("Close", TSUI.GREY, 24, Vector2(0, 60))
 	close.pressed.connect(func(): TSUI.conceal(_part["root"]))
 	box.add_child(close)
+
+
+## An expedition came home with `amount` of `kind`: into the wallet (fuel
+## goes to the tank by the ship) -- and if that fuel completed the season,
+## its card.
+func _expedition_back(kind: String, amount: int) -> void:
+	match kind:
+		"coins":
+			coin_pill.spend(TSProfile.coin_count - amount, TSProfile.coin_count)
+			TSFX.sparkle_burst(self, coin_pill)
+		"materials":
+			_refresh_materials()
+			TSFX.pop_coin_change(self, materials_pill, amount)
+			TSFX.sparkle_burst(self, materials_pill)
+	if not TSProfile.season_complete_pending.is_empty():
+		_expeditions.close_card()
+		_open_season_complete()
 
 
 ## Empties the mine under the ship into the materials pill.
@@ -1920,7 +1939,7 @@ func _open_season_complete() -> void:
 	var d := TSUI.dialog(self, 600)
 	var box: VBoxContainer = d["box"]
 	box.add_child(TSUI.ribbon("Season Complete!", TSUI.GOLD, 38, 480.0))
-	box.add_child(TSUI.wrap(TSUI.label(("You built the %s all the way up -- every site and the whole ship" % TSProfile.season_title(theme)) + (" -- and found %d of its new critters!" % TSProfile.season_critters_needed() if TSProfile.season_critters_needed() > 0 else "!"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.wrap(TSUI.label(("You built the %s all the way up -- every site and the whole ship -- and filled the fuel tank" % TSProfile.season_title(theme)) + (", and found %d of its new critters!" % TSProfile.season_critters_needed() if TSProfile.season_critters_needed() > 0 else "!"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var row := TSUI.hbox(30)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var plate := TSUI.card(SEASON_TINTS.get(theme, TSUI.CARD), 24, 12, 4)
@@ -1978,7 +1997,7 @@ func _fill_trophies() -> void:
 	if need > 0 and not TSProfile.has_planet_trophy():
 		flow.add_child(TSUI.wrap(TSUI.label("This season's trophy: build every site and the whole ship, and unlock %d of the season's new critters (%d/%d)." % [need, mini(TSProfile.season_critters_owned(), need), need], 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 	if TSProfile.season_trophies.is_empty():
-		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
+		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet, and fill its fuel tank, to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 		return
 	for t in TSProfile.season_trophies:
 		var theme := str((t as Dictionary).get("theme", "autumn"))
@@ -2151,6 +2170,10 @@ func _build_dialogs() -> void:
 	_build_settings()
 	_build_profile()
 	_build_part_card()
+	_expeditions = TSExpeditionCard.new()
+	add_child(_expeditions)
+	_expeditions.build(self)
+	_expeditions.collected.connect(_expedition_back)
 	TSUI.juice(self)
 
 
@@ -2549,6 +2572,9 @@ func on_back_requested() -> bool:
 		return true   # Update Required can't be closed
 	if _chest["root"].visible:
 		_close_chest()
+		return true
+	if _expeditions.is_open():
+		_expeditions.close_card()
 		return true
 	if _invite["root"].visible:
 		_close_invite()

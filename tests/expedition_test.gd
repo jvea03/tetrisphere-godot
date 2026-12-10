@@ -1,0 +1,162 @@
+# Expeditions (TSExpeditions): the week's set, levels in order, critter level
+# gates, speed-ups, pay, the weekly reset, fuel for the season's trophy (and
+# an empty tank on a new planet), and the flag's pop-up on Home. Run with:
+#   Godot.exe --path . res://tests/expedition_test.tscn
+extends Node
+
+var _failures := 0
+
+
+func _check(label: String, cond: bool) -> void:
+	print(("PASS  " if cond else "FAIL  ") + label)
+	if not cond:
+		_failures += 1
+
+
+func _ready() -> void:
+	TSProfile.use_test_profile(60)
+	TSProfile.expedition_runs = {}
+	TSProfile.expedition_done = {}
+	TSProfile.fuel = 0
+	TSProfile.part_builds = {}
+	var s := TSExpeditions.week_set()
+	var crew: Array = s["critters"]
+	for c: int in crew:
+		TSProfile.critter_unlocked[c] = false
+		TSProfile.critter_level[c] = 0
+	_check("this week's set is one of the Collection's (%s)" % s["name"], TSSets.SETS.has(s))
+	var reset := TSExpeditions.seconds_to_reset()
+	_check("the week starts over within 7 days (%d s)" % reset, reset > 0 and reset <= 7 * 86400)
+	var wed := Time.get_datetime_dict_from_unix_time(TSClock.local_unix() + reset)
+	_check("on a Wednesday at midnight", wed["weekday"] == Time.WEEKDAY_WEDNESDAY and wed["hour"] == 0 and wed["minute"] == 0)
+	_check("no critters of the set: nobody can go", TSExpeditions.eligible(1).is_empty() and not TSExpeditions.any_ready())
+
+	var a: int = crew[0]
+	var b: int = crew[1]
+	var c3: int = crew[2]
+	TSProfile.critter_unlocked[a] = true
+	TSProfile.critter_unlocked[b] = true
+	TSProfile.critter_unlocked[c3] = true
+	TSProfile.critter_level[a] = 1
+	TSProfile.critter_level[b] = 3
+	TSProfile.critter_level[c3] = 1
+	_check("owned: level 1 opens to all three", TSExpeditions.eligible(1).size() == 3)
+	_check("level 2 needs Lv 2+", TSExpeditions.eligible(2) == [b])
+	var other := -1
+	for i in TSProfile.CRITTER_COUNT:
+		if not crew.has(i) and TSProfile.is_critter_unlocked(i):
+			other = i
+			break
+	_check("a critter outside the week's set can't go", other < 0 or TSExpeditions.send_block("coins", [other]) == "critter")
+
+	# Speed: one critter at the level takes the full time; more, and higher, sooner.
+	var one := TSExpeditions.duration(1, [a])
+	_check("one Lv 1 critter: 1 hour (%d s)" % one, one == 3600)
+	var two := TSExpeditions.duration(1, [a, c3])
+	_check("a second critter is quicker (%d s)" % two, two < one and two == roundi(3600 / 1.25))
+	var high := TSExpeditions.duration(1, [b])
+	_check("a higher-level critter is quicker (%d s)" % high, high < one and high == roundi(3600 / 1.2))
+	_check("all three, quickest", TSExpeditions.duration(1, [a, b, c3]) < mini(two, high))
+	_check("no more than three", TSExpeditions.MAX_TEAM == 3 and TSExpeditions.send_block("coins", [a, b, c3, a]) == "team")
+
+	# Send, wait, collect.
+	_check("send the coin hunt", TSExpeditions.send("coins", [a, b]))
+	_check("it's out, not back", TSExpeditions.is_out("coins") and not TSExpeditions.is_back("coins"))
+	_check("its critters are away (and can't build)", TSExpeditions.is_away(a) and not TSProfile.free_builders().has(a) and not TSProfile.free_builders().has(b))
+	_check("an away critter can't go on another", TSExpeditions.block(a, 1) == "away" and TSExpeditions.eligible(1) == [c3])
+	_check("one at a time per expedition", TSExpeditions.send_block("coins", [c3]) == "out")
+	_check("nothing to collect yet", TSExpeditions.collect("coins") == 0)
+	TSProfile.expedition_runs["coins"]["end"] = TSProfile._now_unix() - 1
+	_check("time's up: back", TSExpeditions.is_back("coins") and TSExpeditions.any_back())
+	var coins := TSProfile.coin_count
+	var paid := TSExpeditions.collect("coins")
+	_check("collect pays level 1's coins (%d)" % paid, paid == TSProfile.boost_earned_coins(TSExpeditions.reward("coins", 1)) and TSProfile.coin_count == coins + paid)
+	_check("level 2 is next, and pays more", TSExpeditions.next_level("coins") == 2 and TSExpeditions.reward("coins", 2) > TSExpeditions.reward("coins", 1))
+	_check("the critters are home", not TSExpeditions.is_away(a) and TSProfile.free_builders().has(a))
+	TSProfile.part_builds = {TSProfile.CAMP_TENT: {"end": TSProfile._now_unix() + 600, "critter": b}}
+	_check("a building critter can't go", TSExpeditions.block(b, 2) == "building")
+	TSProfile.part_builds = {}
+
+	# Materials pay boosted materials.
+	var mats := TSProfile.materials
+	TSExpeditions.send("materials", [a])
+	TSProfile.expedition_runs["materials"]["end"] = 0
+	var got := TSExpeditions.collect("materials")
+	_check("the supply run brings materials (%d)" % got, got == TSProfile.boost_earned_materials(TSExpeditions.reward("materials", 1)) and TSProfile.materials == mats + got)
+
+	# All five levels, then done till next week.
+	for c: int in crew:
+		TSProfile.critter_unlocked[c] = true
+		TSProfile.critter_level[c] = 6
+	for lv in range(2, TSExpeditions.LEVELS + 1):
+		TSExpeditions.send("coins", [a])
+		TSProfile.expedition_runs["coins"]["end"] = 0
+		TSExpeditions.collect("coins")
+	_check("five levels and the coin hunt is done for the week", TSExpeditions.all_done("coins") and TSExpeditions.send_block("coins", [a]) == "done")
+	TSProfile.expedition_week -= 1   # as if last week's
+	_check("a new week starts it over at level 1", TSExpeditions.next_level("coins") == 1 and not TSExpeditions.all_done("coins"))
+	# One that set out last week still pays, but doesn't count toward this week.
+	TSExpeditions.send("coins", [a])
+	TSProfile.expedition_runs["coins"]["week"] = TSExpeditions.week_index() - 1
+	TSProfile.expedition_runs["coins"]["end"] = 0
+	_check("last week's run still pays", TSExpeditions.collect("coins") > 0 and TSExpeditions.next_level("coins") == 1)
+
+	# Fuel: the tank, the trophy, and a new planet.
+	TSExpeditions.send("fuel", [a, b])
+	TSProfile.expedition_runs["fuel"]["end"] = 0
+	var fuel := TSExpeditions.collect("fuel")
+	_check("the fuel dig fills the tank (%d)" % fuel, fuel == TSExpeditions.reward("fuel", 1) and TSProfile.fuel == fuel)
+	TSProfile.planet_theme = "christmas"
+	TSProfile.planet_season = 2
+	TSProfile.season_trophies = []
+	TSProfile.season_complete_pending = {}
+	for i in TSProfile.PART_COUNT:
+		TSProfile.part_level[i] = TSProfile.PART_MAX_LEVEL
+	_check("built right up but the tank isn't full: no trophy", TSProfile.is_planet_complete() and not TSProfile.is_season_complete())
+	TSProfile.fuel = TSExpeditions.FUEL_GOAL - 10
+	TSProfile.expedition_done["fuel"] = 0
+	TSExpeditions.send("fuel", [a])
+	TSProfile.expedition_runs["fuel"]["end"] = 0
+	TSExpeditions.collect("fuel")
+	_check("the fuel that fills the tank wins the trophy", TSExpeditions.fuel_full() and TSProfile.has_planet_trophy() and not TSProfile.season_complete_pending.is_empty())
+	_check("the season's goal can be met in a season: 4 weeks pay more than the goal", (TSExpeditions.REWARDS["fuel"] as Array).reduce(func(x: int, y: int) -> int: return x + y, 0) * 4 > TSExpeditions.FUEL_GOAL)
+	TSProfile.season_complete_pending = {}
+	TSProfile.intro_seen = true
+	TSProfile.tutorial_seen = true
+	TSProfile.planet_season = TSProfile.battle_pass_season_number() - 1
+	TSProfile.take_voyage()
+	_check("a new planet: the tank starts empty", TSProfile.fuel == 0)
+
+	# Saved and loaded.
+	TSExpeditions.send("coins", [c3])
+	var cfg := {"expedition_runs": TSProfile.expedition_runs.duplicate(true), "expedition_done": TSProfile.expedition_done.duplicate(), "expedition_week": TSProfile.expedition_week, "fuel": 42}
+	_check("what's out is kept in the save's shape", (cfg["expedition_runs"] as Dictionary).has("coins") and (cfg["expedition_runs"]["coins"] as Dictionary).has("end"))
+
+	# Home: the flag opens the pop-up.
+	TSProfile.home_tutorial_seen = true
+	TSProfile.daily_callout_seen = true
+	TSProfile.camp_callout_seen = true
+	TSProfile.expedition_runs = {}
+	var home: Node = (load("res://scenes/home.tscn") as PackedScene).instantiate()
+	add_child(home)
+	await get_tree().create_timer(0.6).timeout
+	home._world.expedition_tapped.emit("")
+	await get_tree().create_timer(0.4).timeout
+	_check("the flag opens Expeditions", home._expeditions.is_open())
+	var labels := home.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	_check("it names this week's set", labels.any(func(t: String) -> bool: return t.contains(str(s["name"]))))
+	home._expeditions._pick("coins")
+	var sent: bool = home._expeditions._team.size() > 0
+	home._expeditions._on_send()
+	_check("Send sends the picked team", sent and TSExpeditions.is_out("coins"))
+	TSProfile.expedition_runs["coins"]["end"] = 0
+	home._expeditions._tick()
+	var before := TSProfile.coin_count
+	home._expeditions._collect()
+	_check("Collect pays into the wallet", TSProfile.coin_count > before)
+	_check("Android back closes it", home.on_back_requested() and true)
+	await get_tree().create_timer(0.4).timeout
+	_check("closed", not home._expeditions.is_open())
+	print("")
+	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
+	get_tree().quit(0 if _failures == 0 else 1)
