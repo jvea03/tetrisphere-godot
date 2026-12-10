@@ -32,6 +32,8 @@ var _caption: PanelContainer
 var _text: Label
 var _next: Button
 var _skip: Button
+var _glyph_row: Control
+var _glyph: FingerGlyph
 
 
 func _init() -> void:
@@ -51,13 +53,21 @@ func _init() -> void:
 	add_child(_caption)
 	var v := TSUI.vbox(12)
 	_caption.add_child(v)
+	_glyph_row = CenterContainer.new()
+	_glyph_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_glyph_row)
+	_glyph = FingerGlyph.new()
+	_glyph.custom_minimum_size = Vector2(88, 88)
+	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glyph_row.add_child(_glyph)
+	_glyph_row.visible = false
 	_text = TSUI.wrap(TSUI.label("", 26), CAPTION_WIDTH - 48.0)
 	v.add_child(_text)
 	var row := TSUI.hbox(12)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(row)
-	_skip = TSUI.button("Skip", TSUI.GREY, 22, Vector2(120, 56), 4)
-	_next = TSUI.button("Next", TSUI.PINK, 22, Vector2(140, 56), 4)
+	_skip = TSUI.button("", TSUI.GREY, 22, Vector2(200, 56), 4)
+	_next = TSUI.button("", TSUI.PINK, 22, Vector2(200, 56), 4)
 	row.add_child(_skip)
 	row.add_child(_next)
 	_skip.pressed.connect(func() -> void: _finish(true))
@@ -128,8 +138,19 @@ func _show_step() -> void:
 	_masks[2].size = Vector2(maxf(hole.position.x, 0.0), hole.size.y)
 	_masks[3].position = Vector2(hole.end.x, hole.position.y)
 	_masks[3].size = Vector2(maxf(vp.x - hole.end.x, 0.0), hole.size.y)
-	_text.text = step["text"]
-	_next.text = step.get("next", "Got it!" if step_index == steps.size() - 1 else "Next")
+	# "text" and "next" are translation keys (tr returns the key when a lesson
+	# still passes an English sentence that is not in the CSV). "icon" draws
+	# a finger prompt above a short caption: "tap" or "double".
+	_text.text = tr(str(step["text"]))
+	_glyph.kind = str(step.get("icon", ""))
+	_glyph_row.visible = _glyph.kind != ""
+	if _glyph.kind != "":
+		_glyph.queue_redraw()
+	var next_key := str(step.get("next", ""))
+	if next_key == "":
+		next_key = "TUT_GOT_IT" if step_index == steps.size() - 1 else "TUT_NEXT"
+	_next.text = tr(next_key)
+	_skip.text = tr("TUT_SKIP")
 	var gated: bool = step.get("gate", false)
 	_next.visible = not gated
 	_skip.visible = not gated and not step.has("action")
@@ -148,3 +169,23 @@ func _show_step() -> void:
 	var above := hole.position.y - GAP - _caption.size.y
 	_caption.position = Vector2(x, below if below + _caption.size.y <= vp.y - 16.0 else maxf(above, 16.0))
 	step_shown.emit(step_index, str(step.get("id", "")))
+
+
+## A fingertip and one ring ("tap") or two ("double"), drawn in the caption.
+class FingerGlyph extends Control:
+	var kind := ""
+
+	func _draw() -> void:
+		if kind == "":
+			return
+		var s := size
+		if s.x < 1.0:
+			s = custom_minimum_size
+		var c := Vector2(s.x * 0.5, s.y * 0.62)
+		draw_circle(c, 16.0, TSUI.PINK)
+		draw_arc(c, 16.0, 0.0, TAU, 24, TSUI.INK, 3.5, true)
+		# A short stem so it reads as a finger, not a dot.
+		draw_line(c + Vector2(-6, -4), c + Vector2(-8, -28), TSUI.INK, 7.0, true)
+		var rings := 2 if kind == "double" else 1
+		for i in rings:
+			draw_arc(c, 28.0 + float(i) * 12.0, -2.4, 0.8, 18, TSUI.SKY.darkened(0.15), 3.5, true)

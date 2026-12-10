@@ -197,7 +197,9 @@ const GA_NAMES := {
 	"ad_inter_owed_dropped": "Ad:Interstitial:OwedDropped:NoAds",
 	"ad_inter_owed_deferred": "Ad:Interstitial:OwedDeferred:Busy",
 	"intro_start": "FirstRun:Intro:Start",
+	"cutscene_start": "FirstRun:Cutscene:Start",
 	"tutorial_complete": "Tutorial:Level1:Done",
+	"first_session_end": "FirstRun:SessionEnd",
 }
 
 
@@ -218,6 +220,10 @@ static func _to_ga(name: String, params: Dictionary) -> void:
 				g.design("Win:PiecesLeft:%s:Level_%03d" % [kind, int(params.get("level", "0"))], int(params["pieces_left"]))
 		"intro_end":
 			g.design("FirstRun:Intro:" + str(params.get("how", "")).capitalize(), int(params.get("seconds", 0)))
+		"cutscene_skip", "cutscene_complete":
+			g.design("FirstRun:Cutscene:" + ("Skip" if name == "cutscene_skip" else "Complete"), int(params.get("seconds", 0)))
+		"level_complete":
+			g.design("Level:Complete:Level_%03d" % int(params.get("level", "0")))
 		"level_loaded":
 			g.design("FirstRun:Level1Loaded", float(params.get("seconds", 0.0)))
 		"tutorial_step", "tutorial_skip":
@@ -228,7 +234,9 @@ static func _to_ga(name: String, params: Dictionary) -> void:
 			var head := "Tutorial:Skip" if name == "tutorial_skip" else "Tutorial"
 			g.design("%s:L%s:%s" % [head, str(params.get("level", "0")), step_name.capitalize()], int(params.get("step", 0)))
 		_:
-			if GA_NAMES.has(name):
+			if name.begins_with("tutorial_step_"):
+				g.design("Tutorial:Step:" + name.trim_prefix("tutorial_step_"), int(params.get("level", "0")))
+			elif GA_NAMES.has(name):
 				g.design(GA_NAMES[name], params.get("level", null))
 			elif FIREBASE_ONLY.has(name):
 				pass # GameAnalytics has its own (Ad:Rewarded:Earned, the progression events)
@@ -250,17 +258,53 @@ static func user_property(name: String, value: String) -> void:
 		p.setUserProperty(name, value)
 
 
-## A new player's way from first_open to level 1's level_start: the crash
-## cutscene shown (intro_start); how it ended (intro_end: "skip" for the Skip
-## button or Back, "tap" after the last caption, "auto" if left to run out,
-## and when); then how long level 1 took to appear after it (level_loaded).
+## A new player's way through the crash cutscene. intro_start / intro_end stay
+## (existing dashboards). cutscene_start, cutscene_skip and cutscene_complete
+## are the funnel names beside them. "skip" is the Skip button, Back, or a tap
+## after the first second and before the story ends; "tap" is a tap on the
+## last caption; "auto" is the story running out. level_loaded is how long the
+## next egg took to appear after that.
+## Firebase's own first_open is not sent from here: that name is reserved.
 static func intro_start() -> void:
 	event("intro_start")
+	event("cutscene_start")
 
 
 static func intro_end(how: String, seconds: float) -> void:
-	event("intro_end", {"how": how, "seconds": roundi(seconds)})
+	var secs := roundi(seconds)
+	event("intro_end", {"how": how, "seconds": secs})
+	if how == "skip":
+		event("cutscene_skip", {"seconds": secs})
+	else:
+		event("cutscene_complete", {"how": how, "seconds": secs})
 	_load_began = Time.get_ticks_msec()
+
+
+## GameAnalytics mirror of Firebase's automatic first_open. Once per new
+## install, and only when analytics may run. Not named first_open, so Firebase
+## does not receive a reserved event.
+static func note_first_open() -> void:
+	if not TSProfile._loaded or TSProfile.first_open_noted or not TSProfile.cutscene_after_win:
+		return
+	if not _allowed():
+		return
+	TSProfile.first_open_noted = true
+	TSProfile.save()
+	design("FirstRun:Open")
+
+
+## The install's first time in the background or closing. Once. Older saves
+## (cutscene_after_win false) are not a first session.
+static func end_first_session() -> void:
+	if not TSProfile._loaded or TSProfile.first_session_ended or not TSProfile.cutscene_after_win:
+		return
+	TSProfile.first_session_ended = true
+	TSProfile.save()
+	event("first_session_end", {
+		"level": str(TSProfile.last_level),
+		"won_level_1": "1" if TSProfile.last_level > 1 else "0",
+		"tutorial": "1" if TSProfile.tutorial_seen else "0",
+	})
 
 
 ## Sent once, as the game screen is ready after the cutscene; nothing otherwise.
@@ -276,7 +320,11 @@ static func level_loaded() -> void:
 ## Firebase and to GameAnalytics, so the hands-on lesson can be compared with
 ## the old card lesson. level_start, level_end and tutorial_complete are unchanged.
 static func tutorial_step(index: int, step_name: String, level: int) -> void:
-	event("tutorial_step", {"step": index, "name": step_name, "level": str(level)})
+	var params := {"step": index, "name": step_name, "level": str(level)}
+	event("tutorial_step", params)
+	# tutorial_step_1, tutorial_step_2, ... so a funnel can split steps without
+	# dropping the original tutorial_step event.
+	event("tutorial_step_%d" % (index + 1), params)
 
 
 ## Skip on a walkthrough step. The button is the one the walkthrough already
@@ -310,8 +358,11 @@ static func level_end(level: int, won: bool, kind: String, seconds := 0.0, drops
 	if won and pieces_left >= 0:
 		params["pieces_left"] = pieces_left
 	event("level_end", params)
+	if won and kind == "level" and level >= 1 and level <= 10:
+		event("level_complete", {"level": str(level), "level_name": "level_%d" % level})
 	if won and kind == "level":
 		if level == 1:
+			# Google Ads imports this name as the Level 1 win. Do not rename it.
 			event("tutorial_complete")
 		elif level == 10:
 			if not TSProfile.level_10_won_sent and _allowed():
