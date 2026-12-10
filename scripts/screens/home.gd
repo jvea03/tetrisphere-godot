@@ -673,11 +673,11 @@ func _fill_part_card() -> void:
 		c.queue_free()
 	if built:
 		info.add_child(TSUI.pill(TSProfile.part_stage(i, level).to_upper(), TSUI.SKY, 18))
-		info.add_child(TSUI.label("Lv %d/%d" % [level, TSProfile.PART_MAX_LEVEL], 24, TSFX.COL_GAIN))
+		info.add_child(TSUI.label("Lv %d/%d" % [level, TSProfile.part_max_level(i)], 24, TSFX.COL_GAIN))
 	else:
 		info.add_child(TSUI.pill("UNBUILT" if camp else "BROKEN", TSUI.RED_DOT, 18, Color.WHITE))
 		info.add_child(TSUI.label(TSProfile.part_stage(i, 0), 22, TSUI.MUTED))
-	info.add_child(_part_stars(level))
+	info.add_child(_part_stars(level, TSProfile.part_max_level(i)))
 	var note: Label = _part["note"]
 	var go: Button = _part["go"]
 	var costs: HBoxContainer = _part["costs"]
@@ -718,7 +718,7 @@ func _fill_part_card() -> void:
 		TSUI.restyle(go, TSUI.GOLD)
 		return
 	var verb := "Upgrade" if built else ("Build" if camp else "Fix")
-	note.text = ("Next: %s" % next) if built else ("Build it to make camp more homely." if camp else "Fix it to get your ship flying again.")
+	note.text = ("Next: %s" % next) if built else ("Build it to store fuel from expeditions -- the ship needs a full tank this season." if i == TSProfile.CAMP_FUEL_TANK else "Build it to make camp more homely." if camp else "Fix it to get your ship flying again.")
 	var cost := TSProfile.part_next_cost(i)
 	var mats := TSProfile.part_next_materials(i)
 	costs.add_child(_cost_chip("coin", TSProfile.fmt_coins(cost), TSProfile.coin_count < cost))
@@ -751,9 +751,9 @@ func _fill_part_card() -> void:
 
 
 ## Five stars, one filled per fifth of the climb (all gold at max).
-func _part_stars(level: int) -> Control:
+func _part_stars(level: int, most := TSProfile.PART_MAX_LEVEL) -> Control:
 	var row := TSUI.hbox(2)
-	var filled := ceili(5.0 * level / TSProfile.PART_MAX_LEVEL)
+	var filled := ceili(5.0 * level / most)
 	for k in 5:
 		var s := TSIcon.make("star", 26)
 		if k >= filled:

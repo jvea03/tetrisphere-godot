@@ -358,13 +358,13 @@ func _test_collection() -> void:
 	var all_broken := true
 	for p in TSProfile.PART_COUNT:
 		all_broken = all_broken and not TSProfile.is_part_fixed(p)
-	_check("every camp spot and ship part starts broken", all_broken and TSProfile.parts_fixed() == 0 and TSProfile.PART_COUNT == 29 and TSProfile.camp_spot_count() == 20)
+	_check("every camp spot and ship part starts broken", all_broken and TSProfile.parts_fixed() == 0 and TSProfile.PART_COUNT == 30 and TSProfile.camp_spot_count() == 21)
 	_check("the ship waits for the camp: no fixing the engine yet", not TSProfile.is_ship_open() and not TSProfile.improve_part(TSProfile.PART_ENGINE))
 	# The camp opens in waves of five; each finished wave is a Camp level.
 	var wave_sizes_ok := TSProfile.CAMP_WAVES.size() == 4
 	for w in TSProfile.CAMP_WAVES:
-		wave_sizes_ok = wave_sizes_ok and (w as Array).size() == 5
-	_check("the camp is four waves of five spots", wave_sizes_ok)
+		wave_sizes_ok = wave_sizes_ok and (w as Array).size() == (6 if (w as Array).has(TSProfile.CAMP_FUEL_TANK) else 5)
+	_check("the camp is four waves of five spots (the first has the Fuel Tank too)", wave_sizes_ok)
 	_check("it starts at Camp Lv 1 with only the first wave open", TSProfile.camp_level() == 1 and TSProfile.is_part_available(TSProfile.CAMP_WELL) and not TSProfile.is_part_available(TSProfile.CAMP_LOOKOUT) and not TSProfile.improve_part(TSProfile.CAMP_HAMMOCK))
 	var coins := TSProfile.coin_count
 	var points_before_camp := TSProfile.collection_points()
@@ -380,7 +380,7 @@ func _test_collection() -> void:
 		for p in TSProfile.CAMP_WAVES[w]:
 			while TSProfile.improve_part(p):
 				pass
-	_check("finishing all four waves (Camp Lv %d) opens the ship" % TSProfile.CAMP_MAX_LEVEL, TSProfile.camp_level() == TSProfile.CAMP_MAX_LEVEL and TSProfile.camp_spots_done() == 20 and TSProfile.is_ship_open())
+	_check("finishing all four waves (Camp Lv %d) opens the ship" % TSProfile.CAMP_MAX_LEVEL, TSProfile.camp_level() == TSProfile.CAMP_MAX_LEVEL and TSProfile.camp_spots_done() == 21 and TSProfile.is_ship_open())
 	var fix_cost := TSProfile.part_next_cost(TSProfile.PART_ENGINE)
 	_check("then the engine can be fixed, for %s" % TSProfile.fmt_coins(fix_cost), TSProfile.improve_part(TSProfile.PART_ENGINE) and TSProfile.part_stage(TSProfile.PART_ENGINE, 1) == "Running")
 	while TSProfile.improve_part(TSProfile.PART_ENGINE):

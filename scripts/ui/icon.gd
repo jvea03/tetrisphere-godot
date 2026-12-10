@@ -284,6 +284,9 @@ func _draw_rocks() -> void:
 ## the camp's wood and canvas -- or, broken, dull and damaged: cracks, a bend,
 ## smoke, a heap of planks.
 func _draw_part(i: int, broken: bool) -> void:
+	if i == TSProfile.CAMP_FUEL_TANK:
+		_draw_tank_part(broken)
+		return
 	if TSProfile.is_camp(i) and TSSites.has(TSProfile.planet_theme):   # a season's work site
 		TSSites.icon(self, TSProfile.planet_theme, i, broken)
 		return
@@ -678,6 +681,23 @@ func _draw_materials() -> void:
 			pts.append(Vector2(0.5, 0.42) + (c as Vector2).rotated(turn))
 		_poly(pts, wood)
 		_circle(Vector2(0.5, 0.42) + Vector2(0.28, 0.0).rotated(turn), 0.025, INK, false)
+
+
+## The Fuel Tank (a camp spot): unbuilt, an empty concrete pad with a chalk
+## outline; built, the white tank with its red band and a gauge part full.
+func _draw_tank_part(broken: bool) -> void:
+	_ellipse(Vector2(0.5, 0.82), 0.34, 0.1, Color(0.8, 0.8, 0.86))
+	if broken:
+		_line([Vector2(0.36, 0.8), Vector2(0.36, 0.36), Vector2(0.64, 0.36), Vector2(0.64, 0.8)], Color(1, 1, 1, 0.9), 0.8)
+		_poly(_drop_pts(Vector2(0.5, 0.62), 0.07), Color(0.8, 0.78, 0.84))
+		return
+	_line([Vector2(0.36, 0.8), Vector2(0.33, 0.86)], INK, 1.2)
+	_line([Vector2(0.64, 0.8), Vector2(0.67, 0.86)], INK, 1.2)
+	_poly([Vector2(0.3, 0.8), Vector2(0.3, 0.34), Vector2(0.36, 0.22), Vector2(0.5, 0.17), Vector2(0.64, 0.22), Vector2(0.7, 0.34), Vector2(0.7, 0.8)], Color(0.94, 0.94, 0.98))
+	_rrect(Rect2(0.31, 0.64, 0.38, 0.07), 0.02, Color(1.0, 0.45, 0.5), false)
+	_rrect(Rect2(0.45, 0.26, 0.1, 0.34), 0.02, Color(0.36, 0.33, 0.42))
+	_rrect(Rect2(0.46, 0.44, 0.08, 0.15), 0.01, Color(1.0, 0.62, 0.25), false)
+	_rrect(Rect2(0.45, 0.11, 0.1, 0.06), 0.01, Color(0.78, 0.76, 0.86))
 
 
 ## A fuel can: red, its handle cut through the top, a spout at the shoulder

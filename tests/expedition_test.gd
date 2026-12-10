@@ -119,6 +119,9 @@ func _ready() -> void:
 	_check("last week's run still pays", TSExpeditions.collect("coins") > 0 and TSExpeditions.next_level("coins") == 1)
 
 	# Fuel: the tank, the trophy, and a new planet.
+	_check("no Fuel Tank built: no fuel dig", TSExpeditions.send_block("fuel", [a]) == "tank" and not TSExpeditions.is_open("fuel"))
+	TSProfile.part_level[TSProfile.CAMP_FUEL_TANK] = 1
+	_check("the Fuel Tank is one level, in the first wave", TSProfile.part_max_level(TSProfile.CAMP_FUEL_TANK) == 1 and TSProfile.is_part_max_level(TSProfile.CAMP_FUEL_TANK) and TSProfile.CAMP_WAVES[0].has(TSProfile.CAMP_FUEL_TANK))
 	TSExpeditions.send("fuel", [a, b])
 	TSProfile.expedition_runs["fuel"]["end"] = 0
 	var fuel := TSExpeditions.collect("fuel")

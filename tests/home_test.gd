@@ -57,7 +57,7 @@ func _run() -> void:
 	var only_camp := not parts.is_empty()
 	for p in parts:
 		only_camp = only_camp and TSProfile.is_camp(p)
-	_check("the first wave's five camp nodes show, and no ship part's (%d nodes)" % parts.size(), _world.nodes_enabled and only_camp and parts.size() == 5)
+	_check("the first wave's six camp nodes show (the Fuel Tank with its five), and no ship part's (%d nodes)" % parts.size(), _world.nodes_enabled and only_camp and parts.size() == 6)
 	_check("the Camp level and materials show on Home", camp_badge.visible and camp_label.text == "Camp Lv 1" and materials_pill.visible and materials_label.text == "10,000")
 	var dialogs_before := get_child_count()
 	_on_camp_badge_pressed()

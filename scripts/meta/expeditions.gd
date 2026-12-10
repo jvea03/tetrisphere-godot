@@ -14,6 +14,8 @@ extends RefCounted
 ## - each level a critter has over the expedition's adds LEVEL_SPEED.
 ## A critter away on an expedition can't build, and one building can't go.
 ##
+## Coins and materials can go from the start of each season; the fuel dig
+## once the Fuel Tank (TSProfile.CAMP_FUEL_TANK, in the camp's first wave) is built.
 ## Fuel fills the tank by the ship: the season's trophy needs FUEL_GOAL of it
 ## (TSProfile.is_season_complete), and the tank starts empty on every new
 ## planet (TSProfile.take_voyage).
@@ -110,7 +112,7 @@ static func any_back() -> bool:
 ## critter able to go.
 static func any_ready() -> bool:
 	for k: String in KINDS:
-		if not is_out(k) and not all_done(k) and not eligible(next_level(k)).is_empty():
+		if is_open(k) and not is_out(k) and not all_done(k) and not eligible(next_level(k)).is_empty():
 			return true
 	return false
 
@@ -181,9 +183,16 @@ static func reward(kind: String, level: int) -> int:
 	return int((REWARDS[kind] as Array)[clampi(level, 1, LEVELS) - 1])
 
 
-## Why the team can't go: "" if it can, else "out", "done", "empty", "team"
-## (too many) or "critter" (one can't go).
+## Whether an expedition can be run at all: the fuel dig needs the Fuel Tank built.
+static func is_open(kind: String) -> bool:
+	return kind != "fuel" or TSProfile.is_part_fixed(TSProfile.CAMP_FUEL_TANK)
+
+
+## Why the team can't go: "" if it can, else "tank" (no Fuel Tank yet), "out",
+## "done", "empty", "team" (too many) or "critter" (one can't go).
 static func send_block(kind: String, team: Array) -> String:
+	if not is_open(kind):
+		return "tank"
 	if is_out(kind):
 		return "out"
 	if all_done(kind):

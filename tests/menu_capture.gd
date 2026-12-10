@@ -81,6 +81,10 @@ func _ready() -> void:
 	# opens the Expeditions pop-up on that tab (`out` with one out, `back` with
 	# one back, `fullfuel` with the tank full).
 	TSProfile.fuel = TSExpeditions.FUEL_GOAL if args_has("fullfuel") else 180
+	TSProfile.part_level[TSProfile.CAMP_FUEL_TANK] = 0 if args_has("notank") else 1   # `notank`: the Fuel Tank not built yet
+	if args_has("tankcard"):
+		var tt := get_tree()   # `tankcard`: the Fuel Tank's build card
+		tt.create_timer(1.0).timeout.connect(func(): tt.current_scene._open_part(TSProfile.CAMP_FUEL_TANK))
 	if args_all.has("exp"):
 		var crew: Array = TSExpeditions.week_set()["critters"]
 		for k in crew.size():

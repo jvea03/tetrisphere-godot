@@ -340,7 +340,7 @@ var _falling: Array = []        # drifting leaves: [x, y, fall speed, sway phase
 ## spot stands, so it stays put however tall the spot is built up.
 const GROUND_NODES := {0: FIRE, 1: TENT, 2: BENCH, 3: GARDEN, 4: WELL, 5: LOOKOUT, 14: SOLAR,
 	15: HAMMOCK, 16: PICNIC, 17: CLOTHESLINE, 18: MAILBOX, 19: WINDMILL, 20: DOCK, 21: PLAYGROUND, 22: TREEHOUSE, 23: STALL,
-	24: GREENHOUSE, 25: SPRING, 26: OBSERVATORY, 27: OVEN, 28: STATUE}
+	24: GREENHOUSE, 25: SPRING, 26: OBSERVATORY, 27: OVEN, 28: STATUE, 29: FUEL_TANK}
 ## How tall each of those is drawn at levels 0-4, in world units over its
 ## spot -- measured by tools/measure_camp_tops.gd (rerun it after redrawing one).
 const SPOT_TOPS := {
@@ -365,6 +365,7 @@ const SPOT_TOPS := {
 	26: [48, 125, 219, 276, 276],   # Observatory
 	27: [46, 91, 188, 188, 188],   # Oven
 	28: [136, 136, 157, 201, 201],   # Statue
+	29: [14, 150, 150, 150, 150],   # Fuel Tank (one level)
 }
 const NODE_GAP := 10.0           # on screen, between a spot's top and its node's rim
 ## The ship parts' nodes ring the ship (too many to sit on the hull itself):
@@ -484,19 +485,18 @@ func _ready() -> void:
 	for spot in [[_draw_campfire, FIRE], [_draw_tent, TENT], [_draw_bench, BENCH], [_draw_garden, GARDEN], [_draw_well, WELL], [_draw_lookout, LOOKOUT], [_draw_solar, SOLAR],
 			[_draw_hammock, HAMMOCK], [_draw_picnic, PICNIC], [_draw_clothesline, CLOTHESLINE], [_draw_mailbox, MAILBOX], [_draw_windmill, WINDMILL],
 			[_draw_dock, DOCK], [_draw_playground, PLAYGROUND], [_draw_treehouse, TREEHOUSE], [_draw_stall, STALL], [_draw_greenhouse, GREENHOUSE],
-			[_draw_spring, SPRING], [_draw_observatory, OBSERVATORY], [_draw_oven, OVEN], [_draw_statue, STATUE], [_draw_mine, MINE]]:
+			[_draw_spring, SPRING], [_draw_observatory, OBSERVATORY], [_draw_oven, OVEN], [_draw_statue, STATUE], [_draw_mine, MINE], [_draw_fuel_tank, FUEL_TANK]]:
 		var at: Vector2 = spot[1]
 		var painter: Callable = spot[0]
 		# On a season's planet each camp spot is that season's work site (TSSites).
 		var part := _camp_part_at(at)
-		if part >= 0 and TSSites.has(theme_name()):
+		if part >= 0 and part != TSProfile.CAMP_FUEL_TANK and TSSites.has(theme_name()):
 			painter = func(ci: Control) -> void: _draw_site(ci, part)
 		var layer := _area_layer(Rect2(at - Vector2(SPOT_REACH, SPOT_REACH), Vector2(SPOT_REACH * 2.0, SPOT_REACH + 140.0)), painter, at.y)
 		layer.set_meta("at", at)
 		_painters.append(layer)
-	# The expeditions' flag and the fuel tank, once the camp is open (nodes_enabled).
+	# The expeditions' flag, once the camp is open (nodes_enabled).
 	_spot_layer(_draw_flag, FLAG.y)
-	_spot_layer(_draw_fuel_tank, FUEL_TANK.y)
 	# The season's dressing on some worksites, over each one (snow and lights at Christmas).
 	if SEASON_DRESS.has(theme_name()) and not TSSites.has(theme_name()):
 		for part: int in SEASON_DRESS[theme_name()]:
@@ -1097,7 +1097,7 @@ func _draw_expedition_nodes(inner: Rect2) -> void:
 		if text != "" or TSExpeditions.any_ready():
 			_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 40.0)), FLAG_HIT])
 	var tank := _world.position + FUEL_TANK * _zoom
-	if inner.grow(60.0).has_point(tank):
+	if TSProfile.is_part_fixed(TSProfile.CAMP_FUEL_TANK) and inner.grow(60.0).has_point(tank):   # unbuilt, its build node is there instead
 		_node_hits.append([Rect2(tank + Vector2(-55.0, -160.0) * _zoom, Vector2(110.0, 170.0) * _zoom), TANK_HIT])
 		var full := TSExpeditions.fuel_full()
 		var text := "%d/%d" % [mini(TSProfile.fuel, TSExpeditions.FUEL_GOAL), TSExpeditions.FUEL_GOAL]
@@ -1163,12 +1163,19 @@ func _draw_flag(ci: Control) -> void:
 
 ## The fuel tank: a round-topped tank on short legs, a gauge window up its
 ## front showing how full it is (TSExpeditions.fuel_fraction) -- the fuel
-## sloshing gently -- and a dial on top. Only once the camp is open.
+## sloshing gently -- and a dial on top. A camp spot of one level
+## (TSProfile.CAMP_FUEL_TANK): unbuilt, an empty concrete pad marked out for it.
 func _draw_fuel_tank(ci: Control) -> void:
-	if not nodes_enabled:
-		return
 	var foot := FUEL_TANK
 	var k := _depth_scale(foot.y)
+	if _lv(TSProfile.CAMP_FUEL_TANK) < 1:
+		if not _spot_open(TSProfile.CAMP_FUEL_TANK):
+			return
+		_ellipse(ci, foot + Vector2(0.0, 2.0) * k, 62.0 * k, 16.0 * k, Color(0.8, 0.8, 0.86))
+		for n in 8:
+			var a := TAU * float(n) / 8.0
+			ci.draw_line(foot + Vector2(cos(a) * 40.0, 2.0 + sin(a) * 10.0) * k, foot + Vector2(cos(a) * 52.0, 2.0 + sin(a) * 13.0) * k, Color(1, 1, 1, 0.85), 4.0 * k, true)
+		return
 	var w := 46.0 * k
 	var body_bottom := foot.y - 14.0 * k
 	var body_top := foot.y - 118.0 * k

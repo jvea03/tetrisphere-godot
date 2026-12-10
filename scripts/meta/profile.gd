@@ -711,8 +711,10 @@ const PARTS := [
 	{"name": "Observatory", "group": "camp", "fix": 1800, "stages": ["Rubble", "Round Base", "Dome", "Telescope", "Star Banner"]},
 	{"name": "Oven", "group": "camp", "fix": 1900, "stages": ["Clay Lump", "Clay Oven", "Chimney", "Fresh Loaves", "Pie Shelf"]},
 	{"name": "Statue", "group": "camp", "fix": 2000, "stages": ["Big Rock", "Rough Carving", "Critter Statue", "Pedestal", "Golden Statue"]},
+	# the fuel tank by the ship: one of the first wave, a single level ("max"); it holds the fuel from expeditions (TSExpeditions)
+	{"name": "Fuel Tank", "group": "camp", "fix": 300, "max": 1, "stages": ["Empty Pad", "Fuel Tank"]},
 ]
-const PART_COUNT := 29
+const PART_COUNT := 30
 const CAMP_FIRE := 0
 const CAMP_TENT := 1
 const CAMP_BENCH := 2
@@ -742,6 +744,7 @@ const CAMP_SPRING := 25
 const CAMP_OBSERVATORY := 26
 const CAMP_OVEN := 27
 const CAMP_STATUE := 28
+const CAMP_FUEL_TANK := 29
 const PART_MAX_LEVEL := 4        # built / fixed (1), then three upgrades
 ## How far every camp spot must be upgraded before the ship can be worked on.
 const CAMP_LEVEL_FOR_SHIP := PART_MAX_LEVEL
@@ -750,7 +753,7 @@ const CAMP_LEVEL_FOR_SHIP := PART_MAX_LEVEL
 ## fully upgraded. Each finished wave is a Camp level -- Camp Lv 1 to start,
 ## Lv 5 with all four done -- and Camp Lv 5 opens the ship.
 const CAMP_WAVES := [
-	[CAMP_FIRE, CAMP_TENT, CAMP_BENCH, CAMP_GARDEN, CAMP_WELL],
+	[CAMP_FIRE, CAMP_TENT, CAMP_BENCH, CAMP_GARDEN, CAMP_WELL, CAMP_FUEL_TANK],
 	[CAMP_LOOKOUT, CAMP_HAMMOCK, CAMP_PICNIC, CAMP_CLOTHESLINE, CAMP_MAILBOX],
 	[CAMP_WINDMILL, CAMP_DOCK, CAMP_PLAYGROUND, CAMP_TREEHOUSE, CAMP_STALL],
 	[CAMP_GREENHOUSE, CAMP_SPRING, CAMP_OBSERVATORY, CAMP_OVEN, CAMP_STATUE],
@@ -1002,8 +1005,13 @@ static func is_part_fixed(i: int) -> bool:
 	return part_level_of(i) >= 1
 
 
+## A part's top level: PART_MAX_LEVEL, or its own "max" (the Fuel Tank's 1).
+static func part_max_level(i: int) -> int:
+	return int(PARTS[i].get("max", PART_MAX_LEVEL)) if i >= 0 and i < PART_COUNT else PART_MAX_LEVEL
+
+
 static func is_part_max_level(i: int) -> bool:
-	return part_level_of(i) >= PART_MAX_LEVEL
+	return part_level_of(i) >= part_max_level(i)
 
 
 ## What a part looks like at a level: "Smoking Wreck", "Chrome Nozzle"...
@@ -1019,7 +1027,7 @@ static func part_stage(i: int, level: int) -> String:
 ## scaled for camp spots and ship parts. Materials (PART_MATERIALS) pace the
 ## camp; coins are kept lighter so a few levels a day still reach the ship
 ## within a season (tools/econ_sim.gd), and spare coins go to critters.
-const CAMP_COIN_SCALE := 0.4235   # +10% twice (was 0.35, then 0.385)
+const CAMP_COIN_SCALE := 0.5294   # +10% twice, then +25% (was 0.35, 0.385, 0.4235)
 const SHIP_COIN_SCALE := 0.77   # +10% (was 0.7)
 
 static func part_next_cost(i: int) -> int:
@@ -1036,7 +1044,7 @@ static func is_camp(i: int) -> bool:
 static func camp_spots_done() -> int:
 	var n := 0
 	for i in PART_COUNT:
-		if is_camp(i) and part_level_of(i) >= CAMP_LEVEL_FOR_SHIP:
+		if is_camp(i) and part_level_of(i) >= mini(CAMP_LEVEL_FOR_SHIP, part_max_level(i)):
 			n += 1
 	return n
 
@@ -1052,7 +1060,7 @@ static func camp_spot_count() -> int:
 ## Whether every spot in a camp wave (CAMP_WAVES index) is fully upgraded.
 static func is_camp_wave_done(wave: int) -> bool:
 	for i in CAMP_WAVES[wave]:
-		if part_level_of(int(i)) < CAMP_LEVEL_FOR_SHIP:
+		if part_level_of(int(i)) < mini(CAMP_LEVEL_FOR_SHIP, part_max_level(int(i))):
 			return false
 	return true
 
@@ -1081,9 +1089,11 @@ static func camp_level_progress() -> float:
 	if w >= CAMP_WAVES.size():
 		return 1.0
 	var done := 0
+	var most := 0
 	for i in CAMP_WAVES[w]:
 		done += part_level_of(int(i))
-	return float(done) / float(CAMP_WAVES[w].size() * PART_MAX_LEVEL)
+		most += part_max_level(int(i))
+	return float(done) / float(most)
 
 
 ## Which wave a camp spot is in (CAMP_WAVES index), or -1.
@@ -1123,7 +1133,7 @@ static func _fill_parts() -> void:
 
 ## Materials for a step: this much times the level it builds up to, by wave
 ## (CAMP_WAVES), with the ship last.
-const PART_MATERIALS := [44, 88, 132, 176]   # +10% (was 40, 80, 120, 160)
+const PART_MATERIALS := [55, 110, 165, 220]   # +10%, then +25% (was 40, 80, 120, 160, then 44, 88, 132, 176)
 const SHIP_MATERIALS := 220   # +10% (was 200)
 ## Build time for a step, in seconds: this times the level it builds up to, by
 ## wave (Camp Lv 1 to 4), with the ship last.
@@ -1326,7 +1336,7 @@ static func finish_part_build(i: int) -> bool:
 static func _complete_build(i: int) -> void:
 	part_builds.erase(i)
 	_fill_parts()
-	part_level[i] = mini(part_level[i] + 1, PART_MAX_LEVEL)
+	part_level[i] = mini(part_level[i] + 1, part_max_level(i))
 	TSAnalytics.design("Camp:Built:" + part_key(i), part_level[i])
 	_check_planet_complete()
 
@@ -1578,7 +1588,7 @@ static var season_complete_pending: Dictionary = {}
 ## Every camp site and ship part on this planet at the top level.
 static func is_planet_complete() -> bool:
 	for i in PART_COUNT:
-		if part_level_of(i) < PART_MAX_LEVEL:
+		if part_level_of(i) < part_max_level(i):
 			return false
 	return true
 
@@ -3372,7 +3382,7 @@ static func _apply_reward(reward: Dictionary) -> void:
 		# pays out its top upgrade's price instead.
 		var p := int(reward["part"])
 		if not grant_part_level(p):
-			coin_count += int(PARTS[p]["fix"]) * PART_MAX_LEVEL
+			coin_count += int(PARTS[p]["fix"]) * part_max_level(p)
 	if int(reward.get("bomb", 0)) > 0:
 		bomb_count += int(reward["bomb"])
 		bombs_unlocked = true
@@ -3910,7 +3920,16 @@ static func ensure_loaded() -> void:
 			critter_level[i] = maxi(int(cl[i]), 1 if critter_unlocked[i] else 0)
 	for i in PART_COUNT:
 		if i < pl.size() and pl[i] != null:
-			part_level[i] = clampi(int(pl[i]), 0, PART_MAX_LEVEL)
+			part_level[i] = clampi(int(pl[i]), 0, part_max_level(i))
+	# A save from before the Fuel Tank with the first wave already finished: it
+	# stands built, so the camp stays at the level it reached.
+	if pl.size() > 0 and pl.size() <= CAMP_FUEL_TANK and part_level_of(CAMP_FUEL_TANK) == 0:
+		var first_done := true
+		for i: int in CAMP_WAVES[0]:
+			if i != CAMP_FUEL_TANK and part_level_of(i) < CAMP_LEVEL_FOR_SHIP:
+				first_done = false
+		if first_done:
+			part_level[CAMP_FUEL_TANK] = 1
 	new_critters = []
 	for i in g.call("new_critters", []):
 		if int(i) >= 0 and int(i) < CRITTER_COUNT:

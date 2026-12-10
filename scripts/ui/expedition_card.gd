@@ -66,7 +66,7 @@ func open(kind := "") -> void:
 				break
 		if not TSExpeditions.is_back(kind):
 			for k: String in TSExpeditions.KINDS:
-				if not TSExpeditions.is_out(k) and not TSExpeditions.all_done(k) and not TSExpeditions.eligible(TSExpeditions.next_level(k)).is_empty():
+				if TSExpeditions.is_open(k) and not TSExpeditions.is_out(k) and not TSExpeditions.all_done(k) and not TSExpeditions.eligible(TSExpeditions.next_level(k)).is_empty():
 					kind = k
 					break
 	_pick(kind)
@@ -146,6 +146,9 @@ func _fill() -> void:
 		pip.add_theme_stylebox_override("panel", TSUI.sb(col, 99, 2, 0, 0))
 		pips.add_child(pip)
 	pips.add_child(TSUI.label("Lv %d" % level if not TSExpeditions.all_done(kind) else "All done!", 22, TSUI.MUTED))
+	if kind == "fuel" and not TSExpeditions.is_open(kind) and not out:
+		_body.add_child(TSUI.wrap(TSUI.label("Build the Fuel Tank by the ship first -- it's one of your camp's first spots. Then dig for the fuel your ship needs this season.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER), 560))
+		return
 	if kind == "fuel":
 		_fuel_tank()
 	if TSExpeditions.all_done(kind) and not out:
