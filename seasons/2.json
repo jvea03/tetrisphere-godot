@@ -1,0 +1,33 @@
+{
+  "id": 2,
+  "theme": "christmas",
+  "start": "2026-12-01",
+  "planet": "Snowy",
+  "background": {
+    "ground": [0.96, 0.97, 1.0],
+    "tint": 0.88,
+    "leaves": [[0.26, 0.6, 0.38], [0.97, 0.98, 1.0], [0.2, 0.5, 0.32], [0.36, 0.7, 0.46]],
+    "fall": "snow",
+    "scatter": ["crater", "pebble", "snowdrift", "present", "snowdrift", "present"]
+  },
+  "rewards": {
+    "free_critters": {"15": "Snowman", "30": "Ginger"},
+    "paid_critters": {"1": "Santa", "30": "Frost Queen"},
+    "paid_parts": {"25": "Engine"},
+    "free_stickers": {"10": "snowman", "20": "cocoa"},
+    "paid_stickers": {"5": "jolly", "15": "gift"},
+    "banner": "res://icons/battle_pass_banner_christmas.png"
+  },
+  "sites": "christmas",
+  "antics": ["flip", "sneeze", "spin", "trip", "wave", "doze", "jelly", "hiccup", "moonwalk", "puff"],
+  "hazard": {
+    "kind": "snowball",
+    "name": "a giant snowball",
+    "hit": "WHUMP! A giant snowball hit the ship!",
+    "tail": [[1, 1, 1], [0.86, 0.92, 1.0]],
+    "burst": [[1, 1, 1], [0.9, 0.95, 1.0], [0.8, 0.88, 1.0]]
+  },
+  "arrival": ["trees", "snow"],
+  "music": "christmas",
+  "teams": {"red": "Team Gingerbread", "green": "Team Snowman"}
+}

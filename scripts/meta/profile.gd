@@ -2817,7 +2817,7 @@ static func standings_for(period: String) -> Array:
 
 
 ## A board's current key. The season board runs with the Battle Pass season
-## (BATTLE_PASS_CALENDAR), so the two start and end together.
+## (the packs in res://seasons/), so the two start and end together.
 static func _period_key(period: String) -> String:
 	if period == "season":
 		return "S%d" % battle_pass_season_number()
@@ -2917,14 +2917,15 @@ static func _resolve_period(period: String, key: String, player_total: int) -> v
 
 
 # -- Battle Pass ------------------------------------------------------------------
-# Seasons follow BATTLE_PASS_CALENDAR, then every BATTLE_PASS_DAYS after the
-# last date in it; the season state resets on its own the next time anything
-# touches the pass after a boundary.
+# Seasons are the packs in res://seasons/ (TSSeasons): each names its own start
+# date, and it ends when the next pack starts. Past the last pack, seasons run
+# BATTLE_PASS_DAYS and the four looks below repeat. The season state resets on
+# its own the next time anything touches the pass after a boundary.
 const BATTLE_PASS_DAYS := 28
-## Each season's first day, midnight UTC, in order. Season 1 opened on the
-## day this calendar came in and runs to five weeks past Oct 27 (Dec 1); season
-## 2, the Christmas one, starts then. After the last date, seasons run
-## BATTLE_PASS_DAYS each.
+## The legacy grid: the leaderboard rules were written against these dates, and
+## the game falls back to them if the packs cannot be read. Season 1 opened on
+## the day this calendar came in and runs to Dec 1; season 2, Christmas, starts
+## then. Seasons 1-4's packs reproduce it (season 3 on Dec 29, season 4 on Jan 26).
 const BATTLE_PASS_CALENDAR := ["2026-10-16", "2026-12-01"]
 ## Season 1 carries on the season that was running when the calendar came in
 ## (the old 28-day bucket 740): same saved key, so its stars, claims and any
@@ -3006,26 +3007,15 @@ static func _battle_pass_key() -> String:
 	return BATTLE_PASS_FIRST_KEY if n == 1 else "S%d" % n
 
 
-## The calendar's first days, in unix seconds (UTC midnight).
-static func _season_starts() -> Array:
-	var out: Array = []
-	for d in BATTLE_PASS_CALENDAR:
-		out.append(Time.get_unix_time_from_datetime_string("%sT00:00:00" % d))
-	return out
-
-
-## When season `n` (1-based) began.
+## When season `n` (1-based) began. The packs say so (TSSeasons).
 static func _season_start(n: int) -> int:
-	return int(_season_starts()[0]) if n <= 1 else _season_end(n - 1)
+	return TSSeasons.start_of(n)
 
 
-## When season `n` (1-based) ends: the next date in the calendar, or past the
-## last one, every BATTLE_PASS_DAYS.
+## When season `n` (1-based) ends: the next pack's start, or BATTLE_PASS_DAYS
+## later when nothing follows it.
 static func _season_end(n: int) -> int:
-	var starts := _season_starts()
-	if n < starts.size():
-		return int(starts[n])
-	return int(starts[starts.size() - 1]) + (n - starts.size() + 1) * BATTLE_PASS_DAYS * 86400
+	return TSSeasons.end_of(n)
 
 
 static func _sized_claim_array(arr: Array) -> Array:
@@ -3240,7 +3230,9 @@ static func purchase_battle_pass() -> bool:
 ## banner, the icon). Season 1 is the autumn one that was running when the
 ## calendar came in (so what players saw stays put); season 2 is Christmas,
 ## 3 New Year's, 4 Valentine's.
-## Later seasons walk the list and wrap. Each season's premium critters are
+## The packs (res://seasons/) are what the pass reads now; the critters are
+## named there and resolved back to these indexes. Past the last pack, later
+## seasons still walk this list and wrap. Each season's premium critters are
 ## pass-only.
 const BATTLE_PASS_SEASON_REWARDS := [
 	{"theme": "autumn", "free_critters": {15: 31, 30: 99}, "paid_critters": {1: 52, 30: 82}, "paid_parts": {25: PART_COCKPIT}}, # Autumn, Patch; Camper, Turkey; the cockpit
@@ -3256,33 +3248,28 @@ const BATTLE_PASS_SEASON_REWARDS := [
 const BATTLE_PASS_EXCLUSIVE_CRITTERS := [52, 82, 91, 71, 32, 4, 42, 101]
 
 
-## The theme dressing the pass this season ("autumn", "christmas", "newyear", "valentine").
+## The theme dressing the pass this season ("autumn", "christmas", "newyear", "valentine"),
+## from this season's pack.
 static func season_theme() -> String:
 	return str(season_rewards().get("theme", "autumn"))
 
 
 ## The Battle Pass banner for the season running now (the Shop's pass card
 ## and the pass screen): the Christmas one in the Christmas season, the autumn
-## one otherwise (tools/make_pass_banner builds the Christmas one).
+## one otherwise (tools/make_pass_banner builds the Christmas one). A pack names
+## the file it wants; one that is not there is still this generic banner.
 static func season_banner() -> Texture2D:
-	var path := "res://icons/battle_pass_banner_%s.png" % season_theme()
-	return load(path) if ResourceLoader.exists(path) else load("res://icons/battle_pass_banner.png")
+	var path := TSSeasons.banner_for(battle_pass_season_number())
+	if path == "" or not ResourceLoader.exists(path):
+		path = "res://icons/battle_pass_banner.png"
+	return load(path)
 
 
-## The season running now (or `at`, in TSClock seconds), from 1
-## (BATTLE_PASS_CALENDAR).
+## The season running now (or `at`, in TSClock seconds), from 1. The packs'
+## start dates decide it (TSSeasons).
 static func battle_pass_season_number(at := -1) -> int:
 	var now := at if at >= 0 else int(TSClock.now())
-	var starts := _season_starts()
-	var n := 1
-	for i in starts.size():
-		if now >= int(starts[i]):
-			n = i + 1
-	var last := int(starts[starts.size() - 1])
-	if now >= last:
-		@warning_ignore("integer_division")
-		n = starts.size() + (now - last) / (BATTLE_PASS_DAYS * 86400)
-	return n
+	return TSSeasons.number_at(now)
 
 
 ## Whether season `n` (this one for 0) gives Pass Tickets.
@@ -3290,11 +3277,12 @@ static func _tickets_season(n: int) -> bool:
 	return (n if n > 0 else battle_pass_season_number()) >= PASS_TICKET_SEASON
 
 
-## A season's rewards: this one's, or season `n`'s.
+## A season's rewards: this one's, or season `n`'s. The pack names the critters;
+## the row that comes back is still tier -> index, as the pass has always read it.
 static func season_rewards(n := 0) -> Dictionary:
 	if n <= 0:
 		n = battle_pass_season_number()
-	return BATTLE_PASS_SEASON_REWARDS[(n - 1) % BATTLE_PASS_SEASON_REWARDS.size()]
+	return TSSeasons.rewards_for(n)
 
 
 static func is_critter_pass_exclusive(i: int) -> bool:
@@ -3303,6 +3291,9 @@ static func is_critter_pass_exclusive(i: int) -> bool:
 
 ## The season a premium critter is first a pass reward (1-based), or 0.
 static func _pass_critter_season(i: int) -> int:
+	var from_packs := TSSeasons.first_paid_season(i)
+	if from_packs > 0:
+		return from_packs
 	for n in BATTLE_PASS_SEASON_REWARDS.size():
 		if (BATTLE_PASS_SEASON_REWARDS[n]["paid_critters"] as Dictionary).values().has(i):
 			return n + 1
