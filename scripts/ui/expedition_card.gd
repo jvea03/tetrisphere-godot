@@ -23,6 +23,9 @@ var _state := ""             # what the body shows, so the tick rebuilds it only
 var _time_label: Label       # the live parts of the body, updated each tick
 var _bar: ProgressBar
 var _send: Button
+var _skip_one: Button        # while one is out: time skips and the ad's half hour
+var _skip_all: Button
+var _ad: Button
 
 
 func build(parent: Control) -> void:
@@ -99,6 +102,7 @@ func _tick() -> void:
 		var total := maxi(1, int(r["end"]) - int(r["start"]))
 		_time_label.text = "Back in %s" % _dur(TSExpeditions.seconds_left(_kind))
 		_bar.value = 1.0 - float(TSExpeditions.seconds_left(_kind)) / float(total)
+		_update_skips()
 
 
 func _fill_header() -> void:
@@ -113,6 +117,9 @@ func _fill() -> void:
 	_time_label = null
 	_bar = null
 	_send = null
+	_skip_one = null
+	_skip_all = null
+	_ad = null
 	_fill_header()
 	for c in _body.get_children():
 		c.queue_free()
@@ -198,6 +205,25 @@ func _out_view(kind: String) -> void:
 	_body.add_child(_bar)
 	_time_label = TSUI.label("", 26, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_body.add_child(_time_label)
+	# Speed it up: time skips, a minute off each -- one, or as many as it takes --
+	# and a rewarded ad's half hour.
+	var skips := TSUI.hbox(12)
+	_body.add_child(skips)
+	_skip_one = TSUI.with_icon(TSUI.expand(TSUI.button("", TSUI.SKY, 22, Vector2(0, 64), 4)) as Button, "skip")
+	_skip_one.pressed.connect(func() -> void: _use_skips(1))
+	skips.add_child(_skip_one)
+	_skip_all = TSUI.with_icon(TSUI.expand(TSUI.button("", TSUI.SKY, 22, Vector2(0, 64), 4)) as Button, "skip")
+	_skip_all.pressed.connect(func() -> void: _use_skips(TSExpeditions.skips_to_finish(_kind)))
+	skips.add_child(_skip_all)
+	_ad = TSUI.button("", TSUI.SKY, 22, Vector2(0, 64), 4)
+	TSUI.ad_icon(_ad)
+	_ad.pressed.connect(_on_ad)
+	_body.add_child(_ad)
+	var left := TSProfile.ad_rewards_left("expedition")
+	_ad.visible = left > 0
+	_ad.text = TSAdReward.text("-30 min  (%d left today)" % left)
+	TSUI.juice(skips)
+	TSUI.juice(_ad)
 	_tick()
 
 
@@ -299,3 +325,40 @@ static func _dur(seconds: int) -> String:
 	if seconds < 3600:
 		return "%dm" % ceili(seconds / 60.0)
 	return "%dh %02dm" % [seconds / 3600, (seconds % 3600) / 60]
+
+
+## The skip buttons for the time left: "Skip 1 min", and "Use N to finish" (or
+## "Use all N" when short), with how many skips there are.
+func _update_skips() -> void:
+	if not is_instance_valid(_skip_one):
+		return
+	var have := TSProfile.time_skips
+	var need := TSExpeditions.skips_to_finish(_kind)
+	TSUI.set_icon_text(_skip_one, "Skip 1 min  (%d)" % have)
+	_skip_one.disabled = have <= 0
+	TSUI.set_icon_text(_skip_all, ("Use %d to finish" % need) if have >= need else ("Use all %d" % have))
+	_skip_all.disabled = mini(need, have) <= 0 or need <= 1
+
+
+func _use_skips(n: int) -> void:
+	if TSExpeditions.use_skips(_kind, n) <= 0:
+		return
+	TSSfx.play("coin")
+	TSFX.sparkle_burst(get_parent() as Control, _skip_all if n > 1 else _skip_one)
+	_tick()
+
+
+## The rewarded ad: half an hour off the expedition out.
+func _on_ad() -> void:
+	var kind := _kind
+	if TSProfile.ad_rewards_left("expedition") <= 0 or not TSExpeditions.is_out(kind) or TSExpeditions.is_back(kind):
+		return
+	TSAdReward.watch(get_parent() as Control, _ad, func() -> void:
+		if TSExpeditions.ad_skip(kind):
+			TSProfile.use_ad_reward("expedition"),
+	func() -> void:
+		TSSfx.play("coin")
+		if is_instance_valid(_ad):
+			TSFX.sparkle_burst(get_parent() as Control, _ad)
+		_state = ""
+		_tick(), "expedition_speedup")

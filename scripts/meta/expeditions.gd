@@ -212,6 +212,36 @@ static func send(kind: String, team: Array) -> bool:
 	return true
 
 
+## Time skips to bring an expedition back now, a minute (TSProfile.TIME_SKIP_SECONDS) each.
+static func skips_to_finish(kind: String) -> int:
+	return ceili(seconds_left(kind) / float(TSProfile.TIME_SKIP_SECONDS))
+
+
+## Spends up to n time skips on an expedition out, a minute off each -- never
+## more than it needs. Returns how many were used.
+static func use_skips(kind: String, n: int) -> int:
+	if not is_out(kind) or is_back(kind):
+		return 0
+	var used := mini(mini(n, TSProfile.time_skips), skips_to_finish(kind))
+	if used <= 0:
+		return 0
+	TSProfile.time_skips -= used
+	TSProfile.expedition_runs[kind]["end"] = int(TSProfile.expedition_runs[kind]["end"]) - used * TSProfile.TIME_SKIP_SECONDS
+	TSAnalytics.design("Expedition:Speedup:TimeSkips", used)
+	TSProfile.save()
+	return used
+
+
+## The rewarded ad's half hour (TSProfile.AD_SKIP_SECONDS) off an expedition out.
+static func ad_skip(kind: String) -> bool:
+	if not is_out(kind) or is_back(kind):
+		return false
+	TSProfile.expedition_runs[kind]["end"] = maxi(int(TSProfile.expedition_runs[kind]["end"]) - TSProfile.AD_SKIP_SECONDS, TSProfile._now_unix())
+	TSAnalytics.design("Expedition:Speedup:Ad:" + kind.capitalize())
+	TSProfile.save()
+	return true
+
+
 ## Brings a returned expedition home: pays it (coins and materials boosted as
 ## play's are), marks its level done if it's still the week it set out, and
 ## frees its critters. Returns what it paid (0 if it isn't back).

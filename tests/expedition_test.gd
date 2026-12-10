@@ -77,6 +77,23 @@ func _ready() -> void:
 	_check("a building critter can't go", TSExpeditions.block(b, 2) == "building")
 	TSProfile.part_builds = {}
 
+	# Speed-ups: time skips, a minute each; the ad's half hour.
+	TSProfile.time_skips = 10
+	TSExpeditions.send("coins", [b])
+	var left0 := TSExpeditions.seconds_left("coins")
+	_check("one skip takes a minute off", TSExpeditions.use_skips("coins", 1) == 1 and TSExpeditions.seconds_left("coins") == left0 - 60 and TSProfile.time_skips == 9)
+	_check("no more skips than it needs", TSExpeditions.skips_to_finish("coins") == ceili(TSExpeditions.seconds_left("coins") / 60.0))
+	var ads_left := TSProfile.ad_rewards_left("expedition")
+	_check("3 ads a day", ads_left == 3)
+	var before_ad := TSExpeditions.seconds_left("coins")
+	_check("the ad takes 30 minutes off", TSExpeditions.ad_skip("coins") and TSExpeditions.seconds_left("coins") == maxi(before_ad - 1800, 0))
+	TSProfile.time_skips = 1000
+	var need := TSExpeditions.skips_to_finish("coins")
+	_check("skips can finish it, using only what it needs (%d)" % need, TSExpeditions.use_skips("coins", 1000) == need and TSExpeditions.is_back("coins") and TSProfile.time_skips == 1000 - need)
+	_check("nothing to skip once it's back", TSExpeditions.use_skips("coins", 1) == 0 and not TSExpeditions.ad_skip("coins"))
+	TSExpeditions.collect("coins")
+	TSProfile.time_skips = 12
+
 	# Materials pay boosted materials.
 	var mats := TSProfile.materials
 	TSExpeditions.send("materials", [a])
@@ -88,7 +105,7 @@ func _ready() -> void:
 	for c: int in crew:
 		TSProfile.critter_unlocked[c] = true
 		TSProfile.critter_level[c] = 6
-	for lv in range(2, TSExpeditions.LEVELS + 1):
+	for lv in range(3, TSExpeditions.LEVELS + 1):   # level 2 went with the speed-ups
 		TSExpeditions.send("coins", [a])
 		TSProfile.expedition_runs["coins"]["end"] = 0
 		TSExpeditions.collect("coins")
