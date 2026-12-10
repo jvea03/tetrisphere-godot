@@ -38,6 +38,8 @@ func _ready() -> void:
 		TSProfile.last_level = 3   # `newbie`: a level-3 player, before the level-7 features
 	if args_has("xmas"):
 		TSProfile.planet_theme = "christmas"   # `xmas`: Home dressed for Christmas (snow on PLAY)
+	if args_has("night"):
+		TSProfile.last_level = 18   # `night`: a night-sky level next, Home at night (wolf eyes)
 	if args_has("extreme"):
 		TSProfile.last_level = 150   # `extreme`: an Extreme level next, PLAY's EXTREME tag
 	TSProfile.home_tutorial_seen = true

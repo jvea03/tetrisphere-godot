@@ -507,6 +507,7 @@ func _ready() -> void:
 	# At night the camp lights up: the fire, the ship, lanterns. Added on
 	# top, untinted, brightening what is under them.
 	if float(_sky["stars"]) > 0.5:
+		_spot_layer(_draw_wolf_eyes, -1.39)   # just over the far trees; untinted, so they glow
 		_lights = _layer(_draw_lights, 1.0e9)
 		var add := CanvasItemMaterial.new()
 		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -1584,6 +1585,38 @@ func _draw_lights() -> void:
 		_pool(ci, Vector2(lamp.x, at.y + 6.0 * k), 190.0 * flick * k, Color(1.0, 0.75, 0.42), 0.24)
 		_glow(ci, lamp, 56.0 * flick * k, Color(1.0, 0.75, 0.4), 0.2)
 		ci.draw_circle(lamp, 5.0 * k, Color(1.0, 0.88, 0.6, 0.7), true, -1.0, true)
+
+
+## Night only: wolves' eyes in the dark between the far trees along the
+## horizon. Each pair comes and goes on its own clock -- glows up, watches the
+## camp a while (blinking), and fades away -- so one or two are there at once.
+## [the gap between horizon trees n and n+1, its clock's length, its offset]
+const WOLF_EYES := [[1, 11.0, 0.0], [4, 13.0, 5.5], [8, 12.0, 2.5], [11, 14.0, 9.0], [13, 10.5, 7.0]]
+const WOLF_EYE := Color(1.0, 0.82, 0.25)
+func _draw_wolf_eyes(ci: Control) -> void:
+	for w: Array in WOLF_EYES:
+		var n := int(w[0])
+		var x_a := 70.0 + float(n) * 165.0 + sin(float(n) * 2.3) * 40.0
+		var x_b := 70.0 + float(n + 1) * 165.0 + sin(float(n + 1) * 2.3) * 40.0
+		var x := (x_a + x_b) * 0.5
+		var at := Vector2(x, _horizon(x) - 22.0)
+		var c := fposmod(_t + float(w[2]), float(w[1]))   # where on its clock
+		var on := 5.0                                     # seconds watching
+		if c > on + 1.2:
+			continue
+		var a := clampf(c / 0.6, 0.0, 1.0) * clampf((on + 1.2 - c) / 0.6, 0.0, 1.0)
+		# a blink now and then: the eyes squeeze shut for a moment
+		var b := fposmod(c, 2.3)
+		var open := 0.12 if b > 1.95 and b < 2.1 else 1.0
+		var look := clampf((W * 0.5 - x) / (W * 0.5), -1.0, 1.0) * 1.6   # glancing toward the camp
+		_glow(ci, at, 26.0, WOLF_EYE, 0.35 * a * open)   # a faint glow round the pair
+		for side: float in [-1.0, 1.0]:
+			var e := at + Vector2(side * 10.0, 0.0)
+			ci.draw_set_transform(e, side * -0.3, Vector2(1.0, 0.55 * open))
+			ci.draw_circle(Vector2.ZERO, 6.0, Color(WOLF_EYE, a), true, -1.0, true)
+			ci.draw_set_transform(e + Vector2(look, 0.0), 0.0, Vector2(0.35, 0.55 * open))
+			ci.draw_circle(Vector2.ZERO, 4.5, Color(0.1, 0.05, 0.05, a), true, -1.0, true)
+			ci.draw_set_transform(Vector2.ZERO)
 
 
 ## The ship's two floodlights at night: [where the lamp stands, the point on
