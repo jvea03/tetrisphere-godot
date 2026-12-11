@@ -166,3 +166,22 @@ phone enter one friend code). User ID (App Functionality, linked) was already th
 product-page preview now lists Device ID under both "Linked" and "Not Linked", as it already did
 Purchases after the 25 Nov edit: a purpose added to an existing type seems to be stored unlinked.
 Re-saving with "linked" flipped is refused (Publish stays greyed), so it was left as is.
+
+## Reminders (local notifications, written 11 Dec 2026 on Windows; not yet built)
+
+The same reminders Android has (`scripts/meta/notify.gd`: chest, build, expedition back,
+Daily Egg / streak / welcome-back gift, three-day nudge; none between 9 pm and 9 am).
+They live in our own plugin, `ios_plugins/egganalytics`, as `notifyCancelAll`,
+`notifySchedule(id, title, body, seconds)`, `notifyHasPermission` and
+`notifyRequestPermission` (UNUserNotificationCenter; `UserNotifications.framework`
+added to the .gdip). `notify.gd` uses them when the `EggAnalytics` singleton has
+`notifySchedule`, so an older build simply has no reminders.
+
+- **Build:** nothing extra. `tools/ios-setup.sh` step 3b rebuilds the plugin because its
+  sources are newer than `ios/plugins/egganalytics.gdip`. If the compile fails, the
+  error will be in `egganalytics.mm`'s "Reminders" block.
+- **No push entitlement or APNs key is needed:** these are local notifications.
+- **Check on a phone:** after the "Stay in the loop?" pop-up on Home (Yes), iOS asks
+  for permission once. Then start a chest, go to the home screen and wait; or set a
+  short expedition. Settings > Reminders in the game turns them off. Returning to the
+  game clears pending and delivered reminders.

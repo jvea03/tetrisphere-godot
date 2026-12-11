@@ -1350,7 +1350,7 @@ func _open_notify_ask() -> void:
 	var art := TSIcon.make("chest", 140, 0, "rare")
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(art)
-	box.add_child(TSUI.wrap(TSUI.label("We can let you know when a chest is ready, a build is done or a new Daily Egg hatches.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.wrap(TSUI.label("We can let you know when a chest is ready, an expedition is back or a new Daily Egg hatches.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var yes := TSUI.button("Yes, remind me", TSUI.GREEN, 30, Vector2(0, 84))
 	yes.pressed.connect(func():
 		TSProfile.set_toggle("notifications_enabled", true)

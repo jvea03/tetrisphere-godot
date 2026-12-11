@@ -47,6 +47,16 @@ func _ready() -> void:
 	TSChests.start_unlock(slot)
 	_check("a five-minute chest gets none", _find(N.reminders(), N.CHEST).is_empty() or TSChests.seconds_left(slot) >= N.MIN_SECONDS)
 
+	TSProfile.expedition_runs = {}
+	_check("no expedition out, no expedition reminder", _find(N.reminders(), N.EXPEDITION).is_empty())
+	var now := TSProfile._now_unix()
+	TSProfile.expedition_runs = {"coins": {"end": now + 3 * h}, "materials": {"end": now + 2 * h}}
+	var trip := _find(N.reminders(), N.EXPEDITION)
+	_check("the first team home gets one", not trip.is_empty() and int(trip["seconds"]) >= 2 * h - 5 and int(trip["seconds"]) < 3 * h - 5 + 12 * h)
+	TSProfile.expedition_runs = {"fuel": {"end": now - 60}}
+	_check("one already back gets none", _find(N.reminders(), N.EXPEDITION).is_empty())
+	TSProfile.expedition_runs = {"fuel": {"end": now + 2 * h}}
+
 	TSProfile.last_level = TSNav.DAILY_UNLOCK_LEVEL
 	TSProfile.login_streak_count = 4
 	_check("a streak names its days", str(_find(N.reminders(), N.DAILY).get("title", "")).contains("4-day"))

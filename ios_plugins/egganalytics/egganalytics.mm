@@ -3,6 +3,7 @@
 #include "core/string/print_string.h"
 
 #import <Foundation/Foundation.h>
+#import <UserNotifications/UserNotifications.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -188,6 +189,55 @@ void EggAnalytics::logMetaEvent(String name, Dictionary params) {
 	((void (*)(id, SEL, id, id))objc_msgSend)(events, log_sel, to_ns(name), dict);
 }
 
+// ---------------------------------------------------------------- Reminders
+// Local notifications for scripts/meta/notify.gd: scheduled as the game goes to
+// the background, all cancelled when it comes back. iOS answers "may we?" only
+// asynchronously, so the answer is cached here and refreshed at start, after the
+// prompt, and on every cancel (the game coming back: the player may have
+// changed it in Settings meanwhile).
+
+static volatile bool notify_allowed = false;
+
+static void notify_refresh() {
+	[[UNUserNotificationCenter currentNotificationCenter] getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+		UNAuthorizationStatus s = settings.authorizationStatus;
+		notify_allowed = s == UNAuthorizationStatusAuthorized || s == UNAuthorizationStatusProvisional;
+	}];
+}
+
+void EggAnalytics::notifyCancelAll() {
+	UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+	[center removeAllPendingNotificationRequests];
+	[center removeAllDeliveredNotifications];
+	notify_refresh();
+}
+
+void EggAnalytics::notifySchedule(int id, String title, String body, int seconds) {
+	if (seconds < 1) {
+		return;
+	}
+	UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+	content.title = to_ns(title);
+	content.body = to_ns(body);
+	content.sound = [UNNotificationSound defaultSound];
+	UNTimeIntervalNotificationTrigger *trigger = [UNTimeIntervalNotificationTrigger triggerWithTimeInterval:(NSTimeInterval)seconds repeats:NO];
+	NSString *ident = [NSString stringWithFormat:@"egg_%d", id];
+	UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:ident content:content trigger:trigger];
+	[[UNUserNotificationCenter currentNotificationCenter] addNotificationRequest:request withCompletionHandler:nil];
+}
+
+bool EggAnalytics::notifyHasPermission() {
+	return notify_allowed;
+}
+
+// The system prompt; iOS shows it once, later calls just report the answer.
+void EggAnalytics::notifyRequestPermission() {
+	UNAuthorizationOptions opts = UNAuthorizationOptionAlert | UNAuthorizationOptionSound;
+	[[UNUserNotificationCenter currentNotificationCenter] requestAuthorizationWithOptions:opts completionHandler:^(BOOL granted, NSError *error) {
+		notify_allowed = granted;
+	}];
+}
+
 void EggAnalytics::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("start", "api_key", "app_id", "project_id", "sender_id"), &EggAnalytics::start);
 	ClassDB::bind_method(D_METHOD("logEvent", "name", "params"), &EggAnalytics::logEvent);
@@ -195,8 +245,14 @@ void EggAnalytics::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setMeta", "on"), &EggAnalytics::setMeta);
 	ClassDB::bind_method(D_METHOD("logMetaEvent", "name", "params"), &EggAnalytics::logMetaEvent);
 	ClassDB::bind_method(D_METHOD("attAuthorized"), &EggAnalytics::attAuthorized);
+	ClassDB::bind_method(D_METHOD("notifyCancelAll"), &EggAnalytics::notifyCancelAll);
+	ClassDB::bind_method(D_METHOD("notifySchedule", "id", "title", "body", "seconds"), &EggAnalytics::notifySchedule);
+	ClassDB::bind_method(D_METHOD("notifyHasPermission"), &EggAnalytics::notifyHasPermission);
+	ClassDB::bind_method(D_METHOD("notifyRequestPermission"), &EggAnalytics::notifyRequestPermission);
 }
 
-EggAnalytics::EggAnalytics() {}
+EggAnalytics::EggAnalytics() {
+	notify_refresh();
+}
 
 EggAnalytics::~EggAnalytics() {}
