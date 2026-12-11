@@ -16,6 +16,26 @@ Set on 1.4.1 (8 Dec 2026, goes live with it): the name "Egg Escape: Block Puzzle
 Match" (30/30), as on Play. "Block" and "match" then come from the name, the
 strongest field, which frees keyword room (see Keywords). The subtitle stays.
 
+## Search fields for the next version (written 11 Dec 2026, not yet set)
+
+On 1.4.1 the game is 6th for its own name ("egg escape", behind five "Steal Egg"
+games with 500-4,000 ratings), 8th for "egg puzzle", and outside the top 200 for
+"block puzzle", "cute puzzle", "cozy puzzle", "critter" and "animal rescue puzzle"
+(iTunes Search API, US). With 2 ratings, huge terms like "block puzzle" can't be won;
+the subtitle now goes after smaller ones the Collect ads already sell.
+
+- **Subtitle** (28/30): `Cozy Cute Animal Rescue Game` (was "Spin the egg, free critters").
+- **Keywords, en-US** (97/100), nothing from the name or subtitle:
+  `pet,kawaii,kitty,puppy,relax,chill,brain,teaser,logic,casual,3d,rotate,daily,collect,offline,boss`
+- **Keywords, es-MX and fr-CA** (97/100 each): the US store also reads es-MX keywords
+  and Canada reads fr-CA, so these add search terms without changing what players see
+  (those locales copy the English name, subtitle and description):
+  `cat,dog,bunny,kitten,hamster,penguin,sphere,spin,critters,blast,tile,stack,zen,calm,satisfying,iq`
+
+Set them with `tools/asc_aso.py 6819941762` on the Mac once the next version exists in
+App Store Connect (`--check` first). They go to review with that version. Recheck the
+ranks about two weeks after it is live.
+
 ## Promotional text (170 max)
 
 Set on 16 Nov 2026 (1.0 and 1.3.4), while 1.0 is what players have:

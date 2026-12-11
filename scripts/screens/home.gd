@@ -148,6 +148,8 @@ func build() -> void:
 			_play_review.call_deferred()
 		else:
 			_open_review.call_deferred()
+	elif OS.get_name() == "iOS" and TSProfile.review_due() and _ios_review_plugin() != null:
+		_app_store_review.call_deferred()
 	TSProfile.won_since_home = false
 	var tick := Timer.new()
 	tick.wait_time = 1.0
@@ -1294,6 +1296,25 @@ func _play_review() -> void:
 	TSProfile.note_review_asked()
 	Engine.get_singleton("EggReview").requestReview()
 
+
+
+## The EggAnalytics iOS plugin, if this build's has the App Store rating sheet.
+static func _ios_review_plugin() -> Object:
+	if not Engine.has_singleton("EggAnalytics"):
+		return null
+	var p: Object = Engine.get_singleton("EggAnalytics")
+	return p if p.has_method("requestReview") else null
+
+
+## The same on iPhone and iPad: Apple's own rating sheet (SKStoreReviewController)
+## after a win, at the same levels as Play's. Apple shows it at most three
+## times a year and never says if they rated, so it's counted as asked.
+func _app_store_review() -> void:
+	await _settled()
+	if not is_inside_tree():
+		return
+	TSProfile.note_review_asked()
+	_ios_review_plugin().requestReview()
 
 ## Without the plugin: a button to the Play listing's review page, a later, or
 ## never. Counted as asked as it goes up, so Back is a later.

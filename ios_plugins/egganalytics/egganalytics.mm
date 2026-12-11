@@ -4,6 +4,8 @@
 
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
+#import <StoreKit/StoreKit.h>
+#import <UIKit/UIKit.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -238,6 +240,20 @@ void EggAnalytics::notifyRequestPermission() {
 	}];
 }
 
+// ---------------------------------------------------------------- Rating
+// Apple's rating sheet in the game's window scene. Apple decides whether it
+// shows (at most three times a year) and never says if the player rated.
+void EggAnalytics::requestReview() {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+			if (scene.activationState == UISceneActivationStateForegroundActive && [scene isKindOfClass:[UIWindowScene class]]) {
+				[SKStoreReviewController requestReviewInScene:(UIWindowScene *)scene];
+				return;
+			}
+		}
+	});
+}
+
 void EggAnalytics::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("start", "api_key", "app_id", "project_id", "sender_id"), &EggAnalytics::start);
 	ClassDB::bind_method(D_METHOD("logEvent", "name", "params"), &EggAnalytics::logEvent);
@@ -249,6 +265,7 @@ void EggAnalytics::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("notifySchedule", "id", "title", "body", "seconds"), &EggAnalytics::notifySchedule);
 	ClassDB::bind_method(D_METHOD("notifyHasPermission"), &EggAnalytics::notifyHasPermission);
 	ClassDB::bind_method(D_METHOD("notifyRequestPermission"), &EggAnalytics::notifyRequestPermission);
+	ClassDB::bind_method(D_METHOD("requestReview"), &EggAnalytics::requestReview);
 }
 
 EggAnalytics::EggAnalytics() {

@@ -181,6 +181,11 @@ added to the .gdip). `notify.gd` uses them when the `EggAnalytics` singleton has
   sources are newer than `ios/plugins/egganalytics.gdip`. If the compile fails, the
   error will be in `egganalytics.mm`'s "Reminders" block.
 - **No push entitlement or APNs key is needed:** these are local notifications.
+- **Rating prompt (same plugin):** `requestReview()` shows Apple's rating sheet
+  (SKStoreReviewController, `StoreKit.framework` added to the .gdip). Home asks after a
+  win at the same levels as Android (`TSProfile.review_due`: level 12, then every 25,
+  3 asks at most). It never shows in TestFlight; a development build
+  shows it every time (submitting there does nothing).
 - **Check on a phone:** after the "Stay in the loop?" pop-up on Home (Yes), iOS asks
   for permission once. Then start a chest, go to the home screen and wait; or set a
   short expedition. Settings > Reminders in the game turns them off. Returning to the

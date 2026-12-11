@@ -7,6 +7,7 @@
 // and is called through the Objective-C runtime, so this builds against Godot's
 // headers alone. setMeta() does the same for the Meta SDK (FacebookCore, also a
 // Swift package): it starts only while analytics are allowed (consent, Settings).
+// requestReview() shows the App Store rating sheet (SKStoreReviewController).
 // The notify* methods are the local reminders (scripts/meta/notify.gd), the same
 // four calls as the Android EggNotify plugin, through UNUserNotificationCenter.
 // Not compiled or run on Windows: first built on the Mac by tools/ios-setup.sh.
@@ -36,6 +37,7 @@ public:
 	void notifySchedule(int id, String title, String body, int seconds);
 	bool notifyHasPermission();
 	void notifyRequestPermission();
+	void requestReview();
 
 	EggAnalytics();
 	~EggAnalytics();
