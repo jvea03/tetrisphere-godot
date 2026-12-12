@@ -36,6 +36,8 @@ class EggAnalyticsExportPlugin extends EditorExportPlugin:
 	const META_URL := "https://github.com/facebook/facebook-ios-sdk.git"
 	const META_VERSION := "17.4.0"
 	const META_PRODUCTS := ["FacebookCore"]
+	## Deep links: eggescape://... opens the game (App Store in-app events use it).
+	const URL_SCHEME := "eggescape"
 	const SPM_DIR := "egg_spm"
 	const SPM_NAME := "EggAnalyticsDeps"
 	# Object ids for the pbxproj patch: 24 hex digits, unlike the AdMob addon's AD00...
@@ -78,8 +80,16 @@ class EggAnalyticsExportPlugin extends EditorExportPlugin:
 			"<key>FacebookDisplayName</key><string>Egg Escape</string>\n",
 			"<key>FacebookAutoLogAppEventsEnabled</key><false/>\n",
 			"<key>FacebookAdvertiserIDCollectionEnabled</key><false/>\n",
-			"<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>fb%s</string></array></dict></array>\n" % _meta_app_id(),
 		])
+
+	## The app's URL schemes: eggescape:// for App Store in-app event links (and any
+	## other link into the game), plus Meta's fb<app id> when the Meta SDK is in.
+	## One CFBundleURLTypes key, as a second one would be a duplicate.
+	func _url_plist(meta: bool) -> String:
+		var schemes := "<string>%s</string>" % URL_SCHEME
+		if meta:
+			schemes += "<string>fb%s</string>" % _meta_app_id()
+		return "<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>com.jvea.eggescape</string><key>CFBundleURLSchemes</key><array>%s</array></dict></array>\n" % schemes
 
 	func _add_plist(content: String) -> void:
 		if has_method("add_apple_embedded_platform_plist_content"):
@@ -94,6 +104,7 @@ class EggAnalyticsExportPlugin extends EditorExportPlugin:
 		if not features.has("ios"):
 			return
 		_meta = _meta_app_id() != "" and _meta_client_token() != ""
+		_add_plist(_url_plist(_meta))
 		if _meta:
 			_add_plist(_meta_plist())
 		else:

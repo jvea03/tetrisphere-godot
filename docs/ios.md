@@ -190,3 +190,16 @@ added to the .gdip). `notify.gd` uses them when the `EggAnalytics` singleton has
   for permission once. Then start a chest, go to the home screen and wait; or set a
   short expedition. Settings > Reminders in the game turns them off. Returning to the
   game clears pending and delivered reminders.
+
+## Deep link eggescape:// (added 11 Dec 2026; next build)
+
+`addons/EggAnalytics/export_plugin.gd` writes one `CFBundleURLTypes` entry with the
+schemes `eggescape` and (with the Meta SDK) `fb<meta app id>`. Any `eggescape://...`
+link opens the game at its home screen; the path is not read yet.
+
+App Store In-App Events need an "Event Deep Link". The Christmas 2026 events
+(submitted 11 Dec, before this build) use `fb1108143348953147://event/<name>`.
+Use `eggescape://event/<name>` for events created after this build is live.
+
+Phone check: after installing, type `eggescape://` in Safari's address bar. It
+should offer to open Egg Escape.
