@@ -204,6 +204,7 @@ var _goal_grid: Control
 var _goal_rows: VBoxContainer   # the goal's rows (hidden while the streak has the pill)
 var _under_hearts: VBoxContainer   # the goal pill (and a challenge's clock) under LEVEL N
 var _tray_nodes: Array = []   # the piece trays, their arrow and the piece counter: slid away for a win
+var _top_nodes: Array = []   # the hearts, LEVEL N and the pause button: flown off the top for a win
 var _hud_slid := {}   # node -> its position before _slide_hud_away
 var _hud_slide: Tween
 var _goal_streak: HBoxContainer   # the win streak's face in the goal pill
@@ -356,6 +357,7 @@ func _build_hud() -> void:
 	_lbl_level.offset_top = _top - 6.0
 	# Three hearts 46 px apart, in the top-left corner.
 	var hearts_at := _pin(root, Control.PRESET_TOP_LEFT, Vector2(PIECE_COLUMN_X - 12.0, _top + 30.0))
+	_top_nodes = [hearts_at, _lbl_level]
 	for i in LIVES:
 		# The filled heart, then its ink rim on top as a smooth (antialiased) line.
 		var heart := Polygon2D.new()
@@ -501,6 +503,7 @@ func _build_hud() -> void:
 	boss_tag.size = boss_tag.get_combined_minimum_size()
 	boss_tag.position = Vector2((BOSS_BAR.x - boss_tag.size.x) * 0.5, 12.0 - boss_tag.size.y)
 	var pause_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-96.0, _top - 4.0))
+	_top_nodes.append(pause_at)
 	_pause_btn = TSUI.icon_button("pause", 76, TSUI.CARD)
 	_pause_btn.pressed.connect(_open_pause)
 	pause_at.add_child(_pause_btn)
@@ -2189,7 +2192,8 @@ const HUD_SLIDE_AFTER := 0.55   # into a win: the pencil has struck the last goa
 const HUD_SLIDE_SECONDS := 0.35
 
 ## A win clears the stage for the escape: once the pencil has struck the last
-## goal, the goal pill slides up off the top and the piece trays (with their
+## goal, the goal pill, the hearts, LEVEL N and the pause button fly up off
+## the top and the piece trays (with their
 ## arrow and the piece counter) off the left. They come back for the next egg
 ## (_slide_hud_back).
 func _slide_hud_away() -> void:
@@ -2202,12 +2206,14 @@ func _slide_hud_away() -> void:
 			return
 		var off := PIECE_COLUMN_X + TRAY_SIZE + 60.0
 		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		for n: Control in _tray_nodes + [_under_hearts]:
+		for n: Control in _tray_nodes + _top_nodes + [_under_hearts]:
 			if not _hud_slid.has(n):
 				_hud_slid[n] = n.position
 		for n: Control in _tray_nodes:
 			tw.tween_property(n, "position:x", (_hud_slid[n] as Vector2).x - off, HUD_SLIDE_SECONDS)
 		tw.tween_property(_under_hearts, "position:y", -_under_hearts.size.y - 40.0, HUD_SLIDE_SECONDS)
+		for n: Control in _top_nodes:
+			tw.tween_property(n, "position:y", (_hud_slid[n] as Vector2).y - _top - 160.0, HUD_SLIDE_SECONDS)
 		_hud_slide = tw)
 
 
@@ -3248,18 +3254,17 @@ func _show_win_card() -> void:
 	var top := TSUI.hbox(8)
 	box.add_child(top)
 	top.add_child(TSUI.spacer(60))
-	var banner_text := "Rescued!"
+	var banner_text := "Rescued!" if is_daily else "Level %d Complete!" % current_level
 	var banner_color := TSUI.PINK
 	if board.boss_max > 0:
 		banner_text = "Boss Defeated!"
 		banner_color = TSUI.CORAL
 	elif _win_first:
-		banner_text = "First Try!"
-		banner_color = TSUI.GOLD
+		banner_color = TSUI.GOLD   # still "Level N Complete!", in gold
 	elif is_challenge:
 		banner_text = "Challenge Beaten!"
 		banner_color = TSUI.CORAL
-	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge or board.boss_max > 0 else (44 if _win_first else 48), 420.0)
+	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge or board.boss_max > 0 or not is_daily else 48, 420.0)
 	banner.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	top.add_child(banner)
 	var close := TSUI.close_button()
@@ -3376,7 +3381,7 @@ func _animate_star_bonuses(star: Control, amount: Label, base: int, bonus: int, 
 		var root_at := (_win_card["root"] as Control).global_position
 		plus.position = over - root_at - plus.size * 0.5
 		plus.scale = Vector2.ZERO
-		_star_caption("First try!", over - Vector2(0.0, 48.0))
+		_star_caption("Aced it!", over - Vector2(0.0, 48.0))
 		tw.tween_property(plus, "scale", Vector2(1.25, 1.25), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(plus, "scale", Vector2.ONE, 0.1)
 		tw.tween_interval(0.35)
@@ -3421,7 +3426,7 @@ func _star_badge(text: String, bg: Color, _near: Control, fg := TSUI.INK) -> Con
 	return p
 
 
-## Why a bonus came: a quick word ("First try!") over the star, rising a
+## Why a bonus came: a quick word ("Aced it!": won on the first try) over the star, rising a
 ## little and fading away.
 func _star_caption(text: String, center: Vector2) -> void:
 	var l := TSUI.pill(text, Color.WHITE, 22, TSUI.CORAL.darkened(0.2))

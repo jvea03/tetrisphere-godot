@@ -644,7 +644,7 @@ func _open_info() -> void:
 	for c in box.get_children():
 		c.queue_free()
 	box.add_child(TSUI.title("How the Battle Pass Works", 34))
-	box.add_child(TSUI.wrap(TSUI.label("1. Win levels to earn stars -- one for every heart you have left, and 2 more for a first try. Quests give more.\n2. Stars climb the tiers.\n3. Tap a reached tier's reward to collect it.\n4. Past the last tier, every %d stars fills a Bonus Chest." % TSProfile.BONUS_CHEST_STARS, 22), 540))
+	box.add_child(TSUI.wrap(TSUI.label("1. Win levels to earn stars -- one for every heart you have left, and 2 more when you ace a level (win it on your first try). Quests give more.\n2. Stars climb the tiers.\n3. Tap a reached tier's reward to collect it.\n4. Past the last tier, every %d stars fills a Bonus Chest." % TSProfile.BONUS_CHEST_STARS, 22), 540))
 	var prem := PanelContainer.new()
 	prem.add_theme_stylebox_override("panel", TSUI.sb(COL_PREMIUM, 22, 3, 0, 16))
 	var pv := TSUI.vbox(8)
