@@ -2286,7 +2286,7 @@ func _goal_face(streak: bool, rocks := 0, flip := false) -> void:
 ## screen's right, aimed at the egg, and over SLING_PULL_SECONDS draws its
 ## band back with the rocks in its pouch. _sling_release lets fly.
 const SLING_PULL_SECONDS := 0.6
-const SLING_SCALE := 1.35
+const SLING_SCALE := 0.9
 const SLING_WOOD := Color(0.76, 0.5, 0.28)
 const SLING_BAND := Color(0.88, 0.3, 0.34)
 func _sling_make(rocks: int) -> Control:
@@ -2300,6 +2300,8 @@ func _sling_make(rocks: int) -> Control:
 	var joint := Vector2(_hud.size.x - 140.0, egg.y - 380.0)   # up in the open sky, right of the egg
 	sling.position = joint - sling.pivot_offset
 	sling.rotation = 0.0   # standing upright
+	# the band draws back straight away from the egg, so it aims at it
+	sling.set_meta("back", (joint - egg).normalized())
 	var stone := TSIcon.make("rocks", 76.0 if rocks <= 1 else 86.0)
 	stone.size = stone.custom_minimum_size
 	stone.name = "Stone"
@@ -2315,16 +2317,17 @@ func _sling_make(rocks: int) -> Control:
 
 
 ## Where the pouch sits (local): between the fork's tips at rest, drawn back
-## past the handle at full pull (negative overshoots forward on the release).
-func _sling_pouch(v: float) -> Vector2:
-	return Vector2(80.0, 56.0 + v * 130.0)
+## straight away from the egg at full pull, so the band aims at it (negative
+## overshoots toward the egg on the release).
+func _sling_pouch(sling: Control, v: float) -> Vector2:
+	return Vector2(80.0, 56.0) + (sling.get_meta("back", Vector2.DOWN) as Vector2) * v * 110.0
 
 
 func _sling_pull(sling: Control, v: float) -> void:
 	sling.set_meta("pull", v)
 	var stone := sling.get_node_or_null("Stone") as Control
 	if stone != null:
-		stone.position = _sling_pouch(v) - stone.size * 0.5
+		stone.position = _sling_pouch(sling, v) - stone.size * 0.5
 	sling.queue_redraw()
 
 
@@ -2333,7 +2336,7 @@ func _sling_draw(sling: Control) -> void:
 	var tip_r := Vector2(126.0, 50.0)
 	var joint := Vector2(80.0, 130.0)
 	var foot := Vector2(80.0, 222.0)
-	var pouch := _sling_pouch(float(sling.get_meta("pull", 0.0)))
+	var pouch := _sling_pouch(sling, float(sling.get_meta("pull", 0.0)))
 	# the frame: an outlined wooden Y
 	for pass_ in 2:
 		var w := 26.0 if pass_ == 0 else 16.0
@@ -2360,7 +2363,7 @@ func _sling_release(sling: Control) -> Vector2:
 	var stone := sling.get_node_or_null("Stone") as Control
 	if stone != null:
 		stone.hide()
-	var from := sling.get_global_transform() * _sling_pouch(0.0)
+	var from := sling.get_global_transform() * _sling_pouch(sling, 0.0)
 	var tw := sling.create_tween()
 	tw.tween_method(func(v: float) -> void: _sling_pull(sling, v), 1.0, -0.3, 0.07)
 	tw.tween_method(func(v: float) -> void: _sling_pull(sling, v), -0.3, 0.0, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
