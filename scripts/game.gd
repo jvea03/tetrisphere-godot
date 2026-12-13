@@ -5390,7 +5390,7 @@ func _near_fog(cols: Array) -> bool:
 
 # -- the Shell Keeper (TSLevels.is_boss) ----------------------------------------
 
-const BOSS_BAR := Vector2(380.0, 64.0)
+const BOSS_BAR := Vector2(380.0, 92.0)
 const BOSS_SHELL := Color(0.93, 0.47, 0.4)
 const BOSS_KO_SECONDS := 0.6    # knocked out, X eyes and a "!", before the jaws open and it poofs
 const BOSS_JAWS_SECONDS := 0.4   # the beaten Keeper's jaws swinging open, under its poof
@@ -5550,17 +5550,19 @@ func _draw_boss_bar() -> void:
 	c.draw_style_box(TSUI.sb(TSUI.CARD, 20, 3, 2, 6), Rect2(Vector2.ZERO, BOSS_BAR))
 	# The face: a wolf's grey head, pointed ears, yellow eyes (red when angry).
 	_draw_keeper_face(c, Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0), 1.0, "angry" if board.boss_raging() else "calm")
-	# The name and its health.
-	# Its health bar, with a weak spot pictured at its start (a grey stone block
-	# with the glowing red stud the egg shows): hit those to bring it down.
-	var bar := Rect2(108.0, 34.0, BOSS_BAR.x - 202.0, 18.0)
+	# The name and its health bar; under it a weak spot pictured (a grey stone
+	# block with the glowing red stud the egg shows) and how many hits on them
+	# are left.
+	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
 	c.draw_string(font, Vector2(76.0, 26.0), "BIG BAD WOOF", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
-	var spot := Rect2(76.0, 29.0, 27.0, 27.0)
+	var spot := Rect2(76.0, 59.0, 24.0, 24.0)
 	c.draw_style_box(TSUI.sb(Color(0.72, 0.7, 0.78), 6, 2, 2, 0), spot)
-	var stud := Rect2(spot.position + Vector2(7.0, 6.0), Vector2(13.0, 13.0))
+	var stud := Rect2(spot.position + Vector2(6.0, 5.0), Vector2(12.0, 12.0))
 	c.draw_rect(stud.grow(2.5), Color(TSBoardView.BOSS_SPOT, 0.35))   # its glow
 	c.draw_rect(stud, TSBoardView.BOSS_SPOT)
 	c.draw_rect(Rect2(stud.position + Vector2(2.0, 2.0), Vector2(5.0, 4.0)), Color(1, 1, 1, 0.85))   # a glint
+	var hits := "%d weak spot hit%s left" % [board.boss_hp, "" if board.boss_hp == 1 else "s"]
+	c.draw_string(font, Vector2(spot.end.x + 8.0, 77.0), hits, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TSUI.INK)
 	var hp_text := "%d/%d" % [board.boss_hp, board.boss_max]
 	c.draw_string(font, Vector2(bar.end.x - font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 26.0), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TSUI.MUTED)
 	c.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 9, 2, 0, 0), bar)
@@ -5576,9 +5578,10 @@ func _draw_boss_bar() -> void:
 	# Its next turn: the drops to go, over "drops".
 	var due := str(board.boss_due())
 	var right := BOSS_BAR.x - 46.0
-	c.draw_string(font, Vector2(right - font.get_string_size(due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x * 0.5, 36.0), due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, TSUI.CORAL if board.boss_due() == 1 else TSUI.INK)
+	var mid := BOSS_BAR.y * 0.5 - 32.0   # the pair centred in the bar
+	c.draw_string(font, Vector2(right - font.get_string_size(due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x * 0.5, mid + 36.0), due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, TSUI.CORAL if board.boss_due() == 1 else TSUI.INK)
 	var word := "turn in"
-	c.draw_string(font, Vector2(right - font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 54.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TSUI.MUTED)
+	c.draw_string(font, Vector2(right - font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, mid + 54.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TSUI.MUTED)
 
 
 ## The beaten Keeper goes in a poof: its caps and face shrink away under a
