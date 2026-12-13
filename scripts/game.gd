@@ -436,7 +436,7 @@ func _build_hud() -> void:
 	# The goal, under the hearts: a GOAL tag, the hole the critter needs as a
 	# little grid that fills in as the best spot for it opens up, and in words.
 	_goal_pill = PanelContainer.new()
-	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 9))
+	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 4, 9))   # the HUD buttons' deeper lip
 	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 18.0
 	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 16.0
 	_goal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2292,17 +2292,30 @@ func _fly_streak_pieces() -> void:
 	_hud.add_child(tag)
 	tag.size = tag.get_combined_minimum_size()
 	tag.pivot_offset = tag.size * 0.5
-	var from := _streak_from() - tag.size * 0.5
-	var to := _pieces_pill.get_global_rect().get_center() - tag.size * 0.5
-	var lift := Vector2((from.x + to.x) * 0.5, minf(from.y, to.y) - 90.0)   # the arc's high point
-	tag.position = from
+	# Out of the streak's "+2 pieces" words at the goal pill's right end (once
+	# the pill has turned to the streak), else the middle of the pill.
+	var path := {}
+	var aim := func() -> void:
+		var from := _streak_from() - tag.size * 0.5
+		if _goal_streak != null and _goal_streak.visible:
+			var r := _goal_pill.get_global_rect()
+			from = Vector2(r.end.x - 70.0, r.end.y - 22.0) - tag.size * 0.5
+		var to := _pieces_pill.get_global_rect().get_center() - tag.size * 0.5
+		path["from"] = from
+		path["to"] = to
+		path["lift"] = Vector2((from.x + to.x) * 0.5, minf(from.y, to.y) - 90.0)   # the arc's high point
+		tag.position = from
+	aim.call()
 	tag.scale = Vector2.ZERO
 	var tw := tag.create_tween()
 	tw.tween_interval(0.5)
+	tw.tween_callback(aim)
 	tw.tween_property(tag, "scale", Vector2.ONE * 1.25, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(tag, "scale", Vector2.ONE, 0.1)
 	tw.tween_method(func(t: float) -> void:
-		tag.position = from.lerp(lift, t).lerp(lift.lerp(to, t), t), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var from: Vector2 = path["from"]
+		var lift: Vector2 = path["lift"]
+		tag.position = from.lerp(lift, t).lerp(lift.lerp(path["to"], t), t), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.parallel().tween_property(tag, "scale", Vector2.ONE * 0.6, 0.6).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		tag.queue_free()

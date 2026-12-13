@@ -405,8 +405,8 @@ func _camp_check_row(i: int, go: Callable) -> Control:
 	var done := TSProfile.part_level_of(i) >= TSProfile.part_max_level(i)
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 64)
-	var face := TSUI.sb(Color(0.86, 0.97, 0.88) if done else Color.WHITE, 16, 2, 2, 6)
+	b.custom_minimum_size = Vector2(0, 70)
+	var face := TSUI.sb(Color(0.86, 0.97, 0.88) if done else Color.WHITE, 16, 2, 3, 6)
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, face)
 	b.disabled = done
@@ -418,9 +418,13 @@ func _camp_check_row(i: int, go: Callable) -> Control:
 	row.offset_right = -10.0
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
-	var ic := TSIcon.make("part", 46, i)
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(ic)
+	# Its picture on a round cream badge, like a sticker.
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", TSUI.sb(Color(1.0, 0.95, 0.84), 99, 2, 0, 3))
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.add_child(TSIcon.make("part", 50, i))
+	row.add_child(badge)
 	var name_col := TSUI.vbox(0)
 	name_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	TSUI.expand(name_col)
@@ -986,12 +990,12 @@ func _camp_level_up(old_lv: int, new_lv: int) -> void:
 	var card := TSUI.dialog(self, 560)
 	var box: VBoxContainer = card["box"]
 	box.add_child(TSUI.ribbon("Camp Level Up!", TSUI.GOLD, 40, 440.0))
-	box.add_child(TSUI.halo(TSIcon.make("part", 130, TSProfile.CAMP_TENT), 220.0, TSUI.GOLD, true, 6.0))
+	box.add_child(TSUI.halo(TSIcon.make("part", 170, TSProfile.CAMP_TENT), 240.0, TSUI.GOLD, true, 6.0))
 	var levels := TSUI.hbox(14)
 	levels.alignment = BoxContainer.ALIGNMENT_CENTER
 	var old_l := TSUI.label("Lv %d" % old_lv, 34, TSUI.MUTED)
 	levels.add_child(old_l)
-	levels.add_child(TSIcon.make("play", 36))
+	levels.add_child(TSIcon.make("play", 40))
 	var new_l := TSUI.title("Lv %d" % new_lv, 52)
 	new_l.modulate.a = 0.0
 	levels.add_child(new_l)
