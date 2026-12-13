@@ -3467,9 +3467,9 @@ func _fill_first_win_top(box: VBoxContainer) -> void:
 
 const ACE_STAMP_DELAY := 0.55   # once the card has popped up
 
-## An ace (won on the first try): an "Ace!" stamp beside the critter. It
-## drops in big and tilted, slams down to size with a thump, a shake of the
-## stage and a puff of sparkles, and stays, inked in red like a rubber stamp.
+## An ace (won on the first try): a rubber stamp swings in over the space
+## beside the critter, lifts, slams down (a knock, a buzz, a shake of the
+## stage, sparkles) and lifts away, leaving "Ace!" inked in red.
 func _ace_stamp(stage: Control, center: Vector2) -> void:
 	var stamp := PanelContainer.new()
 	var face := StyleBoxFlat.new()
@@ -3489,15 +3489,31 @@ func _ace_stamp(stage: Control, center: Vector2) -> void:
 	stamp.size = stamp.get_combined_minimum_size()
 	stamp.position = center - stamp.size * 0.5
 	stamp.pivot_offset = stamp.size * 0.5
-	stamp.rotation = -0.5
-	stamp.scale = Vector2(3.0, 3.0)
+	stamp.rotation = -0.22
 	stamp.modulate.a = 0.0
+	# The rubber stamp itself, its pad's middle over the mark's.
+	const TOOL := 150.0
+	var tool := TSIcon.make("stamp", TOOL)
+	stage.add_child(tool)
+	var down := center - Vector2(TOOL * 0.5, TOOL * 0.84) + Vector2(14.0, 18.0)   # its pad on the mark
+	var up := down - Vector2(0.0, 70.0)
+	tool.position = up + Vector2(90.0, -60.0)
+	tool.pivot_offset = Vector2(TOOL * 0.5, TOOL * 0.84)
+	tool.rotation = 0.5
+	tool.modulate.a = 0.0
 	var tw := stamp.create_tween()
 	tw.tween_interval(ACE_STAMP_DELAY)
-	tw.tween_property(stamp, "modulate:a", 1.0, 0.08)
-	tw.parallel().tween_property(stamp, "scale", Vector2(0.92, 0.92), 0.16).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(stamp, "rotation", -0.22, 0.16)
+	# In, over the spot, tilting upright.
+	tw.tween_property(tool, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(tool, "position", up, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(tool, "rotation", -0.22, 0.3)
+	# A wind-up, then down hard.
+	tw.tween_property(tool, "position", up - Vector2(0.0, 16.0), 0.12).set_ease(Tween.EASE_OUT)
+	tw.tween_property(tool, "position", down, 0.09).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
+		stamp.modulate.a = 1.0
+		stamp.scale = Vector2(1.06, 1.06)
+		tool.scale = Vector2(1.08, 0.9)   # squashed against the card
 		TSSfx.play("knock")
 		TSHaptics.medium()
 		TSFX.sparkle_burst(_hud, stamp)
@@ -3505,7 +3521,14 @@ func _ace_stamp(stage: Control, center: Vector2) -> void:
 		for k in 4:
 			shake.tween_property(stage, "position:x", stage.position.x + (6.0 if k % 2 == 0 else -6.0) * (1.0 - k * 0.25), 0.035)
 		shake.tween_property(stage, "position:x", stage.position.x, 0.04))
-	tw.tween_property(stamp, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(stamp, "scale", Vector2.ONE, 0.12)
+	tw.parallel().tween_property(tool, "scale", Vector2.ONE, 0.12)
+	tw.tween_interval(0.12)
+	# And away, up and off.
+	tw.tween_property(tool, "position", up + Vector2(60.0, -90.0), 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(tool, "rotation", 0.4, 0.3)
+	tw.parallel().tween_property(tool, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(tool.queue_free)
 
 ## A challenge's time left on the clock, on the win card.
 func _fill_clock_left(box: VBoxContainer) -> void:

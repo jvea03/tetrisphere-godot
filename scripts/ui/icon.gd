@@ -199,6 +199,7 @@ func _draw() -> void:
 		"lock": _draw_lock()
 		"check": _draw_check()
 		"pencil": _draw_pencil()
+		"stamp": _draw_stamp()
 		"close": _draw_close()
 		"clock": _draw_clock()
 		"crown": _draw_crown(Vector2(0.5, 0.56), 0.8)
@@ -993,6 +994,17 @@ func _draw_lock_at(c: Vector2, scale: float) -> void:
 
 func _draw_lock() -> void:
 	_draw_lock_at(Vector2(0.5, 0.56), 1.3)
+
+
+## A rubber stamp standing upright: a round wooden knob, its neck, a wide
+## block, and the red rubber pad underneath (the bottom edge, y 0.92).
+func _draw_stamp() -> void:
+	var wood := Color(0.78, 0.55, 0.35)
+	_rrect(Rect2(0.42, 0.3, 0.16, 0.24), 0.04, wood.darkened(0.08))   # neck
+	_circle(Vector2(0.5, 0.22), 0.15, wood)   # knob
+	_circle(Vector2(0.45, 0.17), 0.04, Color(1, 1, 1, 0.45), false)   # its shine
+	_rrect(Rect2(0.14, 0.52, 0.72, 0.26), 0.06, wood)   # block
+	_rrect(Rect2(0.1, 0.76, 0.8, 0.16), 0.04, _col(Color(0.9, 0.3, 0.32)))   # rubber
 
 
 ## A yellow pencil lying diagonally, its point at the bottom left (0.12, 0.88),
