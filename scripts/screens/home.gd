@@ -351,6 +351,25 @@ func _on_camp_badge_pressed() -> void:
 	box.add_child(top)
 	var lv := TSProfile.camp_level()
 	box.add_child(TSUI.label("Camp Lv %d" % lv, 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	# Time til launch: when the season ends the ship flies on to a new planet and
+	# a new camp starts. Ticks while the card is open.
+	var clock := PanelContainer.new()
+	clock.add_theme_stylebox_override("panel", TSUI.sb(Color.WHITE, 99, 2, 0, 12))
+	clock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var clock_row := TSUI.hbox(6)
+	clock.add_child(clock_row)
+	clock_row.add_child(TSIcon.make("clock", 28))
+	var left_label := TSUI.label("", 21, TSUI.INK)
+	clock_row.add_child(left_label)
+	var tick := func() -> void:
+		left_label.text = "Time til launch: %s" % TSUI.fmt_duration(TSProfile.seconds_until_season_reset())
+	tick.call()
+	var timer := Timer.new()
+	timer.wait_time = 1.0
+	timer.autostart = true
+	timer.timeout.connect(tick)
+	clock.add_child(timer)
+	box.add_child(clock)
 	var bar := TSUI.bar(TSUI.GOLD if lv >= TSProfile.CAMP_MAX_LEVEL else TSUI.GREEN, 18)
 	bar.max_value = 1.0
 	bar.step = 0.0
