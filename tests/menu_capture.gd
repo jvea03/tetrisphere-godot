@@ -126,6 +126,12 @@ func _ready() -> void:
 			tree.current_scene._world.glide_to_part(part)
 			if args_has("card"):
 				tree.current_scene._open_part(part))
+	if args_has("levelup"):
+		# `-- home levelup`: the Camp Lv 1 -> 2 celebration.
+		for i: int in TSProfile.CAMP_WAVES[0]:
+			TSProfile.part_level[i] = TSProfile.part_max_level(i)
+		var t3 := get_tree()
+		t3.create_timer(0.8).timeout.connect(func(): t3.current_scene._camp_level_up(1, 2))
 	if args_has("checklist"):
 		# `-- home checklist`: the Camp badge's checklist, a few spots along.
 		TSProfile.part_level[TSProfile.CAMP_FIRE] = TSProfile.PART_MAX_LEVEL

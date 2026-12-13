@@ -965,41 +965,95 @@ func _built(i: int, camp_before: int) -> void:
 	var camp_now := TSProfile.camp_level()
 	if camp_now > camp_before:
 		TSUI.conceal(_part["root"])
-		if TSProfile.is_ship_open():
-			_camp_banner("Camp Lv %d!" % camp_now, "+%d%% coins on every win\nCamp complete -- now fix up your ship" % TSProfile.camp_coin_bonus_percent(), TSProfile.PART_ENGINE)
-		else:
-			var wave: Array = TSProfile.CAMP_WAVES[camp_now - 1]
-			_camp_banner("Camp Lv %d!" % camp_now, "+%d%% coins on every win\n%d new spots to build" % [TSProfile.camp_coin_bonus_percent(), wave.size()], int(wave[0]))
+		_camp_level_up(camp_before, camp_now)
 		return
 	if _part["root"].visible:
 		_fill_part_card()
 
 
-## A Camp level reached: the banner, and the world glides to what it opened --
-## the next wave's first spot, or, with the camp finished, the ship.
-func _camp_banner(title: String, sub: String, glide_to: int) -> void:
-	var banner := TSUI.card(TSUI.CARD, 30, 24, 6)
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner.top_level = true
-	banner.z_index = 80
-	var v := TSUI.vbox(4)
-	banner.add_child(v)
-	v.add_child(TSUI.title(title, 42))
-	v.add_child(TSUI.label(sub, 26, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	add_child(banner)
-	banner.reset_size()
-	var area := get_viewport_rect().size
-	banner.global_position = Vector2((area.x - banner.size.x) / 2.0, area.y * 0.36)
-	banner.pivot_offset = banner.size / 2.0
-	banner.scale = Vector2(0.5, 0.5)
-	var t := banner.create_tween().set_parallel(true)
-	t.tween_property(banner, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.chain().tween_interval(1.8)
-	t.chain().tween_property(banner, "modulate:a", 0.0, 0.35)
-	t.chain().tween_callback(banner.queue_free)
+## A Camp level reached: a celebration. Confetti twice and a fanfare; a card
+## with a gold "Camp Level Up!" ribbon over the camp's tent in a gold halo; the
+## old level, an arrow, and the new one stamping in; then what it gives, row
+## by row -- the bigger coin bonus, and the next wave's new spots (or, the
+## camp finished, the ship). "Awesome!" closes it, the world glides to what
+## opened, and the Camp badge bumps.
+func _camp_level_up(old_lv: int, new_lv: int) -> void:
+	var card := TSUI.dialog(self, 560)
+	var box: VBoxContainer = card["box"]
+	box.add_child(TSUI.ribbon("Camp Level Up!", TSUI.GOLD, 40, 440.0))
+	box.add_child(TSUI.halo(TSIcon.make("part", 130, TSProfile.CAMP_TENT), 220.0, TSUI.GOLD))
+	var levels := TSUI.hbox(14)
+	levels.alignment = BoxContainer.ALIGNMENT_CENTER
+	var old_l := TSUI.label("Lv %d" % old_lv, 34, TSUI.MUTED)
+	levels.add_child(old_l)
+	levels.add_child(TSIcon.make("play", 36))
+	var new_l := TSUI.title("Lv %d" % new_lv, 52)
+	new_l.modulate.a = 0.0
+	levels.add_child(new_l)
+	box.add_child(levels)
+	var glide_to := TSProfile.PART_ENGINE
+	var gifts: Array = [["coin", "+%d%% coins on every win" % TSProfile.camp_coin_bonus_percent()]]
+	if TSProfile.is_ship_open():
+		gifts.append(["ship", "Camp complete -- your ship is open!"])
+	else:
+		var wave: Array = TSProfile.CAMP_WAVES[new_lv - 1]
+		glide_to = int(wave[0])
+		gifts.append(["part:%d" % glide_to, "%d new spots to build" % wave.size()])
+	var gift_rows: Array = []
+	for g in gifts:
+		var row := TSUI.card(Color(1.0, 0.95, 0.8), 18, 10, 2)
+		var h := TSUI.hbox(12)
+		row.add_child(h)
+		var parts := str(g[0]).split(":")
+		h.add_child(TSIcon.make(parts[0], 44, int(parts[1]) if parts.size() > 1 else 0))
+		h.add_child(TSUI.expand(TSUI.wrap(TSUI.label(str(g[1]), 24, TSUI.INK))))
+		row.modulate.a = 0.0
+		box.add_child(row)
+		gift_rows.append(row)
+	var ok := TSUI.button("Awesome!", TSUI.GREEN, 30, Vector2(0, 84))
+	ok.modulate.a = 0.0
+	ok.disabled = true
+	box.add_child(ok)
+	ok.pressed.connect(func():
+		TSUI.conceal(card["root"])
+		get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free)
+		_world.glide_to_part(glide_to)
+		camp_badge.pivot_offset = camp_badge.size * 0.5
+		var bump := camp_badge.create_tween()
+		bump.tween_property(camp_badge, "scale", Vector2(1.18, 1.18), 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		bump.tween_property(camp_badge, "scale", Vector2.ONE, 0.25)
+		TSFX.sparkle_burst(self, camp_badge))
+	TSUI.juice(box)
+	TSUI.reveal(card["root"], card["panel"])
 	TSFX.confetti(self)
+	TSSfx.play("popper")
 	TSHaptics.heavy()
-	_world.glide_to_part(glide_to)
+	# The new level stamps in, then each gift, then the button.
+	var tw := new_l.create_tween()
+	tw.tween_interval(0.5)
+	tw.tween_callback(func():
+		new_l.pivot_offset = new_l.size * 0.5
+		new_l.scale = Vector2(2.2, 2.2)
+		old_l.modulate.a = 0.5
+		TSSfx.play("upgrade")
+		TSHaptics.medium())
+	tw.tween_property(new_l, "modulate:a", 1.0, 0.1)
+	tw.parallel().tween_property(new_l, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func():
+		TSFX.sparkle_burst(self, new_l)
+		TSFX.confetti(self)
+		TSSfx.play("popper"))
+	for row: Control in gift_rows:
+		tw.tween_interval(0.25)
+		tw.tween_callback(func():
+			row.pivot_offset = row.size * 0.5
+			row.scale = Vector2(0.85, 0.85)
+			TSSfx.play("coin"))
+		tw.tween_property(row, "modulate:a", 1.0, 0.15)
+		tw.parallel().tween_property(row, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.2)
+	tw.tween_callback(func(): ok.disabled = false)
+	tw.tween_property(ok, "modulate:a", 1.0, 0.2)
 
 
 func _build_chest_tray() -> void:
