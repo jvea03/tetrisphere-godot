@@ -478,6 +478,13 @@ func _build_hud() -> void:
 	_boss_bar.visible = false
 	_boss_bar.draw.connect(_draw_boss_bar)
 	boss_at.add_child(_boss_bar)
+	# The same gold GOAL tag as the goal pill, on the bar's top edge: on a
+	# Keeper fight, beating it is the goal.
+	var boss_tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
+	boss_tag.z_index = 1
+	_boss_bar.add_child(boss_tag)
+	boss_tag.size = boss_tag.get_combined_minimum_size()
+	boss_tag.position = Vector2((BOSS_BAR.x - boss_tag.size.x) * 0.5, 12.0 - boss_tag.size.y)
 	var pause_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-96.0, _top - 4.0))
 	_pause_btn = TSUI.icon_button("pause", 76, TSUI.CARD)
 	_pause_btn.pressed.connect(_open_pause)

@@ -14,6 +14,7 @@
 #   wink0, wink1, wink2   the win card for a small, middle and big critter
 #   critter0, critter1, critter2   the critter in the egg with its shell
 #              cleared, at difficulty 0 (small), 1 (medium) and 2 (large)
+#   boss       a Shell Keeper fight: its bar, with the GOAL tag
 #   lesson3, lesson4, lesson8   the bomb, Any Piece and rocks lessons (each
 #              booster free there, an infinity badge on its button), none owned
 # Run (not headless, so there is a screen to save) with:
@@ -52,6 +53,11 @@ func _process(delta: float) -> void:
 func _set_up() -> void:
 	var wait := 0.3
 	match _shot:
+		"boss":
+			TSProfile.boss_tutorial_seen = true
+			TSProfile.boss_fight_intro_seen = true
+			_start_boss_fight(25)
+			wait = 0.8
 		"match":
 			wait = 1.0   # the aim step, arrow over the glow
 		"hearts":
