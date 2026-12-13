@@ -5312,7 +5312,7 @@ func _boss_exclaim() -> void:
 
 # -- the catch escape --------------------------------------------------------------
 
-## "Tap to skip" just above the tree line, as soon as a tap would skip: it
+## "Tap to skip" just above the booster buttons (where they sit while playing), as soon as a tap would skip: it
 ## fades in and breathes till the win card comes up (or the tap).
 func _show_skip_hint() -> void:
 	if not is_inside_tree() or state != State.WON or not _escaping or _escape_skipped or _skip_hint != null:
@@ -5324,7 +5324,8 @@ func _show_skip_hint() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var area := _hud.size
 	hint.size = Vector2(area.x, 40.0)
-	hint.position = Vector2(0.0, area.y * 0.6)
+	var boosters_top := _btn_bomb.get_global_rect().position.y if _btn_bomb != null else area.y * 0.88
+	hint.position = Vector2(0.0, boosters_top - 58.0)
 	hint.modulate.a = 0.0
 	_fx.add_sibling(hint)   # over the HUD, under the cards, as the catch is
 	_skip_hint = hint
