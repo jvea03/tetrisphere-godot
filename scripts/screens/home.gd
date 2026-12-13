@@ -981,7 +981,7 @@ func _camp_level_up(old_lv: int, new_lv: int) -> void:
 	var card := TSUI.dialog(self, 560)
 	var box: VBoxContainer = card["box"]
 	box.add_child(TSUI.ribbon("Camp Level Up!", TSUI.GOLD, 40, 440.0))
-	box.add_child(TSUI.halo(TSIcon.make("part", 130, TSProfile.CAMP_TENT), 220.0, TSUI.GOLD))
+	box.add_child(TSUI.halo(TSIcon.make("part", 130, TSProfile.CAMP_TENT), 220.0, TSUI.GOLD, true, 6.0))
 	var levels := TSUI.hbox(14)
 	levels.alignment = BoxContainer.ALIGNMENT_CENTER
 	var old_l := TSUI.label("Lv %d" % old_lv, 34, TSUI.MUTED)

@@ -388,7 +388,7 @@ static func style_tabs(tab_row: PanelContainer, active: int) -> void:
 
 ## A hero icon on a slowly turning sunburst: soft rays in `color` round a
 ## pale disc, the icon centred on top. `px` is the whole square's size.
-static func halo(icon: Control, px: float, color := GOLD, spin := true) -> Control:
+static func halo(icon: Control, px: float, color := GOLD, spin := true, turn_seconds := 24.0) -> Control:
 	var box := CenterContainer.new()
 	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -409,7 +409,7 @@ static func halo(icon: Control, px: float, color := GOLD, spin := true) -> Contr
 	box.add_child(rays)
 	if spin:
 		var tw := rays.create_tween().set_loops()
-		tw.tween_property(rays, "rotation", TAU, 24.0).from(0.0)
+		tw.tween_property(rays, "rotation", TAU, turn_seconds).from(0.0)
 	box.add_child(icon)
 	return box
 
