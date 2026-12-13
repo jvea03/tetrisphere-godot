@@ -26,7 +26,6 @@ var pass_btn: Button
 var pass_dot: Panel
 var hunt_btn: Button
 var hunt_dot: Panel
-var hunt_collect: PanelContainer   # "Collect" on the tile while a day's coins wait
 var snowball_btn: Button
 var snowball_dot: Panel
 var inbox_btn: Button
@@ -412,19 +411,6 @@ func _build_side_tiles() -> void:
 	pass_dot = TSUI.dot(pass_btn)
 	hunt_btn = _side_tile("hunt", func(): SceneFlow.go("res://scenes/hunt.tscn"))
 	hunt_dot = TSUI.dot(hunt_btn)
-	# Coins waiting on the Eggsperience: a green Collect tag on the tile's foot,
-	# pulsing.
-	hunt_collect = TSUI.pill("Collect", TSUI.GREEN, 17)
-	hunt_collect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hunt_collect.z_index = 1
-	hunt_collect.visible = false
-	hunt_btn.add_child(hunt_collect)
-	hunt_collect.size = hunt_collect.get_combined_minimum_size()
-	hunt_collect.position = Vector2((96.0 - hunt_collect.size.x) * 0.5, 92.0 - hunt_collect.size.y)
-	hunt_collect.pivot_offset = hunt_collect.size * 0.5
-	var pulse := hunt_collect.create_tween().set_loops()
-	pulse.tween_property(hunt_collect, "scale", Vector2(1.14, 1.14), 0.45).set_trans(Tween.TRANS_SINE)
-	pulse.tween_property(hunt_collect, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_SINE)
 	snowball_btn = _side_tile("snowball", func(): SceneFlow.go("res://scenes/snowball.tscn"))
 	snowball_dot = TSUI.dot(snowball_btn)
 	sale_btn = _side_tile("tag", _open_sale)
@@ -466,8 +452,7 @@ func _refresh_side() -> void:
 	daily_btn.visible = TSNav.daily_unlocked() and not TSProfile.is_daily_completed_today()
 	daily_dot.visible = daily_btn.visible and TSProfile.daily_streak_last_date != TSClock.date_string()
 	pass_dot.visible = TSProfile.has_claimable_battle_pass_reward() or TSProfile.has_unclaimed_quests()
-	hunt_collect.visible = TSHunt.is_open() and TSHunt.any_claimable()
-	hunt_dot.visible = TSHunt.has_alert() and not hunt_collect.visible
+	hunt_dot.visible = TSHunt.has_alert()   # a new day, or a finished day's coins to collect on the event's page
 	TSSnowball.roll()
 	snowball_btn.visible = TSSnowball.show_tile()
 	snowball_dot.visible = TSSnowball.has_alert()
