@@ -10,11 +10,12 @@ const CAM_DIST_MIN := 17.0
 const CAM_DIST_MAX := 28.0
 const CAM_LAG := 5.0
 const BOARD_ZOOM := 0.93   # camera distance scale: under 1 draws the egg bigger
-const NEXT_TRAY_H := 86.0        # the next piece's tray: room for any piece at NEXT_PX
+const NEXT_TRAY_H := 66.0        # the following piece's tray, small: room for any piece at NEXT_PX
+const NEXT_TRAY_W := 76.0
 # Bombs aren't earned in play: chains only score. (Any chain of 2 or a clear of
 # 5 used to earn one -- some four a level; a test device sat on 172.)
 const HOLD_PX := 24.0      # cell size of the held-piece preview
-const NEXT_PX := 18.0
+const NEXT_PX := 14.0
 const PIECE_COLUMN_X := 20.0   # the next piece and the holding tray, down the left
 const TRAY_SIZE := 124.0       # the holding tray: room for any piece at HOLD_PX
 const CAMERA_MARGIN := 48.0    # the least room left at the top for a phone's camera
@@ -452,21 +453,26 @@ func _build_hud() -> void:
 	# Held and next pieces drawn flat, as in the footage, stacked down the left:
 	# the next piece on top, and the piece you hold below it, sitting in its
 	# tray. Pieces never rotate, so what you see is exactly what drops.
-	# The next piece waits on a slimmer tray of its own above, so the two read
-	# as a pair: what you hold, and what comes after.
+	# The piece after waits on a small tray of its own above, an arrow pointing
+	# down into the big tray, whose NEXT tag marks the piece that drops next.
 	var next_tray := Panel.new()
-	next_tray.position = Vector2(PIECE_COLUMN_X + 14.0, _next_mid_y - NEXT_TRAY_H * 0.5)
-	next_tray.size = Vector2(TRAY_SIZE - 28.0, NEXT_TRAY_H)
+	next_tray.position = Vector2(PIECE_COLUMN_X + (TRAY_SIZE - NEXT_TRAY_W) * 0.5, _next_mid_y - NEXT_TRAY_H * 0.5)
+	next_tray.size = Vector2(NEXT_TRAY_W, NEXT_TRAY_H)
 	var next_style := _tray_style()
 	next_style.bg_color = next_style.bg_color.lightened(0.35)
 	next_tray.add_theme_stylebox_override("panel", next_style)
 	next_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(next_tray)
-	# A little tag on its corner, so it reads as what comes after the piece in hand.
-	var next_tag := TSUI.pill("NEXT", TSUI.BUTTER, 14)
-	next_tag.position = Vector2(-10.0, -14.0)
-	next_tag.rotation = -0.12
-	next_tray.add_child(next_tag)
+	# The arrow: the small tray's piece slides down into the big one.
+	var arrow := Control.new()
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrow.position = Vector2(PIECE_COLUMN_X + TRAY_SIZE * 0.5, (_next_mid_y + NEXT_TRAY_H * 0.5 + _tray_top) * 0.5)
+	arrow.draw.connect(func():
+		var pts := PackedVector2Array([Vector2(-14, -8), Vector2(14, -8), Vector2(0, 8)])
+		arrow.draw_colored_polygon(pts, TSUI.BUTTER)
+		pts.append(pts[0])
+		arrow.draw_polyline(pts, TSToon.INK, 3.0, true))
+	root.add_child(arrow)
 	_next_box = Control.new()
 	_next_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_next_box)
@@ -479,6 +485,11 @@ func _build_hud() -> void:
 	_hold_box = Control.new()
 	_hold_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hold_tray.add_child(_hold_box)
+	# NEXT on the big tray's corner: the piece that drops next.
+	var next_tag := TSUI.pill("NEXT", TSUI.BUTTER, 14)
+	next_tag.position = Vector2(-16.0, -14.0)
+	next_tag.rotation = -0.12
+	_hold_tray.add_child(next_tag)
 	# The piece counter under the tray: pieces left, the one in hand included.
 	_pieces_pill = PanelContainer.new()
 	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
