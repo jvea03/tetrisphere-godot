@@ -4654,6 +4654,50 @@ func _note_ties() -> void:
 	_ties_seen = left
 	_tie_pill.visible = _level_ties > 0
 	_tie_label.text = "%d tie-down%s left" % [left, "" if left == 1 else "s"]
+	_strike_goal(_tie_label, _level_ties > 0 and left == 0)
+
+
+## A done goal row struck out: a pencil slides along it drawing a wobbly ink
+## line through the words, then lifts away. The line goes again when the row
+## is not done (a new egg).
+const STRIKE_PENCIL := 40.0
+
+func _strike_goal(label: Label, done: bool) -> void:
+	var old := label.get_node_or_null("Strike")
+	if not done:
+		if old != null:
+			label.remove_child(old)
+			old.queue_free()
+		return
+	if old != null:
+		return
+	var strike := Control.new()
+	strike.name = "Strike"
+	strike.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strike.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strike.set_meta("t", 0.0)
+	label.add_child(strike)
+	var at := func(f: float) -> Vector2:
+		return Vector2(-1.0 + (strike.size.x + 7.0) * f, strike.size.y * 0.56 + sin(f * 9.0) * 1.6 - f * 3.0)
+	strike.draw.connect(func():
+		var t: float = strike.get_meta("t")
+		if t <= 0.0:
+			return
+		var pts := PackedVector2Array()
+		for i in 17:
+			pts.append(at.call(t * i / 16.0))
+		strike.draw_polyline(pts, TSToon.INK, 4.0, true))
+	var pencil := TSIcon.make("pencil", STRIKE_PENCIL)
+	pencil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pencil.position = at.call(0.0) - Vector2(0.12, 0.88) * STRIKE_PENCIL
+	strike.add_child(pencil)
+	var tw := strike.create_tween()
+	tw.tween_method(func(t: float):
+		strike.set_meta("t", t)
+		strike.queue_redraw()
+		pencil.position = at.call(t) - Vector2(0.12, 0.88) * STRIKE_PENCIL, 0.0, 1.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(pencil, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(pencil.queue_free)
 
 
 const GOAL_CELL := 16.0
@@ -4665,7 +4709,8 @@ const GOAL_GAP := 3.0
 func _refresh_goal() -> void:
 	if _goal_pill == null:
 		return
-	var show := state == State.PLAYING and board.boss_max <= 0
+	# Kept up through the win, so the last goal can be struck out as the critter escapes.
+	var show := (state == State.PLAYING or state == State.WON) and board.boss_max <= 0
 	_goal_pill.visible = show
 	_goal_box.visible = show
 	if not show:
@@ -4673,7 +4718,8 @@ func _refresh_goal() -> void:
 	var k := _escape_size()
 	var open := mini(int(board.best_escape_patch(k)["open"]), k * k)
 	# The hole dug but tie-downs still holding the critter: say what is left.
-	_goal_label.text = "Now break the tie-downs" if open >= k * k and board.ties_left() > 0 else "Make a %dx%d hole" % [k, k]
+	_goal_label.text = "Make a %dx%d hole" % [k, k]
+	_strike_goal(_goal_label, open >= k * k)
 	var side := k * (GOAL_CELL + GOAL_GAP) - GOAL_GAP
 	_goal_grid.custom_minimum_size = Vector2(side, side)
 	if _goal_open >= 0 and open > _goal_open:

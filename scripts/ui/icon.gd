@@ -198,6 +198,7 @@ func _draw() -> void:
 		"info": _draw_info()
 		"lock": _draw_lock()
 		"check": _draw_check()
+		"pencil": _draw_pencil()
 		"close": _draw_close()
 		"clock": _draw_clock()
 		"crown": _draw_crown(Vector2(0.5, 0.56), 0.8)
@@ -992,6 +993,20 @@ func _draw_lock_at(c: Vector2, scale: float) -> void:
 
 func _draw_lock() -> void:
 	_draw_lock_at(Vector2(0.5, 0.56), 1.3)
+
+
+## A yellow pencil lying diagonally, its point at the bottom left (0.12, 0.88),
+## so a line drawn by it can end exactly at that corner.
+func _draw_pencil() -> void:
+	var tip := Vector2(0.12, 0.88)
+	var axis := Vector2(0.76, -0.76)
+	var n := Vector2(0.5, 0.5).normalized()
+	var p := func(t: float, s: float) -> Vector2: return tip + axis * t + n * s
+	_poly([p.call(0.78, -0.11), p.call(0.97, -0.11), p.call(0.97, 0.11), p.call(0.78, 0.11)], Color(1.0, 0.6, 0.68))   # eraser
+	_poly([p.call(0.7, -0.11), p.call(0.8, -0.11), p.call(0.8, 0.11), p.call(0.7, 0.11)], Color(0.78, 0.78, 0.84))   # ferrule
+	_poly([p.call(0.22, -0.11), p.call(0.72, -0.11), p.call(0.72, 0.11), p.call(0.22, 0.11)], _col(GOLD))   # body
+	_poly([p.call(0.0, 0.0), p.call(0.22, -0.11), p.call(0.22, 0.11)], Color(0.96, 0.82, 0.62))   # wood
+	_poly([p.call(0.0, 0.0), p.call(0.08, -0.04), p.call(0.08, 0.04)], INK, false)   # lead
 
 
 func _draw_check() -> void:
