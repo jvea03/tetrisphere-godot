@@ -195,6 +195,10 @@ var _free_misses := 0   # misses left on this egg that cost no heart (FREE_MISSE
 var _point_next := false   # a miss on level 1 or 2: the arrow points the next piece at a match
 var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
 var _tie_label: Label
+var _goal_pill: PanelContainer   # the goal under the level: the hole to make, filling in as it opens
+var _goal_grid: Control
+var _goal_label: Label
+var _goal_open := -1   # cells open in the best spot for the hole, as last shown (-1: a fresh egg)
 var _boss_bar: Control           # the Shell Keeper's health and its next turn, on a boss level
 var _ties_seen := -1            # tie-downs standing at the last HUD refresh (-1: a new ball)
 var _level_ties := 0            # how many this ball started with
@@ -400,6 +404,25 @@ func _build_hud() -> void:
 	_timer_label = TSUI.label("", 24, TSUI.INK)
 	timer_row.add_child(_timer_label)
 	streak_at.add_child(_timer_pill)
+	# The goal, under the level: the hole the critter needs, as a little grid
+	# that fills in as the best spot for it opens up, and in words beside it.
+	_goal_pill = PanelContainer.new()
+	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
+	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 14.0
+	_goal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_pill.position = Vector2(PIECE_COLUMN_X, _top + 50.0)
+	_goal_pill.visible = false
+	var goal_row := TSUI.hbox(8)
+	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_pill.add_child(goal_row)
+	_goal_grid = Control.new()
+	_goal_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_goal_grid.draw.connect(_draw_goal_grid)
+	goal_row.add_child(_goal_grid)
+	_goal_label = TSUI.label("", 22, TSUI.INK)
+	goal_row.add_child(_goal_label)
+	root.add_child(_goal_pill)
 	# The Shell Keeper's bar on a boss level: its face, its health, its next turn.
 	var boss_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-BOSS_BAR.x * 0.5, _top + 104.0))
 	_boss_bar = Control.new()
@@ -722,6 +745,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	view.hidden_plates.clear()   # no rubble left in the air from the last egg
 	_set_level_text()
 	_ties_seen = -1
+	_goal_open = -1
 	_apply_sky()
 	state = State.PLAYING
 	if _escape_tween != null:
@@ -835,6 +859,7 @@ func _resume() -> void:
 	_stop_deal_animation()
 	_set_level_text()
 	_ties_seen = -1
+	_goal_open = -1
 	_apply_sky()
 	_face(_piece_centre())
 	view.rebuild()
@@ -1958,6 +1983,7 @@ func _draw_piece(box: Control, kind: int, offsets: Array, px: float) -> Vector2:
 
 func _refresh_hud() -> void:
 	_note_ties()
+	_refresh_goal()
 	_refresh_boss()
 	_refresh_bomb_button()
 	for i in _hearts.size():
@@ -4598,6 +4624,42 @@ func _note_ties() -> void:
 	_ties_seen = left
 	_tie_pill.visible = _level_ties > 0
 	_tie_label.text = str(left)
+
+
+const GOAL_CELL := 13.0
+const GOAL_GAP := 3.0
+
+## The goal pill: "Make a 3x3 hole", and a 3x3 grid with one square filled per
+## cell already open in the best spot for it -- the level's progress. Not on a
+## Keeper fight (its bar is the goal). A square more lights up with a pop.
+func _refresh_goal() -> void:
+	if _goal_pill == null:
+		return
+	var show := state == State.PLAYING and board.boss_max <= 0
+	_goal_pill.visible = show
+	if not show:
+		return
+	var k := _escape_size()
+	var open := mini(int(board.best_escape_patch(k)["open"]), k * k)
+	# The hole dug but tie-downs still holding the critter: say what is left.
+	_goal_label.text = "Now break the tie-downs" if open >= k * k and board.ties_left() > 0 else "Make a %dx%d hole" % [k, k]
+	var side := k * (GOAL_CELL + GOAL_GAP) - GOAL_GAP
+	_goal_grid.custom_minimum_size = Vector2(side, side)
+	if _goal_open >= 0 and open > _goal_open:
+		_goal_pill.pivot_offset = _goal_pill.size * 0.5
+		var pop := _goal_pill.create_tween()
+		pop.tween_property(_goal_pill, "scale", Vector2.ONE * 1.12, 0.08)
+		pop.tween_property(_goal_pill, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_goal_open = open
+	_goal_grid.queue_redraw()
+
+
+func _draw_goal_grid() -> void:
+	var k := _escape_size()
+	for i in k * k:
+		var r := Rect2(Vector2(i % k, i / k) * (GOAL_CELL + GOAL_GAP), Vector2(GOAL_CELL, GOAL_CELL))
+		_goal_grid.draw_rect(r, TSUI.MINT if i < _goal_open else Color(TSToon.INK, 0.12))
+		_goal_grid.draw_rect(r, TSToon.INK, false, 2.0)
 
 
 ## The sky for this level's time of day -- every five levels the day moves on,
