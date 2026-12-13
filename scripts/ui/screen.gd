@@ -40,6 +40,26 @@ func _ready() -> void:
 		_build_nav()
 	build()
 	TSUI.juice(self)
+	_enter()
+
+
+## The screen's cards come in one after another: each fades in and grows
+## from a touch small (the header first, straight away).
+func _enter() -> void:
+	var k := 0
+	for c in content.get_children():
+		if not (c is Control) or not (c as Control).visible:
+			continue
+		var ctl := c as Control
+		ctl.modulate.a = 0.0
+		var tw := ctl.create_tween()
+		tw.tween_interval(0.04 * k)
+		tw.tween_callback(func() -> void:
+			ctl.pivot_offset = ctl.size * 0.5
+			ctl.scale = Vector2.ONE * 0.96)
+		tw.tween_property(ctl, "modulate:a", 1.0, 0.18)
+		tw.parallel().tween_property(ctl, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		k = mini(k + 1, 8)
 
 
 ## Which nav tab this screen is ("" for a screen without the nav bar).
@@ -123,6 +143,11 @@ func _build_nav() -> void:
 		b.add_child(v)
 		var ic := TSIcon.make(tab["icon"], 58 if active else 50)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if active:   # the tab just landed on gives a little pop
+			ic.ready.connect(func() -> void:
+				ic.pivot_offset = ic.custom_minimum_size * 0.5
+				ic.scale = Vector2.ONE * 0.6
+				ic.create_tween().tween_property(ic, "scale", Vector2.ONE, 0.35).set_delay(0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT), CONNECT_ONE_SHOT)
 		v.add_child(ic)
 		v.add_child(TSUI.label(tab["label"], 19 if active else 17, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 		row.add_child(b)

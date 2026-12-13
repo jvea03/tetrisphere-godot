@@ -347,7 +347,29 @@ static func dot(parent: Control, px := 26.0) -> Panel:
 	d.offset_bottom = px * 0.8
 	d.visible = false
 	parent.add_child(d)
+	# It pulses, and every few seconds the small button it sits on gives a
+	# little wiggle, so something waiting there catches the eye.
+	d.resized.connect(func() -> void: d.pivot_offset = d.size * 0.5)
+	var pulse := d.create_tween().set_loops()
+	pulse.tween_property(d, "scale", Vector2.ONE * 1.2, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pulse.tween_property(d, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pulse.tween_interval(0.6)
+	var beat := [0]
+	pulse.step_finished.connect(func(idx: int) -> void:
+		if idx != 2:
+			return
+		beat[0] += 1
+		if beat[0] % 3 == 0 and d.is_visible_in_tree() and parent.size.x < 200.0 and not (parent is BaseButton and (parent as BaseButton).is_pressed()):
+			_wiggle(parent))
 	return d
+
+
+## A quick side-to-side rock, back to straight.
+static func _wiggle(c: Control) -> void:
+	c.pivot_offset = c.size * 0.5
+	var tw := c.create_tween()
+	for a in [0.1, -0.08, 0.05, 0.0]:
+		tw.tween_property(c, "rotation", a, 0.08).set_trans(Tween.TRANS_SINE)
 
 
 ## A pill tab row. on_pick(index) runs on a tap; returns the row, with the
@@ -556,8 +578,8 @@ static func reveal(overlay: CanvasItem, panel: Control = null) -> void:
 		if not is_instance_valid(panel):
 			return
 		panel.pivot_offset = panel.size / 2.0
-		panel.scale = Vector2(0.9, 0.9)
-		panel.create_tween().tween_property(panel, "scale", Vector2.ONE, REVEAL_SECONDS * 1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		panel.scale = Vector2(0.82, 0.82)
+		panel.create_tween().tween_property(panel, "scale", Vector2.ONE, REVEAL_SECONDS * 2.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 static func conceal(overlay: CanvasItem) -> void:

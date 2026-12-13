@@ -2233,9 +2233,20 @@ func _slide_hud_away() -> void:
 func _slide_hud_back() -> void:
 	if _hud_slide != null and _hud_slide.is_valid():
 		_hud_slide.kill()
+	# Each piece is back in its own spot at once (lessons may point at it), and
+	# pops in there: fading up and springing to size, one after another.
+	var k := 0
 	for n: Control in _hud_slid:
 		if is_instance_valid(n):
 			n.position = _hud_slid[n]
+			var full := n.scale
+			n.pivot_offset = n.size * 0.5
+			n.scale = full * 0.8
+			n.modulate.a = 0.0
+			var tw := n.create_tween().set_parallel(true)
+			tw.tween_property(n, "modulate:a", 1.0, 0.18).set_delay(0.05 * k)
+			tw.tween_property(n, "scale", full, 0.32).set_delay(0.05 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			k += 1
 	_hud_slid.clear()
 
 const STREAK_GOAL_HOLD := 1.1   # the streak's face stays this long after its rocks fly
