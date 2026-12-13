@@ -194,9 +194,10 @@ var _lesson_glow: Array = []   # the pieces that glow for it
 var _popped := false   # level 1 has made a match
 var _free_misses := 0   # misses left on this egg that cost no heart (FREE_MISSES)
 var _point_next := false   # a miss on level 1 or 2: the arrow points the next piece at a match
-var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
+var _tie_pill: PanelContainer   # tie-downs left, in the goal pill, on levels with them
 var _tie_label: Label
 var _goal_pill: PanelContainer   # the goal under the level: the hole to make, filling in as it opens
+var _goal_box: VBoxContainer   # the GOAL tag on top of the goal pill
 var _goal_grid: Control
 var _goal_label: Label
 var _goal_open := -1   # cells open in the best spot for the hole, as last shown (-1: a fresh egg)
@@ -338,8 +339,14 @@ func _build_hud() -> void:
 	_lbl_level.add_theme_color_override("font_color", TITLE_PINK)
 	_lbl_level.add_theme_color_override("font_outline_color", TSToon.INK)
 	_lbl_level.add_theme_constant_override("outline_size", 12)
-	# Three hearts 46 px apart, centred on the screen's middle.
-	var hearts_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-70.0, _top + 30.0))
+	# LEVEL N centred at the top (the hearts have the top-left corner).
+	_lbl_level.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_level.offset_left = -LEVEL_LABEL_WIDTH * 0.5 - 20.0
+	_lbl_level.offset_right = LEVEL_LABEL_WIDTH * 0.5 + 20.0
+	_lbl_level.offset_top = _top - 6.0
+	# Three hearts 46 px apart, in the top-left corner.
+	var hearts_at := _pin(root, Control.PRESET_TOP_LEFT, Vector2(PIECE_COLUMN_X - 12.0, _top + 30.0))
 	for i in LIVES:
 		# The filled heart, then its ink rim on top as a smooth (antialiased) line.
 		var heart := Polygon2D.new()
@@ -367,25 +374,23 @@ func _build_hud() -> void:
 		glint.antialiased = true
 		heart.add_child(glint)
 		_hearts.append(heart)
-	# Tie-downs left, a pill to the right of the hearts, on levels that have them.
-	var ties_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(92.0, _top + 8.0))
+	# Tie-downs left, inside the goal pill (below), on levels that have them.
 	_tie_pill = PanelContainer.new()
-	_tie_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
+	_tie_pill.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_tie_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tie_pill.visible = false
 	var tie_row := TSUI.hbox(6)
 	tie_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tie_pill.add_child(tie_row)
-	tie_row.add_child(TSIcon.make("tie", 36))
-	_tie_label = TSUI.label("", 28, TSUI.INK)
+	tie_row.add_child(TSIcon.make("tie", 30))
+	_tie_label = TSUI.label("", 22, TSUI.INK)
 	tie_row.add_child(_tie_label)
-	ties_at.add_child(_tie_pill)
-	# Under the hearts, centred: the goal, then the streak (or a challenge's clock).
+	# Under LEVEL N, centred: the goal, then a challenge's clock.
 	var under_hearts := TSUI.vbox(6)
 	under_hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	under_hearts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
 	under_hearts.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	under_hearts.offset_top = _top + 58.0
+	under_hearts.offset_top = _top + 48.0
 	root.add_child(under_hearts)
 	var streak_at := under_hearts
 	_streak_pill = PanelContainer.new()
@@ -418,15 +423,13 @@ func _build_hud() -> void:
 	_goal_pill = PanelContainer.new()
 	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
 	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 14.0
+	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 12.0
 	_goal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_goal_pill.visible = false
 	var goal_row := TSUI.hbox(8)
 	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_pill.add_child(goal_row)
-	var goal_tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
-	goal_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	goal_row.add_child(goal_tag)
 	_goal_grid = Control.new()
 	_goal_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -434,8 +437,19 @@ func _build_hud() -> void:
 	goal_row.add_child(_goal_grid)
 	_goal_label = TSUI.label("", 22, TSUI.INK)
 	goal_row.add_child(_goal_label)
-	under_hearts.add_child(_goal_pill)
-	under_hearts.move_child(_goal_pill, 0)
+	goal_row.add_child(_tie_pill)
+	# The gold GOAL tag sits on the pill's top edge.
+	_goal_box = TSUI.vbox(-12)
+	_goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_goal_box.visible = false
+	var goal_tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
+	goal_tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	goal_tag.z_index = 1
+	_goal_box.add_child(goal_tag)
+	_goal_box.add_child(_goal_pill)
+	under_hearts.add_child(_goal_box)
+	under_hearts.move_child(_goal_box, 0)
 	# The Shell Keeper's bar on a boss level: its face, its health, its next turn.
 	var boss_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-BOSS_BAR.x * 0.5, _top + 104.0))
 	_boss_bar = Control.new()
@@ -4648,6 +4662,7 @@ func _refresh_goal() -> void:
 		return
 	var show := state == State.PLAYING and board.boss_max <= 0
 	_goal_pill.visible = show
+	_goal_box.visible = show
 	if not show:
 		return
 	var k := _escape_size()
