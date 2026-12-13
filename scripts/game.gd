@@ -105,7 +105,6 @@ var _win_count: Tween   # the win card's coins counting up (a doubling takes ove
 var _win_materials := 0       # building materials the win paid
 var _win_chest := ""
 var _win_features := false  # stars and chests were open as this win was paid (level 6's win opens them: its card shows neither)
-var _win_bonus := ""
 var _win_first := false   # a level won on the first try (no loss, no restart): its own card
 var _win_prize := 0       # a challenge's bonus coins, shown on the challenge card's trophy plate
 var _win_time_left := 0   # a challenge: whole seconds still on the clock at the win
@@ -2894,10 +2893,6 @@ func _pay_win() -> void:
 		Online.push_invite_level()   # an invited friend's climb, up to level 10
 		if lives >= LIVES:
 			TSProfile.record_quest_event("flawless")
-	var lines := PackedStringArray()
-	for n in TSProfile.coin_notices:
-		lines.append("%s  +%s coins" % [n["label"], TSProfile.fmt_coins(int(n["coins"]))])
-	_win_bonus = "\n".join(lines)
 	TSProfile.save()
 
 
@@ -3194,15 +3189,14 @@ func _show_win_card() -> void:
 		chest_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(chest_text)
 		row.add_child(v)
+	# The win streak, just above what was earned.
+	if _streak_level() and TSProfile.win_streak > 0:
+		box.add_child(_streak_line())
 	box.add_child(rewards)
 	if is_first_attempt and _win_features:
 		box.add_child(TSUI.label(("+%d first-try bonus stars" if _win_first else "First try! +%d bonus stars") % FIRST_ATTEMPT_STAR_BONUS, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	if _win_features and TSProfile.star_multiplier() > 1:
 		box.add_child(TSUI.label("%dx Stars Weekend!" % TSProfile.star_multiplier(), 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
-	if _win_bonus != "":
-		box.add_child(TSUI.label(_win_bonus, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
-	if _streak_level() and TSProfile.win_streak > 0:
-		box.add_child(_streak_line())
 	if _win_coins + _win_prize > 0 and not early and TSProfile.ad_rewards_left("win_coins") > 0:
 		var double := TSUI.button(TSAdReward.text("Double Coins (+%s)" % TSProfile.fmt_coins(_win_coins + _win_prize)), TSUI.SKY, 28, Vector2(0, 76))
 		TSUI.ad_icon(double)

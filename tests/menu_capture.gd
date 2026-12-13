@@ -141,6 +141,12 @@ func _ready() -> void:
 		TSHunt.start_day -= 2
 		TSHunt.claimed[0] = true
 		TSHunt.claimed[1] = true
+	if args_has("ready"):
+		# `-- hunt ready`: Day 1's quests done, its coins waiting to be collected.
+		TSHunt.roll()
+		TSHunt.note_level_reached(TSHunt.goal_level(1, 0))
+		TSHunt.progress[0]["clear"] = 60
+		TSHunt.progress[0]["booster"] = 1
 	if args_has("claimed"):
 		# `-- shop claimed`: today's free coins taken, so the pack offers its ads.
 		TSProfile.roll_starter_claims()

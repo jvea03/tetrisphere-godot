@@ -525,8 +525,19 @@ func _test_hunt() -> void:
 	TSHunt.note_level_reached(TSHunt.goal_level(1, 0))
 	TSProfile.record_quest_event("clear", 60)
 	TSProfile.record_quest_event("booster", 1)
-	_check("finishing day 1's quests pays its coins", TSHunt.day_claimed(1) and TSProfile.coin_count > before)
-	_check("and lists them for the win card", TSProfile.coin_notices.size() == 1)
+	_check("finishing day 1's quests readies its coins, unpaid", TSHunt.claimable(1) and not TSHunt.day_claimed(1) and TSProfile.coin_count == before)
+	_check("and lights the event's dot", TSHunt.has_alert())
+	_check("collecting pays them, once", TSHunt.claim(1) > 0 and TSHunt.day_claimed(1) and TSProfile.coin_count > before and TSHunt.claim(1) == 0)
+	_check("nothing listed for the win card", TSProfile.coin_notices.is_empty())
+	# Day 2 finished but never collected: a new hunt pays it rather than lose it.
+	TSHunt.start_day -= 1
+	TSHunt.note_level_reached(TSHunt.goal_level(2, 0))
+	TSHunt.progress[1]["sticker"] = 1
+	var left_unclaimed := TSHunt.claimable(2) or TSProfile.collection_level() < 2
+	before = TSProfile.coin_count
+	TSHunt.start_day -= TSHunt.HUNT_LENGTH_DAYS
+	TSHunt.roll()
+	_check("a new hunt pays a finished day left uncollected", not TSHunt.claimable(2) and (TSProfile.coin_count > before or TSProfile.collection_level() < 2) and left_unclaimed)
 
 
 func _test_purchases() -> void:
