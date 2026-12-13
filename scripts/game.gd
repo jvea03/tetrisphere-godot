@@ -379,8 +379,14 @@ func _build_hud() -> void:
 	_tie_label = TSUI.label("", 28, TSUI.INK)
 	tie_row.add_child(_tie_label)
 	ties_at.add_child(_tie_pill)
-	# The win streak, a pill under the hearts once it has started.
-	var streak_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-30.0, _top + 56.0))
+	# Under the hearts, centred: the goal, then the streak (or a challenge's clock).
+	var under_hearts := TSUI.vbox(6)
+	under_hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	under_hearts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
+	under_hearts.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	under_hearts.offset_top = _top + 58.0
+	root.add_child(under_hearts)
+	var streak_at := under_hearts
 	_streak_pill = PanelContainer.new()
 	_streak_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
 	_streak_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -391,6 +397,7 @@ func _build_hud() -> void:
 	streak_row.add_child(TSIcon.make("flame", 32))
 	_streak_label = TSUI.label("", 24, TSUI.INK)
 	streak_row.add_child(_streak_label)
+	_streak_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	streak_at.add_child(_streak_pill)
 	# A challenge's clock, in the same spot (a challenge has no streak).
 	_timer_pill = PanelContainer.new()
@@ -403,18 +410,22 @@ func _build_hud() -> void:
 	timer_row.add_child(TSIcon.make("clock", 32))
 	_timer_label = TSUI.label("", 24, TSUI.INK)
 	timer_row.add_child(_timer_label)
+	_timer_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	streak_at.add_child(_timer_pill)
-	# The goal, under the level: the hole the critter needs, as a little grid
-	# that fills in as the best spot for it opens up, and in words beside it.
+	# The goal, under the hearts: a GOAL tag, the hole the critter needs as a
+	# little grid that fills in as the best spot for it opens up, and in words.
 	_goal_pill = PanelContainer.new()
 	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
 	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 14.0
 	_goal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_goal_pill.position = Vector2(PIECE_COLUMN_X, _top + 50.0)
+	_goal_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_goal_pill.visible = false
 	var goal_row := TSUI.hbox(8)
 	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_pill.add_child(goal_row)
+	var goal_tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
+	goal_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	goal_row.add_child(goal_tag)
 	_goal_grid = Control.new()
 	_goal_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -422,7 +433,8 @@ func _build_hud() -> void:
 	goal_row.add_child(_goal_grid)
 	_goal_label = TSUI.label("", 22, TSUI.INK)
 	goal_row.add_child(_goal_label)
-	root.add_child(_goal_pill)
+	under_hearts.add_child(_goal_pill)
+	under_hearts.move_child(_goal_pill, 0)
 	# The Shell Keeper's bar on a boss level: its face, its health, its next turn.
 	var boss_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-BOSS_BAR.x * 0.5, _top + 104.0))
 	_boss_bar = Control.new()
