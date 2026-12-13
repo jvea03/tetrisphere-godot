@@ -501,7 +501,7 @@ func _build_hud() -> void:
 	boss_tag.z_index = 1
 	_boss_bar.add_child(boss_tag)
 	boss_tag.size = boss_tag.get_combined_minimum_size()
-	boss_tag.position = Vector2((BOSS_BAR.x - boss_tag.size.x) * 0.5, 12.0 - boss_tag.size.y)
+	boss_tag.position = Vector2((BOSS_BAR.x - boss_tag.size.x) * 0.5, 4.0 - boss_tag.size.y)   # on the bar's top edge, clear of the name
 	var pause_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-96.0, _top - 4.0))
 	_top_nodes.append(pause_at)
 	_pause_btn = TSUI.icon_button("pause", 76, TSUI.CARD)
@@ -4014,7 +4014,7 @@ func _fill_challenge_lose(box: VBoxContainer) -> void:
 ## so there is no way past it.
 func _fill_boss_lose(box: VBoxContainer) -> void:
 	var overload := lose_reason == "SHELL OVERLOADED"
-	box.add_child(TSUI.ribbon("The Keeper won!", TSUI.LILAC, 40, 500.0))
+	box.add_child(TSUI.ribbon("The Big Bad Woof won!", TSUI.LILAC, 40, 500.0))
 	var stage := Control.new()
 	stage.custom_minimum_size = Vector2(440, 230)
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4046,7 +4046,7 @@ func _fill_boss_lose(box: VBoxContainer) -> void:
 		meter.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 12, 2, 0, 0), r)
 		if frac > 0.0:
 			meter.draw_style_box(TSUI.sb(TSBoardView.BOSS_SPOT, 12, 2, 0, 0), Rect2(r.position, Vector2(maxf(r.size.x * frac, 24.0), r.size.y))))
-	hp_row.add_child(TSUI.label("Keeper's health", 22, TSUI.MUTED))
+	hp_row.add_child(TSUI.label("Big Bad Woof's health", 22, TSUI.MUTED))
 	hp_row.add_child(meter)
 	hp_row.add_child(TSUI.label("%d/%d" % [board.boss_hp, board.boss_max], 22, TSUI.CORAL.darkened(0.2)))
 	box.add_child(hp_row)
@@ -4086,7 +4086,7 @@ func _fill_boss_lose(box: VBoxContainer) -> void:
 	if _streak_lost > 0:
 		box.add_child(TSUI.label("Your %d-win streak ended" % _streak_lost, 22, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER))
 	if is_boss_fight:
-		box.add_child(TSUI.wrap(TSUI.label("Beat the Keeper to go on to Level %d." % TSProfile.last_level, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+		box.add_child(TSUI.wrap(TSUI.label("Beat the Big Bad Woof to go on to Level %d." % TSProfile.last_level, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
 	var again := TSUI.button("Try Again", TSUI.GREY if not overload else TSUI.GREEN, 26 if not overload else 30, Vector2(0, 70 if not overload else 84))
 	again.pressed.connect(func():
 		TSUI.conceal(_lose_card["root"])
@@ -4129,7 +4129,7 @@ func _fill_boss_win_top(box: VBoxContainer) -> void:
 	hop.tween_property(critter, "position:y", 84.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).set_delay(0.6)
 	hop.tween_property(critter, "position:y", 104.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	box.add_child(stage)
-	box.add_child(TSUI.label("You beat the Shell Keeper!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	box.add_child(TSUI.label("You beat the Big Bad Woof!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	if drops > 0:
 		box.add_child(TSUI.label("in %d drops" % drops, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	if not is_boss_fight or _win_prize <= 0:
@@ -4217,7 +4217,7 @@ func _start_boss_fight_intro() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": _boss_bar.get_global_rect().grow(8.0),
-			"text": "A boss fight! The Shell Keeper is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus!"},
+			"text": "A boss fight! The Big Bad Woof is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus!"},
 	])
 
 
@@ -5552,7 +5552,7 @@ func _draw_boss_bar() -> void:
 	_draw_keeper_face(c, Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0), 1.0, "angry" if board.boss_raging() else "calm")
 	# The name and its health.
 	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
-	c.draw_string(font, Vector2(bar.position.x, 26.0), "SHELL KEEPER", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	c.draw_string(font, Vector2(bar.position.x, 26.0), "BIG BAD WOOF", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
 	var hp_text := "%d/%d" % [board.boss_hp, board.boss_max]
 	c.draw_string(font, Vector2(bar.end.x - font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 26.0), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TSUI.MUTED)
 	c.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 9, 2, 0, 0), bar)

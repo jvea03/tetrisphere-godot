@@ -88,7 +88,7 @@ func _run() -> void:
 	lose_reason = "OUT OF HEARTS"
 	_lose()
 	await get_tree().create_timer(2.0).timeout
-	_check("level 11 lose: boss card with the ad heart", _texts(_lose_card).contains("The Keeper won!") and (_lose_card["box"] as Node).find_child("WatchAd", true, false) != null)
+	_check("level 11 lose: boss card with the ad heart", _texts(_lose_card).contains("The Big Bad Woof won!") and (_lose_card["box"] as Node).find_child("WatchAd", true, false) != null)
 	for b in _buttons(_lose_card):
 		if b.text == "Try Again": b.pressed.emit()
 	await get_tree().create_timer(0.4).timeout
