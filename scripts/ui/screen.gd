@@ -134,6 +134,14 @@ func _build_nav() -> void:
 			beta.offset_top = -8.0
 			beta.rotation = 0.12
 			b.add_child(beta)
+		if tab["id"] == "shop" and not active:
+			# Today's free coins or materials still waiting there.
+			var dot := TSUI.dot(b)
+			dot.offset_left -= 26.0   # in from the button's edge, by the bag
+			dot.offset_right -= 26.0
+			dot.offset_top += 8.0
+			dot.offset_bottom += 8.0
+			dot.visible = TSProfile.shop_free_waiting()
 		if active:
 			continue
 		var dir := signi(i - mine)

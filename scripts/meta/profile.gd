@@ -100,6 +100,13 @@ static var starter_material_claims: int = 0
 static var starter_material_claims_date: String = ""
 
 
+## Whether today's free coins or free materials in the Shop wait to be
+## claimed (the Shop tab's red dot).
+static func shop_free_waiting() -> bool:
+	roll_starter_claims()
+	return starter_coin_claims == 0 or starter_material_claims == 0
+
+
 ## Zeroes the daily packs' claims on the first look each day.
 static func roll_starter_claims() -> void:
 	var today := TSClock.date_string()
