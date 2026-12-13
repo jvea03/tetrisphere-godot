@@ -3527,9 +3527,7 @@ func _refresh_lose_card() -> void:
 		var pct := clampi(roundi(100.0 * float(open) / float(k * k)), 0, 99)
 		box.add_child(_sad_stage())
 		box.add_child(TSUI.wrap(TSUI.label("The Milky is %d%% of the way out!" % pct, 28, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
-		var progress := TSUI.bar(TSUI.MINT, 24)
-		progress.value = pct
-		box.add_child(progress)
+		box.add_child(_goal_checklist())
 		if _streak_lost > 0:
 			var keep := TSUI.hbox(6)
 			keep.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4684,7 +4682,7 @@ func _note_ties() -> void:
 const STRIKE_PENCIL := 40.0
 const GOAL_TIE_ICON := 34.0
 
-func _strike_goal(row: Control, done: bool) -> void:
+func _strike_goal(row: Control, done: bool, animate := true) -> void:
 	var old := row.get_node_or_null("Strike")
 	if not done:
 		if old != null:
@@ -4709,6 +4707,9 @@ func _strike_goal(row: Control, done: bool) -> void:
 		for i in 17:
 			pts.append(at.call(t * i / 16.0))
 		strike.draw_polyline(pts, TSToon.INK, 4.0, true))
+	if not animate:
+		strike.set_meta("t", 1.0)
+		return
 	var pencil := TSIcon.make("pencil", STRIKE_PENCIL)
 	pencil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pencil.position = at.call(0.0) - Vector2(0.12, 0.88) * STRIKE_PENCIL
@@ -4757,11 +4758,65 @@ func _refresh_goal() -> void:
 
 
 func _draw_goal_grid() -> void:
-	var k := _escape_size()
+	_draw_hole_grid(_goal_grid, _escape_size(), _goal_open)
+
+
+## A k x k grid of squares on c, the first `open` of them filled in.
+static func _draw_hole_grid(c: Control, k: int, open: int) -> void:
 	for i in k * k:
 		var r := Rect2(Vector2(i % k, i / k) * (GOAL_CELL + GOAL_GAP), Vector2(GOAL_CELL, GOAL_CELL))
-		_goal_grid.draw_rect(r, TSUI.MINT if i < _goal_open else Color(TSToon.INK, 0.12))
-		_goal_grid.draw_rect(r, TSToon.INK, false, 2.0)
+		c.draw_rect(r, TSUI.MINT if i < open else Color(TSToon.INK, 0.12))
+		c.draw_rect(r, TSToon.INK, false, 2.0)
+
+
+## The out-of-hearts card's goal list: the same GOAL tag and rows as the goal
+## pill -- the hole (its grid showing how much is dug) and, on levels with
+## them, the tie-downs left -- with what is already done struck out and faded,
+## so what is still to do stands out.
+func _goal_checklist() -> Control:
+	var k := _escape_size()
+	var open := mini(int(board.best_escape_patch(k)["open"]), k * k)
+	var ties := board.ties_left()
+	var side := k * (GOAL_CELL + GOAL_GAP) - GOAL_GAP
+	var icon_col := maxf(side, GOAL_TIE_ICON)
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 9))
+	(pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 16.0
+	(pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 18.0
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var rows := TSUI.vbox(2)
+	pill.add_child(rows)
+	var grid := Control.new()
+	grid.custom_minimum_size = Vector2(side, side)
+	grid.draw.connect(func(): _draw_hole_grid(grid, k, open))
+	rows.add_child(_checklist_row(grid, icon_col, "Make a %dx%d hole" % [k, k], open >= k * k))
+	if _level_ties > 0:
+		rows.add_child(_checklist_row(TSIcon.make("tie", GOAL_TIE_ICON), icon_col,
+			"%d tie-down%s left" % [ties, "" if ties == 1 else "s"], ties == 0))
+	var out := TSUI.vbox(-12)
+	out.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tag.z_index = 1
+	out.add_child(tag)
+	out.add_child(pill)
+	return out
+
+
+func _checklist_row(icon: Control, icon_col: float, text: String, done: bool) -> Control:
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var h := TSUI.hbox(10)
+	row.add_child(h)
+	var cell := CenterContainer.new()
+	cell.custom_minimum_size.x = icon_col
+	cell.add_child(icon)
+	h.add_child(cell)
+	h.add_child(TSUI.label(text, 26, TSUI.INK))
+	if done:
+		h.modulate.a = 0.45
+		_strike_goal(row, true, false)
+	return row
 
 
 ## The sky for this level's time of day -- every five levels the day moves on,
