@@ -5551,8 +5551,16 @@ func _draw_boss_bar() -> void:
 	# The face: a wolf's grey head, pointed ears, yellow eyes (red when angry).
 	_draw_keeper_face(c, Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0), 1.0, "angry" if board.boss_raging() else "calm")
 	# The name and its health.
-	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
-	c.draw_string(font, Vector2(bar.position.x, 26.0), "BIG BAD WOOF", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	# Its health bar, with a weak spot pictured at its start (a grey stone block
+	# with the glowing red stud the egg shows): hit those to bring it down.
+	var bar := Rect2(108.0, 34.0, BOSS_BAR.x - 202.0, 18.0)
+	c.draw_string(font, Vector2(76.0, 26.0), "BIG BAD WOOF", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	var spot := Rect2(76.0, 29.0, 27.0, 27.0)
+	c.draw_style_box(TSUI.sb(Color(0.72, 0.7, 0.78), 6, 2, 2, 0), spot)
+	var stud := Rect2(spot.position + Vector2(7.0, 6.0), Vector2(13.0, 13.0))
+	c.draw_rect(stud.grow(2.5), Color(TSBoardView.BOSS_SPOT, 0.35))   # its glow
+	c.draw_rect(stud, TSBoardView.BOSS_SPOT)
+	c.draw_rect(Rect2(stud.position + Vector2(2.0, 2.0), Vector2(5.0, 4.0)), Color(1, 1, 1, 0.85))   # a glint
 	var hp_text := "%d/%d" % [board.boss_hp, board.boss_max]
 	c.draw_string(font, Vector2(bar.end.x - font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 26.0), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TSUI.MUTED)
 	c.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 9, 2, 0, 0), bar)
