@@ -96,6 +96,8 @@ var is_first_attempt := true # won without a lost ball or a paid rescue: +2 star
 var lose_ad_used := false   # the lose card's ad life, once per ball
 var continues_bought := 0   # hearts refills bought for this ball: the first is at FIRST_CONTINUE_COST
 var _win_ad_due := false    # this win falls on an interstitial
+var _left_sent := {}       # this attempt's level_quit already sent, by how ("home", "background")
+var _time_marks := 0       # this attempt's play-time marks already sent (TIME_MARKS)
 var _win_stars := 0
 var _win_coins := 0
 var _win_count: Tween   # the win card's coins counting up (a doubling takes over from it)
@@ -756,6 +758,8 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	pieces_left = _piece_budget()
 	drops = 0
 	play_seconds = 0.0
+	_left_sent = {}
+	_time_marks = 0
 	TSAnalytics.level_start(current_level, _analytics_kind())
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
@@ -864,6 +868,8 @@ func _snapshot() -> Dictionary:
 ## Sent to the background mid-ball: put the ball on disk, so it can be
 ## continued even if Android ends the app (unless another ball is parked).
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		_report_left("background")
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		if state == State.PLAYING and not _escaping and not TSSession.has_saved_game:
 			TSSession.write(_snapshot())
@@ -2284,6 +2290,7 @@ func _process(delta: float) -> void:
 	if state == State.PLAYING and not _any_card_open():
 		play_seconds += delta
 		TSProfile.lifetime_seconds += delta
+		_send_time_marks()
 	# A touch held still long enough becomes a hold.
 	if _gesture == Gesture.PENDING and Time.get_ticks_msec() - _touch_ms >= int(HOLD_TIME * 1000.0):
 		_begin_hold()
@@ -2849,6 +2856,30 @@ func _restart() -> void:
 
 
 ## What TSAnalytics calls this egg.
+## Leaving a level mid-play, for Analytics (level_quit): "home" from the pause
+## menu, "background" when the app is put away. Once per way per attempt;
+## either can still be followed by a win or loss if the player comes back.
+func _report_left(how: String) -> void:
+	if state != State.PLAYING or _escaping or _left_sent.has(how):
+		return
+	_left_sent[how] = true
+	TSAnalytics.level_quit(current_level, _analytics_kind(), how, play_seconds, drops, lives)
+
+
+## Play-time marks on the early levels (GameAnalytics only), sent while playing,
+## so a player who leaves and never opens the game again still shows how far
+## into the level they got.
+const TIME_MARKS := [10, 30, 60, 120]
+const TIME_MARK_LEVELS := 15
+
+func _send_time_marks() -> void:
+	if _time_marks >= TIME_MARKS.size() or current_level > TIME_MARK_LEVELS or _analytics_kind() != "level":
+		return
+	if play_seconds >= float(TIME_MARKS[_time_marks]):
+		TSAnalytics.level_time_mark(current_level, int(TIME_MARKS[_time_marks]))
+		_time_marks += 1
+
+
 func _analytics_kind() -> String:
 	if is_boss_fight:
 		return "boss"
@@ -2999,6 +3030,7 @@ func _close_cards() -> void:
 
 ## Home from the pause menu: the ball is parked for CONTINUE.
 func _go_home() -> void:
+	_report_left("home")
 	_park()
 	SceneFlow.go(SceneFlow.HOME)
 
