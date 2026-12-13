@@ -126,6 +126,14 @@ func _ready() -> void:
 			tree.current_scene._world.glide_to_part(part)
 			if args_has("card"):
 				tree.current_scene._open_part(part))
+	if args_has("checklist"):
+		# `-- home checklist`: the Camp badge's checklist, a few spots along.
+		TSProfile.part_level[TSProfile.CAMP_FIRE] = TSProfile.PART_MAX_LEVEL
+		TSProfile.part_level[TSProfile.CAMP_FUEL_TANK] = TSProfile.part_max_level(TSProfile.CAMP_FUEL_TANK)
+		TSProfile.part_level[TSProfile.CAMP_TENT] = 2
+		TSProfile.part_level[TSProfile.CAMP_BENCH] = 1
+		var t2 := get_tree()
+		t2.create_timer(0.8).timeout.connect(func(): t2.current_scene._on_camp_badge_pressed())
 	TSProfile.record_login()
 	TSProfile.battle_pass_xp = 140
 	TSProfile.add_stars(3, 2, 1)

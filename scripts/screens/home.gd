@@ -328,9 +328,121 @@ func _refresh_camp_badge() -> void:
 
 ## Glides to the next camp spot (or, once the camp is done, the ship) with a
 ## step left.
-## The Camp badge explains the camp: what it is, how it grows and what it
-## gives -- with this camp's own numbers -- and offers to go to the next build.
+## The Camp badge: a checklist of what finishes this Camp level -- each spot in
+## the open wave, with its stage, ticked off once fully built -- and what the
+## next level gives. It changes as the camp levels up. Its (i) button explains
+## the camp (_show_camp_info). A row not done glides Home to that spot.
 func _on_camp_badge_pressed() -> void:
+	var card := TSUI.dialog(self, 600)
+	var box: VBoxContainer = card["box"]
+	var close := func() -> void:   # built afresh each time, so let it go once hidden
+		TSUI.conceal(card["root"])
+		get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free)
+	var top := TSUI.hbox(8)
+	top.add_child(TSUI.spacer(68))
+	var ribbon := TSUI.ribbon("Your Camp", TSUI.MINT, 40, 380.0)
+	ribbon.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	top.add_child(ribbon)
+	var info := TSUI.icon_button("info", 60, TSUI.CARD)
+	info.pressed.connect(func():
+		close.call()
+		_show_camp_info())
+	top.add_child(info)
+	box.add_child(top)
+	var lv := TSProfile.camp_level()
+	box.add_child(TSUI.label("Camp Lv %d" % lv, 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var bar := TSUI.bar(TSUI.GOLD if lv >= TSProfile.CAMP_MAX_LEVEL else TSUI.GREEN, 18)
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.value = TSProfile.camp_level_progress()
+	box.add_child(bar)
+	var list := TSUI.card(Color(1.0, 0.97, 0.9), 20, 12, 2)
+	var rows := TSUI.vbox(6)
+	list.add_child(rows)
+	if lv >= TSProfile.CAMP_MAX_LEVEL:
+		rows.add_child(TSUI.wrap(TSUI.label("Your camp is finished! Your ship is open -- fix it up to fly to the next planet.", 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	else:
+		rows.add_child(TSUI.label("To reach Camp Lv %d:" % (lv + 1), 24, TSUI.INK))
+		for i: int in TSProfile.CAMP_WAVES[lv - 1]:
+			rows.add_child(_camp_check_row(i, func():
+				close.call()
+				_world.glide_to_part(i)))
+		var gift := TSUI.hbox(8)
+		gift.add_child(TSIcon.make("ship" if lv + 1 >= TSProfile.CAMP_MAX_LEVEL else "coin", 34))
+		var what := "Opens your ship!" if lv + 1 >= TSProfile.CAMP_MAX_LEVEL else "+%d%% coins on every win" % ((lv + 1) * TSProfile.CAMP_COIN_BONUS_PERCENT)
+		gift.add_child(TSUI.expand(TSUI.wrap(TSUI.label("Reward: %s (now +%d%%)" % [what, TSProfile.camp_coin_bonus_percent()], 20, TSFX.COL_GAIN))))
+		rows.add_child(gift)
+	box.add_child(list)
+	var next := -1
+	for i in TSProfile.PART_COUNT:
+		if TSProfile.is_part_available(i) and not TSProfile.is_part_max_level(i):
+			next = i
+			break
+	var buttons := TSUI.hbox(12)
+	if next >= 0:
+		var go := TSUI.expand(TSUI.button("Next Build", TSUI.GREEN, 26)) as Button
+		go.pressed.connect(func():
+			close.call()
+			_world.glide_to_part(next))
+		buttons.add_child(go)
+	var ok := TSUI.expand(TSUI.button("Got it", TSUI.PINK, 26)) as Button
+	ok.pressed.connect(close)
+	buttons.add_child(ok)
+	box.add_child(buttons)
+	TSUI.juice(box)
+	TSUI.reveal(card["root"], card["panel"])
+
+
+## One spot on the camp checklist: its picture, its name and stage, a pip for
+## each level, and a tick once it's fully built (the row faded). A row still
+## to do is a button that goes to the spot.
+func _camp_check_row(i: int, go: Callable) -> Control:
+	var done := TSProfile.part_level_of(i) >= TSProfile.part_max_level(i)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 64)
+	var face := TSUI.sb(Color(0.86, 0.97, 0.88) if done else Color.WHITE, 16, 2, 2, 6)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, face)
+	b.disabled = done
+	if not done:
+		b.pressed.connect(go)
+	var row := TSUI.hbox(10)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 10.0
+	row.offset_right = -10.0
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	var ic := TSIcon.make("part", 46, i)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+	var name_col := TSUI.vbox(0)
+	name_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	TSUI.expand(name_col)
+	name_col.add_child(TSUI.label(TSProfile.part_name(i), 22, TSUI.INK))
+	var sub := "Building..." if TSProfile.is_part_building(i) else ("Done!" if done else ("Not built yet" if TSProfile.part_level_of(i) == 0 else TSProfile.part_stage(i, TSProfile.part_level_of(i))))
+	name_col.add_child(TSUI.label(sub, 16, TSUI.MUTED))
+	row.add_child(name_col)
+	var pips := TSUI.hbox(4)
+	pips.alignment = BoxContainer.ALIGNMENT_CENTER
+	for n in TSProfile.part_max_level(i):
+		var pip := Panel.new()
+		pip.custom_minimum_size = Vector2(16, 16)
+		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pip.add_theme_stylebox_override("panel", TSUI.sb(TSUI.GREEN if n < TSProfile.part_level_of(i) else Color(TSUI.INK, 0.1), 99, 2, 0, 0))
+		pips.add_child(pip)
+	row.add_child(pips)
+	var mark: Control = TSIcon.make("check", 32) if done else TSUI.spacer(32)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(mark)
+	if done:
+		row.modulate.a = 0.7
+	return b
+
+
+## The camp explained (the checklist's (i)): what it is, how it grows and what
+## it gives -- with this camp's own numbers -- and the way to the next build.
+func _show_camp_info() -> void:
 	var card := TSUI.dialog(self, 600)
 	var box: VBoxContainer = card["box"]
 	box.add_child(TSUI.ribbon("Your Camp", TSUI.MINT, 40, 420.0))

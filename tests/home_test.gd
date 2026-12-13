@@ -65,7 +65,7 @@ func _run() -> void:
 	var card_text := ""
 	for l in camp_card.find_children("*", "Label", true, false):
 		card_text += (l as Label).text + " "
-	_check("tapping the Camp badge explains the camp, with its level and coin bonus", get_child_count() == dialogs_before + 1 and card_text.contains("Camp Lv 1") and card_text.contains("+%d%%" % TSProfile.camp_coin_bonus_percent()))
+	_check("tapping the Camp badge opens its checklist, with its level and coin bonus", get_child_count() == dialogs_before + 1 and card_text.contains("Camp Lv 1") and card_text.contains("+%d%%" % TSProfile.camp_coin_bonus_percent()))
 	for b in camp_card.find_children("*", "Button", true, false):
 		if (b as Button).text == "Got it":
 			(b as Button).pressed.emit()
