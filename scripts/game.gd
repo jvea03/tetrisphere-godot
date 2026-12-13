@@ -201,6 +201,9 @@ var _goal_row_box: PanelContainer   # the hole's row (icon and words), struck ou
 var _goal_icon_box: CenterContainer   # the icon column: as wide as the widest icon
 var _tie_icon_box: CenterContainer
 var _goal_grid: Control
+var _goal_rows: VBoxContainer   # the goal's rows (hidden while the streak has the pill)
+var _goal_streak: HBoxContainer   # the win streak's face in the goal pill
+var _goal_tag: PanelContainer   # GOAL (STREAK while the streak has the pill)
 var _goal_label: Label
 var _goal_open := -1   # cells open in the best spot for the hole, as last shown (-1: a fresh egg)
 var _boss_bar: Control           # the Shell Keeper's health and its next turn, on a boss level
@@ -436,6 +439,13 @@ func _build_hud() -> void:
 	var goal_rows := TSUI.vbox(2)
 	goal_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_pill.add_child(goal_rows)
+	_goal_rows = goal_rows
+	# The win streak's face, shown in the pill for a moment at a level's start
+	# (_streak_in_goal): a flame, the run, and what it brings.
+	_goal_streak = TSUI.hbox(10)
+	_goal_streak.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_streak.visible = false
+	_goal_pill.add_child(_goal_streak)
 	# Each row: its icon centred in a column as wide as the widest icon, then
 	# its words, so the words of both rows line up. A row sits in an empty
 	# PanelContainer, which lays the pencil's strike over it (_strike_goal).
@@ -462,6 +472,7 @@ func _build_hud() -> void:
 	_goal_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_goal_box.visible = false
 	var goal_tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
+	_goal_tag = goal_tag
 	goal_tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	goal_tag.z_index = 1
 	_goal_box.add_child(goal_tag)
@@ -808,6 +819,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	_set_level_text()
 	_ties_seen = -1
 	_goal_open = -1
+	_goal_face(false)
 	_apply_sky()
 	state = State.PLAYING
 	if _escape_tween != null:
@@ -922,6 +934,7 @@ func _resume() -> void:
 	_set_level_text()
 	_ties_seen = -1
 	_goal_open = -1
+	_goal_face(false)
 	_apply_sky()
 	_face(_piece_centre())
 	view.rebuild()
@@ -2138,18 +2151,70 @@ func _streak_rocks() -> void:
 	var rocks := TSProfile.win_streak_rocks()
 	if rocks <= 0 or state != State.PLAYING:
 		return
-	_streak_banner(rocks)
+	var in_pill := _goal_pill != null and _goal_pill.visible
+	if in_pill:
+		_goal_face(true, rocks)
+	else:
+		_streak_banner(rocks)
 	_fly_streak_pieces()
 	await get_tree().create_timer(STREAK_ROCK_DELAY).timeout
 	if not await _streak_clear(ball) or state != State.PLAYING or _rocks_flying:
+		if ball == _ball_seq:
+			_goal_face(false)
 		return
 	_streak_rocks_due = false
 	var targets := board.rock_targets(rocks, cursor)
-	if targets.is_empty():
-		return
-	_throw_rocks(_streak_from(), targets)
-	TSSfx.play("rock_launch")
+	if not targets.is_empty():
+		_throw_rocks(_streak_from(), targets)
+		TSSfx.play("rock_launch")
+	# Its work done, the pill turns back to the goal.
+	await get_tree().create_timer(STREAK_GOAL_HOLD).timeout
+	if ball == _ball_seq and is_inside_tree():
+		_goal_face(false, 0, true)
 
+
+
+const STREAK_GOAL_HOLD := 1.1   # the streak's face stays this long after its rocks fly
+
+## The goal pill's face: the goal (the GOAL tag over its rows), or for a
+## moment at a level's start the win streak (a coral STREAK tag, a flame,
+## "Win streak 3!" and what it brings). `flip` turns it over like a card.
+func _goal_face(streak: bool, rocks := 0, flip := false) -> void:
+	if _goal_streak == null or _goal_streak.visible == streak:
+		return
+	var swap := func() -> void:
+		if streak:
+			for c in _goal_streak.get_children():
+				c.queue_free()
+			var flame := TSIcon.make("flame", 44)
+			flame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_goal_streak.add_child(flame)
+			var words := TSUI.vbox(0)
+			words.add_child(TSUI.label("Win streak %d!" % TSProfile.win_streak, 26, TSUI.CORAL))
+			var gift := "Here comes a rock!" if rocks == 1 else "Here come %d rocks!" % rocks
+			if TSProfile.win_streak_pieces() > 0 and _has_piece_limit():
+				gift += "  +%d pieces" % TSProfile.win_streak_pieces()
+			words.add_child(TSUI.label(gift, 20, TSUI.INK))
+			_goal_streak.add_child(words)
+		_goal_streak.visible = streak
+		_goal_rows.visible = not streak
+		var tag_label: Label = _goal_tag.get_meta("label")
+		tag_label.text = "STREAK" if streak else "GOAL"
+		_goal_tag.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CORAL if streak else TSUI.BUTTER, 99, 2, 0, 12))
+		tag_label.add_theme_color_override("font_color", Color.WHITE if streak else TSUI.INK)
+	if not flip and not streak:
+		swap.call()
+		return
+	# Turned over: squashed flat, the other face, and back with a bounce.
+	_goal_box.pivot_offset = _goal_box.size * 0.5
+	var tw := _goal_box.create_tween()
+	tw.tween_property(_goal_box, "scale:y", 0.0, 0.12).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		swap.call()
+		_goal_box.reset_size()
+		_goal_box.pivot_offset = _goal_box.size * 0.5
+		TSSfx.play("shimmer" if streak else "tap"))
+	tw.tween_property(_goal_box, "scale:y", 1.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 ## Where a win streak's rocks and bonus pieces fly from: the goal pill under
 ## the hearts, or the middle heart when it is hidden.
