@@ -202,6 +202,10 @@ var _goal_icon_box: CenterContainer   # the icon column: as wide as the widest i
 var _tie_icon_box: CenterContainer
 var _goal_grid: Control
 var _goal_rows: VBoxContainer   # the goal's rows (hidden while the streak has the pill)
+var _under_hearts: VBoxContainer   # the goal pill (and a challenge's clock) under LEVEL N
+var _tray_nodes: Array = []   # the piece trays, their arrow and the piece counter: slid away for a win
+var _hud_slid := {}   # node -> its position before _slide_hud_away
+var _hud_slide: Tween
 var _goal_streak: HBoxContainer   # the win streak's face in the goal pill
 var _goal_tag: PanelContainer   # GOAL (STREAK while the streak has the pill)
 var _goal_label: Label
@@ -395,6 +399,7 @@ func _build_hud() -> void:
 	tie_row.add_child(_tie_label)
 	# Under LEVEL N, centred: the goal, then a challenge's clock.
 	var under_hearts := TSUI.vbox(6)
+	_under_hearts = under_hearts
 	under_hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	under_hearts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
 	under_hearts.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -513,6 +518,7 @@ func _build_hud() -> void:
 	next_tray.add_theme_stylebox_override("panel", next_style)
 	next_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(next_tray)
+	_tray_nodes = [next_tray]
 	# The arrow: the small tray's piece slides down into the big one.
 	var arrow := Control.new()
 	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -523,6 +529,7 @@ func _build_hud() -> void:
 		pts.append(pts[0])
 		arrow.draw_polyline(pts, TSToon.INK, 3.0, true))
 	root.add_child(arrow)
+	_tray_nodes.append(arrow)
 	_next_box = Control.new()
 	_next_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_next_box)
@@ -555,6 +562,7 @@ func _build_hud() -> void:
 	_pieces_word = TSUI.label("pieces left", 18, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pieces_col.add_child(_pieces_word)
 	root.add_child(_pieces_pill)
+	_tray_nodes.append_array([_next_box, _hold_tray, _pieces_pill])
 
 	var boosters_at := _pin(root, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, 0.0))
 	_build_bomb_button(boosters_at)
@@ -820,6 +828,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	_ties_seen = -1
 	_goal_open = -1
 	_goal_face(false)
+	_slide_hud_back()
 	_apply_sky()
 	state = State.PLAYING
 	if _escape_tween != null:
@@ -935,6 +944,7 @@ func _resume() -> void:
 	_ties_seen = -1
 	_goal_open = -1
 	_goal_face(false)
+	_slide_hud_back()
 	_apply_sky()
 	_face(_piece_centre())
 	view.rebuild()
@@ -2174,6 +2184,41 @@ func _streak_rocks() -> void:
 
 
 
+
+const HUD_SLIDE_AFTER := 0.55   # into a win: the pencil has struck the last goal
+const HUD_SLIDE_SECONDS := 0.35
+
+## A win clears the stage for the escape: once the pencil has struck the last
+## goal, the goal pill slides up off the top and the piece trays (with their
+## arrow and the piece counter) off the left. They come back for the next egg
+## (_slide_hud_back).
+func _slide_hud_away() -> void:
+	if _hud_slide != null and _hud_slide.is_valid():
+		_hud_slide.kill()
+	_hud_slide = create_tween()
+	_hud_slide.tween_interval(HUD_SLIDE_AFTER)
+	_hud_slide.tween_callback(func() -> void:
+		if state != State.WON:
+			return
+		var off := PIECE_COLUMN_X + TRAY_SIZE + 60.0
+		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		for n: Control in _tray_nodes + [_under_hearts]:
+			if not _hud_slid.has(n):
+				_hud_slid[n] = n.position
+		for n: Control in _tray_nodes:
+			tw.tween_property(n, "position:x", (_hud_slid[n] as Vector2).x - off, HUD_SLIDE_SECONDS)
+		tw.tween_property(_under_hearts, "position:y", -_under_hearts.size.y - 40.0, HUD_SLIDE_SECONDS)
+		_hud_slide = tw)
+
+
+func _slide_hud_back() -> void:
+	if _hud_slide != null and _hud_slide.is_valid():
+		_hud_slide.kill()
+	for n: Control in _hud_slid:
+		if is_instance_valid(n):
+			n.position = _hud_slid[n]
+	_hud_slid.clear()
+
 const STREAK_GOAL_HOLD := 1.1   # the streak's face stays this long after its rocks fly
 
 ## The goal pill's face: the goal (the GOAL tag over its rows), or for a
@@ -2840,6 +2885,7 @@ func _win() -> void:
 	_egg_gone = false
 	_escape_from = Time.get_ticks_msec()
 	get_tree().create_timer(SKIP_HINT_AFTER).timeout.connect(_show_skip_hint)
+	_slide_hud_away()
 	_pay_win()
 	# A slide can open the hole; let go of the held piece.
 	_gesture = Gesture.NONE
