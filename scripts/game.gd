@@ -19,8 +19,8 @@ const NEXT_PX := 14.0
 const PIECE_COLUMN_X := 20.0   # the next piece and the holding tray, down the left
 const TRAY_SIZE := 124.0       # the holding tray: room for any piece at HOLD_PX
 const CAMERA_MARGIN := 48.0    # the least room left at the top for a phone's camera
-const NEXT_MID_Y := 192.0       # below the top margin: the next piece, centred here over the tray
-const TRAY_TOP := 256.0         # below the top margin: the holding tray
+const NEXT_MID_Y := 146.0       # below the top margin: the next piece, centred here over the tray
+const TRAY_TOP := 210.0         # below the top margin: the holding tray
 const BOOSTER_SPACING := 150.0  # the Any Piece and Rocks buttons, either side of the bomb
 const ROCKS_PER_SHOT := 2       # rocks fired per use of the Rocks booster
 const FREE_BOOSTERS := 99      # what a booster counts as on its lesson level (_free_booster): never runs out
@@ -5404,6 +5404,8 @@ func _refresh_boss() -> void:
 	_boss_bar.queue_redraw()
 	if board.boss_max > 0 and board.boss_hp > 0:
 		view.set_boss_angry(board.boss_raging())
+	# Its power coming: the face on the egg acts out the drops left (set_boss_charge).
+	view.set_boss_charge(board.boss_due() if board.boss_max > 0 and board.boss_hp > 0 and state == State.PLAYING else 0)
 
 
 ## A weak spot hit: the spot flashes and throws coral sparks and a ring, the
@@ -5553,7 +5555,7 @@ func _draw_boss_bar() -> void:
 	# The name and its health bar; under it a weak spot pictured (a grey stone
 	# block with the glowing red stud the egg shows) and how many hits on them
 	# are left.
-	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
+	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 96.0, 18.0)   # to the right edge: no turn counter (the face on the egg shows it coming)
 	c.draw_string(font, Vector2(76.0, 26.0), "BIG BAD WOOF", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
 	var spot := Rect2(76.0, 59.0, 24.0, 24.0)
 	c.draw_style_box(TSUI.sb(Color(0.72, 0.7, 0.78), 6, 2, 2, 0), spot)
@@ -5575,13 +5577,6 @@ func _draw_boss_bar() -> void:
 	for n in range(1, board.boss_max):
 		var x := bar.position.x + bar.size.x * float(n) / float(board.boss_max)
 		c.draw_line(Vector2(x, bar.position.y + 3.0), Vector2(x, bar.end.y - 3.0), Color(TSUI.INK, 0.28), 2.0, true)
-	# Its next turn: the drops to go, over "drops".
-	var due := str(board.boss_due())
-	var right := BOSS_BAR.x - 46.0
-	var mid := BOSS_BAR.y * 0.5 - 32.0   # the pair centred in the bar
-	c.draw_string(font, Vector2(right - font.get_string_size(due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x * 0.5, mid + 36.0), due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, TSUI.CORAL if board.boss_due() == 1 else TSUI.INK)
-	var word := "turn in"
-	c.draw_string(font, Vector2(right - font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, mid + 54.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TSUI.MUTED)
 
 
 ## The beaten Keeper goes in a poof: its caps and face shrink away under a
@@ -5640,7 +5635,7 @@ func _show_skip_hint() -> void:
 	var area := _hud.size
 	hint.size = Vector2(area.x, 40.0)
 	var boosters_top := _btn_bomb.get_global_rect().position.y if _btn_bomb != null else area.y * 0.88
-	hint.position = Vector2(0.0, boosters_top - 58.0)
+	hint.position = Vector2(0.0, boosters_top - 96.0)
 	hint.modulate.a = 0.0
 	_fx.add_sibling(hint)   # over the HUD, under the cards, as the catch is
 	_skip_hint = hint
