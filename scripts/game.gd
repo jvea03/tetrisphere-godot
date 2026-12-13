@@ -2170,16 +2170,29 @@ func _streak_rocks() -> void:
 	else:
 		_streak_banner(rocks)
 	_fly_streak_pieces()
-	await get_tree().create_timer(STREAK_ROCK_DELAY).timeout
+	await get_tree().create_timer(STREAK_ROCK_DELAY - SLING_PULL_SECONDS).timeout
 	if not await _streak_clear(ball) or state != State.PLAYING or _rocks_flying:
 		if ball == _ball_seq:
 			_goal_face(false)
 		return
+	# A slingshot springs up beside the egg and pulls back, then lets fly.
+	var sling: Control = null
+	if not board.rock_targets(rocks, cursor).is_empty():
+		sling = _sling_make(rocks)
+		await get_tree().create_timer(SLING_PULL_SECONDS).timeout
+		if ball != _ball_seq or state != State.PLAYING or _rocks_flying or not is_inside_tree():
+			if is_instance_valid(sling):
+				sling.queue_free()
+			if ball == _ball_seq:
+				_goal_face(false)
+			return
 	_streak_rocks_due = false
 	var targets := board.rock_targets(rocks, cursor)
 	if not targets.is_empty():
-		_throw_rocks(_streak_from(), targets)
+		_throw_rocks(_sling_release(sling) if is_instance_valid(sling) else _streak_from(), targets)
 		TSSfx.play("rock_launch")
+	elif is_instance_valid(sling):
+		sling.queue_free()
 	# Its work done, the pill turns back to the goal.
 	await get_tree().create_timer(STREAK_GOAL_HOLD).timeout
 	if ball == _ball_seq and is_inside_tree():
@@ -2269,6 +2282,97 @@ func _goal_face(streak: bool, rocks := 0, flip := false) -> void:
 
 ## Where a win streak's rocks and bonus pieces fly from: the goal pill under
 ## the hearts, or the middle heart when it is hidden.
+## The win streak's slingshot: a wooden Y with a red band springs up at the
+## screen's right, aimed at the egg, and over SLING_PULL_SECONDS draws its
+## band back with the rocks in its pouch. _sling_release lets fly.
+const SLING_PULL_SECONDS := 0.6
+const SLING_SCALE := 1.35
+const SLING_WOOD := Color(0.76, 0.5, 0.28)
+const SLING_BAND := Color(0.88, 0.3, 0.34)
+func _sling_make(rocks: int) -> Control:
+	var sling := Control.new()
+	sling.name = "Slingshot"
+	sling.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sling.size = Vector2(160.0, 230.0)
+	sling.pivot_offset = Vector2(80.0, 130.0)   # the fork's joint
+	sling.set_meta("pull", 0.0)
+	var egg := _camera.unproject_position(view.global_position)
+	var joint := Vector2(_hud.size.x - 140.0, egg.y - 380.0)   # up in the open sky, right of the egg
+	sling.position = joint - sling.pivot_offset
+	sling.rotation = 0.0   # standing upright
+	var stone := TSIcon.make("rocks", 76.0 if rocks <= 1 else 86.0)
+	stone.size = stone.custom_minimum_size
+	stone.name = "Stone"
+	sling.add_child(stone)
+	sling.draw.connect(func() -> void: _sling_draw(sling))
+	_fx.add_sibling(sling)
+	_sling_pull(sling, 0.0)
+	sling.scale = Vector2.ZERO
+	var tw := sling.create_tween()
+	tw.tween_property(sling, "scale", Vector2.ONE * SLING_SCALE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void: _sling_pull(sling, v), 0.0, 1.0, SLING_PULL_SECONDS - 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	return sling
+
+
+## Where the pouch sits (local): between the fork's tips at rest, drawn back
+## past the handle at full pull (negative overshoots forward on the release).
+func _sling_pouch(v: float) -> Vector2:
+	return Vector2(80.0, 56.0 + v * 130.0)
+
+
+func _sling_pull(sling: Control, v: float) -> void:
+	sling.set_meta("pull", v)
+	var stone := sling.get_node_or_null("Stone") as Control
+	if stone != null:
+		stone.position = _sling_pouch(v) - stone.size * 0.5
+	sling.queue_redraw()
+
+
+func _sling_draw(sling: Control) -> void:
+	var tip_l := Vector2(34.0, 50.0)
+	var tip_r := Vector2(126.0, 50.0)
+	var joint := Vector2(80.0, 130.0)
+	var foot := Vector2(80.0, 222.0)
+	var pouch := _sling_pouch(float(sling.get_meta("pull", 0.0)))
+	# the frame: an outlined wooden Y
+	for pass_ in 2:
+		var w := 26.0 if pass_ == 0 else 16.0
+		var col := TSUI.INK if pass_ == 0 else SLING_WOOD
+		for seg in [[joint, foot], [joint, tip_l], [joint, tip_r]]:
+			sling.draw_line(seg[0], seg[1], col, w, true)
+		for p in [joint, foot, tip_l, tip_r]:
+			sling.draw_circle(p, w * 0.5, col)
+	# a grip wrapped round the handle
+	for k in 3:
+		var y := 168.0 + k * 14.0
+		sling.draw_line(Vector2(70.0, y), Vector2(90.0, y + 5.0), Color(TSUI.INK, 0.55), 3.0, true)
+	# the band, from each tip to the pouch
+	for tip in [tip_l, tip_r]:
+		sling.draw_line(tip, pouch, TSUI.INK, 9.0, true)
+		sling.draw_line(tip, pouch, SLING_BAND, 5.0, true)
+	sling.draw_style_box(TSUI.sb(Color(0.5, 0.3, 0.18), 8, 2, 0, 0), Rect2(pouch - Vector2(22.0, 10.0), Vector2(44.0, 20.0)))
+
+
+## Lets fly: the band snaps forward past the fork and wobbles still, the stone
+## leaves the pouch, and the slingshot shrinks away. Returns the screen point
+## the rocks fly from (the fork's mouth).
+func _sling_release(sling: Control) -> Vector2:
+	var stone := sling.get_node_or_null("Stone") as Control
+	if stone != null:
+		stone.hide()
+	var from := sling.get_global_transform() * _sling_pouch(0.0)
+	var tw := sling.create_tween()
+	tw.tween_method(func(v: float) -> void: _sling_pull(sling, v), 1.0, -0.3, 0.07)
+	tw.tween_method(func(v: float) -> void: _sling_pull(sling, v), -0.3, 0.0, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(sling, "rotation", sling.rotation - 0.12, 0.08)
+	tw.tween_property(sling, "rotation", sling.rotation, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.25)
+	tw.tween_property(sling, "scale", Vector2.ZERO, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(sling.queue_free)
+	_fx.burst(from, [SLING_BAND, Color.WHITE, ROCK_DUST], 8, 300.0, 0.3, 6.0, 0.0)
+	return from
+
+
 func _streak_from() -> Vector2:
 	if _goal_pill != null and _goal_pill.visible:
 		return _goal_pill.get_global_rect().get_center()
