@@ -2502,6 +2502,8 @@ static var sets_rank: Dictionary = {}
 ## stars], so the leaderboard can animate a climb (or a slip) since then.
 static var board_seen: Dictionary = {}
 static var blocked_players: Array = []
+## When a leaderboard bot last sent this player a sticker (Online._maybe_bot_sticker).
+static var bot_sticker_at := 0
 
 # -- invite a friend (in the Inbox; online.gd's invite section) ----------------
 ## Each player has a friend code; a newer player enters it in their Inbox (any
@@ -3982,6 +3984,7 @@ static func ensure_loaded() -> void:
 			pending_board_results.append(r)
 	stickers_owned = (g.call("stickers_owned", []) as Array).filter(func(id: Variant) -> bool: return TSStickers.ALL.has(str(id)))
 	blocked_players = (g.call("blocked_players", []) as Array).duplicate()
+	bot_sticker_at = int(g.call("bot_sticker_at", 0))
 	invite_code = str(g.call("invite_code", ""))
 	first_play_date = str(g.call("first_play_date", ""))   # none kept: a save from before, so not a new player
 	invited_by = str(g.call("invited_by", ""))
@@ -4178,6 +4181,7 @@ static func save() -> void:
 	s.call("pass_tickets", pass_tickets)
 	s.call("battle_pass_auto_claimed", battle_pass_auto_claimed)
 	s.call("blocked_players", blocked_players)
+	s.call("bot_sticker_at", bot_sticker_at)
 	s.call("invite_code", invite_code)
 	s.call("first_play_date", first_play_date)
 	s.call("invited_by", invited_by)
