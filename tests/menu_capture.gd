@@ -141,7 +141,7 @@ func _ready() -> void:
 		TSHunt.start_day -= 2
 		TSHunt.claimed[0] = true
 		TSHunt.claimed[1] = true
-	if args_has("ready"):
+	if args_has("ready") or args_has("collect"):
 		# `-- hunt ready`: Day 1's quests done, its coins waiting to be collected.
 		TSHunt.roll()
 		TSHunt.note_level_reached(TSHunt.goal_level(1, 0))
