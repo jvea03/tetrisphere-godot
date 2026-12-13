@@ -3485,20 +3485,29 @@ func _ace_stamp(stage: Control, center: Vector2) -> void:
 	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var word := TSUI.label("Ace!", 48, TSUI.CORAL.darkened(0.15), HORIZONTAL_ALIGNMENT_CENTER)
 	stamp.add_child(word)
+	stamp.modulate.a = 0.0
 	stage.add_child(stamp)
+	# Measured once the card has laid it out (its font settles then).
+	await get_tree().process_frame
+	if not is_instance_valid(stamp) or not stamp.is_inside_tree():
+		return
 	stamp.size = stamp.get_combined_minimum_size()
 	stamp.position = center - stamp.size * 0.5
 	stamp.pivot_offset = stamp.size * 0.5
 	stamp.rotation = -0.22
-	stamp.modulate.a = 0.0
-	# The rubber stamp itself, its pad's middle over the mark's.
-	const TOOL := 150.0
-	var tool := TSIcon.make("stamp", TOOL)
+	# The rubber stamp itself: its pad (the icon's x 0.1-0.9, y 0.76-0.92) as
+	# wide as the mark, its face on the mark's bottom edge so the stamp covers
+	# the mark as it presses; both tilt alike about that point.
+	var tool_px := stamp.size.x / 0.8
+	var pad_mid := Vector2(0.5, 0.92) * tool_px
+	center += Vector2(0.0, stamp.size.y * 0.5).rotated(-0.22)
+	var tool := TSIcon.make("stamp", tool_px)
 	stage.add_child(tool)
-	var down := center - Vector2(TOOL * 0.5, TOOL * 0.84) + Vector2(14.0, 18.0)   # its pad on the mark
+	tool.size = Vector2(tool_px, tool_px)
+	var down := center - pad_mid
 	var up := down - Vector2(0.0, 70.0)
 	tool.position = up + Vector2(90.0, -60.0)
-	tool.pivot_offset = Vector2(TOOL * 0.5, TOOL * 0.84)
+	tool.pivot_offset = pad_mid
 	tool.rotation = 0.5
 	tool.modulate.a = 0.0
 	var tw := stamp.create_tween()
