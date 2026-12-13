@@ -3460,8 +3460,52 @@ func _fill_first_win_top(box: VBoxContainer) -> void:
 	_stage_center(hero, TSUI.halo(TSIcon.make("milky", 230, _creature.kind + 1, "rescued"), 320.0, TSUI.GOLD))
 	for s in [[Vector2(58, 70), 34.0, 0.0], [Vector2(352, 230), 28.0, 0.6], [Vector2(78, 236), 24.0, 1.1]]:
 		_twinkle_star(hero, s[0], s[1], s[2])
+	_ace_stamp(hero, Vector2(388, 150))
 	box.add_child(hero)
 
+
+
+const ACE_STAMP_DELAY := 0.55   # once the card has popped up
+
+## An ace (won on the first try): an "Ace!" stamp beside the critter. It
+## drops in big and tilted, slams down to size with a thump, a shake of the
+## stage and a puff of sparkles, and stays, inked in red like a rubber stamp.
+func _ace_stamp(stage: Control, center: Vector2) -> void:
+	var stamp := PanelContainer.new()
+	var face := StyleBoxFlat.new()
+	face.bg_color = Color(1.0, 1.0, 1.0, 0.55)
+	face.border_color = TSUI.CORAL.darkened(0.15)
+	face.set_border_width_all(5)
+	face.set_corner_radius_all(16)
+	face.content_margin_left = 16.0
+	face.content_margin_right = 16.0
+	face.content_margin_top = 2.0
+	face.content_margin_bottom = 2.0
+	stamp.add_theme_stylebox_override("panel", face)
+	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var word := TSUI.label("Ace!", 48, TSUI.CORAL.darkened(0.15), HORIZONTAL_ALIGNMENT_CENTER)
+	stamp.add_child(word)
+	stage.add_child(stamp)
+	stamp.size = stamp.get_combined_minimum_size()
+	stamp.position = center - stamp.size * 0.5
+	stamp.pivot_offset = stamp.size * 0.5
+	stamp.rotation = -0.5
+	stamp.scale = Vector2(3.0, 3.0)
+	stamp.modulate.a = 0.0
+	var tw := stamp.create_tween()
+	tw.tween_interval(ACE_STAMP_DELAY)
+	tw.tween_property(stamp, "modulate:a", 1.0, 0.08)
+	tw.parallel().tween_property(stamp, "scale", Vector2(0.92, 0.92), 0.16).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(stamp, "rotation", -0.22, 0.16)
+	tw.tween_callback(func() -> void:
+		TSSfx.play("knock")
+		TSHaptics.medium()
+		TSFX.sparkle_burst(_hud, stamp)
+		var shake := stage.create_tween()
+		for k in 4:
+			shake.tween_property(stage, "position:x", stage.position.x + (6.0 if k % 2 == 0 else -6.0) * (1.0 - k * 0.25), 0.035)
+		shake.tween_property(stage, "position:x", stage.position.x, 0.04))
+	tw.tween_property(stamp, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 ## A challenge's time left on the clock, on the win card.
 func _fill_clock_left(box: VBoxContainer) -> void:
