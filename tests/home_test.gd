@@ -67,10 +67,10 @@ func _run() -> void:
 		card_text += (l as Label).text + " "
 	_check("tapping the Camp badge opens its checklist, with its level and coin bonus", get_child_count() == dialogs_before + 1 and card_text.contains("Camp Lv 1") and card_text.contains("+%d%%" % TSProfile.camp_coin_bonus_percent()))
 	for b in camp_card.find_children("*", "Button", true, false):
-		if (b as Button).text == "Got it":
+		if (b as Button).flat and b.get_child_count() > 0 and b.get_child(0) is TSIcon and (b.get_child(0) as TSIcon).icon == "close":
 			(b as Button).pressed.emit()
 	await get_tree().create_timer(0.6).timeout
-	_check("and Got it closes it for good", not is_instance_valid(camp_card) or camp_card.is_queued_for_deletion())
+	_check("and its X closes it for good", not is_instance_valid(camp_card) or camp_card.is_queued_for_deletion())
 
 	var points := TSProfile.collection_points()
 	var coins := TSProfile.coin_count

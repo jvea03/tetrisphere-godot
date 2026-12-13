@@ -339,15 +339,17 @@ func _on_camp_badge_pressed() -> void:
 		TSUI.conceal(card["root"])
 		get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free)
 	var top := TSUI.hbox(8)
-	top.add_child(TSUI.spacer(68))
-	var ribbon := TSUI.ribbon("Your Camp", TSUI.MINT, 40, 380.0)
-	ribbon.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
-	top.add_child(ribbon)
 	var info := TSUI.icon_button("info", 60, TSUI.CARD)
 	info.pressed.connect(func():
 		close.call()
 		_show_camp_info())
 	top.add_child(info)
+	var ribbon := TSUI.ribbon("Your Camp", TSUI.MINT, 40, 380.0)
+	ribbon.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	top.add_child(ribbon)
+	var x := TSUI.close_button()
+	x.pressed.connect(close)
+	top.add_child(x)
 	box.add_child(top)
 	var lv := TSProfile.camp_level()
 	box.add_child(TSUI.label("Camp Lv %d" % lv, 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
@@ -392,22 +394,6 @@ func _on_camp_badge_pressed() -> void:
 		gift.add_child(TSUI.expand(TSUI.wrap(TSUI.label("Reward: %s (now +%d%%)" % [what, TSProfile.camp_coin_bonus_percent()], 20, TSFX.COL_GAIN))))
 		rows.add_child(gift)
 	box.add_child(list)
-	var next := -1
-	for i in TSProfile.PART_COUNT:
-		if TSProfile.is_part_available(i) and not TSProfile.is_part_max_level(i):
-			next = i
-			break
-	var buttons := TSUI.hbox(12)
-	if next >= 0:
-		var go := TSUI.expand(TSUI.button("Next Build", TSUI.GREEN, 26)) as Button
-		go.pressed.connect(func():
-			close.call()
-			_world.glide_to_part(next))
-		buttons.add_child(go)
-	var ok := TSUI.expand(TSUI.button("Got it", TSUI.PINK, 26)) as Button
-	ok.pressed.connect(close)
-	buttons.add_child(ok)
-	box.add_child(buttons)
 	TSUI.juice(box)
 	TSUI.reveal(card["root"], card["panel"])
 
