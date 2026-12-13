@@ -382,8 +382,8 @@ func _build_hud() -> void:
 	var tie_row := TSUI.hbox(6)
 	tie_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tie_pill.add_child(tie_row)
-	tie_row.add_child(TSIcon.make("tie", 30))
-	_tie_label = TSUI.label("", 22, TSUI.INK)
+	tie_row.add_child(TSIcon.make("tie", 34))
+	_tie_label = TSUI.label("", 24, TSUI.INK)
 	tie_row.add_child(_tie_label)
 	# Under LEVEL N, centred: the goal, then a challenge's clock.
 	var under_hearts := TSUI.vbox(6)
@@ -421,23 +421,28 @@ func _build_hud() -> void:
 	# The goal, under the hearts: a GOAL tag, the hole the critter needs as a
 	# little grid that fills in as the best spot for it opens up, and in words.
 	_goal_pill = PanelContainer.new()
-	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
-	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 14.0
-	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 12.0
+	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 9))
+	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 18.0
+	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 16.0
 	_goal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_goal_pill.visible = false
-	var goal_row := TSUI.hbox(8)
+	# Two rows: the hole, then (on levels with them) the tie-downs left.
+	var goal_rows := TSUI.vbox(2)
+	goal_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_pill.add_child(goal_rows)
+	var goal_row := TSUI.hbox(10)
 	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_goal_pill.add_child(goal_row)
+	goal_rows.add_child(goal_row)
 	_goal_grid = Control.new()
 	_goal_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_goal_grid.draw.connect(_draw_goal_grid)
 	goal_row.add_child(_goal_grid)
-	_goal_label = TSUI.label("", 22, TSUI.INK)
+	_goal_label = TSUI.label("", 27, TSUI.INK)
 	goal_row.add_child(_goal_label)
-	goal_row.add_child(_tie_pill)
+	_tie_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	goal_rows.add_child(_tie_pill)
 	# The gold GOAL tag sits on the pill's top edge.
 	_goal_box = TSUI.vbox(-12)
 	_goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4648,10 +4653,10 @@ func _note_ties() -> void:
 		_level_ties = left
 	_ties_seen = left
 	_tie_pill.visible = _level_ties > 0
-	_tie_label.text = str(left)
+	_tie_label.text = "%d tie-down%s left" % [left, "" if left == 1 else "s"]
 
 
-const GOAL_CELL := 13.0
+const GOAL_CELL := 16.0
 const GOAL_GAP := 3.0
 
 ## The goal pill: "Make a 3x3 hole", and a 3x3 grid with one square filled per
