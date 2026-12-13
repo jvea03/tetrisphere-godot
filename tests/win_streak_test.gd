@@ -86,16 +86,13 @@ func _run() -> void:
 	_check("a 6-win streak throws two (%d)" % six, six >= 1 and six <= 2)
 	var many := await _start_on(9)
 	_check("a longer run still throws two at most (%d)" % many, many >= 1 and many <= 2)
-	_check("the pill under the hearts shows the run", _streak_pill.visible and _streak_label.text == "9")
+	_check("no streak pill on the HUD", not _streak_pill.visible)
 
 	TSProfile.streak_intro_seen = false
 	TSProfile.win_streak = 1
 	_start_level(41)
 	await get_tree().create_timer(0.3).timeout
-	_check("the first level with the pill opens with the streak's card, on the pill", _tutorial.visible and _says_tutorial("Win streak!") and _says_tutorial("from 2 wins"))
-	_tutorial._next.pressed.emit()
-	await get_tree().create_timer(0.3).timeout
-	_check("and only once", TSProfile.streak_intro_seen and not _tutorial.visible)
+	_check("no streak card any more (the pill is gone)", not _says_tutorial("Win streak!"))
 	_start_level(41)
 	await get_tree().create_timer(0.3).timeout
 	_check("(not again on the next level)", not _tutorial.visible)
@@ -135,9 +132,8 @@ func _run() -> void:
 	await get_tree().create_timer(STREAK_ROCK_DELAY + 1.5).timeout
 	_check("and fly when it is continued", _thrown == 1 and not bool(_snapshot()["streak_rocks_due"]))
 	_lose()
-	_check("a loss hides the streak pill", not _streak_pill.visible)
 	_revive(LIVES)
-	_check("a continue brings it back", _streak_pill.visible and _streak_label.text == "2")
+	_check("a continue keeps the run (2)", TSProfile.win_streak == 2)
 
 	TSProfile.win_streak = 10
 	_lose()

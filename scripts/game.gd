@@ -74,7 +74,7 @@ var bomb_armed := false     # bombs themselves are kept in TSProfile.bomb_count
 var _streak_lost := 0       # the run a loss just ended, given back if a continue saves the level
 var _ball_seq := 0          # bumped for each ball started or resumed: a late timer can tell it is stale
 var _streak_rocks_due := false   # the win streak's rocks still to fly this ball (kept if it is parked first)
-var _streak_pill: PanelContainer   # under the hearts: the win streak so far
+var _streak_pill: PanelContainer   # hidden: the win streak's count (the rocks and +pieces still fly from the HUD)
 var _streak_label: Label
 var lives := LIVES
 var lose_reason := ""
@@ -2081,8 +2081,7 @@ func _streak_level() -> bool:
 func _refresh_streak_pill() -> void:
 	if _streak_pill == null:
 		return
-	_streak_pill.visible = state == State.PLAYING and not is_daily and not is_challenge and TSProfile.win_streak > 0 \
-		and TSProfile.win_streak_counts(current_level)
+	_streak_pill.visible = false   # no streak pill on the HUD any more: the level-start banner says the run
 	_streak_label.text = str(TSProfile.win_streak)
 
 
@@ -2109,8 +2108,16 @@ func _streak_rocks() -> void:
 	var targets := board.rock_targets(rocks, cursor)
 	if targets.is_empty():
 		return
-	_throw_rocks(_streak_pill.get_global_rect().get_center(), targets)
+	_throw_rocks(_streak_from(), targets)
 	TSSfx.play("rock_launch")
+
+
+## Where a win streak's rocks and bonus pieces fly from: the goal pill under
+## the hearts, or the middle heart when it is hidden.
+func _streak_from() -> Vector2:
+	if _goal_pill != null and _goal_pill.visible:
+		return _goal_pill.get_global_rect().get_center()
+	return (_hearts[1] as Node2D).global_position
 
 
 ## The win streak's bonus pieces fly in as its banner shows: a "+2" pops out
@@ -2130,7 +2137,7 @@ func _fly_streak_pieces() -> void:
 	_hud.add_child(tag)
 	tag.size = tag.get_combined_minimum_size()
 	tag.pivot_offset = tag.size * 0.5
-	var from := _streak_pill.get_global_rect().get_center() - tag.size * 0.5
+	var from := _streak_from() - tag.size * 0.5
 	var to := _pieces_pill.get_global_rect().get_center() - tag.size * 0.5
 	var lift := Vector2((from.x + to.x) * 0.5, minf(from.y, to.y) - 90.0)   # the arc's high point
 	tag.position = from
@@ -3912,23 +3919,6 @@ func _start_pieces_intro() -> void:
 	])
 
 
-## The win streak, once: as its pill first shows (the first level after a
-## counted win, from November 4), what each run of wins brings.
-func _start_streak_intro() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not is_inside_tree() or TSProfile.streak_intro_seen or _tutorial.visible or state != State.PLAYING or not _streak_pill.visible:
-		return
-	_tutorial.finished.connect(func():
-		TSProfile.streak_intro_seen = true
-		TSProfile.save(), CONNECT_ONE_SHOT)
-	var tiers: Array = TSProfile.WIN_STREAK_TIERS
-	_tutorial.start([
-		{"rect": _streak_pill.get_global_rect().grow(8.0),
-			"text": "Win streak! Win levels in a row: from %d wins each egg starts with a free rock, from %d you also get +%d pieces, and from %d a second rock. Lose a level and it starts over." % [tiers[0], tiers[1], TSProfile.WIN_STREAK_PIECES, tiers[2]]},
-	])
-
-
 ## What the next refill of hearts costs: the first on a ball is on sale.
 func _continue_cost() -> int:
 	return FIRST_CONTINUE_COST if continues_bought == 0 else LIVES_REFILL_COST
@@ -4190,8 +4180,6 @@ func _maybe_start_tutorials() -> void:
 		_start_booster_tutorial(_btn_swap, "swap", "The Any Piece! Tap it to turn your piece into a wild block that becomes whatever it touches -- drop it by any pair to make a match. Free on this level, and %d to keep." % TSProfile.SWAP_UNLOCK_GRANT)
 	elif TSProfile.rocks_unlocked and not TSProfile.rocks_tutorial_seen:
 		_start_booster_tutorial(_btn_rocks, "rocks", "Rocks! Tap to fire two rocks: each one lands on a pair and finishes the match. Free on this level, and %d shots to keep." % TSProfile.ROCKS_UNLOCK_GRANT)
-	elif not TSProfile.streak_intro_seen and _streak_level() and TSProfile.win_streak > 0:
-		_start_streak_intro()
 	elif not TSProfile.pieces_intro_seen and _has_piece_limit():
 		# Last in line: the first counted level with no other lesson.
 		_start_pieces_intro()
