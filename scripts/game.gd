@@ -3129,6 +3129,8 @@ func _go_home() -> void:
 func _show_win_card() -> void:
 	if not is_inside_tree() or state != State.WON:
 		return
+	for n in get_tree().get_nodes_in_group("star_badge"):
+		n.queue_free()
 	var box: VBoxContainer = _win_card["box"]
 	for c in box.get_children():
 		c.queue_free()
@@ -3176,8 +3178,19 @@ func _show_win_card() -> void:
 	row.add_child(_reward_stack("coin", coin_amount))
 	row.add_child(_reward_stack("materials", TSUI.label("+%d" % _win_materials, 34)))
 	if _win_features:
-		var star_amount := TSUI.label("+%d" % _win_stars, 34)
-		row.add_child(_reward_stack("star", star_amount))
+		# The stars show the plain count first; the first-try bonus and a Stars
+		# Weekend's multiplier then land on it one after the other
+		# (_animate_star_bonuses).
+		var mult := maxi(TSProfile.star_multiplier(), 1)
+		var bonus := FIRST_ATTEMPT_STAR_BONUS if is_first_attempt else 0
+		var base := maxi(_win_stars / mult - bonus, 0)
+		var star_amount := TSUI.label("+%d" % base, 34)
+		var star_stack := _reward_stack("star", star_amount)
+		row.add_child(star_stack)
+		if bonus > 0 or mult > 1:
+			var later := star_amount.create_tween()
+			later.tween_interval(STAR_BONUS_DELAY)
+			later.tween_callback(func(): _animate_star_bonuses(star_stack.get_child(0) as Control, star_amount, base, bonus, mult))
 	if not is_daily and _win_features:
 		var chest := TSIcon.make("chest", 64, 0, _win_chest if _win_chest != "" else "common")
 		var chest_text := TSUI.label("+1" if _win_chest != "" else "%d/%d" % [TSChests.WINS_PER_CHEST - TSChests.wins_to_next(), TSChests.WINS_PER_CHEST], 30)
@@ -3193,10 +3206,6 @@ func _show_win_card() -> void:
 	if _streak_level() and TSProfile.win_streak > 0:
 		box.add_child(_streak_line())
 	box.add_child(rewards)
-	if is_first_attempt and _win_features:
-		box.add_child(TSUI.label(("+%d first-try bonus stars" if _win_first else "First try! +%d bonus stars") % FIRST_ATTEMPT_STAR_BONUS, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
-	if _win_features and TSProfile.star_multiplier() > 1:
-		box.add_child(TSUI.label("%dx Stars Weekend!" % TSProfile.star_multiplier(), 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 	if _win_coins + _win_prize > 0 and not early and TSProfile.ad_rewards_left("win_coins") > 0:
 		var double := TSUI.button(TSAdReward.text("Double Coins (+%s)" % TSProfile.fmt_coins(_win_coins + _win_prize)), TSUI.SKY, 28, Vector2(0, 76))
 		TSUI.ad_icon(double)
@@ -3237,6 +3246,96 @@ func _show_win_card() -> void:
 				tick.tween_callback(func(): TSSfx.play("tick", pow(2.0, float(POP_SCALE[k]) / 12.0)))
 			count.tween_callback(func(): TSSfx.play("ding")))
 
+
+
+const STAR_BONUS_DELAY := 1.4   # after the coins have counted up
+
+## The win card's star bonuses, played onto the star reward: a gold "+2" pops
+## up over the star and drops into its count (the first-try bonus), then a
+## coral "x2" stamps onto the star's corner and the count doubles (a Stars
+## Weekend). Each lands with a bump, a sparkle and a ding.
+func _animate_star_bonuses(star: Control, amount: Label, base: int, bonus: int, mult: int) -> void:
+	if not is_instance_valid(amount) or not amount.is_visible_in_tree():
+		return
+	var shown := base
+	var tw := amount.create_tween()
+	if bonus > 0:
+		var plus := _star_badge("+%d" % bonus, TSUI.BUTTER, amount)
+		var over := star.get_global_rect().get_center() - Vector2(0.0, 70.0)
+		var root_at := (_win_card["root"] as Control).global_position
+		plus.position = over - root_at - plus.size * 0.5
+		plus.scale = Vector2.ZERO
+		_star_caption("First try!", over - Vector2(0.0, 48.0))
+		tw.tween_property(plus, "scale", Vector2(1.25, 1.25), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(plus, "scale", Vector2.ONE, 0.1)
+		tw.tween_interval(0.35)
+		tw.tween_property(plus, "position", amount.get_global_rect().get_center() - root_at - plus.size * 0.5, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(plus, "scale", Vector2(0.5, 0.5), 0.28)
+		shown += bonus
+		var after_bonus := shown
+		tw.tween_callback(func():
+			plus.queue_free()
+			amount.text = "+%d" % after_bonus
+			_bump_star_count(amount))
+		tw.tween_interval(0.35)
+	if mult > 1:
+		var times := _star_badge("x%d" % mult, TSUI.CORAL, amount, Color.WHITE)
+		var corner := star.get_global_rect().position + Vector2(star.size.x - 6.0, -4.0)
+		times.position = corner - (_win_card["root"] as Control).global_position - times.size * 0.5
+		times.scale = Vector2(2.6, 2.6)
+		times.rotation = -0.5
+		times.modulate.a = 0.0
+		tw.tween_callback(func(): _star_caption("Stars Weekend!", corner - Vector2(0.0, 52.0)))
+		tw.tween_property(times, "modulate:a", 1.0, 0.08)
+		tw.parallel().tween_property(times, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(times, "rotation", -0.18, 0.22)
+		var total := shown * mult
+		tw.tween_callback(func():
+			TSHaptics.light()
+			TSSfx.play("popper"))
+		tw.tween_method(func(v: float): amount.text = "+%d" % int(v), float(shown), float(total), 0.35)
+		tw.tween_callback(func(): _bump_star_count(amount))
+
+
+## A little pill floating over the win card (on its root, outside its layout), for the
+## star bonuses.
+func _star_badge(text: String, bg: Color, _near: Control, fg := TSUI.INK) -> Control:
+	var p := TSUI.pill(text, bg, 26, fg)
+	p.add_to_group("star_badge")
+	p.z_index = 5
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(_win_card["root"] as Control).add_child(p)   # over the card, outside its layout; freed with the card's next fill or the bonus
+	p.size = p.get_combined_minimum_size()
+	p.pivot_offset = p.size * 0.5
+	return p
+
+
+## Why a bonus came: a quick word ("First try!") over the star, rising a
+## little and fading away.
+func _star_caption(text: String, center: Vector2) -> void:
+	var l := TSUI.pill(text, Color.WHITE, 22, TSUI.CORAL.darkened(0.2))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.z_index = 6
+	l.add_to_group("star_badge")
+	(_win_card["root"] as Control).add_child(l)
+	l.size = l.get_combined_minimum_size()
+	var root_at := (_win_card["root"] as Control).global_position
+	l.position = center - root_at - l.size * 0.5
+	l.modulate.a = 0.0
+	var tw := l.create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(l, "position:y", l.position.y - 18.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(l.queue_free)
+
+
+func _bump_star_count(amount: Label) -> void:
+	TSSfx.play("ding")
+	TSFX.sparkle_burst(_hud, amount)
+	amount.pivot_offset = amount.size * 0.5
+	var b := amount.create_tween()
+	b.tween_property(amount, "scale", Vector2(1.35, 1.35), 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	b.tween_property(amount, "scale", Vector2.ONE, 0.18)
 
 ## A level won on the first try: the critter bigger, in a gold halo with
 ## stars twinkling round it.
