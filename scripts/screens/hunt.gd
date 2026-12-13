@@ -263,7 +263,16 @@ func _day_card(day: int) -> Control:
 		ic.modulate.a = 0.6
 	v.add_child(ic)
 	var reward := int(TSHunt.DAY_REWARDS[day - 1])
-	v.add_child(TSUI.label("%dk" % (reward / 1000) if reward % 1000 == 0 else TSProfile.fmt_coins(reward), 16, TSUI.INK if unlocked else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	# What it pays, with a coin so it reads as coins.
+	var pay := TSUI.hbox(2)
+	pay.alignment = BoxContainer.ALIGNMENT_CENTER
+	pay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var coin := TSIcon.make("coin", 18)
+	if not unlocked:
+		coin.modulate.a = 0.6
+	pay.add_child(coin)
+	pay.add_child(TSUI.label("%dk" % (reward / 1000) if reward % 1000 == 0 else TSProfile.fmt_coins(reward), 19, TSUI.INK if unlocked else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(pay)
 	return b
 
 

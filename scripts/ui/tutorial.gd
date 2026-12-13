@@ -113,6 +113,32 @@ func _finish(by_skip := false) -> void:
 	finished.emit()
 
 
+## The hole's corners are rounded off (a round button reads as round, not
+## cut out by a square), with a butter ring round it to draw the eye.
+var _hole := Rect2()
+func _draw() -> void:
+	if _hole.size == Vector2.ZERO:
+		return
+	var short := minf(_hole.size.x, _hole.size.y)
+	var r := short * 0.5 if short < 220.0 else 36.0
+	var dark := Color(TSUI.INK, 0.72)
+	for k in 4:
+		var corner := [_hole.position, Vector2(_hole.end.x, _hole.position.y), _hole.end, Vector2(_hole.position.x, _hole.end.y)][k] as Vector2
+		var centre := corner + Vector2(r if k == 0 or k == 3 else -r, r if k < 2 else -r)
+		var start := PI + PI * 0.5 * k   # the arc's quarter facing this corner
+		var pts := PackedVector2Array([corner])
+		for s in 13:
+			pts.append(centre + Vector2.from_angle(start + PI * 0.5 * float(s) / 12.0) * r)
+		draw_colored_polygon(pts, dark)
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.set_border_width_all(5)
+	ring.border_color = TSUI.BUTTER
+	ring.set_corner_radius_all(int(r))
+	ring.anti_aliasing = true
+	draw_style_box(ring, _hole.grow(2.0))
+
+
 func _show_step() -> void:
 	var step: Dictionary = steps[step_index]
 	var target: Rect2 = step["rect"].call() if step["rect"] is Callable else step["rect"]
@@ -147,4 +173,6 @@ func _show_step() -> void:
 	var below := hole.end.y + GAP
 	var above := hole.position.y - GAP - _caption.size.y
 	_caption.position = Vector2(x, below if below + _caption.size.y <= vp.y - 16.0 else maxf(above, 16.0))
+	_hole = hole
+	queue_redraw()
 	step_shown.emit(step_index, str(step.get("id", "")))

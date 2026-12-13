@@ -562,7 +562,7 @@ func _build_hud() -> void:
 	_pieces_pill.add_child(pieces_col)
 	_pieces_label = TSUI.label("", 34, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	pieces_col.add_child(_pieces_label)
-	_pieces_word = TSUI.label("pieces left", 18, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_pieces_word = TSUI.label("pieces left", 19, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pieces_col.add_child(_pieces_word)
 	root.add_child(_pieces_pill)
 	_tray_nodes.append_array([_next_box, _hold_tray, _pieces_pill])

@@ -347,7 +347,7 @@ func _pass_card() -> Control:
 	grid.columns = clampi(grid.get_child_count(), 1, 5)   # all on one row when they fit (five do)
 	var center := CenterContainer.new()
 	center.add_child(grid)
-	v.add_child(TSUI.label("Exclusive this season", 18, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(TSUI.label("Exclusive this season", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(center)
 	# Everything else, in one line: coins, boosters and the rest on every tier.
 	var more := TSUI.hbox(6)
@@ -364,14 +364,14 @@ func _pass_card() -> Control:
 	for perk in perks:
 		var line := TSUI.hbox(4)
 		line.add_child(TSIcon.make("check", 22))
-		line.add_child(TSUI.label(perk, 17))
+		line.add_child(TSUI.label(perk, 20))
 		pg.add_child(line)
 	var pc := CenterContainer.new()
 	pc.add_child(pg)
 	v.add_child(pc)
 	var tier := TSProfile.battle_pass_tier()
 	if tier > 0 and not TSProfile.battle_pass_purchased:
-		v.add_child(TSUI.wrap(TSUI.label("Unlocks tier 1's rewards right away!" if tier == 1 else "Unlocks your %d tiers' rewards right away!" % tier, 17, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER), 560))
+		v.add_child(TSUI.wrap(TSUI.label("Unlocks tier 1's rewards right away!" if tier == 1 else "Unlocks your %d tiers' rewards right away!" % tier, 19, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER), 560))
 	var row := TSUI.hbox(10)
 	v.add_child(row)
 	var see := TSUI.expand(TSUI.button("See the Pass", TSUI.CARD, 20, Vector2(0, 54), 4)) as Button
