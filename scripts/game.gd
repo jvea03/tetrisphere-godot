@@ -198,6 +198,9 @@ var _tie_pill: PanelContainer   # tie-downs left, in the goal pill, on levels wi
 var _tie_label: Label
 var _goal_pill: PanelContainer   # the goal under the level: the hole to make, filling in as it opens
 var _goal_box: VBoxContainer   # the GOAL tag on top of the goal pill
+var _goal_row_box: PanelContainer   # the hole's row (icon and words), struck out when done
+var _goal_icon_box: CenterContainer   # the icon column: as wide as the widest icon
+var _tie_icon_box: CenterContainer
 var _goal_grid: Control
 var _goal_label: Label
 var _goal_open := -1   # cells open in the best spot for the hole, as last shown (-1: a fresh egg)
@@ -379,11 +382,14 @@ func _build_hud() -> void:
 	_tie_pill.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_tie_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tie_pill.visible = false
-	var tie_row := TSUI.hbox(6)
+	var tie_row := TSUI.hbox(10)
 	tie_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tie_pill.add_child(tie_row)
-	tie_row.add_child(TSIcon.make("tie", 34))
-	_tie_label = TSUI.label("", 24, TSUI.INK)
+	_tie_icon_box = CenterContainer.new()
+	_tie_icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tie_icon_box.add_child(TSIcon.make("tie", 34))
+	tie_row.add_child(_tie_icon_box)
+	_tie_label = TSUI.label("", 26, TSUI.INK)
 	tie_row.add_child(_tie_label)
 	# Under LEVEL N, centred: the goal, then a challenge's clock.
 	var under_hearts := TSUI.vbox(6)
@@ -431,17 +437,25 @@ func _build_hud() -> void:
 	var goal_rows := TSUI.vbox(2)
 	goal_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_goal_pill.add_child(goal_rows)
+	# Each row: its icon centred in a column as wide as the widest icon, then
+	# its words, so the words of both rows line up. A row sits in an empty
+	# PanelContainer, which lays the pencil's strike over it (_strike_goal).
+	_goal_row_box = PanelContainer.new()
+	_goal_row_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_goal_row_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_rows.add_child(_goal_row_box)
 	var goal_row := TSUI.hbox(10)
 	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	goal_rows.add_child(goal_row)
+	_goal_row_box.add_child(goal_row)
+	_goal_icon_box = CenterContainer.new()
+	_goal_icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_row.add_child(_goal_icon_box)
 	_goal_grid = Control.new()
 	_goal_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_goal_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_goal_grid.draw.connect(_draw_goal_grid)
-	goal_row.add_child(_goal_grid)
-	_goal_label = TSUI.label("", 27, TSUI.INK)
+	_goal_icon_box.add_child(_goal_grid)
+	_goal_label = TSUI.label("", 26, TSUI.INK)
 	goal_row.add_child(_goal_label)
-	_tie_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	goal_rows.add_child(_tie_pill)
 	# The gold GOAL tag sits on the pill's top edge.
 	_goal_box = TSUI.vbox(-12)
@@ -4654,19 +4668,20 @@ func _note_ties() -> void:
 	_ties_seen = left
 	_tie_pill.visible = _level_ties > 0
 	_tie_label.text = "%d tie-down%s left" % [left, "" if left == 1 else "s"]
-	_strike_goal(_tie_label, _level_ties > 0 and left == 0)
+	_strike_goal(_tie_pill, _level_ties > 0 and left == 0)
 
 
 ## A done goal row struck out: a pencil slides along it drawing a wobbly ink
-## line through the words, then lifts away. The line goes again when the row
+## line through its icon and words, then lifts away. The line goes again when the row
 ## is not done (a new egg).
 const STRIKE_PENCIL := 40.0
+const GOAL_TIE_ICON := 34.0
 
-func _strike_goal(label: Label, done: bool) -> void:
-	var old := label.get_node_or_null("Strike")
+func _strike_goal(row: Control, done: bool) -> void:
+	var old := row.get_node_or_null("Strike")
 	if not done:
 		if old != null:
-			label.remove_child(old)
+			row.remove_child(old)
 			old.queue_free()
 		return
 	if old != null:
@@ -4676,9 +4691,9 @@ func _strike_goal(label: Label, done: bool) -> void:
 	strike.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strike.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	strike.set_meta("t", 0.0)
-	label.add_child(strike)
+	row.add_child(strike)
 	var at := func(f: float) -> Vector2:
-		return Vector2(-1.0 + (strike.size.x + 7.0) * f, strike.size.y * 0.56 + sin(f * 9.0) * 1.6 - f * 3.0)
+		return Vector2(-4.0 + (strike.size.x + 8.0) * f, strike.size.y * 0.56 + sin(f * 9.0) * 1.6 - f * 3.0)
 	strike.draw.connect(func():
 		var t: float = strike.get_meta("t")
 		if t <= 0.0:
@@ -4719,9 +4734,12 @@ func _refresh_goal() -> void:
 	var open := mini(int(board.best_escape_patch(k)["open"]), k * k)
 	# The hole dug but tie-downs still holding the critter: say what is left.
 	_goal_label.text = "Make a %dx%d hole" % [k, k]
-	_strike_goal(_goal_label, open >= k * k)
+	_strike_goal(_goal_row_box, open >= k * k)
 	var side := k * (GOAL_CELL + GOAL_GAP) - GOAL_GAP
 	_goal_grid.custom_minimum_size = Vector2(side, side)
+	var icon_col := maxf(side, GOAL_TIE_ICON)
+	_goal_icon_box.custom_minimum_size.x = icon_col
+	_tie_icon_box.custom_minimum_size.x = icon_col
 	if _goal_open >= 0 and open > _goal_open:
 		_goal_pill.pivot_offset = _goal_pill.size * 0.5
 		var pop := _goal_pill.create_tween()
