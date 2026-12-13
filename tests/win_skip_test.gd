@@ -27,6 +27,14 @@ func _check(label: String, cond: bool) -> void:
 		_failures += 1
 
 
+## Waits till a tap counts as a skip. The game times that on the real clock
+## (ESCAPE_SKIP_AFTER_MS), and a busy machine's frames can run game time
+## ahead of it, so a game-time wait alone may land too early.
+func _await_skippable() -> void:
+	while state == State.WON and _escaping and Time.get_ticks_msec() - _escape_from < ESCAPE_SKIP_AFTER_MS + 20:
+		await get_tree().process_frame
+
+
 func _skip_tap() -> void:
 	var t := InputEventScreenTouch.new()
 	t.pressed = true
@@ -63,6 +71,7 @@ func _run() -> void:
 	_start_level(current_level)
 	_debug_win()
 	await get_tree().create_timer(0.5).timeout
+	await _await_skippable()
 	_skip_tap()
 	_check("skipped before the catch: the win card is up", _win_card["root"].visible and not _escaping)
 	_check("and the egg is gone", _egg_gone)
@@ -88,6 +97,7 @@ func _run() -> void:
 	_check("(level 11 is a boss egg)", board.boss_max > 0)
 	_debug_win()
 	await get_tree().create_timer(0.6).timeout
+	await _await_skippable()
 	_skip_tap()
 	_check("a boss win skips to its card", _win_card["root"].visible and not _escaping)
 	await get_tree().create_timer(BOSS_KO_SECONDS + 2.0).timeout
