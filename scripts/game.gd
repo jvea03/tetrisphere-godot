@@ -20,6 +20,8 @@ const PIECE_COLUMN_X := 20.0   # the next piece and the holding tray, down the l
 const TRAY_SIZE := 124.0       # the holding tray: room for any piece at HOLD_PX
 const GOAL_PILL_COLOR := Color(1.0, 0.94, 0.78)     # the goal pill: a butter cream, under its gold GOAL tag
 const PIECES_PILL_COLOR := Color(0.84, 0.95, 0.87)   # the piece counter: a soft mint
+const PIECES_WARN_COLOR := Color(1.0, 0.78, 0.78)   # the piece counter under PIECES_WARN left: a warning coral
+const PIECES_WARN := 5
 const PAUSE_COLOR := Color(0.87, 0.80, 1.0)          # the pause button: a soft lilac, clear on the sky
 const CAMERA_MARGIN := 48.0    # the least room left at the top for a phone's camera
 const NEXT_MID_Y := 112.0       # below the top margin: the next piece, centred here over the tray
@@ -1388,6 +1390,7 @@ func _missed() -> void:
 	_creature.react(TSCreature.Mood.SCARED)
 	TSHaptics.medium()
 	_heart_wobble()
+	_break_heart(lives)
 	if lives <= 0:
 		lose_reason = "OUT OF LIVES"
 
@@ -1615,6 +1618,7 @@ func _buy_piece_with_heart() -> void:
 	_creature.react(TSCreature.Mood.SCARED)
 	TSHaptics.medium()
 	_heart_wobble()
+	_break_heart(lives)
 	if lives <= 0:
 		lose_reason = "OUT OF PIECES"
 		_lose()
@@ -1627,7 +1631,7 @@ func _buy_piece_with_heart() -> void:
 		_start_pieces_intro.call_deferred()
 
 
-## The piece counter, "12 pieces left": the one in hand included, coral near the end.
+## The piece counter, "12 pieces left": the one in hand included, coral under PIECES_WARN.
 ## With no piece limit it shows an infinity sign over "pieces".
 func _refresh_pieces() -> void:
 	if _pieces_pill == null:
@@ -1638,11 +1642,24 @@ func _refresh_pieces() -> void:
 	_pieces_inf.visible = not limited
 	if not limited:
 		_pieces_word.text = "pieces"
+		(_pieces_pill.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = PIECES_PILL_COLOR
+		_pieces_word.add_theme_color_override("font_color", TSUI.MUTED)
 		return
 	var shown := maxi(pieces_left - _pieces_pending, 0)
 	_pieces_label.text = str(shown)
 	_pieces_word.text = "piece left" if shown == 1 else "pieces left"
-	_pieces_label.add_theme_color_override("font_color", TSUI.CORAL if shown <= 3 else TSUI.INK)
+	# Under PIECES_WARN left, the counter turns coral to warn (with a pop as it turns).
+	var warn := shown < PIECES_WARN
+	var pill_sb := _pieces_pill.get_theme_stylebox("panel") as StyleBoxFlat
+	var was_warn := pill_sb.bg_color == PIECES_WARN_COLOR
+	pill_sb.bg_color = PIECES_WARN_COLOR if warn else PIECES_PILL_COLOR
+	_pieces_label.add_theme_color_override("font_color", Color(0.75, 0.16, 0.24) if warn else TSUI.INK)
+	_pieces_word.add_theme_color_override("font_color", Color(0.6, 0.25, 0.3) if warn else TSUI.MUTED)
+	if warn and not was_warn and _pieces_pill.visible:
+		_pieces_pill.pivot_offset = _pieces_pill.size * 0.5
+		var pop := _pieces_pill.create_tween()
+		pop.tween_property(_pieces_pill, "scale", Vector2.ONE * 1.2, 0.1)
+		pop.tween_property(_pieces_pill, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 ## The counter's infinity sign: a lemniscate, thick ink, centred in its box.
@@ -2573,6 +2590,97 @@ func _on_creature_bumped(dir: Vector3) -> void:
 
 ## A heart lost: the egg jolts, knocked from one side of the view or the
 ## other (a heart has no spot on the egg to hit from).
+## A heart lost: it punches up and shivers, cracks down the middle along a
+## jagged line, and its two halves tumble away and fade in a spray of pink
+## bits, while the empty grey heart pops in behind them and the hearts left
+## flinch. The last heart breaks bigger.
+func _break_heart(i: int) -> void:
+	if i < 0 or i >= _hearts.size():
+		return
+	var heart := _hearts[i]
+	var holder := heart.get_parent()
+	if heart.has_meta("break"):
+		(heart.get_meta("break") as Tween).kill()
+	var last := i == 0
+	var s := 1.12
+	var pts := _heart_shape(s)
+	# The crack: a zigzag from the bottom point up to the dip, shared by both halves.
+	var crack := PackedVector2Array()
+	for k in 6:
+		var t := float(k) / 5.0
+		crack.append(Vector2(0.0 if k == 0 or k == 5 else (3.5 if k % 2 == 1 else -3.5) * s, lerpf(17.0, -5.0, t) * s))
+	# Each half: the heart cut by the crack run on up and out to a big box on its side.
+	var halves: Array[Node2D] = []
+	for dir: float in [-1.0, 1.0]:
+		var cutter := crack.duplicate()
+		cutter.append_array([Vector2(0.0, -60.0), Vector2(dir * 60.0, -60.0), Vector2(dir * 60.0, 60.0), Vector2(0.0, 60.0)])
+		var cut := Geometry2D.intersect_polygons(pts, cutter)
+		if cut.is_empty():
+			continue
+		var poly: PackedVector2Array = cut[0]
+		var half := Polygon2D.new()
+		half.polygon = poly
+		half.color = HEART_ALIVE
+		half.antialiased = true
+		var rim := Line2D.new()
+		rim.points = poly
+		rim.closed = true
+		rim.width = 4.5
+		rim.default_color = TSToon.INK
+		rim.joint_mode = Line2D.LINE_JOINT_ROUND
+		rim.antialiased = true
+		half.add_child(rim)
+		half.position = heart.position
+		half.z_index = 3   # over the piece counter as they fall
+		holder.add_child(half)
+		halves.append(half)
+	if halves.size() < 2:
+		for h in halves:
+			h.queue_free()
+		return
+	# The grey heart waits, shrunk away, to pop in once the halves part.
+	heart.scale = Vector2.ZERO
+	var tw := create_tween()
+	heart.set_meta("break", tw)
+	# Punch up and shiver as one heart.
+	for h in halves:
+		tw.parallel().tween_property(h, "scale", Vector2.ONE * (1.5 if last else 1.35), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for k in 4:
+		var r := (0.22 if k % 2 == 0 else -0.22) * (1.0 - k * 0.2)
+		tw.tween_property(halves[0], "rotation", r, 0.035)
+		tw.parallel().tween_property(halves[1], "rotation", r, 0.035)
+	# Crack: the halves fly apart, tumbling, falling and fading.
+	tw.tween_callback(func() -> void:
+		TSHaptics.light()
+		var at := heart.get_global_transform_with_canvas().origin
+		_fx.burst(at, [HEART_ALIVE, HEART_ALIVE.lightened(0.3), Color.WHITE], 22 if last else 12, 300.0 if last else 220.0, 0.55, 7.0, 500.0)
+		if last:
+			_fx.burst(at, [HEART_ALIVE, Color.WHITE], 8, 160.0, 0.5, 10.0, 0.0, true))
+	var spread := 34.0 if last else 24.0
+	for side in 2:
+		var h := halves[side]
+		var dir := -1.0 if side == 0 else 1.0
+		var to := heart.position + Vector2(dir * spread, 0.0)
+		tw.parallel().tween_property(h, "position:x", to.x, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(h, "position:y", heart.position.y + 70.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(h, "rotation", dir * 0.9, 0.5)
+		tw.parallel().tween_property(h, "scale", Vector2.ONE * 0.8, 0.5)
+		tw.parallel().tween_property(h, "modulate:a", 0.0, 0.3).set_delay(0.2)
+	# The empty heart pops in where it was.
+	tw.parallel().tween_property(heart, "scale", Vector2.ONE, 0.35).set_delay(0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		for h in halves:
+			h.queue_free()
+		heart.scale = Vector2.ONE
+		heart.remove_meta("break"))
+	# The hearts left flinch.
+	for j in i:
+		var other := _hearts[j]
+		var fl := other.create_tween()
+		fl.tween_property(other, "scale", Vector2.ONE * 0.8, 0.08)
+		fl.tween_property(other, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
 func _heart_wobble() -> void:
 	var to_cam := _camera.position.normalized()
 	var side := to_cam.cross(Vector3.UP)
