@@ -344,7 +344,7 @@ func _build_hud() -> void:
 	# --- top ---
 	# Everything up here sits below _top: the phone's safe area, and never
 	# less than CAMERA_MARGIN, so a notch or punch-hole camera never covers
-	# it. LEVEL N top left over the piece trays, the goal in the middle, and the
+	# it. LEVEL N and the goal in the middle, the piece trays top left, and the
 	# pause button top right with the hearts and piece counter under it.
 	_top = maxf(TSUI.safe_top(), CAMERA_MARGIN)
 	_next_mid_y = _top + NEXT_MID_Y
@@ -353,11 +353,11 @@ func _build_hud() -> void:
 	_lbl_level.add_theme_color_override("font_color", TITLE_PINK)
 	_lbl_level.add_theme_color_override("font_outline_color", TSToon.INK)
 	_lbl_level.add_theme_constant_override("outline_size", 10)
-	# LEVEL N in the top-left corner, over the piece trays.
-	_lbl_level.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_lbl_level.offset_left = PIECE_COLUMN_X
-	_lbl_level.offset_right = PIECE_COLUMN_X + LEVEL_LABEL_WIDTH
+	# LEVEL N centred at the top.
+	_lbl_level.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_level.offset_left = -LEVEL_LABEL_WIDTH * 0.5 - 20.0
+	_lbl_level.offset_right = LEVEL_LABEL_WIDTH * 0.5 + 20.0
 	_lbl_level.offset_top = _top - 6.0
 	# Three hearts 46 px apart, down the right under the pause button, the
 	# piece counter right under them: what this egg has left, all in one place.
@@ -5504,7 +5504,7 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 			_fx.burst(p, [Color.WHITE, Color(1.0, 0.9, 0.5)], 2, 200.0, 0.5, 9.0, 0.0, true)
 
 
-## The level readout in the top-left corner, its font shrunk as the number
+## The level readout at the top, its font shrunk as the number
 ## grows so it never runs into the hearts (LEVEL 10000 and on).
 const LEVEL_LABEL_WIDTH := 250.0
 const LEVEL_TITLE_PX := 34   # LEVEL N: big enough to read, small enough that the goal leads
