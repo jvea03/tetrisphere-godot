@@ -185,12 +185,16 @@ static func reward(kind: String, level: int) -> int:
 
 ## Whether an expedition can be run at all: the fuel dig needs the Fuel Tank built.
 static func is_open(kind: String) -> bool:
+	if not TSProfile.expeditions_open():
+		return false   # not till next season (TSProfile.expeditions_season)
 	return kind != "fuel" or TSProfile.is_part_fixed(TSProfile.CAMP_FUEL_TANK)
 
 
-## Why the team can't go: "" if it can, else "tank" (no Fuel Tank yet), "out",
+## Why the team can't go: "" if it can, else "season" (not open till next season), "tank" (no Fuel Tank yet), "out",
 ## "done", "empty", "team" (too many) or "critter" (one can't go).
 static func send_block(kind: String, team: Array) -> String:
+	if not TSProfile.expeditions_open():
+		return "season"
 	if not is_open(kind):
 		return "tank"
 	if is_out(kind):

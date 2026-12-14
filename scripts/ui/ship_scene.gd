@@ -999,7 +999,8 @@ func _draw_node(i: int, p: Vector2) -> void:
 		ci.draw_string(font, pill.position + Vector2(10.0, 21.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 		_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 46.0)), i])
 		return
-	var can := TSProfile.part_build_block(i) == ""
+	var block := TSProfile.part_build_block(i)
+	var can := block == ""
 	r = NODE_R * (1.0 + 0.06 * sin(_t * 5.0) if can else 1.0)
 	_ellipse(ci, p + Vector2(0.0, r + 6.0), r * 0.8, 7.0, SHADOW, false)
 	if can:
@@ -1009,7 +1010,11 @@ func _draw_node(i: int, p: Vector2) -> void:
 	ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
 	ci.draw_circle(p, r, Color(0.56, 0.87, 0.58) if can else Color(0.86, 0.84, 0.86), true, -1.0, true)
 	ci.draw_arc(p + Vector2(-4.0, -5.0), r * 0.62, PI * 1.05, PI * 1.55, 10, Color(1, 1, 1, 0.55), 4.0, true)
-	_plus(ci, p, r * 0.5)
+	if block == "season":   # not till next season: a padlock, not a +
+		ci.draw_arc(p + Vector2(0.0, -4.0), r * 0.3, PI, TAU, 12, INK, 5.0, true)
+		_round_rect(ci, Rect2(p + Vector2(-r * 0.42, -4.0), Vector2(r * 0.84, r * 0.62)), 4.0, Color(1.0, 0.78, 0.3), INK)
+	else:
+		_plus(ci, p, r * 0.5)
 	_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 16.0)), i])
 
 
@@ -1089,6 +1094,13 @@ func _draw_expedition_nodes(inner: Rect2) -> void:
 				ci.draw_colored_polygon(PackedVector2Array([p + d, p + d.orthogonal() * 0.3, p - d * 0.2, p - d.orthogonal() * 0.3]), Color(1.0, 0.45, 0.5))
 				ci.draw_colored_polygon(PackedVector2Array([p - d, p + d.orthogonal() * 0.3, p - d * 0.2, p - d.orthogonal() * 0.3]), Color.WHITE)
 				ci.draw_circle(p, 3.5, INK, true, -1.0, true)
+			elif not TSProfile.expeditions_open():
+				# Not open till next season: a padlock badge (the flag still opens the card that says so).
+				ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
+				ci.draw_circle(p, r, Color(1.0, 0.98, 0.93), true, -1.0, true)
+				ci.draw_arc(p + Vector2(0.0, -3.0), 7.0, PI, TAU, 12, INK, 4.0, true)
+				_round_rect(ci, Rect2(p + Vector2(-10.0, -3.0), Vector2(20.0, 15.0)), 3.0, Color(1.0, 0.78, 0.3), INK)
+				text = "Next season"
 		if text != "":
 			var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			var pill := Rect2(p + Vector2(-(tw + 18.0) * 0.5, r + 2.0), Vector2(tw + 18.0, 26.0))

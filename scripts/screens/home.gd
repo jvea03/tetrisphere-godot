@@ -385,6 +385,8 @@ func _on_camp_badge_pressed() -> void:
 	else:
 		rows.add_child(TSUI.label("To reach Camp Lv %d:" % (lv + 1), 24, TSUI.INK))
 		for i: int in TSProfile.CAMP_WAVES[lv - 1]:
+			if i == TSProfile.CAMP_FUEL_TANK:
+				continue   # it doesn't count toward a camp level
 			rows.add_child(_camp_check_row(i, func():
 				close.call()
 				_world.glide_to_part(i)))
@@ -871,6 +873,11 @@ func _fill_part_card() -> void:
 			go.disabled = true
 			TSUI.restyle(go, TSUI.GREY)
 			note.text = "Earn building materials by winning levels, opening chests and climbing the Battle Pass."
+		"season":
+			go.text = "Opens next season"
+			go.disabled = true
+			TSUI.restyle(go, TSUI.GREY)
+			note.text = "The Fuel Tank and expeditions open next season, in %s." % TSUI.fmt_duration(TSProfile.seconds_until_season_reset())
 		"builder":
 			go.text = "Every critter is busy"
 			go.disabled = true

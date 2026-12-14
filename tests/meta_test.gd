@@ -380,7 +380,14 @@ func _test_collection() -> void:
 		for p in TSProfile.CAMP_WAVES[w]:
 			while TSProfile.improve_part(p):
 				pass
-	_check("finishing all four waves (Camp Lv %d) opens the ship" % TSProfile.CAMP_MAX_LEVEL, TSProfile.camp_level() == TSProfile.CAMP_MAX_LEVEL and TSProfile.camp_spots_done() == 21 and TSProfile.is_ship_open())
+	# The Fuel Tank opens with expeditions (next season) and never holds back a level.
+	var tank_locked := not TSProfile.expeditions_open()
+	_check("finishing all four waves (Camp Lv %d) opens the ship" % TSProfile.CAMP_MAX_LEVEL, TSProfile.camp_level() == TSProfile.CAMP_MAX_LEVEL and TSProfile.camp_spots_done() == (20 if tank_locked else 21) and TSProfile.is_ship_open())
+	if tank_locked:
+		_check("the Fuel Tank waits for expeditions' season", not TSProfile.improve_part(TSProfile.CAMP_FUEL_TANK) and TSProfile.part_build_block(TSProfile.CAMP_FUEL_TANK) == "season")
+		TSProfile.expeditions_season = 1
+		_check("and builds once they open", TSProfile.improve_part(TSProfile.CAMP_FUEL_TANK) and TSProfile.camp_spots_done() == 21)
+		TSProfile.expeditions_season = 3
 	var fix_cost := TSProfile.part_next_cost(TSProfile.PART_ENGINE)
 	_check("then the engine can be fixed, for %s" % TSProfile.fmt_coins(fix_cost), TSProfile.improve_part(TSProfile.PART_ENGINE) and TSProfile.part_stage(TSProfile.PART_ENGINE, 1) == "Running")
 	while TSProfile.improve_part(TSProfile.PART_ENGINE):

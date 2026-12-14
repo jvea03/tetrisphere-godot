@@ -1065,8 +1065,13 @@ static func camp_spot_count() -> int:
 
 
 ## Whether every spot in a camp wave (CAMP_WAVES index) is fully upgraded.
+## The Fuel Tank sits in the first wave on the map but never holds back a
+## camp level (it opens with expeditions, expeditions_season, and a level once
+## reached shouldn't be lost when it does).
 static func is_camp_wave_done(wave: int) -> bool:
 	for i in CAMP_WAVES[wave]:
+		if int(i) == CAMP_FUEL_TANK:
+			continue
 		if part_level_of(int(i)) < mini(CAMP_LEVEL_FOR_SHIP, part_max_level(int(i))):
 			return false
 	return true
@@ -1098,6 +1103,8 @@ static func camp_level_progress() -> float:
 	var done := 0
 	var most := 0
 	for i in CAMP_WAVES[w]:
+		if int(i) == CAMP_FUEL_TANK:
+			continue
 		done += part_level_of(int(i))
 		most += part_max_level(int(i))
 	return float(done) / float(most)
@@ -1301,9 +1308,20 @@ static func builder_count() -> int:
 ## Why a step can't start now: "" if it can, else "locked", "max", "busy" (it
 ## is already being built), "builder" (every critter is busy), "materials" or
 ## "coins".
+## Expeditions and the Fuel Tank open from this Battle Pass season on (season
+## 3, from Dec 29 2026); until then the flag shows a locked card and the tank
+## can't be built.
+static var expeditions_season := 3   # tests may open them early
+
+static func expeditions_open() -> bool:
+	return battle_pass_season_number() >= expeditions_season
+
+
 static func part_build_block(i: int) -> String:
 	if i < 0 or i >= PART_COUNT or not is_part_available(i):
 		return "locked"
+	if i == CAMP_FUEL_TANK and not expeditions_open() and not is_part_fixed(i):
+		return "season"
 	if is_part_max_level(i):
 		return "max"
 	if is_part_building(i):
@@ -1631,7 +1649,7 @@ static func season_critters_owned() -> int:
 
 ## Built right up and, from SEASON_CRITTERS_FROM on, enough new critters: the trophy is due.
 static func is_season_complete() -> bool:
-	return is_planet_complete() and season_critters_owned() >= season_critters_needed() and TSExpeditions.fuel_full()
+	return is_planet_complete() and season_critters_owned() >= season_critters_needed() and (TSExpeditions.fuel_full() or not expeditions_open())   # no fuel needed before expeditions open
 
 
 static func has_planet_trophy() -> bool:

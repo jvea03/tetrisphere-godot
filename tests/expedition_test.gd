@@ -19,6 +19,12 @@ func _ready() -> void:
 	TSProfile.expedition_done = {}
 	TSProfile.fuel = 0
 	TSProfile.part_builds = {}
+	# Before their season (TSProfile.expeditions_season) they're locked: none can
+	# go, the tank can't be built, and the season's trophy needs no fuel.
+	TSProfile.expeditions_season = TSProfile.battle_pass_season_number() + 1
+	_check("before their season, expeditions are locked", not TSProfile.expeditions_open() and not TSExpeditions.is_open("coins") and TSExpeditions.send_block("coins", []) == "season")
+	_check("and the Fuel Tank can't be built", TSProfile.part_build_block(TSProfile.CAMP_FUEL_TANK) in ["season", "locked"])
+	TSProfile.expeditions_season = 1   # open, for the rest
 	var s := TSExpeditions.week_set()
 	var crew: Array = s["critters"]
 	for c: int in crew:

@@ -85,8 +85,19 @@ func _pick(kind: String) -> void:
 	_fill()
 
 
+## Locked till next season (TSProfile.expeditions_season) -- unless one went
+## out before the lock, which still comes home and is collected as usual.
+func _locked() -> bool:
+	if TSProfile.expeditions_open():
+		return false
+	for k: String in TSExpeditions.KINDS:
+		if TSExpeditions.is_out(k) or TSExpeditions.is_back(k):
+			return false
+	return true
+
+
 func _state_key() -> String:
-	return "%s %s %s %d %d" % [_kind, TSExpeditions.is_out(_kind), TSExpeditions.is_back(_kind), TSExpeditions.levels_done(_kind), TSExpeditions.week_index()]
+	return "%s %s %s %s %d %d" % [_locked(), _kind, TSExpeditions.is_out(_kind), TSExpeditions.is_back(_kind), TSExpeditions.levels_done(_kind), TSExpeditions.week_index()]
 
 
 func _tick() -> void:
@@ -95,6 +106,10 @@ func _tick() -> void:
 	if _state_key() != _state:
 		_team = []
 		_fill()
+		return
+	if _locked():
+		if is_instance_valid(_time_label):
+			_time_label.text = "Opens in %s" % TSUI.fmt_duration(TSProfile.seconds_until_season_reset())
 		return
 	_fill_header()
 	if TSExpeditions.is_out(_kind) and is_instance_valid(_time_label):
@@ -123,6 +138,11 @@ func _fill() -> void:
 	_fill_header()
 	for c in _body.get_children():
 		c.queue_free()
+	_tabs.visible = not _locked()
+	_week.visible = _tabs.visible
+	if _locked():
+		_locked_view()
+		return
 	var kind := _kind
 	var done := TSExpeditions.levels_done(kind)
 	var level := mini(TSExpeditions.next_level(kind), TSExpeditions.LEVELS)
@@ -164,6 +184,17 @@ func _fill() -> void:
 		_out_view(kind)
 	else:
 		_pick_view(kind, level)
+
+
+## Not open yet: a padlocked flag, when they open, and what they'll bring.
+func _locked_view() -> void:
+	var pic := TSIcon.make("lock", 96)
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_body.add_child(pic)
+	_body.add_child(TSUI.label("Opens next season!", 32, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	_time_label = TSUI.label("Opens in %s" % TSUI.fmt_duration(TSProfile.seconds_until_season_reset()), 24, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER)
+	_body.add_child(_time_label)
+	_body.add_child(TSUI.wrap(TSUI.label("Send your critters off on expeditions to bring back coins, building materials and fuel for your ship -- and build the Fuel Tank to store it.", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 560))
 
 
 ## The tank: how much fuel there is, out of what the season's trophy needs.
