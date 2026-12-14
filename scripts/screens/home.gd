@@ -520,21 +520,21 @@ func _refresh_avatar() -> void:
 # -- side tiles ------------------------------------------------------------------
 
 func _build_side_tiles() -> void:
-	side = TSUI.vbox(30)   # room under each tile for its name pill
+	side = TSUI.vbox(18)
 	side.position = Vector2(24, 196 + TSUI.safe_top())
 	side.z_index = 2
 	add_child(side)
-	streak_btn = _side_tile("flame", _open_streaks, "Streaks")
+	streak_btn = _side_tile("flame", _open_streaks)
 	streak_badge = TSUI.pill("0", TSUI.BUTTER, 18)
 	streak_badge.position = Vector2(56, -12)
 	streak_btn.add_child(streak_badge)
-	daily_btn = _side_tile("calendar", _on_daily_pressed, "Daily")
+	daily_btn = _side_tile("calendar", _on_daily_pressed)
 	daily_dot = TSUI.dot(daily_btn)
-	pass_btn = _side_tile("pass", func(): SceneFlow.go("res://scenes/battle_pass.tscn"), "Pass")
+	pass_btn = _side_tile("pass", func(): SceneFlow.go("res://scenes/battle_pass.tscn"))
 	pass_dot = TSUI.dot(pass_btn)
-	hunt_btn = _side_tile("hunt", func(): SceneFlow.go("res://scenes/hunt.tscn"), "Event")
+	hunt_btn = _side_tile("hunt", func(): SceneFlow.go("res://scenes/hunt.tscn"))
 	hunt_dot = TSUI.dot(hunt_btn)
-	snowball_btn = _side_tile("snowball", func(): SceneFlow.go("res://scenes/snowball.tscn"), "Snowball")
+	snowball_btn = _side_tile("snowball", func(): SceneFlow.go("res://scenes/snowball.tscn"))
 	snowball_dot = TSUI.dot(snowball_btn)
 	sale_btn = _side_tile("tag", _open_sale)
 	var tag := TSUI.pill("SALE", TSUI.CORAL, 16)
@@ -562,17 +562,10 @@ func _fit_side() -> void:
 		_update_node_area()
 
 
-## A side tile, its name on a little pill over its bottom edge (as the sale's
-## timer hangs) so it says what it opens.
-func _side_tile(icon: String, on_press: Callable, title := "") -> Button:
+## A round tile in Home's left-hand column.
+func _side_tile(icon: String, on_press: Callable) -> Button:
 	var b := TSUI.icon_button(icon, 96, TSUI.CARD)
 	b.pressed.connect(on_press)
-	if title != "":
-		var name_pill := TSUI.pill(title, TSUI.CARD, 17)
-		name_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name_pill.custom_minimum_size = Vector2(88, 0)
-		name_pill.position = Vector2(4, 78)
-		b.add_child(name_pill)
 	side.add_child(b)
 	return b
 
