@@ -10,17 +10,17 @@ const CAM_DIST_MIN := 17.0
 const CAM_DIST_MAX := 28.0
 const CAM_LAG := 5.0
 const BOARD_ZOOM := 0.93   # camera distance scale: under 1 draws the egg bigger
-const NEXT_TRAY_H := 66.0        # the following piece's tray, small: room for any piece at NEXT_PX
-const NEXT_TRAY_W := 76.0
+const NEXT_TRAY_H := 80.0        # the following piece's tray, small: room for any piece at NEXT_PX
+const NEXT_TRAY_W := 92.0
 # Bombs aren't earned in play: chains only score. (Any chain of 2 or a clear of
 # 5 used to earn one -- some four a level; a test device sat on 172.)
 const HOLD_PX := 24.0      # cell size of the held-piece preview
-const NEXT_PX := 14.0
+const NEXT_PX := 16.0
 const PIECE_COLUMN_X := 20.0   # the next piece and the holding tray, down the left
 const TRAY_SIZE := 124.0       # the holding tray: room for any piece at HOLD_PX
 const CAMERA_MARGIN := 48.0    # the least room left at the top for a phone's camera
-const NEXT_MID_Y := 146.0       # below the top margin: the next piece, centred here over the tray
-const TRAY_TOP := 210.0         # below the top margin: the holding tray
+const NEXT_MID_Y := 188.0       # below the top margin: the next piece, centred here over the tray
+const TRAY_TOP := 260.0         # below the top margin: the holding tray
 const BOOSTER_SPACING := 150.0  # the Any Piece and Rocks buttons, either side of the bomb
 const ROCKS_PER_SHOT := 2       # rocks fired per use of the Rocks booster
 const FREE_BOOSTERS := 99      # what a booster counts as on its lesson level (_free_booster): never runs out
@@ -89,7 +89,7 @@ var _boss_lesson := false   # this boss fight is the player's first Keeper: leve
 var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, to be won before the next -- a kind of challenge (is_challenge too: no level number), with no clock
 var _timer_pill: PanelContainer   # under the hearts on a challenge: its clock
 var _timer_label: Label
-var _pieces_pill: PanelContainer   # the piece counter, under the tray
+var _pieces_pill: PanelContainer   # the piece counter, under the hearts
 var _pieces_label: Label
 var _pieces_word: Label   # "pieces left", or "piece left" on the last one
 var _pieces_pending := 0   # the streak's bonus pieces, counted but not yet flown in (_fly_streak_pieces)
@@ -550,11 +550,11 @@ func _build_hud() -> void:
 	next_tag.position = Vector2(-16.0, -14.0)
 	next_tag.rotation = -0.12
 	_hold_tray.add_child(next_tag)
-	# The piece counter under the tray: pieces left, the one in hand included.
+	# The piece counter under the hearts: pieces left, the one in hand included.
 	_pieces_pill = PanelContainer.new()
 	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
 	_pieces_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pieces_pill.position = Vector2(PIECE_COLUMN_X, _tray_top + TRAY_SIZE + 10.0)
+	_pieces_pill.position = Vector2(PIECE_COLUMN_X, _top + 62.0)
 	_pieces_pill.custom_minimum_size = Vector2(TRAY_SIZE, 0.0)
 	_pieces_pill.visible = false
 	var pieces_col := TSUI.vbox(-8)
