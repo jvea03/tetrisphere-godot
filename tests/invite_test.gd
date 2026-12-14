@@ -74,8 +74,39 @@ func _ready() -> void:
 			TSInbox.claim(m)
 	_check("the welcome gift pays once", TSProfile.coin_count == coins + int(TSProfile.INVITE_WELCOME["coins"]) and not _ids().has("invite-welcome"))
 	_check("offline (a test profile), nothing is sent", not Online.enabled())
+	await _test_reply_after_close()
 	print("invite_test: %d failure(s)" % _f)
 	get_tree().quit(1 if _f > 0 else 0)
+
+
+## The friends-list reply used to call is_inside_tree() on Home. That reply is
+## deferred, so Home may already be gone (Play was tapped). In a Godot 4.7.1
+## release export that call SIGSEGVs. The callback captures the screen and
+## asks Online.still_open, which rejects a freed node without touching it.
+func _test_reply_after_close() -> void:
+	var screen := Node.new()
+	add_child(screen)
+	# A dictionary, not a bool: a lambda's assignment to a captured local stays inside it.
+	var state := {"refreshed": false}
+	var on_reply := func(ok: bool) -> void:
+		if ok and Online.still_open(screen):
+			state["refreshed"] = true
+	on_reply.call(true)
+	_check("a screen still open gets the friends-list refresh", state["refreshed"])
+	state["refreshed"] = false
+	on_reply.call(false)
+	_check("a failed reply does not refresh", not state["refreshed"])
+	screen.queue_free()
+	await get_tree().process_frame
+	on_reply.call(true)
+	_check("a screen freed before the reply is left alone", not state["refreshed"])
+	_check("null is not an open screen", not Online.still_open(null))
+	var parked := Node.new()
+	_check("a node that has not joined the tree is not open", not Online.still_open(parked))
+	add_child(parked)
+	_check("a node in the tree is open", Online.still_open(parked))
+	parked.queue_free()
+	await get_tree().process_frame
 
 
 func _rising() -> bool:

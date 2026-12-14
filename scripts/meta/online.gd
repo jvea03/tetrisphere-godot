@@ -499,6 +499,16 @@ func push_invite_level() -> void:
 			TSProfile.save())
 
 
+## A screen an HTTP reply might return to. False once it has been freed or has
+## left the tree. Callers must capture the screen in the lambda (`var here := self`)
+## and ask this, not `is_inside_tree()`: that call on a freed node is a SIGSEGV
+## in a release export. Godot 4.7.1's validated call does not check the pointer
+## (Play: Node::is_inside_tree inside GodotLib_step, BuildId 5a324c51…). A freed
+## capture arrives here as null, which this rejects without touching it.
+static func still_open(node: Variant) -> bool:
+	return is_instance_valid(node) and node is Node and (node as Node).is_inside_tree()
+
+
 ## The friends this player invited, with their levels, into
 ## TSProfile.invite_friends; then done(true), or done(false) if it couldn't ask.
 func fetch_invited_friends(done: Callable) -> void:
