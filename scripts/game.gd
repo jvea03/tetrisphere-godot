@@ -22,8 +22,8 @@ const GOAL_PILL_COLOR := Color(1.0, 0.94, 0.78)     # the goal pill: a butter cr
 const PIECES_PILL_COLOR := Color(0.84, 0.95, 0.87)   # the piece counter: a soft mint
 const PAUSE_COLOR := Color(0.87, 0.80, 1.0)          # the pause button: a soft lilac, clear on the sky
 const CAMERA_MARGIN := 48.0    # the least room left at the top for a phone's camera
-const NEXT_MID_Y := 152.0       # below the top margin: the next piece, centred here over the tray
-const TRAY_TOP := 224.0         # below the top margin: the holding tray
+const NEXT_MID_Y := 46.0       # below the top margin: the next piece, centred here over the tray
+const TRAY_TOP := 118.0         # below the top margin: the holding tray
 const BOOSTER_SPACING := 150.0  # the Any Piece and Rocks buttons, either side of the bomb
 const ROCKS_PER_SHOT := 2       # rocks fired per use of the Rocks booster
 const FREE_BOOSTERS := 99      # what a booster counts as on its lesson level (_free_booster): never runs out
@@ -92,7 +92,7 @@ var _boss_lesson := false   # this boss fight is the player's first Keeper: leve
 var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, to be won before the next -- a kind of challenge (is_challenge too: no level number), with no clock
 var _timer_pill: PanelContainer   # under the hearts on a challenge: its clock
 var _timer_label: Label
-var _pieces_pill: PanelContainer   # the piece counter, under the pause button
+var _pieces_pill: PanelContainer   # the piece counter, under the hearts on the right
 var _pieces_label: Label
 var _pieces_word: Label   # "pieces left", or "piece left" on the last one
 var _pieces_inf: Control   # an infinity sign in the counter's place on a level with no piece limit
@@ -344,8 +344,8 @@ func _build_hud() -> void:
 	# --- top ---
 	# Everything up here sits below _top: the phone's safe area, and never
 	# less than CAMERA_MARGIN, so a notch or punch-hole camera never covers
-	# it. The level in the top-left corner, the hearts in the middle, and the
-	# pause button (with the settings) top right.
+	# it. LEVEL N and the goal in the middle, the piece trays top left, and the
+	# pause button top right with the hearts and piece counter under it.
 	_top = maxf(TSUI.safe_top(), CAMERA_MARGIN)
 	_next_mid_y = _top + NEXT_MID_Y
 	_tray_top = _top + TRAY_TOP
@@ -353,14 +353,16 @@ func _build_hud() -> void:
 	_lbl_level.add_theme_color_override("font_color", TITLE_PINK)
 	_lbl_level.add_theme_color_override("font_outline_color", TSToon.INK)
 	_lbl_level.add_theme_constant_override("outline_size", 10)
-	# LEVEL N centred at the top (the hearts have the top-left corner).
+	# LEVEL N centred at the top.
 	_lbl_level.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_level.offset_left = -LEVEL_LABEL_WIDTH * 0.5 - 20.0
 	_lbl_level.offset_right = LEVEL_LABEL_WIDTH * 0.5 + 20.0
 	_lbl_level.offset_top = _top - 6.0
-	# Three hearts 46 px apart, in the top-left corner.
-	var hearts_at := _pin(root, Control.PRESET_TOP_LEFT, Vector2(PIECE_COLUMN_X - 12.0, _top + 30.0))
+	# Three hearts 46 px apart, down the right under the pause button, the
+	# piece counter right under them: what this egg has left, all in one place.
+	# (The hearts' middle is 70 px in; centred over the counter.)
+	var hearts_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE * 0.5 - 70.0, _top + 104.0))
 	_top_nodes = [hearts_at, _lbl_level]
 	for i in LIVES:
 		# The filled heart, then its ink rim on top as a smooth (antialiased) line.
@@ -560,9 +562,9 @@ func _build_hud() -> void:
 	next_tag.position = Vector2(-16.0, -14.0)
 	next_tag.rotation = -0.12
 	_hold_tray.add_child(next_tag)
-	# The piece counter on the right, under the pause button: pieces left, the
-	# one in hand included. It balances the trays down the left.
-	var pieces_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE, _top + 86.0))
+	# The piece counter on the right, under the hearts: pieces left, the one in
+	# hand included. It balances the trays down the left.
+	var pieces_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE, _top + 132.0))
 	_pieces_pill = PanelContainer.new()
 	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(PIECES_PILL_COLOR, 20, 3, 2, 6))
 	_pieces_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5502,7 +5504,7 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 			_fx.burst(p, [Color.WHITE, Color(1.0, 0.9, 0.5)], 2, 200.0, 0.5, 9.0, 0.0, true)
 
 
-## The level readout in the top-left corner, its font shrunk as the number
+## The level readout at the top, its font shrunk as the number
 ## grows so it never runs into the hearts (LEVEL 10000 and on).
 const LEVEL_LABEL_WIDTH := 250.0
 const LEVEL_TITLE_PX := 34   # LEVEL N: big enough to read, small enough that the goal leads
