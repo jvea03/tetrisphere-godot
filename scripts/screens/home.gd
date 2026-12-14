@@ -101,9 +101,11 @@ func build() -> void:
 	_refresh_side()
 	Online.push_invite_level()
 	if TSProfile.invite_code != "":
+		# `here`, not self: the reply can land after Home is gone (Play was tapped).
+		var here := self
 		Online.fetch_invited_friends(func(ok: bool) -> void:
-			if ok and is_inside_tree():
-				_refresh_inbox())
+			if ok and Online.still_open(here):
+				here._refresh_inbox())
 	TSInbox.fetch(self, func() -> void:
 		_refresh_inbox()
 		TSProfile.verify_name()   # the file may rule a name out
@@ -1799,14 +1801,18 @@ func _open_invite() -> void:
 	TSUI.conceal(_inbox["root"])
 	_fill_invite()
 	TSUI.reveal(_invite["root"], _invite["panel"])
+	var here := self
 	Online.ensure_invite_code(func(_code: String) -> void:
-		if is_inside_tree() and _invite["root"].visible:
-			_fill_invite()
+		if not Online.still_open(here):
+			return
+		if here._invite["root"].visible:
+			here._fill_invite()
 		Online.fetch_invited_friends(func(ok: bool) -> void:
-			if ok and is_inside_tree():
-				_refresh_inbox()
-				if _invite["root"].visible:
-					_fill_invite()))
+			if not ok or not Online.still_open(here):
+				return
+			here._refresh_inbox()
+			if here._invite["root"].visible:
+				here._fill_invite()))
 
 
 func _close_invite() -> void:
@@ -1937,19 +1943,20 @@ func _fill_invite() -> void:
 				_fill_invite()
 				return
 			enter.disabled = true
+			var here := self
 			Online.redeem_invite(typed, func(result: String) -> void:
-				if not is_inside_tree():
+				if not Online.still_open(here):
 					return
-				_invite_note = {"ok": "", "own": "That's your own code!", "unknown": "That code wasn't found. Check it and try again.",
+				here._invite_note = {"ok": "", "own": "That's your own code!", "unknown": "That code wasn't found. Check it and try again.",
 					"used": "You've already entered a friend's code.", "new_only": "Friend codes are for new players, in their first week.",
 					"device": "A friend's code was already entered on this phone.", "unavailable": "Couldn't connect. Try again when you're online."}.get(result, "")
 				if result == "ok":
 					TSAnalytics.event("invite_redeem")
-					_refresh_inbox()
-					TSUI.conceal(_invite["root"])
-					_open_inbox()   # the welcome gift waits there
+					here._refresh_inbox()
+					TSUI.conceal(here._invite["root"])
+					here._open_inbox()   # the welcome gift waits there
 				else:
-					_fill_invite())
+					here._fill_invite())
 		enter.pressed.connect(go)
 		entry.text_submitted.connect(func(_t: String) -> void: go.call())
 	TSUI.juice(box)
