@@ -521,7 +521,13 @@ func _build_hud() -> void:
 	next_tray.position = Vector2(PIECE_COLUMN_X + (TRAY_SIZE - NEXT_TRAY_W) * 0.5, _next_mid_y - NEXT_TRAY_H * 0.5)
 	next_tray.size = Vector2(NEXT_TRAY_W, NEXT_TRAY_H)
 	var next_style := _tray_style()
-	next_style.bg_color = next_style.bg_color.lightened(0.35)
+	# Softer than the big tray, so the piece that drops now stands out: a pale,
+	# see-through fill, a faded rim, a shallower lip and no shadow.
+	next_style.bg_color = Color(1.0, 0.97, 0.93, 0.7)
+	next_style.border_color = Color(TSToon.INK, 0.4)
+	next_style.set_border_width_all(3)
+	next_style.border_width_top = 6
+	next_style.shadow_size = 0
 	next_tray.add_theme_stylebox_override("panel", next_style)
 	next_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(next_tray)
