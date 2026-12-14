@@ -3272,7 +3272,7 @@ static func purchase_battle_pass() -> bool:
 const BATTLE_PASS_SEASON_REWARDS := [
 	{"theme": "autumn", "free_critters": {15: 31, 30: 99}, "paid_critters": {1: 52, 30: 82}, "paid_parts": {25: PART_COCKPIT}}, # Autumn, Patch; Camper, Turkey; the cockpit
 	{"theme": "christmas", "free_critters": {15: 70, 30: 3}, "paid_critters": {1: 91, 30: 71}, "paid_parts": {25: PART_ENGINE}, "free_stickers": {10: "snowman", 20: "cocoa"}, "paid_stickers": {5: "jolly", 15: "gift"}}, # Snowman, Ginger; Santa, Frost Queen; the engine
-	{"theme": "newyear", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}}, # Party, Flurry; Firework, Goldie; the fins
+	{"theme": "newyear", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}, "free_stickers": {10: "party", 20: "midnight"}, "paid_stickers": {5: "cheers", 15: "boom"}}, # Party, Flurry; Firework, Goldie; the fins
 	{"theme": "valentine", "free_critters": {15: 87, 30: 11}, "paid_critters": {1: 42, 30: 101}, "paid_parts": {25: PART_PORTHOLES}}, # Rosie, Smooch; Cupid, Princess; the portholes
 ]
 ## The premium critters -- the Camper and the Turkey (autumn),

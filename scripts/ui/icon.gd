@@ -1451,6 +1451,54 @@ func _draw_sticker(id: String) -> void:
 			for x in [0.36, 0.48]:
 				_line([Vector2(x, 0.32), Vector2(x + 0.03, 0.24), Vector2(x, 0.16)], INK.lightened(0.4), 1.0)
 			_circle(Vector2(0.44, 0.6), 0.05, _col(WHITE), false)
+		"party":
+			# A grinning face in a striped party hat, a blower out the side.
+			_sticker_face(c + Vector2(0, 0.08), 0.3, Color(0.86, 0.74, 1.0))
+			_poly([Vector2(0.34, 0.34), Vector2(0.5, 0.02), Vector2(0.66, 0.34)], _col(Color(1.0, 0.84, 0.36)))
+			_line([Vector2(0.4, 0.22), Vector2(0.6, 0.26)], _col(Color(1.0, 0.5, 0.66)), 1.2)
+			_circle(Vector2(0.5, 0.04), 0.045, _col(Color(1.0, 0.5, 0.66)), false)
+			_line([Vector2(0.38, 0.54), Vector2(0.42, 0.5), Vector2(0.46, 0.54)], INK, 1.2)
+			_line([Vector2(0.54, 0.54), Vector2(0.58, 0.5), Vector2(0.62, 0.54)], INK, 1.2)
+			_line([Vector2(0.56, 0.68), Vector2(0.84, 0.62)], _col(Color(0.56, 0.8, 1.0)), 2.0)
+			_circle(Vector2(0.86, 0.62), 0.035, _col(Color(1.0, 0.84, 0.36)), false)
+			for p in [[Vector2(0.18, 0.3), PINK], [Vector2(0.84, 0.28), Color(0.58, 0.87, 0.64)], [Vector2(0.2, 0.78), Color(1.0, 0.84, 0.36)]]:
+				_circle(p[0], 0.03, _col(p[1]), false)
+		"midnight":
+			# A clock at twelve, both hands straight up, a sparkle on each side.
+			_sticker_face(c, 0.33, Color(0.98, 0.95, 0.86))
+			for k in 12:
+				var a := TAU * float(k) / 12.0
+				_circle(c + Vector2(sin(a), -cos(a)) * 0.26, 0.016 if k % 3 != 0 else 0.026, INK, false)
+			_line([c, c + Vector2(0, -0.2)], INK, 1.6)
+			_line([c + Vector2(0.02, 0), c + Vector2(0.02, -0.13)], _col(Color(1.0, 0.5, 0.66)), 1.6)
+			_circle(c, 0.035, _col(GOLD), false)
+			_poly(_star_pts(Vector2(0.13, 0.2), 0.11, 0.05), _col(GOLD))
+			_poly(_star_pts(Vector2(0.87, 0.8), 0.1, 0.045), _col(Color(0.56, 0.8, 1.0)))
+		"cheers":
+			# Two glasses of fizz clinking, a spark where they touch.
+			for side: float in [-1.0, 1.0]:
+				var base := Vector2(0.5 + side * 0.17, 0.5)
+				var tilt := side * 0.25
+				var bowl := [Vector2(-0.12, -0.18), Vector2(0.12, -0.18), Vector2(0.06, 0.1), Vector2(-0.06, 0.1)]
+				var pts: Array = []
+				for q in bowl:
+					pts.append(base + (q as Vector2).rotated(tilt))
+				_poly(pts, _col(Color(1.0, 0.86, 0.42)))
+				_line([base + Vector2(0, 0.1).rotated(tilt), base + Vector2(0, 0.3).rotated(tilt)], INK, 1.2)
+				_line([base + Vector2(-0.08, 0.3).rotated(tilt), base + Vector2(0.08, 0.3).rotated(tilt)], INK, 1.2)
+				_circle(base + Vector2(-0.03, -0.06).rotated(tilt), 0.02, _col(WHITE), false)
+				_circle(base + Vector2(0.03, 0.02).rotated(tilt), 0.016, _col(WHITE), false)
+			_poly(_star_pts(Vector2(0.5, 0.17), 0.14, 0.065), _col(Color(1.0, 0.5, 0.66)))
+		"boom":
+			# A firework bursting: coloured rays from a gold star, a spark on each.
+			var colours := [Color(1.0, 0.5, 0.66), Color(1.0, 0.84, 0.36), Color(0.56, 0.8, 1.0), Color(0.62, 0.92, 0.66)]
+			for k in 10:
+				var a := TAU * float(k) / 10.0
+				var dir := Vector2(cos(a), sin(a))
+				var col: Color = colours[k % colours.size()]
+				_line([c + dir * 0.14, c + dir * 0.3], _col(col), 1.5)
+				_circle(c + dir * 0.36, 0.045, _col(col), false)
+			_poly(_star_pts(c, 0.17, 0.08), _col(GOLD))
 		_:
 			_sticker_face(c, 0.36, GOLD)
 

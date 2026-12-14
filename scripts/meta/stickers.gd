@@ -17,6 +17,10 @@ const ALL := {
 	"snowman": {"name": "Brrr!"},
 	"gift": {"name": "For You!"},
 	"cocoa": {"name": "Cozy!"},
+	"party": {"name": "Party!"},
+	"midnight": {"name": "Countdown!"},
+	"cheers": {"name": "Cheers!"},
+	"boom": {"name": "Boom!"},
 }
 const BASE := ["angry", "sad", "congrats"]
 

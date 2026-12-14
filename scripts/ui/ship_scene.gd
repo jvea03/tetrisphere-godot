@@ -85,7 +85,6 @@ const PATCH := Vector2(290.0, 176.0)        # the sticking plaster over a dent
 # campfire, a dancer and a juggler, and a stargazer out beyond it; and a
 # crater field to the south.
 const PLANET := Vector2(1900.0, 170.0)
-const MOON := Vector2(620.0, 120.0)
 const SUN := Vector2(1100.0, 290.0)   # the time of day's sun or moon, in view as Home opens
 const SUN_R := 62.0
 const SPOT_BEAM := Color(0.95, 0.95, 0.84)   # the floodlights on the ship at night: a cool white
@@ -294,7 +293,11 @@ var _xf := Transform2D()        # ship coordinates -> world coordinates
 var _world: Control             # everything that pans
 var _sky_layer: Control         # the sky: its time of day (drawn once)
 var _stars_layer: Control       # its twinkling stars or dots, the one part that moves
-var _sky_bodies: Control        # the sun or moon, the ringed planet and its moon (drawn once)
+var _sky_bodies: Control        # the sun or moon (drawn once)
+var _fireworks: Control         # New Year: fireworks bursting now and then in the sky
+var _rockets: Array = []         # each {pos, vel, fuse, colour}: climbing, then bursting
+var _sparks: Array = []          # each {pos, vel, age, life, colour}
+var _next_firework := 1.5        # seconds till the next rocket goes up
 var _ground: Control            # ground, scenery and shadows
 var _lights: Control            # night only: the fire's glow, the ship's lights, lanterns
 var _painters: Array = []       # layers that redraw every frame
@@ -431,6 +434,8 @@ func _ready() -> void:
 	_sky_bodies = _layer(_draw_sky_bodies, -1.98)
 	_painters.erase(_sky_layer)
 	_painters.erase(_sky_bodies)
+	if theme_name() == "newyear":
+		_fireworks = _layer(_draw_fireworks, -1.975)
 	# At Christmas, now and then, Santa's sleigh across the sky in view.
 	if TSSleigh.in_season():
 		var sleigh := TSSleigh.new()
@@ -582,7 +587,7 @@ func _make_scenery() -> void:
 	rng.seed = 7
 	while _stars.size() < 160:   # up into the sky past the top (SKY_ABOVE) too
 		var p := Vector2(rng.randf_range(10.0, W - 10.0), rng.randf_range(10.0 - SKY_ABOVE, 300.0))
-		if p.y < _horizon(p.x) - 24.0 and p.distance_to(PLANET) > 110.0 and p.distance_to(MOON) > 60.0:
+		if p.y < _horizon(p.x) - 24.0:
 			_stars.append([p, rng.randf_range(3.0, 8.0), rng.randf() * TAU])
 	# The meadow's clutter and trees keep clear of everything built or worked at.
 	var keep_clear := [SHIP_AT, POND, MOUND, FIRE, CRATER, Vector2(1250, 930), CHASE, TENT, BENCH, GARDEN, WELL, LOOKOUT, SOLAR,
@@ -1355,6 +1360,7 @@ func _process(delta: float) -> void:
 			launched.emit()
 	elif _launch_start < -1.0:
 		_xf.origin.y -= 100000.0
+	_step_fireworks(delta)
 	_pick_antic()
 	for c in _crew:
 		_place(c)
@@ -1688,7 +1694,7 @@ func _sign(ci: Control, foot: Vector2, text: String, colour: Color) -> void:
 ## The sky at the time of day of the player's current level, as in the game
 ## (TSToon.SKIES): its colours top to horizon, soft sparkles by day that turn
 ## into bright twinkling stars at night, the sun -- or a crescent moon -- and
-## this world's own ringed planet and little moon.
+## fireworks now and then at New Year.
 func _draw_sky() -> void:
 	var ci := _sky_layer
 	var top: Color = _sky["top"]
@@ -1717,20 +1723,74 @@ func _draw_sky_bodies() -> void:
 			# The bite out of the moon: a disc of the sky behind it.
 			var bite := SUN + Vector2(SUN_R * 0.45, -SUN_R * 0.3)
 			ci.draw_circle(bite, SUN_R * 0.82, top.lerp(low, bite.y / 420.0), true, -1.0, true)
-	# A ringed planet and a little moon.
-	ci.draw_circle(PLANET, 60.0, Color(0.80, 0.70, 0.98), true, -1.0, true)
-	ci.draw_arc(PLANET, 60.0, 0.0, TAU, 48, INK, 5.0, true)
-	ci.draw_arc(PLANET + Vector2(-14, -14), 26.0, PI * 1.1, PI * 1.5, 10, Color(1, 1, 1, 0.7), 6.0, true)
-	var ring := PackedVector2Array()
-	for k in 49:
-		var a := TAU * float(k) / 48.0
-		ring.append(PLANET + Vector2(cos(a) * 100.0, sin(a) * 22.0).rotated(-0.3))
-	ci.draw_polyline(ring, INK, 10.0, true)
-	ci.draw_polyline(ring, Color(1.0, 0.82, 0.5), 5.0, true)
-	ci.draw_circle(MOON, 32.0, Color(1.0, 0.97, 0.9), true, -1.0, true)
-	ci.draw_arc(MOON, 32.0, 0.0, TAU, 32, INK, 4.0, true)
-	for dimple in [[Vector2(-10, -6), 7.0], [Vector2(10, 10), 5.0], [Vector2(8, -14), 4.0]]:
-		ci.draw_circle(MOON + dimple[0], dimple[1], Color(0.9, 0.86, 0.8), true, -1.0, true)
+
+
+## New Year's fireworks: now and then a rocket climbs from behind the horizon
+## somewhere in view, trailing sparks, and bursts into a ring of coloured
+## stars that droop and fade.
+const FIREWORK_COLOURS := [Color(1.0, 0.76, 0.12), Color(1.0, 0.36, 0.6), Color(0.3, 0.62, 1.0), Color(0.64, 0.4, 1.0), Color(0.3, 0.84, 0.46)]
+
+func _step_fireworks(delta: float) -> void:
+	if _fireworks == null:
+		return
+	_next_firework -= delta
+	if _next_firework <= 0.0:
+		_next_firework = randf_range(1.5, 4.0)
+		var v := _visible_world()
+		var x := randf_range(v.position.x + 80.0, v.end.x - 80.0)
+		var ground := minf(_horizon(x), v.end.y)
+		var top := maxf(v.position.y + 60.0, -SKY_ABOVE + 40.0)
+		if ground - top > 90.0:
+			var height := randf_range(0.55, 0.85) * (ground - top)
+			var fuse := randf_range(0.8, 1.1)
+			_rockets.append({"pos": Vector2(x, ground), "vel": Vector2(randf_range(-30.0, 30.0), -height / fuse * 1.3), "fuse": fuse,
+				"colour": FIREWORK_COLOURS[randi() % FIREWORK_COLOURS.size()]})
+	for r in _rockets.duplicate():
+		r["fuse"] = float(r["fuse"]) - delta
+		r["vel"] = (r["vel"] as Vector2) * (1.0 - delta * 0.6)
+		r["pos"] = (r["pos"] as Vector2) + (r["vel"] as Vector2) * delta
+		if randf() < 0.6:
+			_sparks.append({"pos": r["pos"], "vel": Vector2(randf_range(-15.0, 15.0), 40.0), "age": 0.0, "life": 0.4, "colour": r["colour"], "size": 3.0})
+		if r["fuse"] <= 0.0:
+			_rockets.erase(r)
+			var n := randi_range(26, 38)
+			var speed := randf_range(150.0, 200.0)
+			var second: Color = FIREWORK_COLOURS[randi() % FIREWORK_COLOURS.size()]
+			for k in n:
+				var a := TAU * k / n + randf() * 0.1
+				var s := speed * randf_range(0.85, 1.05)
+				_sparks.append({"pos": r["pos"], "vel": Vector2(cos(a), sin(a)) * s, "age": 0.0, "life": randf_range(1.3, 1.8),
+					"colour": r["colour"] if k % 3 != 0 else second, "size": 9.0})
+			_sparks.append({"pos": r["pos"], "vel": Vector2.ZERO, "age": 0.0, "life": 0.25, "colour": Color(1, 1, 1), "size": -1.0})   # the flash
+	for s in _sparks.duplicate():
+		s["age"] += delta
+		if s["age"] >= s["life"]:
+			_sparks.erase(s)
+			continue
+		var v: Vector2 = s["vel"]
+		v *= 1.0 - delta * 1.8
+		v.y += 70.0 * delta
+		s["vel"] = v
+		s["pos"] = (s["pos"] as Vector2) + v * delta
+
+
+func _draw_fireworks() -> void:
+	var ci := _fireworks
+	for r in _rockets:
+		ci.draw_circle(r["pos"], 6.0, INK, true, -1.0, true)
+		ci.draw_circle(r["pos"], 4.2, r["colour"], true, -1.0, true)
+	for s in _sparks:
+		var fade := 1.0 - float(s["age"]) / float(s["life"])
+		var size: float = s["size"]
+		if size < 0.0:
+			ci.draw_circle(s["pos"], 70.0 * (0.5 + float(s["age"]) / float(s["life"])), Color(1, 1, 1, 0.35 * fade), true, -1.0, true)
+			continue
+		var c: Color = s["colour"]
+		var tail: Vector2 = s["pos"] - (s["vel"] as Vector2) * 0.06
+		var r := size * (0.55 + 0.45 * fade)
+		ci.draw_line(tail, s["pos"], Color(c, 0.7 * fade), size * 0.9, true)
+		ci.draw_circle(s["pos"], r + 2.5, Color(INK, 0.85 * fade), true, -1.0, true)   # the toon ink rim
+		ci.draw_circle(s["pos"], r, Color(c, fade), true, -1.0, true)
 
 
 ## The camp's lights at night, drawn additively over the moonlit world. Each
