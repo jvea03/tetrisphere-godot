@@ -466,6 +466,16 @@ static func ribbon(text: String, color := PINK, font_size := 44, width := 440.0)
 	l.set_anchors_preset(Control.PRESET_FULL_RECT)
 	l.offset_bottom = -10.0
 	box.add_child(l)
+	# Long text ("Level 32 Complete!") shrinks to sit inside the band, clear of
+	# the tails, however wide the ribbon ends up.
+	var fit := func():
+		var room := box.size.x - h * 0.55 * 2.0 - 36.0
+		var font := l.get_theme_font("font")
+		var size := font_size
+		while size > 18 and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 10.0 > room:
+			size -= 1
+		l.add_theme_font_size_override("font_size", size)
+	box.resized.connect(fit)
 	return box
 
 
