@@ -22,8 +22,8 @@ const GOAL_PILL_COLOR := Color(1.0, 0.94, 0.78)     # the goal pill: a butter cr
 const PIECES_PILL_COLOR := Color(0.84, 0.95, 0.87)   # the piece counter: a soft mint
 const PAUSE_COLOR := Color(0.87, 0.80, 1.0)          # the pause button: a soft lilac, clear on the sky
 const CAMERA_MARGIN := 48.0    # the least room left at the top for a phone's camera
-const NEXT_MID_Y := 188.0       # below the top margin: the next piece, centred here over the tray
-const TRAY_TOP := 260.0         # below the top margin: the holding tray
+const NEXT_MID_Y := 152.0       # below the top margin: the next piece, centred here over the tray
+const TRAY_TOP := 224.0         # below the top margin: the holding tray
 const BOOSTER_SPACING := 150.0  # the Any Piece and Rocks buttons, either side of the bomb
 const ROCKS_PER_SHOT := 2       # rocks fired per use of the Rocks booster
 const FREE_BOOSTERS := 99      # what a booster counts as on its lesson level (_free_booster): never runs out
@@ -92,7 +92,7 @@ var _boss_lesson := false   # this boss fight is the player's first Keeper: leve
 var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, to be won before the next -- a kind of challenge (is_challenge too: no level number), with no clock
 var _timer_pill: PanelContainer   # under the hearts on a challenge: its clock
 var _timer_label: Label
-var _pieces_pill: PanelContainer   # the piece counter, under the hearts
+var _pieces_pill: PanelContainer   # the piece counter, under the pause button
 var _pieces_label: Label
 var _pieces_word: Label   # "pieces left", or "piece left" on the last one
 var _pieces_inf: Control   # an infinity sign in the counter's place on a level with no piece limit
@@ -207,8 +207,8 @@ var _tie_icon_box: CenterContainer
 var _goal_grid: Control
 var _goal_rows: VBoxContainer   # the goal's rows (hidden while the streak has the pill)
 var _under_hearts: VBoxContainer   # the goal pill (and a challenge's clock) under LEVEL N
-var _tray_nodes: Array = []   # the piece trays, their arrow and the piece counter: slid away for a win
-var _top_nodes: Array = []   # the hearts, LEVEL N and the pause button: flown off the top for a win
+var _tray_nodes: Array = []   # the piece trays and their arrow: slid away for a win
+var _top_nodes: Array = []   # the hearts, LEVEL N, the pause button and the piece counter: flown off the top for a win
 var _hud_slid := {}   # node -> its position before _slide_hud_away
 var _hud_slide: Tween
 var _goal_streak: HBoxContainer   # the win streak's face in the goal pill
@@ -349,10 +349,10 @@ func _build_hud() -> void:
 	_top = maxf(TSUI.safe_top(), CAMERA_MARGIN)
 	_next_mid_y = _top + NEXT_MID_Y
 	_tray_top = _top + TRAY_TOP
-	_lbl_level = _make_label(root, Vector2(24.0, _top - 6.0), 42)
+	_lbl_level = _make_label(root, Vector2(24.0, _top - 6.0), LEVEL_TITLE_PX)
 	_lbl_level.add_theme_color_override("font_color", TITLE_PINK)
 	_lbl_level.add_theme_color_override("font_outline_color", TSToon.INK)
-	_lbl_level.add_theme_constant_override("outline_size", 12)
+	_lbl_level.add_theme_constant_override("outline_size", 10)
 	# LEVEL N centred at the top (the hearts have the top-left corner).
 	_lbl_level.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -554,11 +554,12 @@ func _build_hud() -> void:
 	next_tag.position = Vector2(-16.0, -14.0)
 	next_tag.rotation = -0.12
 	_hold_tray.add_child(next_tag)
-	# The piece counter under the hearts: pieces left, the one in hand included.
+	# The piece counter on the right, under the pause button: pieces left, the
+	# one in hand included. It balances the trays down the left.
+	var pieces_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE, _top + 86.0))
 	_pieces_pill = PanelContainer.new()
 	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(PIECES_PILL_COLOR, 20, 3, 2, 6))
 	_pieces_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pieces_pill.position = Vector2(PIECE_COLUMN_X, _top + 62.0)
 	_pieces_pill.custom_minimum_size = Vector2(TRAY_SIZE, 0.0)
 	_pieces_pill.visible = false
 	var pieces_col := TSUI.vbox(-8)
@@ -574,8 +575,9 @@ func _build_hud() -> void:
 	pieces_col.add_child(_pieces_inf)
 	_pieces_word = TSUI.label("pieces left", 19, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pieces_col.add_child(_pieces_word)
-	root.add_child(_pieces_pill)
-	_tray_nodes.append_array([_next_box, _hold_tray, _pieces_pill])
+	pieces_at.add_child(_pieces_pill)
+	_tray_nodes.append_array([_next_box, _hold_tray])
+	_top_nodes.append(pieces_at)   # flies off the top with the pause button for a win
 
 	var boosters_at := _pin(root, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, 0.0))
 	_build_bomb_button(boosters_at)
@@ -2233,9 +2235,9 @@ const HUD_SLIDE_AFTER := 0.55   # into a win: the pencil has struck the last goa
 const HUD_SLIDE_SECONDS := 0.35
 
 ## A win clears the stage for the escape: once the pencil has struck the last
-## goal, the goal pill, the hearts, LEVEL N and the pause button fly up off
-## the top and the piece trays (with their
-## arrow and the piece counter) off the left. They come back for the next egg
+## goal, the goal pill, the hearts, LEVEL N, the pause button and the piece
+## counter fly up off the top and the piece trays (with their arrow) off the
+## left. They come back for the next egg
 ## (_slide_hud_back).
 func _slide_hud_away() -> void:
 	if _hud_slide != null and _hud_slide.is_valid():
@@ -2254,7 +2256,7 @@ func _slide_hud_away() -> void:
 			tw.tween_property(n, "position:x", (_hud_slid[n] as Vector2).x - off, HUD_SLIDE_SECONDS)
 		tw.tween_property(_under_hearts, "position:y", -_under_hearts.size.y - 40.0, HUD_SLIDE_SECONDS)
 		for n: Control in _top_nodes:
-			tw.tween_property(n, "position:y", (_hud_slid[n] as Vector2).y - _top - 160.0, HUD_SLIDE_SECONDS)
+			tw.tween_property(n, "position:y", (_hud_slid[n] as Vector2).y - _top - 260.0, HUD_SLIDE_SECONDS)
 		_hud_slide = tw)
 
 
@@ -5497,10 +5499,11 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 ## The level readout in the top-left corner, its font shrunk as the number
 ## grows so it never runs into the hearts (LEVEL 10000 and on).
 const LEVEL_LABEL_WIDTH := 250.0
+const LEVEL_TITLE_PX := 34   # LEVEL N: big enough to read, small enough that the goal leads
 func _set_level_text() -> void:
 	_lbl_level.text = "DAILY EGG" if is_daily else ("BOSS FIGHT" if is_boss_fight else ("CHALLENGE" if is_challenge else "LEVEL %d" % current_level))
 	var font := _lbl_level.get_theme_font("font")
-	var px := 42
+	var px := LEVEL_TITLE_PX
 	while px > 24 and font.get_string_size(_lbl_level.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > LEVEL_LABEL_WIDTH:
 		px -= 2
 	_lbl_level.add_theme_font_size_override("font_size", px)
