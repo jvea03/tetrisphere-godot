@@ -18,6 +18,9 @@ const HOLD_PX := 24.0      # cell size of the held-piece preview
 const NEXT_PX := 16.0
 const PIECE_COLUMN_X := 20.0   # the next piece and the holding tray, down the left
 const TRAY_SIZE := 124.0       # the holding tray: room for any piece at HOLD_PX
+const GOAL_PILL_COLOR := Color(1.0, 0.94, 0.78)     # the goal pill: a butter cream, under its gold GOAL tag
+const PIECES_PILL_COLOR := Color(0.84, 0.95, 0.87)   # the piece counter: a soft mint
+const PAUSE_COLOR := Color(0.87, 0.80, 1.0)          # the pause button: a soft lilac, clear on the sky
 const CAMERA_MARGIN := 48.0    # the least room left at the top for a phone's camera
 const NEXT_MID_Y := 188.0       # below the top margin: the next piece, centred here over the tray
 const TRAY_TOP := 260.0         # below the top margin: the holding tray
@@ -92,6 +95,7 @@ var _timer_label: Label
 var _pieces_pill: PanelContainer   # the piece counter, under the hearts
 var _pieces_label: Label
 var _pieces_word: Label   # "pieces left", or "piece left" on the last one
+var _pieces_inf: Control   # an infinity sign in the counter's place on a level with no piece limit
 var _pieces_pending := 0   # the streak's bonus pieces, counted but not yet flown in (_fly_streak_pieces)
 var is_first_attempt := true # won without a lost ball or a paid rescue: +2 stars
 var lose_ad_used := false   # the lose card's ad life, once per ball
@@ -436,7 +440,7 @@ func _build_hud() -> void:
 	# The goal, under the hearts: a GOAL tag, the hole the critter needs as a
 	# little grid that fills in as the best spot for it opens up, and in words.
 	_goal_pill = PanelContainer.new()
-	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 4, 9))   # the HUD buttons' deeper lip
+	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(GOAL_PILL_COLOR, 20, 3, 4, 9))   # the HUD buttons' deeper lip
 	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 18.0
 	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 16.0
 	_goal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -504,7 +508,7 @@ func _build_hud() -> void:
 	boss_tag.position = Vector2((BOSS_BAR.x - boss_tag.size.x) * 0.5, 4.0 - boss_tag.size.y)   # on the bar's top edge, clear of the name
 	var pause_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-96.0, _top - 4.0))
 	_top_nodes.append(pause_at)
-	_pause_btn = TSUI.icon_button("pause", 76, TSUI.CARD)
+	_pause_btn = TSUI.icon_button("pause", 76, PAUSE_COLOR)
 	_pause_btn.pressed.connect(_open_pause)
 	pause_at.add_child(_pause_btn)
 
@@ -552,7 +556,7 @@ func _build_hud() -> void:
 	_hold_tray.add_child(next_tag)
 	# The piece counter under the hearts: pieces left, the one in hand included.
 	_pieces_pill = PanelContainer.new()
-	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
+	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(PIECES_PILL_COLOR, 20, 3, 2, 6))
 	_pieces_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pieces_pill.position = Vector2(PIECE_COLUMN_X, _top + 62.0)
 	_pieces_pill.custom_minimum_size = Vector2(TRAY_SIZE, 0.0)
@@ -562,6 +566,12 @@ func _build_hud() -> void:
 	_pieces_pill.add_child(pieces_col)
 	_pieces_label = TSUI.label("", 34, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	pieces_col.add_child(_pieces_label)
+	_pieces_inf = Control.new()
+	_pieces_inf.custom_minimum_size = Vector2(0.0, 46.0)
+	_pieces_inf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pieces_inf.visible = false
+	_pieces_inf.draw.connect(_draw_infinity)
+	pieces_col.add_child(_pieces_inf)
 	_pieces_word = TSUI.label("pieces left", 19, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pieces_col.add_child(_pieces_word)
 	root.add_child(_pieces_pill)
@@ -1608,14 +1618,32 @@ func _buy_piece_with_heart() -> void:
 
 
 ## The piece counter, "12 pieces left": the one in hand included, coral near the end.
+## With no piece limit it shows an infinity sign over "pieces".
 func _refresh_pieces() -> void:
 	if _pieces_pill == null:
 		return
-	_pieces_pill.visible = _has_piece_limit() and state == State.PLAYING
+	_pieces_pill.visible = state == State.PLAYING
+	var limited := _has_piece_limit()
+	_pieces_label.visible = limited
+	_pieces_inf.visible = not limited
+	if not limited:
+		_pieces_word.text = "pieces"
+		return
 	var shown := maxi(pieces_left - _pieces_pending, 0)
 	_pieces_label.text = str(shown)
 	_pieces_word.text = "piece left" if shown == 1 else "pieces left"
 	_pieces_label.add_theme_color_override("font_color", TSUI.CORAL if shown <= 3 else TSUI.INK)
+
+
+## The counter's infinity sign: a lemniscate, thick ink, centred in its box.
+func _draw_infinity() -> void:
+	var c := _pieces_inf.size * 0.5
+	var pts := PackedVector2Array()
+	for i in 65:
+		var t := TAU * i / 64.0
+		var d := 1.0 + sin(t) * sin(t)
+		pts.append(c + Vector2(cos(t) / d * 26.0, sin(t) * cos(t) / d * 30.0))
+	_pieces_inf.draw_polyline(pts, TSUI.INK, 6.0, true)
 
 
 func _refresh_piece() -> void:
@@ -2398,7 +2426,7 @@ func _streak_from() -> Vector2:
 ## as it counts them in.
 func _fly_streak_pieces() -> void:
 	var bonus := _pieces_pending
-	if bonus <= 0 or not _pieces_pill.visible:
+	if bonus <= 0 or not _pieces_pill.visible or not _has_piece_limit():
 		_pieces_pending = 0
 		_refresh_pieces()
 		return

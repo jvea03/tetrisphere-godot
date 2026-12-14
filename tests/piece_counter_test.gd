@@ -50,7 +50,7 @@ func _run() -> void:
 
 	_start_level(3)
 	_refresh_hud()
-	_check("an unlimited level shows no counter", not _pieces_pill.visible)
+	_check("an unlimited level shows an infinity sign, no count", _pieces_pill.visible and _pieces_inf.visible and not _pieces_label.visible and _pieces_word.text == "pieces")
 	_drop()
 	_check("and its drops spend nothing", pieces_left == 0 and lose_reason != "OUT OF PIECES" and _next_box.visible)
 	lives = 0
