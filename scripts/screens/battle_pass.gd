@@ -62,9 +62,10 @@ func build() -> void:
 	var title := TSUI.vbox(0)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	title.offset_top = 10.0
+	title.offset_top = 6.0
 	banner.add_child(title)
 	title.add_child(TSUI.outlined(TSUI.label("Season %d" % TSProfile.battle_pass_season_number(), 40, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 10))
+	title.add_child(TSUI.outlined(TSUI.label(TSProfile.season_name(), 30, Color(1.0, 0.95, 0.74), HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 12))
 	content.add_child(banner)
 	_progress_label = TSUI.label("", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	content.add_child(_progress_label)

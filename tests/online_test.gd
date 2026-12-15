@@ -43,6 +43,7 @@ func _ready() -> void:
 
 	_check("everyone has the three basic stickers", TSStickers.owned() == ["angry", "sad", "congrats"])
 	var xmas: Dictionary = TSProfile.BATTLE_PASS_SEASON_REWARDS[1]
+	_check("every season has its own name", TSProfile.BATTLE_PASS_SEASON_REWARDS.all(func(s: Dictionary) -> bool: return str(s.get("name", "")) != "") and TSProfile.season_name(2) == "Winter Wonderland" and TSProfile.season_name(3) == "Midnight Sparkle")
 	_check("the Christmas pass gives four more", xmas["theme"] == "christmas" and (xmas["free_stickers"] as Dictionary).size() + (xmas["paid_stickers"] as Dictionary).size() == 4)
 	TSProfile._apply_reward({"sticker": "jolly"})
 	_check("a pass reward grants its sticker", TSStickers.owns("jolly") and TSStickers.owned() == ["angry", "sad", "congrats", "jolly"])

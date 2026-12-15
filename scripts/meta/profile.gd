@@ -3280,16 +3280,16 @@ static func purchase_battle_pass() -> bool:
 ## Collectibles per season -- {tier: critter} per track, and {tier: part} on
 ## the premium one (a free fix or upgrade of that ship part); coins and bombs
 ## are the same every season -- and its "theme", which dresses the pass (the
-## banner, the icon). Season 1 is the autumn one that was running when the
-## calendar came in (so what players saw stays put); season 2 is Christmas,
+## banner, the icon), and its "name", shown under "Season N" on the banner.
+## Season 1 is the autumn one that was running when the calendar came in (so what players saw stays put); season 2 is Christmas,
 ## 3 New Year's, 4 Valentine's.
 ## Later seasons walk the list and wrap. Each season's premium critters are
 ## pass-only.
 const BATTLE_PASS_SEASON_REWARDS := [
-	{"theme": "autumn", "free_critters": {15: 31, 30: 99}, "paid_critters": {1: 52, 30: 82}, "paid_parts": {25: PART_COCKPIT}}, # Autumn, Patch; Camper, Turkey; the cockpit
-	{"theme": "christmas", "free_critters": {15: 70, 30: 3}, "paid_critters": {1: 91, 30: 71}, "paid_parts": {25: PART_ENGINE}, "free_stickers": {10: "snowman", 20: "cocoa"}, "paid_stickers": {5: "jolly", 15: "gift"}}, # Snowman, Ginger; Santa, Frost Queen; the engine
-	{"theme": "newyear", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}, "free_stickers": {10: "party", 20: "midnight"}, "paid_stickers": {5: "cheers", 15: "boom"}}, # Party, Flurry; Firework, Goldie; the fins
-	{"theme": "valentine", "free_critters": {15: 87, 30: 11}, "paid_critters": {1: 42, 30: 101}, "paid_parts": {25: PART_PORTHOLES}}, # Rosie, Smooch; Cupid, Princess; the portholes
+	{"theme": "autumn", "name": "Harvest Feast", "free_critters": {15: 31, 30: 99}, "paid_critters": {1: 52, 30: 82}, "paid_parts": {25: PART_COCKPIT}}, # Autumn, Patch; Camper, Turkey; the cockpit
+	{"theme": "christmas", "name": "Winter Wonderland", "free_critters": {15: 70, 30: 3}, "paid_critters": {1: 91, 30: 71}, "paid_parts": {25: PART_ENGINE}, "free_stickers": {10: "snowman", 20: "cocoa"}, "paid_stickers": {5: "jolly", 15: "gift"}}, # Snowman, Ginger; Santa, Frost Queen; the engine
+	{"theme": "newyear", "name": "Midnight Sparkle", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}, "free_stickers": {10: "party", 20: "midnight"}, "paid_stickers": {5: "cheers", 15: "boom"}}, # Party, Flurry; Firework, Goldie; the fins
+	{"theme": "valentine", "name": "Love in Bloom", "free_critters": {15: 87, 30: 11}, "paid_critters": {1: 42, 30: 101}, "paid_parts": {25: PART_PORTHOLES}}, # Rosie, Smooch; Cupid, Princess; the portholes
 ]
 ## The premium critters -- the Camper and the Turkey (autumn),
 ## Santa and the Frost Queen (Christmas), Firework and Goldie (New Year),
@@ -3302,6 +3302,11 @@ const BATTLE_PASS_EXCLUSIVE_CRITTERS := [52, 82, 91, 71, 32, 4, 42, 101]
 ## The theme dressing the pass this season ("autumn", "christmas", "newyear", "valentine").
 static func season_theme() -> String:
 	return str(season_rewards().get("theme", "autumn"))
+
+
+## The name of the season running now (or season `n`), for the Battle Pass's banner.
+static func season_name(n := 0) -> String:
+	return str(season_rewards(n).get("name", ""))
 
 
 ## The Battle Pass banner for the season running now (the Shop's pass card
