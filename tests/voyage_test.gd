@@ -53,6 +53,14 @@ func _run(planet: int) -> void:
 	for _i in 30:
 		await get_tree().process_frame
 	_check("then Home opens there -- and stays (no second voyage)", _scene().ends_with("home.tscn"))
+	# Back from the background: the network is asked for the time again. (The
+	# request used to be refused, as the tree takes no child mid-notification.)
+	var asking := func() -> int:
+		return SceneFlow.get_children().filter(func(c: Node) -> bool: return c is HTTPRequest and not c.is_queued_for_deletion()).size()
+	var before: int = asking.call()
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED)
+	await get_tree().process_frame
+	_check("back from the background, the network is asked for the time", int(asking.call()) == before + 1)
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
