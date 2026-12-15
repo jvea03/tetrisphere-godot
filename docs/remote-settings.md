@@ -43,6 +43,7 @@ cache), and remember it offline. Needs a build with this feature (1.3.3 on).
 | `coins_per_star` | 100 | Coins per star on a win |
 | `materials_earned_percent` | 120 | Materials earned in play (wins, Daily Eggs, chests, the mine, Battle Pass tiers and its Bonus Chest), in percent of the base amounts: 120 is 20% more, 100 the base. Not purchases or inbox gifts. Version 1.3.5 and later |
 | `skips_earned_percent` | 200 | Time skips earned in play (chests, login and Daily Egg streaks, Battle Pass tiers), in percent of the base amounts: 200 is twice the base, 100 the base. Not purchases or inbox gifts. Version 1.3.5 and later |
+| `build_skip_coins_per_minute` | 40 | Coins to finish a camp or ship build early, for each minute left (at least one minute's). It was a fixed 20 up to 1.4.1, which ignores this. 0 makes it free |
 | `no_ads_coin_bonus_percent` | 5 | Extra coins for No Ads owners |
 | `bomb_buy_count`, `swap_buy_count`, `rocks_buy_count` | 3, 3, 2 | Boosters per mid-game coin buy |
 | `bomb_pack_cost`, `swap_pack_cost`, `rocks_pack_cost` | 4000, 3000, 6000 | Shop x5 prices (mid-game buys are pro rata) |

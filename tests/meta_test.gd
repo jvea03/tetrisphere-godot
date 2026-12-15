@@ -326,7 +326,7 @@ func _test_building() -> void:
 	TSProfile.start_part_build(p)
 	var coins := TSProfile.coin_count
 	var skip := TSProfile.part_build_skip_cost(p)
-	_check("finishing early costs %d coins" % skip, skip > 0 and TSProfile.skip_part_build(p) and TSProfile.coin_count == coins - skip and TSProfile.part_level_of(p) == 3)
+	_check("finishing early costs %d coins" % skip, skip > 0 and skip == maxi(1, ceili(TSProfile.part_build_seconds_left(p) / 60.0)) * 40 and TSProfile.skip_part_build(p) and TSProfile.coin_count == coins - skip and TSProfile.part_level_of(p) == 3)
 	# Where materials come from.
 	var before := TSProfile.materials
 	TSProfile.claim_battle_pass_free(1)

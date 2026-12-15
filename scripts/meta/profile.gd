@@ -1153,8 +1153,8 @@ const SHIP_MATERIALS := 220   # +10% (was 200)
 ## wave (Camp Lv 1 to 4), with the ship last.
 const PART_BUILD_SECONDS := [30, 120, 360, 720]   # Camp Lv 3 and 4 +20% (were 300, 600)
 const SHIP_BUILD_SECONDS := 1440   # +20% (was 1200)
-## Finishing a build early: coins a minute of what is left (at least one minute's).
-const BUILD_SKIP_COINS_PER_MINUTE := 20
+## Finishing a build early costs the remote-tunable "build_skip_coins_per_minute"
+## (TSTunables) for each minute left, at least one minute's.
 ## Materials a win pays (the Daily Egg pays more).
 const MATERIALS_PER_WIN := 30
 const MATERIALS_PER_DAILY := 50
@@ -1366,10 +1366,10 @@ static func _complete_build(i: int) -> void:
 	_check_planet_complete()
 
 
-## Coins to finish a build now: BUILD_SKIP_COINS_PER_MINUTE a minute left.
+## Coins to finish a build now: "build_skip_coins_per_minute" a minute left.
 static func part_build_skip_cost(i: int) -> int:
 	var minutes := maxi(1, ceili(part_build_seconds_left(i) / 60.0))
-	return minutes * BUILD_SKIP_COINS_PER_MINUTE
+	return minutes * TSTunables.get_int("build_skip_coins_per_minute")
 
 
 ## How many time skips would finish a build (each takes a minute off).

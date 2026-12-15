@@ -14,6 +14,7 @@ const DEFAULTS := {
 	"coins_per_star": 100, # base win payout per star
 	"materials_earned_percent": 120, # materials from wins, chests, the mine and the Battle Pass, in percent (100 = the base amounts)
 	"skips_earned_percent": 200, # time skips from chests, login and Daily Egg streaks and the Battle Pass, in percent (100 = the base amounts)
+	"build_skip_coins_per_minute": 40, # finishing a camp or ship build early: coins per minute left (was 20 up to 1.4.1)
 	"no_ads_coin_bonus_percent": 5,
 	"bomb_buy_count": 3, # bombs per mid-game coin buy
 	"bomb_pack_cost": 4000, # the Shop's x5 price; the mid-game buy is pro rata
