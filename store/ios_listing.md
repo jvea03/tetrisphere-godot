@@ -16,7 +16,12 @@ Set on 1.4.1 (8 Dec 2026, goes live with it): the name "Egg Escape: Block Puzzle
 Match" (30/30), as on Play. "Block" and "match" then come from the name, the
 strongest field, which frees keyword room (see Keywords). The subtitle stays.
 
-## Search fields for the next version (written 11 Dec 2026, not yet set)
+1.4.2 (build 20, set up and submitted 15 Dec 2026): What's New is the App Store notes for build 20
+from store/aso.md without the reminders line (iOS reminders not yet checked on a real
+iPhone); review notes heading says 1.4.2 and Clubs "coming soon"; the search fields
+below set with tools/asc_aso.py, adding es-MX and fr-CA (English text and screenshots).
+
+## Search fields (written 11 Dec 2026, set on 1.4.2 on 15 Dec 2026)
 
 On 1.4.1 the game is 6th for its own name ("egg escape", behind five "Steal Egg"
 games with 500-4,000 ratings), 8th for "egg puzzle", and outside the top 200 for

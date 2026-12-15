@@ -73,9 +73,17 @@ def main(app_id: str, check: bool) -> None:
                                "privacyPolicyUrl": en_i.get("privacyPolicyUrl")},
                 "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
         # Version text: keywords; a new locale copies the English description.
+        # Creating the app-info locale also creates an empty version locale, so
+        # look again and fill whatever English text it lacks.
+        vlocs = {l["attributes"]["locale"]: l for l in
+                 asc.call("GET", f"{B}/appStoreVersions/{ver['id']}/appStoreVersionLocalizations")["data"]}
         if loc in vlocs:
+            attrs = {"keywords": kw}
+            for k in ("description", "promotionalText", "supportUrl", "marketingUrl", "whatsNew"):
+                if en_v.get(k) and not vlocs[loc]["attributes"].get(k):
+                    attrs[k] = en_v[k]
             asc.call("PATCH", f"{B}/appStoreVersionLocalizations/{vlocs[loc]['id']}", json={"data": {
-                "type": "appStoreVersionLocalizations", "id": vlocs[loc]["id"], "attributes": {"keywords": kw}}})
+                "type": "appStoreVersionLocalizations", "id": vlocs[loc]["id"], "attributes": attrs}})
         else:
             attrs = {"locale": loc, "keywords": kw}
             for k in ("description", "promotionalText", "supportUrl", "marketingUrl", "whatsNew"):
