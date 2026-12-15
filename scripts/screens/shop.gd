@@ -320,9 +320,21 @@ func _pass_card() -> Control:
 		if absf(art.custom_minimum_size.y - want) > 1.0:
 			art.custom_minimum_size.y = want)
 	art.clip_contents = true
-	var title := TSUI.outlined(TSUI.label("Premium Pass  ·  Season %d" % TSProfile.battle_pass_season_number(), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 9)
+	var theme := TSProfile.season_theme()
+	if TSHolidayBanner.THEMES.has(theme) and not ResourceLoader.exists("res://icons/battle_pass_banner_%s.png" % theme):
+		# No painted picture for this season: the pass screen's drawn scene.
+		art.texture = null
+		var scene := TSHolidayBanner.new()
+		scene.holiday = theme
+		scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		art.add_child(scene)
+	var title := TSUI.vbox(-8)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	title.offset_top = 8.0
+	title.offset_top = 0.0
+	title.add_child(TSUI.outlined(TSUI.label("Premium Pass  ·  Season %d" % TSProfile.battle_pass_season_number(), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 9))
+	title.add_child(TSUI.outlined(TSUI.label(TSProfile.season_name(), 24, Color(1.0, 0.95, 0.74), HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 10))
 	art.add_child(title)
 	v.add_child(art)
 	# Only what's exclusive to premium this season: its critters, ship part and
