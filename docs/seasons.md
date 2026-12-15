@@ -46,6 +46,9 @@ and `background` are new. `"autumn"` means the original camp (`PARTS` in
 
 Critters and ship parts are named, never numbered. `TSSeasons` turns the names
 back into the indexes the pass already stores, so a saved game is unchanged.
+`name` is the line under "Season N" on the pass banner (Harvest Feast, Winter
+Wonderland, Midnight Sparkle, Love in Bloom). Leave it out and the banner
+shows the season number alone.
 
 ## The file
 
@@ -53,6 +56,7 @@ back into the indexes the pass already stores, so a saved game is unchanged.
 {
   "id": 4,
   "theme": "valentine",
+  "name": "Love in Bloom",
   "start": "2027-01-26",
   "planet": "Sweetheart",
   "background": {

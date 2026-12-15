@@ -321,6 +321,16 @@ static func _rewards(raw: Dictionary, theme: String) -> Dictionary:
 		"paid_critters": _reward_map(src, base, "paid_critters", "critter"),
 		"paid_parts": _reward_map(src, base, "paid_parts", "part"),
 	}
+	# The banner reads this ("Midnight Sparkle" under "Season 3"). A pack may
+	# name it beside the theme or inside rewards; one with no name stays
+	# unnamed, which is how a half-filled pack has always come back.
+	var season_name := ""
+	if raw.has("name") and str(raw["name"]) != "":
+		season_name = str(raw["name"])
+	elif src.has("name") and str(src["name"]) != "":
+		season_name = str(src["name"])
+	if season_name != "":
+		out["name"] = season_name
 	var free_s := _sticker_map_of(src, base, "free_stickers")
 	var paid_s := _sticker_map_of(src, base, "paid_stickers")
 	# Stickers are only on the seasons that have them. An empty map would make
