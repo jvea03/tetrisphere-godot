@@ -1071,7 +1071,7 @@ const SITES := {
 
 ## What a part is called on this planet: a season's work site, or PARTS' name.
 static func part_name(i: int) -> String:
-	var site: Array = (SITES.get(planet_theme, {}) as Dictionary).get(i, [])
+	var site := _site_row(i)
 	return str(site[0]) if not site.is_empty() else str(PARTS[i]["name"])
 
 
@@ -1099,9 +1099,19 @@ static func is_part_max_level(i: int) -> bool:
 
 ## What a part looks like at a level: "Smoking Wreck", "Chrome Nozzle"...
 static func part_stage(i: int, level: int) -> String:
-	var site: Array = (SITES.get(planet_theme, {}) as Dictionary).get(i, [])
+	var site := _site_row(i)
 	var stages: Array = site[1] if not site.is_empty() else PARTS[i]["stages"]
 	return str(stages[clampi(level, 0, stages.size() - 1)])
+
+
+## This planet's camp row: the pack's site set (so North Pole Workshop draws
+## the Christmas camp), then that set's names.
+static func _site_row(i: int) -> Array:
+	var set_name := TSSeasons.sites_set(planet_theme)
+	var site: Array = (SITES.get(set_name, {}) as Dictionary).get(i, [])
+	if site.is_empty():
+		site = TSSites.row(set_name, i)
+	return site
 
 
 ## The price of the part's next step: fixing it, then each upgrade costing
@@ -1784,6 +1794,9 @@ static func season_bonus_percent() -> int:
 
 
 static func season_title(theme: String) -> String:
+	var from_pack := TSSeasons.title_for(theme)
+	if from_pack != "":
+		return from_pack
 	return str(SEASON_TITLES.get(theme, "Season"))
 
 

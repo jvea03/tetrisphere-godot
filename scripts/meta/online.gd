@@ -314,7 +314,10 @@ func _bot_sends(bot: Dictionary, sticker: String) -> void:
 
 static func _bot_sticker_pick() -> String:
 	var pool: Array = ["congrats", "congrats", "congrats", "sad", "angry"]
-	if TSProfile.season_theme() == "christmas":
+	var seasonal := TSSeasons.sticker_ids(TSProfile.season_theme())
+	if not seasonal.is_empty():
+		pool.append_array(seasonal)
+	elif TSProfile.season_theme() == "christmas":
 		pool.append_array(["jolly", "snowman", "gift", "cocoa"])
 	elif TSProfile.season_theme() == "newyear":
 		pool.append_array(["party", "midnight", "cheers", "boom"])

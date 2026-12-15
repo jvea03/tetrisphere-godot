@@ -16,7 +16,7 @@ extends RefCounted
 ## round the spot's foot at (0, 0), y up the screen negative, already scaled
 ## for the spot's depth.
 
-const THEMES := ["christmas", "newyear", "valentine"]
+const THEMES := ["christmas", "newyear", "valentine", "lucky_clover", "egg_hunt_meadow", "rainforest_retreat", "sunny_shores", "summer_fair", "dino_dig", "school_days", "pirate_cove", "spooky_hollow"]
 
 const INK := TSShipScene.INK
 const WOOD := TSShipScene.WOOD
@@ -40,6 +40,41 @@ static func has(theme: String) -> bool:
 	return THEMES.has(theme)
 
 
+## The camp set a planet should draw. A 2027 theme that reuses a 2026 camp
+## (Harvest Feast -> autumn) comes back as that set, which has() may reject
+## so the original camp drawings are used.
+static func camp_set(theme: String) -> String:
+	return TSSeasons.sites_set(theme)
+
+
+## Name and five stages for a camp set, or empty when the set is the original
+## camp (PARTS' own names).
+static func row(set_name: String, part: int) -> Array:
+	var builtin: Array = (TSProfile.SITES.get(set_name, {}) as Dictionary).get(part, [])
+	if not builtin.is_empty():
+		return builtin
+	match set_name:
+		"lucky_clover":
+			return TSSitesLuckyClover.ROWS.get(part, [])
+		"egg_hunt_meadow":
+			return TSSitesEggHunt.ROWS.get(part, [])
+		"rainforest_retreat":
+			return TSSitesRainforest.ROWS.get(part, [])
+		"sunny_shores":
+			return TSSitesSunny.ROWS.get(part, [])
+		"summer_fair":
+			return TSSitesFair.ROWS.get(part, [])
+		"dino_dig":
+			return TSSitesDino.ROWS.get(part, [])
+		"school_days":
+			return TSSitesSchool.ROWS.get(part, [])
+		"pirate_cove":
+			return TSSitesPirate.ROWS.get(part, [])
+		"spooky_hollow":
+			return TSSitesSpooky.ROWS.get(part, [])
+	return []
+
+
 ## Draws camp spot `part` at level `lv` for `theme`, its foot at `p`, `k` its
 ## depth's scale.
 static func draw(s: TSShipScene, ci: CanvasItem, theme: String, part: int, lv: int, p: Vector2, k: float) -> void:
@@ -55,6 +90,24 @@ static func draw(s: TSShipScene, ci: CanvasItem, theme: String, part: int, lv: i
 			TSSitesNewYear.draw(s, ci, part, lv)
 		"valentine":
 			TSSitesValentine.draw(s, ci, part, lv)
+		"lucky_clover":
+			TSSitesLuckyClover.draw(s, ci, part, lv)
+		"egg_hunt_meadow":
+			TSSitesEggHunt.draw(s, ci, part, lv)
+		"rainforest_retreat":
+			TSSitesRainforest.draw(s, ci, part, lv)
+		"sunny_shores":
+			TSSitesSunny.draw(s, ci, part, lv)
+		"summer_fair":
+			TSSitesFair.draw(s, ci, part, lv)
+		"dino_dig":
+			TSSitesDino.draw(s, ci, part, lv)
+		"school_days":
+			TSSitesSchool.draw(s, ci, part, lv)
+		"pirate_cove":
+			TSSitesPirate.draw(s, ci, part, lv)
+		"spooky_hollow":
+			TSSitesSpooky.draw(s, ci, part, lv)
 	if lv >= TSProfile.PART_MAX_LEVEL:
 		# Finished: a glint now and then, somewhere on it.
 		var beat := fposmod(s._t * 0.5 + float(part) * 0.37, 1.0)
@@ -73,6 +126,24 @@ static func icon(ic: TSIcon, theme: String, part: int, broken: bool) -> void:
 			TSSitesNewYear.icon(ic, part, broken)
 		"valentine":
 			TSSitesValentine.icon(ic, part, broken)
+		"lucky_clover":
+			TSSitesLuckyClover.icon(ic, part, broken)
+		"egg_hunt_meadow":
+			TSSitesEggHunt.icon(ic, part, broken)
+		"rainforest_retreat":
+			TSSitesRainforest.icon(ic, part, broken)
+		"sunny_shores":
+			TSSitesSunny.icon(ic, part, broken)
+		"summer_fair":
+			TSSitesFair.icon(ic, part, broken)
+		"dino_dig":
+			TSSitesDino.icon(ic, part, broken)
+		"school_days":
+			TSSitesSchool.icon(ic, part, broken)
+		"pirate_cove":
+			TSSitesPirate.icon(ic, part, broken)
+		"spooky_hollow":
+			TSSitesSpooky.icon(ic, part, broken)
 
 
 ## The season round a built site's foot, under it: snow drifts at Christmas,

@@ -76,7 +76,14 @@ func _old_number(now: int) -> int:
 
 
 func _old_rewards(n: int) -> Dictionary:
-	return TSProfile.BATTLE_PASS_SEASON_REWARDS[(n - 1) % TSProfile.BATTLE_PASS_SEASON_REWARDS.size()]
+	var row: Dictionary = TSProfile.BATTLE_PASS_SEASON_REWARDS[(n - 1) % TSProfile.BATTLE_PASS_SEASON_REWARDS.size()]
+	# Season 4 gained the two Valentine stickers the plan left as a nice-to-have.
+	# They are the only difference from the hard-coded row.
+	if n == 4:
+		row = row.duplicate(true)
+		row["free_stickers"] = {10: "love"}
+		row["paid_stickers"] = {5: "rose"}
+	return row
 
 
 ## "" when every instant in [start, until) agrees with the old formula, else
@@ -103,8 +110,8 @@ func _mismatch(start: int, until: int) -> String:
 
 func _test_authored() -> void:
 	var text := FileAccess.get_file_as_string("res://seasons/default.json")
-	_check("four season packs and the default pack load",
-		TSSeasons.authored_count() == 4 and text.contains('"planet": "New"'))
+	_check("sixteen season packs and the default pack load",
+		TSSeasons.authored_count() == 16 and text.contains('"planet": "New"') and text.contains('"after_last": "generic"'))
 
 
 func _test_matches_the_old_formula() -> void:
@@ -119,13 +126,17 @@ func _test_matches_the_old_formula() -> void:
 
 
 func _test_past_the_last_pack() -> void:
-	var from := _unix("2027-02-23")
-	var until := from + 4 * DAYS * 86400
-	var why := _mismatch(from, until)
-	_check("the 112 days past the last pack keep today's 28-day cycle of the four looks%s" % ("" if why == "" else ": " + why), why == "")
-	var n := TSProfile.battle_pass_season_number(until)
-	_check("the day that cycle starts over is season 9, dressed as autumn again",
-		n == 9 and TSProfile.season_rewards(9) == _old_rewards(9) and str(TSProfile.season_rewards(9)["theme"]) == "autumn")
+	# 23 Feb 2027 is Lucky Clover, not a repeat of Harvest Feast.
+	var s5 := TSProfile.season_rewards(5)
+	_check("23 Feb 2027 is Lucky Clover, not the autumn wrap",
+		TSProfile.battle_pass_season_number(_unix("2027-02-23")) == 5 and str(s5["theme"]) == "lucky_clover" and str(s5["name"]) == "Lucky Clover")
+	# The day season 16 ends, the next season is generic: no 2026 premium critter.
+	var after := _unix("2028-01-25")
+	var n := TSProfile.battle_pass_season_number(after)
+	var rewards := TSProfile.season_rewards(n)
+	var paid: Array = (rewards.get("paid_critters", {}) as Dictionary).values()
+	_check("past the last pack is a generic season with no 2026 premium critters",
+		n == 17 and str(rewards.get("theme", "")) == "horizon" and paid.is_empty() and not paid.has(52) and str(rewards.get("name", "")) == "New Horizons")
 
 
 func _test_bounds() -> void:
@@ -223,15 +234,16 @@ func _test_banners() -> void:
 
 
 func _test_missing_fields_and_uneven_gap() -> void:
-	var start4 := TSSeasons.start_of(4)
-	var gap := start4 + 31 * 86400
+	# A pack after the last real one (not id 5, which is Lucky Clover now).
+	var start16 := TSSeasons.start_of(16)
+	var gap := start16 + 31 * 86400
 	TSSeasons.add_pack({
-		"id": 5,
+		"id": 17,
 		"start": Time.get_date_string_from_unix_time(gap),
 		"theme": "spring",
 		"hazard": {"name": "a beach ball"},
 	})
-	var pack: Dictionary = TSSeasons.pack(5)
+	var pack: Dictionary = TSSeasons.pack(17)
 	var rewards: Dictionary = pack["rewards"]
 	var filled: bool = pack["theme"] == "spring" \
 		and pack["planet"] == "New" \
@@ -251,20 +263,21 @@ func _test_missing_fields_and_uneven_gap() -> void:
 		and pack["banner"] == "res://icons/battle_pass_banner.png" \
 		and pack["background"]["ground"] == TSShipScene.THEMES["autumn"]["ground"] \
 		and pack["planet"] != "Autumn"
-	var long: bool = TSProfile.battle_pass_season_number(start4 + 28 * 86400) == 4 \
-		and TSProfile.battle_pass_season_number(gap - 1) == 4 \
-		and TSProfile.battle_pass_season_number(gap) == 5 \
-		and TSSeasons.end_of(4) == gap \
-		and TSSeasons.end_of(4) - TSSeasons.start_of(4) == 31 * 86400 \
-		and TSSeasons.end_of(5) - TSSeasons.start_of(5) == DAYS * 86400 \
-		and TSProfile.battle_pass_season_number(gap + DAYS * 86400) == 6 \
-		and TSProfile.season_rewards(6) == _old_rewards(6) \
-		and str(TSSeasons.pack(6)["planet"]) == "Snowy" \
+	var after := TSProfile.season_rewards(18)
+	var long: bool = TSProfile.battle_pass_season_number(gap - 1) == 16 \
+		and TSProfile.battle_pass_season_number(gap) == 17 \
+		and TSSeasons.end_of(16) == gap \
+		and TSSeasons.end_of(16) - TSSeasons.start_of(16) == 31 * 86400 \
+		and TSSeasons.end_of(17) - TSSeasons.start_of(17) == DAYS * 86400 \
+		and TSProfile.battle_pass_season_number(gap + DAYS * 86400) == 18 \
+		and str(after.get("theme", "")) == "horizon" \
+		and (after.get("paid_critters", {}) as Dictionary).is_empty() \
 		and TSProfile.season_rewards(1) == _old_rewards(1)
 	TSSeasons.reload()
-	var back: bool = TSSeasons.authored_count() == 4 \
-		and TSProfile.battle_pass_season_number(start4 + DAYS * 86400) == 5 \
-		and str(TSProfile.season_rewards(5)["theme"]) == "autumn"
-	_check("a season 5 pack that leaves fields out takes the default pack's, not season 1's look", filled)
-	_check("its start 31 days after season 4 makes season 4 that long, and the season after it is still today's cycle", long)
-	_check("removing the test pack puts 23 Feb back on the 28-day grid", back)
+	var back: bool = TSSeasons.authored_count() == 16 \
+		and TSProfile.battle_pass_season_number(_unix("2027-02-23")) == 5 \
+		and str(TSProfile.season_rewards(5)["theme"]) == "lucky_clover" \
+		and TSSeasons.end_of(16) - TSSeasons.start_of(16) == DAYS * 86400
+	_check("a pack that leaves fields out takes the default pack's, not season 1's look", filled)
+	_check("its start 31 days after season 16 makes season 16 that long, and the season after it stays generic", long)
+	_check("removing the test pack puts 23 Feb back on Lucky Clover", back)

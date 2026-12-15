@@ -40,7 +40,7 @@ func build() -> void:
 	TSProfile.ensure_loaded()
 	TSHunt.roll()
 	TSHunt.mark_seen()
-	_xmas = TSProfile.season_theme() == "christmas"
+	_xmas = TSSeasons.wants_sleigh(TSProfile.season_theme())
 	if _xmas:
 		var fall: Control = SNOWFALL.Snowfall.new()
 		fall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

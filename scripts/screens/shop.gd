@@ -321,7 +321,7 @@ func _pass_card() -> Control:
 			art.custom_minimum_size.y = want)
 	art.clip_contents = true
 	var theme := TSProfile.season_theme()
-	if TSHolidayBanner.THEMES.has(theme) and not ResourceLoader.exists("res://icons/battle_pass_banner_%s.png" % theme):
+	if TSHolidayBanner.serves(theme) and not ResourceLoader.exists("res://icons/battle_pass_banner_%s.png" % theme):
 		# No painted picture for this season: the pass screen's drawn scene.
 		art.texture = null
 		var scene := TSHolidayBanner.new()

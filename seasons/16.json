@@ -1,0 +1,137 @@
+{
+  "id": 16,
+  "theme": "new_year_2028",
+  "name": "Midnight Masquerade",
+  "title": "Gala Camp",
+  "start": "2027-12-28",
+  "planet": "Gala",
+  "sky": "fireworks",
+  "icon": "mask",
+  "landmark": "masks",
+  "tint": [
+    0.86,
+    0.8,
+    1.0
+  ],
+  "background": {
+    "ground": [
+      0.42,
+      0.32,
+      0.62
+    ],
+    "tint": 0.65,
+    "leaves": [
+      [
+        0.9,
+        0.78,
+        0.35
+      ],
+      [
+        0.75,
+        0.7,
+        0.9
+      ],
+      [
+        0.95,
+        0.9,
+        0.95
+      ],
+      [
+        0.55,
+        0.7,
+        0.95
+      ]
+    ],
+    "fall": "confetti",
+    "scatter": [
+      "crater",
+      "pebble",
+      "mask",
+      "confetti",
+      "mask",
+      "pebble"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.06,
+      0.05,
+      0.16
+    ],
+    "low": [
+      0.4,
+      0.22,
+      0.5
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Confetti",
+      "30": "Streamer"
+    },
+    "paid_critters": {
+      "1": "Maskie",
+      "30": "Duchess"
+    },
+    "paid_parts": {
+      "25": "Nose Cone"
+    },
+    "banner": "res://icons/battle_pass_banner.png"
+  },
+  "sites": "newyear",
+  "antics": [
+    "confetti_pop",
+    "countdown",
+    "glass_clink"
+  ],
+  "events": [
+    "confetti",
+    "clink"
+  ],
+  "hazard": {
+    "kind": "disco",
+    "name": "a giant disco ball",
+    "hit": "CLINK! A disco ball hit the ship!",
+    "tail": [
+      [
+        0.9,
+        0.9,
+        0.95
+      ],
+      [
+        1.0,
+        0.84,
+        0.36
+      ],
+      [
+        0.7,
+        0.55,
+        1.0
+      ]
+    ],
+    "burst": [
+      [
+        1.0,
+        0.84,
+        0.36
+      ],
+      [
+        0.86,
+        0.72,
+        1.0
+      ],
+      [
+        1,
+        1,
+        1
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "confetti",
+    "fireworks"
+  ],
+  "music": "default",
+  "teams": {}
+}

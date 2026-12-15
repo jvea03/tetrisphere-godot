@@ -246,16 +246,34 @@ func _shake(box: Control) -> void:
 
 ## The theme the critters' planet is dressed for (its THEMES entry's key).
 static func theme_name() -> String:
-	return TSProfile.planet_theme if THEMES.has(TSProfile.planet_theme) else "autumn"
+	var t := TSProfile.planet_theme
+	if THEMES.has(t) or TSSeasons.has_theme(t):
+		return t
+	return "autumn"
 
 
 static func theme() -> Dictionary:
-	return THEMES[theme_name()]
+	var t := theme_name()
+	if THEMES.has(t):
+		return THEMES[t]
+	var look := TSSeasons.look_for(t)
+	return look if not look.is_empty() else THEMES["autumn"]
+
+
+## The camp set to draw for the planet on screen (a returning holiday points
+## at its 2026 camp). Empty when that set is the original autumn camp.
+static func camp_set() -> String:
+	var set_name := TSSeasons.sites_set(theme_name())
+	return set_name if TSSites.has(set_name) else ""
 
 
 ## Planet `number`'s colours (PLANETS, in turn), tinted for `season` (THEMES).
 static func planet_colours(number: int, season: String) -> Dictionary:
-	var look: Dictionary = THEMES.get(season, THEMES["autumn"])
+	var look: Dictionary = THEMES.get(season, {})
+	if look.is_empty():
+		look = TSSeasons.look_for(season)
+	if look.is_empty():
+		look = THEMES["autumn"]
 	var out: Dictionary = (PLANETS[(maxi(number, 1) - 1) % PLANETS.size()] as Dictionary).duplicate()
 	out["ground"] = (out["ground"] as Color).lerp(look["ground"], float(look["tint"]))
 	out["ground_dark"] = (out["ground_dark"] as Color).lerp((look["ground"] as Color).darkened(0.14), float(look["tint"]))
@@ -443,7 +461,7 @@ func _ready() -> void:
 	_sky_bodies = _layer(_draw_sky_bodies, -1.98)
 	_painters.erase(_sky_layer)
 	_painters.erase(_sky_bodies)
-	if theme_name() == "newyear":
+	if TSSeasons.wants_fireworks(theme_name()):
 		_make_fireworks()
 	# At Christmas, now and then, Santa's sleigh across the sky in view.
 	if TSSleigh.in_season():
@@ -481,7 +499,7 @@ func _ready() -> void:
 	_props_layer = _layer(_draw_ship_props, _ship_depth + 1.0)
 	_glass_layer = _layer(_draw_ship_glass, _ship_depth + 3.0)
 	_overlay = _layer(_draw_overlay, 99999.0)
-	if theme()["fall"] == "star":
+	if str(theme().get("fall", "")) == "star":
 		_shooting = _layer(_draw_shooting_stars, 99999.5)
 	var owned := _owned_critters().filter(func(c: int) -> bool: return not TSExpeditions.is_away(c))   # off on an expedition: not at camp
 	_make_stage()
@@ -508,7 +526,7 @@ func _ready() -> void:
 		var painter: Callable = spot[0]
 		# On a season's planet each camp spot is that season's work site (TSSites).
 		var part := _camp_part_at(at)
-		if part >= 0 and part != TSProfile.CAMP_FUEL_TANK and TSSites.has(theme_name()):
+		if part >= 0 and part != TSProfile.CAMP_FUEL_TANK and camp_set() != "":
 			painter = func(ci: Control) -> void: _draw_site(ci, part)
 		var layer := _area_layer(Rect2(at - Vector2(SPOT_REACH, SPOT_REACH), Vector2(SPOT_REACH * 2.0, SPOT_REACH + 140.0)), painter, at.y)
 		layer.set_meta("at", at)
@@ -516,7 +534,7 @@ func _ready() -> void:
 	# The expeditions' flag, once the camp is open (nodes_enabled).
 	_spot_layer(_draw_flag, FLAG.y)
 	# The season's dressing on some worksites, over each one (snow and lights at Christmas).
-	if SEASON_DRESS.has(theme_name()) and not TSSites.has(theme_name()):
+	if SEASON_DRESS.has(theme_name()) and camp_set() == "":
 		for part: int in SEASON_DRESS[theme_name()]:
 			var spot_at: Vector2 = GROUND_NODES[part]
 			var dress := _area_layer(Rect2(spot_at - Vector2(SPOT_REACH, SPOT_REACH), Vector2(SPOT_REACH * 2.0, SPOT_REACH + 140.0)), func(ci: Control): _draw_dress(ci, part), spot_at.y + 0.5)
@@ -954,7 +972,7 @@ func _draw_site(ci: Control, part: int) -> void:
 	if not _spot_open(part):
 		return
 	var at: Vector2 = GROUND_NODES[part]
-	TSSites.draw(self, ci, theme_name(), part, _lv(part), at, _depth_scale(at.y))
+	TSSites.draw(self, ci, camp_set(), part, _lv(part), at, _depth_scale(at.y))
 
 
 ## A camp spot's node sits on screen just under the spot's foot, whatever the
@@ -2064,6 +2082,7 @@ func _draw_ground_still(ci: Control) -> void:
 		band.append(Vector2(x, _horizon(x) + 26.0))
 	ci.draw_colored_polygon(band, _planet["ground_dark"])
 	ci.draw_polyline(rim, INK, 5.0, true)
+	_draw_landmark(ci)
 
 
 ## One tile of the still ground's clutter: the autumn trees along the horizon
@@ -2119,6 +2138,76 @@ func _draw_ground_tile(ci: Control, tile: Rect2) -> void:
 				for dx in [-8.0, 8.0]:
 					ci.draw_line(p + Vector2(dx, -25.0) * k, p + Vector2(dx, 1.0) * k, Color(INK, 0.3), 2.0, true)
 				ci.draw_line(p + Vector2(0, -27.0) * k, p + Vector2(3.0, -35.0) * k, Color(0.4, 0.6, 0.32), 5.0 * k, true)
+			"clover", "mushroom", "egg", "tulip", "fern", "shell", "palm", "bone", "pencil", "plane", "chest", "hay", "mask", "lantern", "bat":
+				_draw_scatter_kind(ci, str(item[0]), p, k)
+
+
+func _draw_scatter_kind(ci: CanvasItem, kind: String, p: Vector2, k: float) -> void:
+	var col: Color = _leaves[int(p.x) % maxi(_leaves.size(), 1)]
+	match kind:
+		"clover":
+			TSSeasonFx.draw_fall(ci, p + Vector2(0, -8) * k, 14.0 * k, 0.0, Color(0.2, 0.62, 0.32), "clover")
+		"mushroom":
+			_ellipse(ci, p + Vector2(0, -6) * k, 14.0 * k, 6.0 * k, Color(0.85, 0.25, 0.28))
+			ci.draw_line(p, p + Vector2(0, -10) * k, Color(0.95, 0.9, 0.8), 4.0 * k, true)
+		"egg":
+			_ellipse(ci, p + Vector2(0, -8) * k, 8.0 * k, 11.0 * k, col)
+		"tulip":
+			ci.draw_line(p, p + Vector2(0, -22) * k, Color(0.3, 0.6, 0.35), 3.0, true)
+			ci.draw_circle(p + Vector2(0, -26) * k, 7.0 * k, col, true, -1.0, true)
+		"fern":
+			TSSeasonFx.draw_fall(ci, p + Vector2(0, -10) * k, 16.0 * k, -0.4, Color(0.25, 0.55, 0.28), "leaf")
+		"shell":
+			_ellipse(ci, p + Vector2(0, -4) * k, 12.0 * k, 7.0 * k, Color(0.95, 0.85, 0.7))
+		"palm":
+			ci.draw_line(p, p + Vector2(4, -36) * k, Color(0.55, 0.38, 0.22), 4.0, true)
+			for a in 4:
+				TSSeasonFx.draw_fall(ci, p + Vector2(4, -36) * k, 14.0 * k, float(a), Color(0.2, 0.55, 0.3), "leaf")
+		"bone":
+			_ellipse(ci, p + Vector2(0, -4) * k, 16.0 * k, 5.0 * k, Color(0.95, 0.92, 0.84))
+		"pencil":
+			_box(ci, Rect2(p + Vector2(-3, -28) * k, Vector2(6, 24) * k), Color(0.95, 0.8, 0.25))
+		"plane":
+			TSSeasonFx.draw_fall(ci, p + Vector2(0, -8) * k, 14.0 * k, 0.4, Color(0.95, 0.95, 0.9), "plane")
+		"chest":
+			_box(ci, Rect2(p + Vector2(-12, -16) * k, Vector2(24, 14) * k), Color(0.62, 0.4, 0.22))
+		"hay":
+			_ellipse(ci, p + Vector2(0, -8) * k, 18.0 * k, 12.0 * k, Color(0.86, 0.7, 0.28))
+		"mask":
+			_ellipse(ci, p + Vector2(0, -8) * k, 12.0 * k, 8.0 * k, Color(0.9, 0.78, 0.35))
+		"lantern":
+			ci.draw_circle(p + Vector2(0, -10) * k, 7.0 * k, Color(1.0, 0.8, 0.35), true, -1.0, true)
+		"bat":
+			TSSeasonFx.draw_fall(ci, p + Vector2(0, -8) * k, 12.0 * k, 0.2, Color(0.15, 0.1, 0.18), "bat")
+
+
+func _draw_landmark(ci: CanvasItem) -> void:
+	var mark := TSSeasons.landmark_for(theme_name())
+	if mark == "":
+		return
+	var at := Vector2(W * 0.72, _horizon(W * 0.72) - 20.0)
+	match mark:
+		"rainbow":
+			for i in 4:
+				ci.draw_arc(at + Vector2(0, 20), 90.0 - i * 10.0, PI, TAU, 16, [Color(0.9, 0.3, 0.35), Color(0.95, 0.75, 0.3), Color(0.35, 0.7, 0.4), Color(0.35, 0.55, 0.9)][i], 6.0, true)
+		"wheel":
+			ci.draw_arc(at + Vector2(0, -40), 70.0, 0.0, TAU, 20, Color(0.9, 0.2, 0.28), 6.0, true)
+			for k in 6:
+				var a := TAU * float(k) / 6.0
+				ci.draw_line(at + Vector2(0, -40), at + Vector2(0, -40) + Vector2(cos(a), sin(a)) * 70.0, Color(0.95, 0.85, 0.4), 3.0, true)
+		"volcano":
+			_blob(ci, [at + Vector2(-80, 10), at + Vector2(80, 10), at + Vector2(16, -120), at + Vector2(-16, -120)], Color(0.4, 0.24, 0.18))
+			_blob(ci, [at + Vector2(-16, -120), at + Vector2(16, -120), at + Vector2(0, -150)], Color(0.95, 0.4, 0.15), false)
+		"galleon":
+			_blob(ci, [at + Vector2(-70, 8), at + Vector2(70, 8), at + Vector2(50, -30), at + Vector2(-50, -30)], Color(0.4, 0.26, 0.16))
+			ci.draw_line(at + Vector2(0, -30), at + Vector2(0, -110), INK, 4.0, true)
+			_blob(ci, [at + Vector2(0, -100), at + Vector2(46, -70), at + Vector2(0, -50)], Color(0.92, 0.9, 0.82))
+		"workshop":
+			_box(ci, Rect2(at + Vector2(-50, -70), Vector2(100, 70)), Color(0.75, 0.28, 0.28))
+			_blob(ci, [at + Vector2(-60, -70), at + Vector2(60, -70), at + Vector2(0, -120)], Color(0.95, 0.95, 1.0))
+		"masks":
+			_ellipse(ci, at + Vector2(-30, -40), 22.0, 16.0, Color(0.95, 0.82, 0.35))
+			_ellipse(ci, at + Vector2(30, -30), 18.0, 14.0, Color(0.75, 0.75, 0.85))
 
 
 ## What moves on the ground, repainted every frame: the pond's shimmer, the
@@ -3252,16 +3341,16 @@ func _draw_tree(ci: Control, tree: Array) -> void:
 	var p: Vector2 = tree[0]
 	var k: float = float(tree[1]) * _depth_scale(p.y)
 	_ellipse(ci, p + Vector2(0, 6) * k, 110.0 * k, 22.0 * k, SHADOW, false)
-	if theme()["fall"] == "snow":
+	if str(theme().get("fall", "")) == "snow":
 		_ellipse(ci, p + Vector2(0, 4) * k, 90.0 * k, 18.0 * k, Color(0.99, 0.99, 1.0))   # snow banked at its foot
-	for n in (0 if theme()["fall"] == "snow" else 4):
+	for n in (0 if str(theme().get("fall", "")) == "snow" else 4):
 		_leaf(ci, p + Vector2(-70.0 + float(n) * 46.0, 10.0 + float(n % 2) * 8.0) * k, 11.0 * k, float(n) * 2.1, _leaves[(int(tree[2]) + n) % _leaves.size()])
 	_canopy(ci, p, k * 1.3, int(tree[2]))
 
 
 ## Leaves drifting down all over the world, swaying and turning as they fall.
 func _draw_falling_leaves(ci: CanvasItem) -> void:
-	var snow: bool = theme()["fall"] == "snow"   # snowflakes in place of leaves
+	var kind := str(theme().get("fall", "leaf"))
 	var seen := _visible_world().grow(30.0)   # only the ones in view are drawn
 	for leaf in _falling:
 		var y := fposmod(float(leaf[1]) + _t * float(leaf[2]), H)
@@ -3269,10 +3358,11 @@ func _draw_falling_leaves(ci: CanvasItem) -> void:
 		var x := fposmod(float(leaf[0]) + sin(_t * 0.9 + phase) * 46.0 + _t * 10.0, W)
 		if not seen.has_point(Vector2(x, y)):
 			continue
-		if snow:
-			ci.draw_circle(Vector2(x, y), float(leaf[5]) * 0.45, Color(1, 1, 1, 0.92), true, -1.0, true)
+		var col: Color = _leaves[int(leaf[4]) % _leaves.size()]
+		if kind == "leaf":
+			_leaf(ci, Vector2(x, y), float(leaf[5]), sin(_t * 1.6 + phase) * 1.2 + phase, col)
 		else:
-			_leaf(ci, Vector2(x, y), float(leaf[5]), sin(_t * 1.6 + phase) * 1.2 + phase, _leaves[int(leaf[4])])
+			TSSeasonFx.draw_fall(ci, Vector2(x, y), float(leaf[5]), sin(_t * 1.6 + phase) + phase, col, kind)
 
 
 func _draw_overlay() -> void:
@@ -3482,7 +3572,7 @@ func _heart(ci: CanvasItem, c: Vector2, r: float, fill: Color) -> void:
 ## or a tap's hop) starts a random antic. Ends the ones that are done.
 func _pick_antic() -> void:
 	for c in _crew:
-		if c.has("antic") and _t - float(c["antic_at"]) >= float(ANTICS[c["antic"]]):
+		if c.has("antic") and _t - float(c["antic_at"]) >= _antic_seconds(str(c["antic"])):
 			c.erase("antic")
 	if _t < _next_antic or _launch_start >= 0.0:
 		return
@@ -3498,16 +3588,26 @@ func _pick_antic() -> void:
 	if pool.is_empty():
 		return
 	var who: Dictionary = pool[_antic_rng.randi_range(0, pool.size() - 1)]
-	var names: Array = ANTICS.keys()
+	var names := TSSeasons.antic_names(theme_name())
+	if names.is_empty():
+		names = ANTICS.keys()
 	who["antic"] = names[_antic_rng.randi_range(0, names.size() - 1)]
 	who["antic_at"] = _t
-	_awake_until = maxf(_awake_until, _t + float(ANTICS[who["antic"]]))   # smooth while it plays
+	_awake_until = maxf(_awake_until, _t + _antic_seconds(str(who["antic"])))   # smooth while it plays
+
+
+func _antic_seconds(name: String) -> float:
+	if ANTICS.has(name):
+		return float(ANTICS[name])
+	return TSSeasonAntics.seconds(name)
 
 
 ## A critter's pose during its antic, on top of its job's: returns where its
 ## middle goes, and sets the icon's turn and squash.
 func _antic_pose(c: Dictionary, icon: TSIcon, centre: Vector2, s: float) -> Vector2:
 	var since := _t - float(c["antic_at"])
+	if not ANTICS.has(str(c["antic"])):
+		return TSSeasonAntics.pose(str(c["antic"]), icon, centre, s, since)
 	var u := clampf(since / float(ANTICS[c["antic"]]), 0.0, 1.0)
 	var facing := signf(icon.scale.x) if icon.scale.x != 0.0 else 1.0
 	match c["antic"]:
@@ -3565,6 +3665,9 @@ func _draw_antics(ci: CanvasItem) -> void:
 		var head: Vector2 = c["centre"] + Vector2(0.0, -s * 0.62)
 		var feet: Vector2 = c["centre"] + Vector2(0.0, s * 0.45)
 		var facing := signf((c["icon"] as TSIcon).scale.x)
+		if not ANTICS.has(str(c["antic"])):
+			TSSeasonAntics.draw(self, ci, str(c["antic"]), c["centre"], head, since)
+			continue
 		var u := since / float(ANTICS[c["antic"]])
 		match c["antic"]:
 			"flip":

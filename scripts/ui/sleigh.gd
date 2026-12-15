@@ -34,7 +34,7 @@ var _rng := RandomNumberGenerator.new()
 
 ## Whether the sleigh flies now: the Christmas season.
 static func in_season() -> bool:
-	return TSProfile.season_theme() == "christmas"
+	return TSSeasons.wants_sleigh(TSProfile.season_theme())
 
 
 func _ready() -> void:

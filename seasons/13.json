@@ -1,0 +1,131 @@
+{
+  "id": 13,
+  "theme": "spooky_hollow",
+  "name": "Spooky Hollow",
+  "title": "Spooky Camp",
+  "start": "2027-10-05",
+  "planet": "Spooky",
+  "sky": "",
+  "icon": "pumpkin",
+  "landmark": "",
+  "tint": [
+    0.72,
+    0.58,
+    0.9
+  ],
+  "background": {
+    "ground": [
+      0.38,
+      0.28,
+      0.48
+    ],
+    "tint": 0.68,
+    "leaves": [
+      [
+        0.42,
+        0.22,
+        0.48
+      ],
+      [
+        0.95,
+        0.5,
+        0.16
+      ],
+      [
+        0.25,
+        0.16,
+        0.35
+      ],
+      [
+        0.7,
+        0.85,
+        0.4
+      ]
+    ],
+    "fall": "bat",
+    "scatter": [
+      "crater",
+      "pebble",
+      "pumpkin",
+      "bat",
+      "pumpkin",
+      "pebble"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.12,
+      0.08,
+      0.22
+    ],
+    "low": [
+      0.48,
+      0.28,
+      0.55
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Bat",
+      "30": "Webster"
+    },
+    "paid_critters": {
+      "1": "Candy Corn",
+      "30": "Count Fluff"
+    },
+    "paid_parts": {
+      "25": "Portholes"
+    },
+    "banner": "res://icons/battle_pass_banner.png"
+  },
+  "sites": "spooky_hollow",
+  "antics": [
+    "boo",
+    "pumpkin_carry",
+    "ghost_wobble"
+  ],
+  "events": [
+    "boo",
+    "pumpkin_carry"
+  ],
+  "hazard": {
+    "kind": "pumpkin",
+    "name": "a giant pumpkin",
+    "hit": "SPLAT! A pumpkin hit the ship!",
+    "tail": [
+      [
+        0.95,
+        0.5,
+        0.16
+      ],
+      [
+        0.45,
+        0.7,
+        0.25
+      ]
+    ],
+    "burst": [
+      [
+        0.95,
+        0.5,
+        0.16
+      ],
+      [
+        0.42,
+        0.22,
+        0.48
+      ],
+      [
+        0.9,
+        0.85,
+        0.4
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "bat"
+  ],
+  "music": "default",
+  "teams": {}
+}

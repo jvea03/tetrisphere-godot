@@ -1,0 +1,140 @@
+{
+  "id": 5,
+  "theme": "lucky_clover",
+  "name": "Lucky Clover",
+  "title": "Clover Camp",
+  "start": "2027-02-23",
+  "planet": "Clover",
+  "sky": "",
+  "icon": "clover",
+  "landmark": "rainbow",
+  "tint": [
+    0.75,
+    0.92,
+    0.7
+  ],
+  "background": {
+    "ground": [
+      0.55,
+      0.82,
+      0.48
+    ],
+    "tint": 0.62,
+    "leaves": [
+      [
+        0.18,
+        0.62,
+        0.34
+      ],
+      [
+        0.45,
+        0.82,
+        0.4
+      ],
+      [
+        0.12,
+        0.48,
+        0.28
+      ],
+      [
+        0.75,
+        0.9,
+        0.55
+      ]
+    ],
+    "fall": "clover",
+    "scatter": [
+      "crater",
+      "pebble",
+      "clover",
+      "mushroom",
+      "clover",
+      "pebble"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.18,
+      0.42,
+      0.32
+    ],
+    "low": [
+      0.78,
+      0.92,
+      0.7
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Clover",
+      "30": "Mossy"
+    },
+    "paid_critters": {
+      "1": "Lucky Charm",
+      "30": "Gold Keeper"
+    },
+    "paid_parts": {
+      "25": "Hull"
+    },
+    "banner": "res://icons/battle_pass_banner.png",
+    "free_stickers": {
+      "10": "lucky"
+    },
+    "paid_stickers": {
+      "5": "rainbow"
+    }
+  },
+  "sites": "lucky_clover",
+  "antics": [
+    "clover_toss",
+    "rainbow_slide",
+    "jig"
+  ],
+  "events": [
+    "clover",
+    "rainbow"
+  ],
+  "hazard": {
+    "kind": "pot",
+    "name": "a giant pot of gold",
+    "hit": "CLINK! A pot of gold hit the ship!",
+    "tail": [
+      [
+        1,
+        0.82,
+        0.28
+      ],
+      [
+        0.45,
+        0.82,
+        0.4
+      ]
+    ],
+    "burst": [
+      [
+        1,
+        0.82,
+        0.28
+      ],
+      [
+        0.18,
+        0.62,
+        0.34
+      ],
+      [
+        0.98,
+        0.95,
+        0.8
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "clover"
+  ],
+  "music": "default",
+  "teams": {
+    "red": "Team Gold",
+    "green": "Team Green"
+  }
+}

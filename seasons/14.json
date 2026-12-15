@@ -1,0 +1,131 @@
+{
+  "id": 14,
+  "theme": "harvest_feast",
+  "name": "Harvest Feast",
+  "title": "Harvest Camp",
+  "start": "2027-11-02",
+  "planet": "Harvest",
+  "sky": "",
+  "icon": "pie",
+  "landmark": "",
+  "tint": [
+    1.0,
+    0.84,
+    0.62
+  ],
+  "background": {
+    "ground": [
+      0.9,
+      0.76,
+      0.46
+    ],
+    "tint": 0.62,
+    "leaves": [
+      [
+        1.0,
+        0.56,
+        0.22
+      ],
+      [
+        0.94,
+        0.36,
+        0.26
+      ],
+      [
+        1.0,
+        0.78,
+        0.3
+      ],
+      [
+        0.86,
+        0.46,
+        0.2
+      ]
+    ],
+    "fall": "leaf",
+    "scatter": [
+      "crater",
+      "pebble",
+      "leaves",
+      "hay",
+      "pumpkin",
+      "pebble"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.55,
+      0.32,
+      0.22
+    ],
+    "low": [
+      0.98,
+      0.72,
+      0.4
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Acorn",
+      "30": "Corn Cob"
+    },
+    "paid_critters": {
+      "1": "Farmer",
+      "30": "Harvest Queen"
+    },
+    "paid_parts": {
+      "25": "Hull"
+    },
+    "banner": "res://icons/battle_pass_banner.png"
+  },
+  "sites": "autumn",
+  "antics": [
+    "pie_sniff",
+    "turkey_waddle",
+    "cheers_toast"
+  ],
+  "events": [
+    "pie",
+    "toast"
+  ],
+  "hazard": {
+    "kind": "pie",
+    "name": "a giant pie",
+    "hit": "SPLAT! A pie hit the ship!",
+    "tail": [
+      [
+        0.85,
+        0.55,
+        0.28
+      ],
+      [
+        0.95,
+        0.82,
+        0.45
+      ]
+    ],
+    "burst": [
+      [
+        0.72,
+        0.32,
+        0.18
+      ],
+      [
+        1.0,
+        0.78,
+        0.3
+      ],
+      [
+        0.95,
+        0.9,
+        0.8
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "leaves"
+  ],
+  "music": "default",
+  "teams": {}
+}

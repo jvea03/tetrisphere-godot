@@ -8,19 +8,20 @@ extends RefCounted
 ## next one starts, so a season can be longer or shorter than 28 days.
 ##
 ## A field a pack leaves out comes from default.json. Past the last pack,
-## seasons go back to today's rule: BATTLE_PASS_DAYS long, and the look cycles
-## the authored packs the way the four hard-coded reward rows used to
-## ((n - 1) wrapped around the list). Seasons 1-4's files are that list, so
-## nothing a player sees changes.
+## seasons stay on the 28-day grid but use a generic "horizon" pack: no
+## premium critters and no 2026 trophy, so Camper, Santa and the rest are
+## not offered again. default.json's "after_last" is "generic" for that.
+## "cycle" is the old wrap, kept only if that key is removed.
 ##
-## Ship scenes, camp drawings and the voyage still key off the theme string.
-## This only answers "which season, which theme, which pass rewards."
+## A pack's theme id is what Home, the camp, the voyage, the banner, the
+## sleigh and the fireworks ask about (TSSeasons.look_for and the rest).
+## Seasons 1-4 still resolve to the same rows the game shipped with.
 
 const PACK_DIR := "res://seasons"
 ## Opened by path, not only by listing the folder, so an export that cannot
 ## list res:// still finds seasons 1-4. A new pack is picked up by the folder
 ## listing; add its filename here too if a release build ever misses it.
-const FALLBACK_FILES := ["1.json", "2.json", "3.json", "4.json"]
+const FALLBACK_FILES := ["1.json", "2.json", "3.json", "4.json", "5.json", "6.json", "7.json", "8.json", "9.json", "10.json", "11.json", "12.json", "13.json", "14.json", "15.json", "16.json"]
 
 static var _loaded := false
 static var _default: Dictionary = {}
@@ -104,9 +105,14 @@ static func pack(n: int) -> Dictionary:
 	else:
 		var raw := _explicit_raw(n)
 		if raw.is_empty():
-			var ids := _file_ids()
-			raw = _files[int(ids[(n - 1) % ids.size()])]
-		resolved = _resolve(raw, n)
+			if str(_default.get("after_last", "cycle")) == "generic":
+				resolved = _generic_pack(n)
+			else:
+				var ids := _file_ids()
+				raw = _files[int(ids[(n - 1) % ids.size()])]
+				resolved = _resolve(raw, n)
+		else:
+			resolved = _resolve(raw, n)
 	_cache[n] = resolved
 	return resolved.duplicate(true)
 
@@ -289,6 +295,13 @@ static func _resolve(raw: Dictionary, season_id: int) -> Dictionary:
 		"music": _text(raw, "music", "default"),
 		"teams": _teams(raw),
 		"banner": _banner(raw),
+		"title": _text(raw, "title", ""),
+		"sky": _text(raw, "sky", ""),
+		"icon": _text(raw, "icon", ""),
+		"landmark": _text(raw, "landmark", ""),
+		"events": _strings(raw["events"]) if raw.has("events") and raw["events"] is Array else [],
+		"ui_tint": _ui_tint(raw),
+		"banner_sky": _banner_sky(raw),
 	}
 
 
@@ -555,6 +568,184 @@ static func _legacy_pack(n: int) -> Dictionary:
 		"teams": {},
 		"banner": "res://icons/battle_pass_banner_%s.png" % theme,
 	}
+
+
+# -- what a theme id drives ------------------------------------------------------
+
+## True when a pack uses this theme, or it is the generic season past the last pack.
+static func has_theme(theme: String) -> bool:
+	_ensure()
+	if theme == "horizon":
+		return true
+	return not _raw_for_theme(theme).is_empty()
+
+
+static func _raw_for_theme(theme: String) -> Dictionary:
+	_ensure()
+	for raw in _explicit_raws():
+		if str(raw.get("theme", "")) == theme:
+			return raw
+	return {}
+
+
+## Home's palette for a theme that is not one of the four hard-coded looks.
+## Empty when the caller should keep TSShipScene.THEMES (seasons 1-4).
+static func look_for(theme: String) -> Dictionary:
+	if TSShipScene.THEMES.has(theme):
+		return {}
+	if theme == "horizon":
+		return _background(_horizon_raw())
+	var raw := _raw_for_theme(theme)
+	if raw.is_empty():
+		return {}
+	return _background(raw)
+
+
+## Which camp drawings this theme uses. A returning holiday points at a 2026
+## set ("autumn", "christmas", "newyear") while its own theme id stays new.
+static func sites_set(theme: String) -> String:
+	var raw := _raw_for_theme(theme)
+	if raw.is_empty():
+		return "autumn" if theme == "horizon" else theme
+	return _text(raw, "sites", theme)
+
+
+static func sky_of(theme: String) -> String:
+	var raw := _raw_for_theme(theme)
+	return "" if raw.is_empty() else _text(raw, "sky", "")
+
+
+static func wants_sleigh(theme: String) -> bool:
+	return sky_of(theme) == "sleigh" or theme == "christmas"
+
+
+static func wants_fireworks(theme: String) -> bool:
+	return sky_of(theme) == "fireworks" or theme == "newyear"
+
+
+static func antic_names(theme: String) -> Array:
+	var raw := _raw_for_theme(theme)
+	if raw.is_empty() or not (raw.get("antics") is Array):
+		return []
+	return _strings(raw["antics"])
+
+
+static func events_for(theme: String) -> Array:
+	var raw := _raw_for_theme(theme)
+	if raw.is_empty() or not (raw.get("events") is Array):
+		return []
+	return _strings(raw["events"])
+
+
+static func title_for(theme: String) -> String:
+	if theme == "horizon":
+		return "Open Sky"
+	var raw := _raw_for_theme(theme)
+	return "" if raw.is_empty() else _text(raw, "title", "")
+
+
+static func tint_for(theme: String) -> Color:
+	var raw := _raw_for_theme(theme)
+	if raw.is_empty() or not (raw.get("tint") is Array):
+		return Color(0, 0, 0, 0)
+	return _color(raw["tint"])
+
+
+static func icon_for(theme: String) -> String:
+	var raw := _raw_for_theme(theme)
+	return "" if raw.is_empty() else _text(raw, "icon", "")
+
+
+static func landmark_for(theme: String) -> String:
+	var raw := _raw_for_theme(theme)
+	return "" if raw.is_empty() else _text(raw, "landmark", "")
+
+
+static func planet_for(theme: String) -> String:
+	var raw := _raw_for_theme(theme)
+	return "" if raw.is_empty() else _text(raw, "planet", "")
+
+
+static func hazard_for(theme: String) -> Dictionary:
+	var raw := _raw_for_theme(theme)
+	if raw.is_empty() or not (raw.get("hazard") is Dictionary):
+		return {}
+	return _hazard(raw)
+
+
+static func music_key(theme: String) -> String:
+	var raw := _raw_for_theme(theme)
+	return theme if raw.is_empty() else _text(raw, "music", "default")
+
+
+static func sticker_ids(theme: String) -> Array:
+	var raw := _raw_for_theme(theme)
+	if raw.is_empty():
+		return []
+	var rewards: Dictionary = raw["rewards"] if raw.get("rewards") is Dictionary else {}
+	var out: Array = []
+	for key in ["free_stickers", "paid_stickers"]:
+		var m: Variant = rewards.get(key, {})
+		if m is Dictionary:
+			for v in (m as Dictionary).values():
+				out.append(str(v))
+	return out
+
+
+## Sky colours and the critter line-up for a drawn banner.
+static func banner_look(theme: String) -> Dictionary:
+	var raw := _raw_for_theme(theme)
+	var sky := _banner_sky(raw)
+	var critters: Array = []
+	if not raw.is_empty():
+		var rewards := _rewards(raw, str(raw.get("theme", theme)))
+		for key in ["free_critters", "paid_critters"]:
+			for c in (rewards.get(key, {}) as Dictionary).values():
+				critters.append(int(c))
+		var trophy := int(TSProfile.SEASON_CRITTERS.get(theme, -1))
+		if trophy >= 0 and not critters.has(trophy):
+			critters.append(trophy)
+	sky["critters"] = critters
+	return sky
+
+
+static func _ui_tint(raw: Dictionary) -> Color:
+	if raw.get("tint") is Array:
+		return _color(raw["tint"])
+	return Color(0, 0, 0, 0)
+
+
+static func _banner_sky(raw: Dictionary) -> Dictionary:
+	var src: Dictionary = raw["banner_sky"] if raw.get("banner_sky") is Dictionary else {}
+	return {
+		"top": _color(src.get("top", [0.2, 0.25, 0.45])),
+		"low": _color(src.get("low", [0.65, 0.75, 0.9])),
+	}
+
+
+## The season after the last pack: a meadow that is not Harvest Feast, and
+## a pass with no critters, so the 2026 premium critters are not offered again.
+static func _horizon_raw() -> Dictionary:
+	return {
+		"theme": "horizon",
+		"name": "New Horizons",
+		"title": "Open Sky",
+		"planet": "Horizon",
+		"sites": "autumn",
+		"background": {
+			"ground": [0.72, 0.82, 0.78], "tint": 0.45,
+			"leaves": [[0.55, 0.75, 0.62], [0.75, 0.82, 0.7], [0.45, 0.66, 0.58], [0.86, 0.9, 0.84]],
+			"fall": "leaf",
+			"scatter": ["crater", "pebble", "pebble", "sprout"],
+		},
+		"rewards": {},
+		"arrival": ["trees", "leaves"],
+		"music": "default",
+	}
+
+
+static func _generic_pack(n: int) -> Dictionary:
+	return _resolve(_horizon_raw(), n)
 
 
 ## Used only when default.json itself cannot be read. Kept in step with that

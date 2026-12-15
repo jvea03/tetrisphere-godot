@@ -1,0 +1,139 @@
+{
+  "id": 15,
+  "theme": "north_pole_workshop",
+  "name": "North Pole Workshop",
+  "title": "Workshop Camp",
+  "start": "2027-11-30",
+  "planet": "Frosty",
+  "sky": "sleigh",
+  "icon": "gift",
+  "landmark": "workshop",
+  "tint": [
+    0.8,
+    0.92,
+    1.0
+  ],
+  "background": {
+    "ground": [
+      0.9,
+      0.94,
+      1.0
+    ],
+    "tint": 0.88,
+    "leaves": [
+      [
+        0.22,
+        0.5,
+        0.38
+      ],
+      [
+        0.85,
+        0.92,
+        1.0
+      ],
+      [
+        0.35,
+        0.55,
+        0.75
+      ],
+      [
+        0.55,
+        0.78,
+        0.55
+      ]
+    ],
+    "fall": "snow",
+    "scatter": [
+      "crater",
+      "pebble",
+      "snowdrift",
+      "present",
+      "snowdrift",
+      "present"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.08,
+      0.12,
+      0.32
+    ],
+    "low": [
+      0.35,
+      0.55,
+      0.45
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Peppermint",
+      "30": "Tinsel"
+    },
+    "paid_critters": {
+      "1": "Toy Maker",
+      "30": "Nutcracker"
+    },
+    "paid_parts": {
+      "25": "Antenna"
+    },
+    "banner": "res://icons/battle_pass_banner.png"
+  },
+  "sites": "christmas",
+  "antics": [
+    "snow_angel",
+    "gift_wrap",
+    "cane_twirl"
+  ],
+  "events": [
+    "angel",
+    "wrap"
+  ],
+  "hazard": {
+    "kind": "ornament",
+    "name": "a giant ornament",
+    "hit": "CLINK! An ornament hit the ship!",
+    "tail": [
+      [
+        0.85,
+        0.2,
+        0.28
+      ],
+      [
+        0.95,
+        0.85,
+        0.35
+      ],
+      [
+        0.7,
+        0.85,
+        1.0
+      ]
+    ],
+    "burst": [
+      [
+        1,
+        1,
+        1
+      ],
+      [
+        0.85,
+        0.2,
+        0.28
+      ],
+      [
+        0.95,
+        0.85,
+        0.35
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "snow"
+  ],
+  "music": "christmas",
+  "teams": {
+    "red": "Team Gingerbread",
+    "green": "Team Snowman"
+  }
+}

@@ -2197,6 +2197,15 @@ func _open_pass_collected() -> void:
 const SEASON_TINTS := {"autumn": Color(1.0, 0.84, 0.62), "christmas": Color(0.8, 0.92, 1.0), "newyear": Color(0.86, 0.8, 1.0), "valentine": Color(1.0, 0.84, 0.9)}
 
 
+## A season card's plate. The four 2026 tints stay put; a later theme uses the
+## colour on its pack.
+func _season_tint(theme: String) -> Color:
+	if SEASON_TINTS.has(theme):
+		return SEASON_TINTS[theme]
+	var from_pack := TSSeasons.tint_for(theme)
+	return from_pack if from_pack.a > 0.0 else TSUI.CARD
+
+
 ## A season completed (TSProfile.season_complete_pending): its trophy, the
 ## critter that joins the crew, and the lasting bonus.
 func _open_season_complete() -> void:
@@ -2210,7 +2219,7 @@ func _open_season_complete() -> void:
 	box.add_child(TSUI.wrap(TSUI.label(("You built the %s all the way up -- every site and the whole ship%s" % [TSProfile.season_title(theme), " -- and filled the fuel tank" if TSProfile.expeditions_open() else ""]) + (", and found %d of its new critters!" % TSProfile.season_critters_needed() if TSProfile.season_critters_needed() > 0 else "!"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var row := TSUI.hbox(30)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var plate := TSUI.card(SEASON_TINTS.get(theme, TSUI.CARD), 24, 12, 4)
+	var plate := TSUI.card(_season_tint(theme), 24, 12, 4)
 	var pv := TSUI.vbox(2)
 	plate.add_child(pv)
 	var cup := TSIcon.make("trophy", 110)
@@ -2269,7 +2278,7 @@ func _fill_trophies() -> void:
 		return
 	for t in TSProfile.season_trophies:
 		var theme := str((t as Dictionary).get("theme", "autumn"))
-		var tile := TSUI.card(SEASON_TINTS.get(theme, TSUI.CARD), 16, 8, 2)
+		var tile := TSUI.card(_season_tint(theme), 16, 8, 2)
 		var h := TSUI.hbox(6)
 		tile.add_child(h)
 		h.add_child(TSIcon.make("trophy", 40))

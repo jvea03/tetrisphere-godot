@@ -21,6 +21,14 @@ const ALL := {
 	"midnight": {"name": "Countdown!"},
 	"cheers": {"name": "Cheers!"},
 	"boom": {"name": "Boom!"},
+	"love": {"name": "Love!"},
+	"rose": {"name": "Rose"},
+	"lucky": {"name": "Lucky!"},
+	"rainbow": {"name": "Rainbow"},
+	"hop": {"name": "Hop!"},
+	"basket": {"name": "Basket"},
+	"leafy": {"name": "Leafy"},
+	"mama": {"name": "Mama Bear"},
 }
 const BASE := ["angry", "sad", "congrats"]
 
