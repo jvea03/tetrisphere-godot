@@ -6,6 +6,8 @@ signal launched
 ## A camp spot's or ship part's build node was tapped (TSProfile.PARTS index).
 signal part_tapped(part: int)
 signal mine_tapped
+## The platform of the season's new critters was tapped.
+signal stage_tapped
 ## The expeditions' flag (kind "") or the fuel tank ("fuel") was tapped.
 signal expedition_tapped(kind: String)
 ## A present on a Christmas planet was tapped (`at` on screen): Home decides
@@ -132,6 +134,12 @@ const OBSERVATORY := Vector2(560.0, 640.0)
 const MINE := Vector2(1300.0, 985.0)
 const MINE_NODE := MINE + Vector2(0.0, -90.0)
 const MINE_HIT := -1             # the mine's entry in _node_hits
+## The platform under the mine cart: a place each for the season's new critters
+## the planet's trophy needs (TSProfile.season_stage). Not there when it needs none.
+const STAGE := Vector2(1300.0, 1110.0)
+const STAGE_GAP := 92.0
+const STAGE_HIT := -4
+const STAGE_DROP := 0.5          # seconds a newcomer takes to land on it
 ## The expeditions' flag, right of the ship, and the fuel tank on its left
 ## (TSExpeditions), with their entries in _node_hits.
 const FLAG := Vector2(1600.0, 665.0)
@@ -303,6 +311,9 @@ var _ship_layer: Control
 var _props_layer: Control       # over the ship: the heap, ladder and flag
 var _glass_layer: Control       # the dome glass and porthole rims, over the crew inside
 var _lip_layer: Control         # the crater's front lip
+var _stage_places := 0          # how many places the platform has (0: no platform)
+var _stage_crew: Array = []     # who stands there: _crew entries, left to right
+var _stage_show := INF           # in _t: when the view moves to the platform, for a newcomer
 var _overlay: Control           # tools, lines, smoke: over everything
 var _crew: Array = []           # {icon, job, size, phase, centre, feet} (and antic, antic_at while it does one)
 ## Antics: now and then (every ANTIC_GAP seconds) a ground critter in view
@@ -473,6 +484,8 @@ func _ready() -> void:
 	if theme()["fall"] == "star":
 		_shooting = _layer(_draw_shooting_stars, 99999.5)
 	var owned := _owned_critters().filter(func(c: int) -> bool: return not TSExpeditions.is_away(c))   # off on an expedition: not at camp
+	_make_stage()
+	owned = owned.filter(func(c: int) -> bool: return not _stage_crew.any(func(e: Dictionary) -> bool: return int(e["who"]) == c))   # on the platform instead
 	if owned.is_empty():
 		owned = [TSProfile.avatar()]
 	for i in mini(owned.size(), JOBS.size()):
@@ -545,6 +558,67 @@ func _ready() -> void:
 	_process(0.0)
 
 
+## The platform and who stands on it. Anyone new drops in from above, one
+## after another, a moment after Home opens.
+func _make_stage() -> void:
+	_stage_places = TSProfile.season_critters_needed() if TSNav.collection_unlocked() else 0
+	if _stage_places == 0:
+		return
+	_area_layer(Rect2(STAGE - Vector2(220.0, 70.0), Vector2(440.0, 130.0)), _draw_stage, STAGE.y - 14.0)   # still: drawn once
+	var stage := TSProfile.season_stage()
+	var on: Array = stage["on"]
+	var came := 0
+	for i in on.size():
+		var s := GROUND_SIZE * _depth_scale(STAGE.y)
+		var icon := TSIcon.make("critter", s, on[i])
+		icon.size = Vector2(s, s)
+		icon.pivot_offset = Vector2(s, s) * 0.5
+		if TSExpeditions.is_away(on[i]):   # its place is kept
+			icon.self_modulate.a = 0.4
+		_world.add_child(icon)
+		var entry := {"icon": icon, "job": "stage", "who": on[i], "size": s, "phase": float(i) * 1.7, "centre": Vector2.ZERO, "feet": _stage_place(i) + Vector2(0.0, 12.0)}
+		if (stage["new"] as Array).has(on[i]):
+			entry["lands"] = 1.2 + 0.6 * came + STAGE_DROP
+			came += 1
+			_stage_show = 0.5
+			_awake_until = maxf(_awake_until, float(entry["lands"]) + 1.0)
+		_crew.append(entry)
+		_stage_crew.append(entry)
+
+
+## Where place `i` on the platform is, in world coordinates.
+func _stage_place(i: int) -> Vector2:
+	return STAGE + Vector2((i - (_stage_places - 1) * 0.5) * STAGE_GAP, -4.0)
+
+
+## A low round platform in the season's colours with a ringed place for each
+## critter, a question mark on it until someone comes.
+func _draw_stage(ci: Control) -> void:
+	var rx := _stage_places * STAGE_GAP * 0.5 + 28.0
+	var top: Color = (_leaves[0] as Color).lerp(Color.WHITE, 0.35)
+	_ellipse(ci, STAGE + Vector2(0.0, 22.0), rx + 8.0, 34.0, SHADOW, false)
+	_ellipse(ci, STAGE + Vector2(0.0, 13.0), rx, 34.0, top.darkened(0.25))
+	_ellipse(ci, STAGE, rx, 34.0, top)
+	var font := TSToon.hand_font()
+	for i in _stage_places:
+		var p := _stage_place(i) + Vector2(0.0, 4.0)
+		_ellipse(ci, p, 36.0, 17.0, BUTTER)
+		_ellipse(ci, p, 28.0, 12.0, Color(1.0, 0.98, 0.93), false)
+		if i >= _stage_crew.size():
+			ci.draw_string_outline(font, p + Vector2(-40.0, 6.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 46, 12, INK)
+			ci.draw_string(font, p + Vector2(-40.0, 6.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 46, Color.WHITE)
+
+
+## Taps on the platform or anyone on it.
+func _add_stage_hit(inner: Rect2) -> void:
+	if _stage_places == 0:
+		return
+	var half := _stage_places * STAGE_GAP * 0.5 + 28.0
+	var r := Rect2(_world.position + (STAGE + Vector2(-half, -70.0)) * _zoom, Vector2(half * 2.0, 118.0) * _zoom).intersection(inner.grow(NODE_R))
+	if r.has_area():
+		_node_hits.append([r, STAGE_HIT])
+
+
 ## A layer whose painter draws on it (it is passed the layer).
 func _spot_layer(painter: Callable, depth: float) -> Control:
 	var c := Control.new()
@@ -592,7 +666,7 @@ func _make_scenery() -> void:
 		if p.y < _horizon(p.x) - 24.0:
 			_stars.append([p, rng.randf_range(3.0, 8.0), rng.randf() * TAU])
 	# The meadow's clutter and trees keep clear of everything built or worked at.
-	var keep_clear := [SHIP_AT, POND, MOUND, FIRE, CRATER, Vector2(1250, 930), CHASE, TENT, BENCH, GARDEN, WELL, LOOKOUT, SOLAR,
+	var keep_clear := [SHIP_AT, POND, MOUND, FIRE, CRATER, Vector2(1250, 930), STAGE, CHASE, TENT, BENCH, GARDEN, WELL, LOOKOUT, SOLAR,
 		HAMMOCK, PICNIC, CLOTHESLINE, MAILBOX, WINDMILL, DOCK, PLAYGROUND, TREEHOUSE, STALL, GREENHOUSE, SPRING, OBSERVATORY, OVEN, STATUE]
 	while _scatter.size() < 150:
 		var p := Vector2(rng.randf_range(20.0, W - 20.0), rng.randf_range(_horizon(W * 0.5) + 30.0, H - 20.0))
@@ -806,6 +880,10 @@ func _poke(at: Vector2) -> void:
 			TSSfx.play("tap")
 			if int(hit[1]) == MINE_HIT:
 				mine_tapped.emit()
+			elif int(hit[1]) == STAGE_HIT:
+				for c in _stage_crew:
+					c["hop"] = _t
+				stage_tapped.emit()
 			elif int(hit[1]) == FLAG_HIT:
 				expedition_tapped.emit("")
 			elif int(hit[1]) == TANK_HIT:
@@ -938,6 +1016,7 @@ func _draw_nodes() -> void:
 		if inner.has_point(mp):
 			_draw_mine_node(mp + Vector2(0.0, sin(_t * 2.4) * 4.0))
 		_draw_expedition_nodes(inner)
+		_add_stage_hit(inner)
 	var parts := _node_parts()
 	if parts.is_empty():
 		return
@@ -1364,6 +1443,13 @@ func _process(delta: float) -> void:
 		_xf.origin.y -= 100000.0
 	if _fireworks != null:
 		_fireworks.step(delta)
+	if _t >= _stage_show:   # someone new is about to land on the platform: bring it into view
+		_stage_show = INF
+		if not _area().grow(-50.0).has_point(_world.position + STAGE * _zoom):
+			var o := _area().get_center() - STAGE * _zoom
+			var view := _view_size()
+			_glide_to = Vector2(clampf(o.x, view.x - W * _zoom, 0.0), clampf(o.y, view.y - H * _zoom, 0.0))
+			_velocity = Vector2.ZERO
 	_pick_antic()
 	for c in _crew:
 		_place(c)
@@ -1410,12 +1496,23 @@ func _place(c: Dictionary) -> void:
 	var t: float = _t + float(c["phase"])
 	var job: String = c["job"]
 	var stand := s * 0.43          # from the feet up to the middle of the body
-	var feet := _feet(job, t)
+	var feet: Vector2 = c["feet"] if job == "stage" else _feet(job, t)
 	var centre := feet + Vector2(0.0, -stand)
 	var depth := feet.y
 	icon.rotation = 0.0
 	icon.scale = Vector2.ONE
 	match job:
+		"stage":
+			centre.y -= absf(sin(t * 2.2)) * 4.0
+			icon.rotation = sin(t * 1.1) * 0.06
+			if c.has("lands"):
+				var left := (float(c["lands"]) - _t) / STAGE_DROP   # 1 as it starts to fall, 0 as it lands
+				icon.visible = left <= 1.0
+				centre.y -= 420.0 * (1.0 - pow(1.0 - clampf(left, 0.0, 1.0), 2.0))
+				if left <= 0.0:
+					c.erase("lands")
+					c["hop"] = _t   # a happy hop and a spin
+					TSSfx.play("pop")
 		"pilot":
 			centre = _xf * (DOME + Vector2(sin(t * 0.9) * 8.0, -22.0))
 			icon.rotation = _tilt + sin(t * 1.3) * 0.2
@@ -3394,7 +3491,7 @@ func _pick_antic() -> void:
 	var pool: Array = []
 	for c in _crew:
 		var job: String = c["job"]
-		if ON_SHIP.has(job) or job == "crater" or c.has("antic") or c.has("hop"):
+		if ON_SHIP.has(job) or job == "crater" or job == "stage" or c.has("antic") or c.has("hop"):
 			continue
 		if seen.has_point(c["centre"]):
 			pool.append(c)

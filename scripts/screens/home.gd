@@ -509,6 +509,50 @@ func _show_camp_info() -> void:
 	TSUI.reveal(card["root"], card["panel"])
 
 
+## The platform under the mine cart, tapped: the season's new critters, the
+## ones unlocked in colour, how many the season's trophy needs, and where to
+## get them. Built afresh each time.
+func _show_season_critters() -> void:
+	var need := TSProfile.season_critters_needed()
+	var have := mini(TSProfile.season_critters_owned(), need)
+	var card := TSUI.dialog(self, 600)
+	var box: VBoxContainer = card["box"]
+	box.add_child(TSUI.ribbon("New Friends", TSUI.PINK, 40, 420.0))
+	var text := "Everyone is here! Finish building the camp and the ship for the season's trophy." if have >= need else "Unlock %d of this season's new critters to finish the camp. Each one takes a place on the platform." % need
+	box.add_child(TSUI.wrap(TSUI.label(text, 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.label("%d / %d" % [have, need], 34, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var grid := HFlowContainer.new()
+	grid.alignment = FlowContainer.ALIGNMENT_CENTER
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	for c: int in TSProfile.season_new_critters(TSProfile.planet_season if TSProfile.planet_season > 0 else TSProfile.battle_pass_season_number()):
+		var owned := TSProfile.is_critter_unlocked(c)
+		var icon := TSIcon.make("critter", 76, c)
+		icon.silhouette = not owned
+		var tile := _got_item(icon, TSProfile.critter_name(c))
+		tile.custom_minimum_size = Vector2(98, 0)
+		grid.add_child(tile)
+	box.add_child(grid)
+	box.add_child(TSUI.wrap(TSUI.label("Find them in the Battle Pass, or buy the season's set with coins in the Collection.", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	var buttons := TSUI.hbox(12)
+	if have < need:
+		var go := TSUI.expand(TSUI.button("Battle Pass", TSUI.GREEN, 26)) as Button
+		go.pressed.connect(func(): SceneFlow.go("res://scenes/battle_pass.tscn"))
+		buttons.add_child(go)
+		var sets := TSUI.expand(TSUI.button("Collection", TSUI.SKY, 26)) as Button
+		sets.pressed.connect(func(): SceneFlow.go("res://scenes/collection.tscn"))
+		buttons.add_child(sets)
+	else:
+		var ok := TSUI.expand(TSUI.button("Yay!", TSUI.GREEN, 26)) as Button
+		ok.pressed.connect(func() -> void:
+			TSUI.conceal(card["root"])
+			get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free))
+		buttons.add_child(ok)
+	box.add_child(buttons)
+	TSUI.juice(box)
+	TSUI.reveal(card["root"], card["panel"])
+
+
 func _refresh_avatar() -> void:
 	avatar_icon.set_icon("critter", TSProfile.avatar())
 	var face := TSUI.sb(TSProfile.avatar_color(), 36, 3, 5, 6)
@@ -626,6 +670,7 @@ func _build_showcase() -> void:
 	_world.nodes_enabled = TSNav.collection_unlocked()
 	_world.part_tapped.connect(_open_part)
 	_world.mine_tapped.connect(_collect_mine)
+	_world.stage_tapped.connect(_show_season_critters)
 	_world.expedition_tapped.connect(func(kind: String) -> void: _expeditions.open(kind))
 	_world.present_tapped.connect(_open_present)
 	gap.resized.connect(_update_node_area)

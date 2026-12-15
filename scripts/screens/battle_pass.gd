@@ -25,7 +25,9 @@ var _tier_scroll: ScrollContainer
 var _quest_list: VBoxContainer
 var _buy_btn: Button
 var _collecting := false       # the bottom button is Collect All (else Buy Tier)
-var _gifts: HBoxContainer       # Tier Skips and Pass Tickets, when the player has any
+var _skip_count: Button         # at the top: Tier Skips held, tapped to use one
+var _ticket_count: Button       # and Pass Tickets, out of what Premium takes
+var _gift: Dictionary           # the card either opens
 var _purchased: Label
 var _buy: Dictionary
 var _info: Dictionary
@@ -45,9 +47,17 @@ func build() -> void:
 	_timer = timer_pill.get_meta("label")
 	var top_row := TSUI.hbox(10)
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_skip_count = _counter("tier_skip", "Tier Skips")
+	_skip_count.pressed.connect(_open_skips)
+	top_row.add_child(_skip_count)
+	timer_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_row.add_child(timer_pill)
 	if TSProfile.star_multiplier() > 1:
 		top_row.add_child(TSUI.pill("%dx Stars Weekend!" % TSProfile.star_multiplier(), TSUI.BUTTER, 22))
+	_ticket_count = _counter("ticket", "Pass Tickets")
+	_ticket_count.custom_minimum_size.x = 150.0   # room for "10/10"
+	_ticket_count.pressed.connect(_open_tickets)
+	top_row.add_child(_ticket_count)
 	content.add_child(top_row)
 	# The season's banner: the critters' autumn feast, its title in the sky
 	# over them, inked round like the cards.
@@ -77,8 +87,6 @@ func build() -> void:
 	_tier_next = _tier_badge("")
 	prow.add_child(_tier_next)
 	content.add_child(prow)
-	_gifts = TSUI.hbox(10)
-	content.add_child(_gifts)
 	_tabs = TSUI.tabs(["Battle Pass", "Quests"], _on_main_tab)
 	content.add_child(_tabs)
 	for b in _tabs.get_meta("buttons"):
@@ -176,52 +184,93 @@ func _refresh() -> void:
 		_tier_buy.disabled = TSProfile.coin_count < cost
 	_buy_btn.visible = not TSProfile.battle_pass_purchased
 	_purchased.visible = TSProfile.battle_pass_purchased
-	_build_gifts()
+	_refresh_counters()
 	_build_tiers()
 	_refresh_dots()
 
 
-## Tier Skips and Pass Tickets (inbox gifts), side by side under the bar,
-## each with its button; hidden while the player has neither.
-func _build_gifts() -> void:
-	for c in _gifts.get_children():
-		c.queue_free()
-	var skips := TSProfile.tier_skips
-	var tickets := TSProfile.pass_tickets
-	_gifts.visible = skips > 0 or tickets > 0
-	if skips > 0:
-		var use := _gift_card("tier_skip", "Tier Skips  x%d" % skips, "Skip a Tier", TSProfile.can_use_tier_skip())
-		use.pressed.connect(func() -> void:
-			if TSProfile.use_tier_skip():
-				TSSfx.play("upgrade")
-				TSFX.sparkle_burst(self, _progress)
-				_refresh())
-	if tickets > 0:
-		var need := TSProfile.PASS_TICKETS_FOR_PREMIUM
-		var redeem := _gift_card("ticket", "Pass Tickets  %d/%d" % [tickets, need], ("Use %d Tickets" % need) if not TSProfile.battle_pass_purchased else "Premium on", TSProfile.can_redeem_pass_tickets())
-		redeem.pressed.connect(func() -> void:
-			if TSProfile.redeem_pass_tickets():
-				TSSfx.play("popper")
-				TSFX.confetti(self)
-				_refresh())
-
-
-## One currency's card: its icon and count, and the button that spends it.
-func _gift_card(icon: String, text: String, action: String, enabled: bool) -> Button:
-	var card := TSUI.card(TSUI.CARD, 20, 10, 2)
-	TSUI.expand(card)
-	var v := TSUI.vbox(6)
-	card.add_child(v)
-	var top := TSUI.hbox(6)
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.add_child(TSIcon.make(icon, 36))
-	top.add_child(TSUI.label(text, 20))
-	v.add_child(top)
-	var b := TSUI.button(action, COL_PREMIUM_RIM if icon == "ticket" else TSUI.BUTTER, 20, Vector2(0, 52), 4)
-	b.disabled = not enabled
-	v.add_child(b)
-	_gifts.add_child(card)
+## A counter for the top row: the currency's icon and how many are held.
+func _counter(icon: String, hint: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = hint
+	b.custom_minimum_size = Vector2(124, 58)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for st in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(st, TSUI.sb(TSUI.CARD, 29, 3, 3, 6))
+	var row := TSUI.hbox(6)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	var art := TSIcon.make(icon, 40)
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(art)
+	var count := TSUI.label("0", 24)
+	row.add_child(count)
+	b.set_meta("label", count)
+	b.set_meta("dot", TSUI.dot(b))
 	return b
+
+
+## The counts, and a dot on one that can be used now.
+func _refresh_counters() -> void:
+	(_skip_count.get_meta("label") as Label).text = str(TSProfile.tier_skips)
+	(_ticket_count.get_meta("label") as Label).text = "%d/%d" % [TSProfile.pass_tickets, TSProfile.PASS_TICKETS_FOR_PREMIUM]
+	(_skip_count.get_meta("dot") as Control).visible = TSProfile.can_use_tier_skip()
+	(_ticket_count.get_meta("dot") as Control).visible = TSProfile.can_redeem_pass_tickets()
+
+
+func _open_skips() -> void:
+	var text := "Each one moves your pass up a whole tier. Look out for them in gifts in your inbox."
+	if TSProfile.can_use_tier_skip():
+		text = "Use one to move up to Tier %d right now?" % (TSProfile.battle_pass_tier() + 1)
+	elif TSProfile.tier_skips > 0:
+		text = "You're at the top tier! Your Tier Skips keep for next season."
+	_open_gift("tier_skip", "Tier Skips", "x%d" % TSProfile.tier_skips, text, "Use 1" if TSProfile.can_use_tier_skip() else "", func() -> void:
+		if TSProfile.use_tier_skip():
+			TSSfx.play("upgrade")
+			TSFX.sparkle_burst(self, _progress)
+			_refresh())
+
+
+func _open_tickets() -> void:
+	var need := TSProfile.PASS_TICKETS_FOR_PREMIUM
+	var text := "Collect %d to unlock the Premium Pass for free. Find them on the pass's tiers, and in gifts in your inbox. They keep from season to season." % need
+	if TSProfile.battle_pass_purchased:
+		text = "Premium is already on this season. Your tickets keep for the next one."
+	elif TSProfile.can_redeem_pass_tickets():
+		text = "Use %d to unlock this season's Premium Pass?" % need
+	_open_gift("ticket", "Pass Tickets", "%d / %d" % [TSProfile.pass_tickets, need], text, "Use %d" % need if TSProfile.can_redeem_pass_tickets() else "", func() -> void:
+		if TSProfile.redeem_pass_tickets():
+			TSSfx.play("popper")
+			TSFX.confetti(self)
+			_refresh())
+
+
+## A counter's card: what it is, how many, and (with `action`) a button to use it.
+func _open_gift(icon: String, title: String, count: String, text: String, action: String, use: Callable) -> void:
+	var box: VBoxContainer = _gift["box"]
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+	box.add_child(TSUI.title(title, 40))
+	var art := TSIcon.make(icon, 110)
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(art)
+	box.add_child(TSUI.label(count, 34, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	box.add_child(TSUI.wrap(TSUI.label(text, 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER), 480))
+	if action != "":
+		var go := TSUI.button(action, TSUI.GREEN, 28, Vector2(0, 80))
+		go.pressed.connect(func() -> void:
+			TSUI.conceal(_gift["root"])
+			use.call())
+		box.add_child(go)
+	var ok := TSUI.button("Not now" if action != "" else "Got it", TSUI.GREY if action != "" else TSUI.PINK, 24, Vector2(0, 64))
+	ok.pressed.connect(func() -> void: TSUI.conceal(_gift["root"]))
+	box.add_child(ok)
+	TSUI.juice(box)
+	TSUI.reveal(_gift["root"], _gift["panel"])
 
 
 ## A round tier number plate, gold, for the progress row.
@@ -634,6 +683,7 @@ func _quest_row(q: Dictionary) -> Control:
 func _build_dialogs() -> void:
 	_info = TSUI.dialog(self, 600)   # filled by _open_info
 	_buy = TSUI.dialog(self, 600)
+	_gift = TSUI.dialog(self, 560)
 	_build_bonus_dialog()
 
 
@@ -738,7 +788,7 @@ func on_back_requested() -> bool:
 	if _bonus["root"].visible:
 		_close_bonus()
 		return true
-	for d in [_buy, _info]:
+	for d in [_buy, _info, _gift]:
 		if d["root"].visible:
 			TSUI.conceal(d["root"])
 			return true

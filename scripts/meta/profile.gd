@@ -1624,6 +1624,8 @@ const SEASON_CRITTERS_NEEDED := 3
 static var season_trophies: Array = []
 ## A season just completed, waiting for Home's card: {"theme", "critter", "coins"}; empty when none.
 static var season_complete_pending: Dictionary = {}
+## The new critters standing on the camp's platform (season_stage), in the order they came.
+static var stage_critters: Array = []
 
 
 ## Every camp site and ship part on this planet at the top level.
@@ -1661,6 +1663,25 @@ static func season_critters_needed() -> int:
 static func season_critters_owned() -> int:
 	var n := planet_season if planet_season > 0 else battle_pass_season_number()
 	return season_new_critters(n).filter(func(c: int) -> bool: return is_critter_unlocked(c)).size()
+
+
+## Who stands on the platform under Home's mine cart: this planet's season's
+## new critters that are owned, as many as the trophy needs, first come first.
+## {"on": who, "new": those who weren't there last time}; they count as there
+## from now on.
+static func season_stage() -> Dictionary:
+	var need := season_critters_needed()
+	var fresh := season_new_critters(planet_season if planet_season > 0 else battle_pass_season_number())
+	var on: Array = stage_critters.filter(func(c: int) -> bool: return fresh.has(c) and is_critter_unlocked(c)).slice(0, need)
+	var came: Array = []
+	for c: int in fresh:
+		if on.size() < need and is_critter_unlocked(c) and not on.has(c):
+			on.append(c)
+			came.append(c)
+	if on != stage_critters and need > 0:
+		stage_critters = on.duplicate()
+		save()
+	return {"on": on, "new": came}
 
 
 ## Built right up and, from SEASON_CRITTERS_FROM on, enough new critters: the trophy is due.
@@ -3873,6 +3894,10 @@ static func ensure_loaded() -> void:
 	season_trophies = (g.call("season_trophies", []) as Array).filter(func(t: Variant) -> bool: return t is Dictionary)
 	var done: Variant = g.call("season_complete_pending", {})
 	season_complete_pending = done if done is Dictionary else {}
+	stage_critters = []
+	for c: Variant in g.call("stage_critters", []):
+		if c is int or c is float:
+			stage_critters.append(int(c))
 	is_payer = bool(g.call("is_payer", false)) or no_ads
 	interstitial_owed = bool(g.call("interstitial_owed", false))
 	interstitial_win_count = int(g.call("interstitial_win_count", 0))
@@ -4116,6 +4141,7 @@ static func save() -> void:
 	s.call("memberships", memberships)
 	s.call("season_trophies", season_trophies)
 	s.call("season_complete_pending", season_complete_pending)
+	s.call("stage_critters", stage_critters)
 	s.call("is_payer", is_payer)
 	s.call("interstitial_owed", interstitial_owed)
 	s.call("interstitial_win_count", interstitial_win_count)

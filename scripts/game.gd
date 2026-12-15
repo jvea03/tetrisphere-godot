@@ -94,7 +94,7 @@ var _boss_lesson := false   # this boss fight is the player's first Keeper: leve
 var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, to be won before the next -- a kind of challenge (is_challenge too: no level number), with no clock
 var _timer_pill: PanelContainer   # under the hearts on a challenge: its clock
 var _timer_label: Label
-var _pieces_pill: PanelContainer   # the piece counter, under the hearts on the right
+var _pieces_pill: PanelContainer   # the piece counter, over the hearts on the right
 var _pieces_label: Label
 var _pieces_word: Label   # "pieces left", or "piece left" on the last one
 var _pieces_inf: Control   # an infinity sign in the counter's place on a level with no piece limit
@@ -369,10 +369,10 @@ func _build_hud() -> void:
 	_lbl_level.offset_left = -LEVEL_LABEL_WIDTH * 0.5 - 20.0
 	_lbl_level.offset_right = LEVEL_LABEL_WIDTH * 0.5 + 20.0
 	_lbl_level.offset_top = _top - 6.0
-	# Three hearts 46 px apart, down the right under the pause button, the
-	# piece counter right under them: what this egg has left, all in one place.
+	# Three hearts 46 px apart, down the right under the piece counter,
+	# itself right under the pause button: what this egg has left, all in one place.
 	# (The hearts' middle is 70 px in; centred over the counter.)
-	var hearts_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE * 0.5 - 70.0, _top + 104.0))
+	var hearts_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE * 0.5 - 70.0, _top + 188.0))
 	_top_nodes = [hearts_at, _lbl_level]
 	for i in LIVES:
 		# The filled heart, then its ink rim on top as a smooth (antialiased) line.
@@ -572,9 +572,9 @@ func _build_hud() -> void:
 	next_tag.position = Vector2(-16.0, -14.0)
 	next_tag.rotation = -0.12
 	_hold_tray.add_child(next_tag)
-	# The piece counter on the right, under the hearts: pieces left, the one in
+	# The piece counter on the right, over the hearts: pieces left, the one in
 	# hand included. It balances the trays down the left.
-	var pieces_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE, _top + 132.0))
+	var pieces_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE, _top + 84.0))
 	_pieces_pill = PanelContainer.new()
 	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(PIECES_PILL_COLOR, 20, 3, 2, 6))
 	_pieces_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
