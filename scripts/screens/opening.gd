@@ -60,6 +60,8 @@ func _advance() -> void:
 static func _straight_in() -> bool:
 	if TSProfile.test_level > 0:   # a level test (`-- fresh level=N`)
 		return true
+	if TSNav.first_visit_due():   # left before Home's first visit was over
+		return false
 	if TSProfile.unlock_floor >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL:
 		return TSProfile.last_level < TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
 	return not TSNav.features_unlocked()

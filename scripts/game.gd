@@ -4025,7 +4025,7 @@ func _pop_in(c: Control, delay: float) -> void:
 		TSFX.sparkle_burst(_hud, c))
 
 
-## Before the Collection opens, the win card only goes on (Next Level). A save
+## On the early levels, the win card only goes on (Next Level). A save
 ## that already had the Collection keeps the full card from the old level.
 ## In 1.3.1 two in three new players who won level 1 never won level 5.
 func _early_win() -> bool:
@@ -4033,7 +4033,7 @@ func _early_win() -> bool:
 		return false
 	if TSProfile.unlock_floor >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL:
 		return current_level < TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
-	return current_level < TSNav.COLLECTION_UNLOCK_LEVEL
+	return current_level < TSNav.FULL_WIN_CARD_LEVEL
 
 
 ## The win card's rewarded ad: the win's coins again (ad_win_coins_per_day a
@@ -4114,9 +4114,8 @@ func _on_next_pressed() -> void:
 	elif TSProfile.challenge_due() == current_level or TSProfile.boss_due() >= 0:
 		# A challenge or a boss fight waiting here comes before a feature detour.
 		_play_after(current_level)
-	elif next == TSNav.COLLECTION_UNLOCK_LEVEL and not TSProfile.collection_tutorial_seen:
-		SceneFlow.go("res://scenes/collection.tscn")
-	elif (next == TSNav.FEATURES_UNLOCK_LEVEL and not TSProfile.home_tutorial_seen) \
+	elif TSNav.first_visit_due() \
+			or (next == TSNav.FEATURES_UNLOCK_LEVEL and not TSProfile.home_tutorial_seen) \
 			or (next == TSNav.DAILY_UNLOCK_LEVEL and not TSProfile.daily_callout_seen):
 		SceneFlow.go(SceneFlow.HOME)
 	else:

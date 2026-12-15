@@ -2754,8 +2754,8 @@ func _tutorial_chest_slot() -> int:
 ## The first visit to Home (a player already past the camp's unlock has had
 ## it explained): where the story is going.
 ## The first of Home's one-time walkthroughs still to see, if any: the story
-## first (a new player's first Home visit is often level 7, past the camp's
-## unlock), then the chests and pass, the Daily Egg, the camp.
+## first. After level 4 the camp comes right behind it, and then the Collection
+## (TSNav.first_visit_due); later, the chests and pass, and the Daily Egg.
 func _start_walkthrough() -> bool:
 	if not TSProfile.ship_story_seen:
 		_start_ship_story()
@@ -2763,6 +2763,11 @@ func _start_walkthrough() -> bool:
 		return true
 	elif TSProfile.must_name():
 		_start_naming()
+	elif TSNav.first_visit_due():
+		if TSProfile.camp_callout_seen:
+			_on_to_collection()
+		else:
+			_start_camp_callout()
 	elif TSNav.features_unlocked() and not TSProfile.home_tutorial_seen:
 		_start_home_tutorial()
 	elif daily_btn.visible and not TSProfile.daily_callout_seen:
@@ -2798,7 +2803,7 @@ func _start_ship_story() -> void:
 		return Rect2(_world.get_global_rect().position + ship.position, ship.size)
 	tutorial.start([
 		{"rect": spot, "text": "Our ship crash-landed on this planet! To get off it, we have to rebuild the camp and fix up the ship."},
-		{"rect": spot, "text": "Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly!"},
+		{"rect": spot, "text": "Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly!"}.merged({"next": "Next"} if TSNav.first_visit_due() else {}),
 	])
 
 
@@ -2829,11 +2834,20 @@ func _start_camp_callout() -> void:
 		return
 	tutorial.finished.connect(func():
 		TSProfile.camp_callout_seen = true
-		TSProfile.save(), CONNECT_ONE_SHOT)
+		TSProfile.save()
+		if TSNav.first_visit_due():
+			_on_to_collection.call_deferred(), CONNECT_ONE_SHOT)
 	var plus := func() -> Rect2:
 		var at: Vector2 = _world.get_global_rect().position + _world.node_screen_position(TSProfile.CAMP_FIRE)
 		return Rect2(at - Vector2(48, 48), Vector2(96, 96))
-	tutorial.start([{"rect": plus, "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}])
+	tutorial.start([{"rect": plus, "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}.merged({"next": "Next"} if TSNav.first_visit_due() else {})])
+
+
+## The first visit's last stop: the Collection, which runs its own walkthrough.
+func _on_to_collection() -> void:
+	await _settled()
+	if is_inside_tree() and TSNav.first_visit_due():
+		SceneFlow.slide("res://scenes/collection.tscn", -1)
 
 
 ## Android back: close whatever is open; with nothing open, Home quits.

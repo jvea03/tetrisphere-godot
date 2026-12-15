@@ -73,6 +73,7 @@ static func use_test_profile(level := 1) -> void:
 	unlock_floor = level if level >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL else 0
 	piece_counter_legacy = false
 	last_level = level
+	collection_gift_claimed = true   # no first visit due (TSNav.first_visit_due)
 	TSTunables.apply({"weekend_star_multiplier": 1})   # so a test's stars don't depend on the day it runs
 
 ## Preset avatar ring colours to choose from on the Profile card.

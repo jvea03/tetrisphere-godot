@@ -49,8 +49,10 @@ func _ready() -> void:
 		TSProfile.part_level[i] = 0
 	for n: int in levels:
 		TSProfile.last_level = n
-		if n == TSNav.FEATURES_UNLOCK_LEVEL or n == TSNav.DAILY_UNLOCK_LEVEL or n == TSNav.COLLECTION_UNLOCK_LEVEL + 1:
+		if n == TSNav.FEATURES_UNLOCK_LEVEL or n == TSNav.DAILY_UNLOCK_LEVEL or n == TSNav.COLLECTION_UNLOCK_LEVEL:
+			TSProfile.collection_gift_claimed = true   # or Home would leave for the Collection, and this tool with it
 			await _show("res://scenes/home.tscn", "home_%d" % n, 5)
+			TSProfile.collection_gift_claimed = n != TSNav.COLLECTION_UNLOCK_LEVEL
 		if n == TSNav.COLLECTION_UNLOCK_LEVEL:
 			await _show("res://scenes/collection.tscn", "collection_%d" % n, 1)
 		for _extra in 3:   # a challenge or a boss fight may wait before the level

@@ -820,11 +820,11 @@ func _test_cadence() -> void:
 	TSProfile.unlock_floor = 0
 	TSProfile.piece_counter_legacy = false
 	TSProfile.last_level = 8
-	_check("a new player at 8 has no collection, features or daily egg", not TSNav.collection_unlocked() and not TSNav.features_unlocked() and not TSNav.daily_unlocked())
+	_check("a new player at 8 has the collection, but no features or daily egg", TSNav.collection_unlocked() and not TSNav.features_unlocked() and not TSNav.daily_unlocked())
 	_check("and no piece counter yet", TSLevels.piece_budget(8) == 0 and TSLevels.piece_budget(9) > 0)
 	var l2 := TSLevels.rules_for_level(2)
 	_check("level 2 is a thin shell, a small hole and a helpful deal", int(l2["shell_depth"]) == 2 and int(l2["escape_size"]) == 2 and float(l2["common_bias"]) >= 0.9)
-	_check("the early gates are spaced out", TSProfile.SWAP_UNLOCK_LEVEL >= TSProfile.BOMB_UNLOCK_LEVEL + 2 and TSProfile.ROCKS_UNLOCK_LEVEL >= TSProfile.SWAP_UNLOCK_LEVEL + 2 and TSNav.FEATURES_UNLOCK_LEVEL > 10 and TSNav.COLLECTION_UNLOCK_LEVEL >= TSNav.FEATURES_UNLOCK_LEVEL + 2 and TSNav.DAILY_UNLOCK_LEVEL >= TSNav.COLLECTION_UNLOCK_LEVEL + 2 and int(TSSales.offer("starter_sprinkle")["level"]) > TSProfile.ROCKS_UNLOCK_LEVEL)
+	_check("the early gates are spaced out", TSProfile.SWAP_UNLOCK_LEVEL >= TSProfile.BOMB_UNLOCK_LEVEL + 2 and TSProfile.ROCKS_UNLOCK_LEVEL >= TSProfile.SWAP_UNLOCK_LEVEL + 2 and TSNav.FEATURES_UNLOCK_LEVEL > 10 and TSNav.COLLECTION_UNLOCK_LEVEL < TSProfile.SWAP_UNLOCK_LEVEL and TSNav.DAILY_UNLOCK_LEVEL >= TSNav.FEATURES_UNLOCK_LEVEL + 2 and int(TSSales.offer("starter_sprinkle")["level"]) > TSProfile.ROCKS_UNLOCK_LEVEL)
 	TSProfile.unlock_floor = 9
 	_check("an older save past 5 keeps the collection", TSNav.collection_unlocked())
 	_check("and past 7 keeps home features", TSNav.features_unlocked())

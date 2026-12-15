@@ -1,6 +1,6 @@
 # The first few levels keep a new player playing: on levels 1-4 the win card
 # has one way on (Next Level: no close, no ad), and Next Level starts the next
-# egg; from level 5 the close and the ad are back. And opening the game while
+# egg; from level 19 the close and the ad are back. And opening the game while
 # still on levels 1-4 goes straight into the next egg, not Home. Run with:
 #   Godot.exe --headless --path . res://tests/early_test.tscn
 extends "res://scripts/game.gd"
@@ -40,6 +40,14 @@ func _live_buttons() -> Array:
 
 func _run() -> void:
 	_check("opening on level 2 goes straight into the egg", OPENING._straight_in())
+	TSProfile.unlock_floor = 0
+	TSProfile.collection_tutorial_seen = false
+	TSProfile.collection_gift_claimed = false
+	_check("no stop on Home due before level 5", not TSNav.first_visit_due())
+	TSProfile.last_level = TSNav.COLLECTION_UNLOCK_LEVEL
+	_check("level 4 won but Home not yet seen: opening goes Home", TSNav.first_visit_due() and not OPENING._straight_in())
+	TSProfile.collection_gift_claimed = true
+	_check("once the Collection's gift is taken, straight in again", not TSNav.first_visit_due() and OPENING._straight_in())
 	TSProfile.last_level = 10
 	_check("and still at level 10, so Play Next is the whole early run", OPENING._straight_in())
 	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL
@@ -59,11 +67,11 @@ func _run() -> void:
 	_check("which starts level 3", current_level == 3 and state == State.PLAYING)
 
 	_close_cards()
-	TSProfile.last_level = TSNav.COLLECTION_UNLOCK_LEVEL
-	_start_level(TSNav.COLLECTION_UNLOCK_LEVEL)
+	TSProfile.last_level = TSNav.FULL_WIN_CARD_LEVEL
+	_start_level(TSNav.FULL_WIN_CARD_LEVEL)
 	_debug_win()
 	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
-	_check("once the Collection is open, the close and the coins ad are back", _live_buttons().size() >= 3)
+	_check("from level 19, the close and the coins ad are back", _live_buttons().size() >= 3)
 
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
