@@ -221,6 +221,24 @@ func _run() -> void:
 	_close_cards()
 	_start_level(1)
 
+	# Next Level: the HUD springs back as the pieces card opens, its spotlight with it.
+	_close_cards()
+	TSProfile.last_level = 9
+	TSProfile.pieces_intro_seen = true
+	_start_level(9)
+	await get_tree().process_frame
+	for n: Control in _tray_nodes + _top_nodes + [_under_hearts]:
+		_hud_slid[n] = n.position
+	_slide_hud_back()
+	TSProfile.pieces_intro_seen = false
+	await _start_pieces_intro()
+	_check("the pieces card opens as the HUD springs back", _tutorial.visible)
+	await get_tree().create_timer(0.9).timeout
+	var want := _pieces_pill.get_global_rect()
+	_check("its spotlight sits on the counter (%s on %s)" % [_tutorial._hole, want], _tutorial._hole.encloses(want) and _tutorial._hole.get_center().distance_to(want.get_center()) < 2.0 and _tutorial._hole.size.x < want.size.x + 28.0)
+	_close_cards()
+	_start_level(1)
+
 	is_daily = true
 	_missed()
 	_check("a Daily Egg's miss costs one, even at level 1", lives == LIVES - 1)

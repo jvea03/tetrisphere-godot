@@ -62,11 +62,11 @@ static func social_enabled() -> bool:
 ## then their tabs say so.
 const LEADERBOARDS_OPEN_DATE := "2026-11-11"
 const LEADERBOARDS_SOON := "Leaderboards open November 11!"
-## Clubs open January 7, 2027 (as a beta: their teams are simulated on the phone).
-## "" would keep them "coming soon" with no date.
-const CLUBS_OPEN_DATE := "2027-01-07"
-const CLUBS_SOON := "Clubs open January 7!"
-const CLUBS_SOON_TAG := "JAN 7"
+## Clubs have no date yet: "" keeps them "coming soon" (their teams are still
+## simulated on the phone). A "YYYY-MM-DD" here would open them that day.
+const CLUBS_OPEN_DATE := ""
+const CLUBS_SOON := "Clubs are coming soon!"
+const CLUBS_SOON_TAG := "SOON"
 
 
 static func leaderboards_open() -> bool:
@@ -77,9 +77,9 @@ static func leaderboards_open_on(date: String) -> bool:   # a "YYYY-MM-DD" local
 	return date >= LEADERBOARDS_OPEN_DATE
 
 
-## Clubs (teams) open on their own date.
+## Clubs (teams) open on their own date, in the editor too.
 static func clubs_open() -> bool:
-	return social_enabled() or clubs_open_on(TSClock.date_string())
+	return TSTunables.get_bool("social_enabled") or clubs_open_on(TSClock.date_string())
 
 
 static func clubs_open_on(date: String) -> bool:

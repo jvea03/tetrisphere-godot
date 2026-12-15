@@ -25,6 +25,7 @@ const GAP := 18.0
 const CAPTION_WIDTH := 460.0
 const GATE_SKIP_SECONDS := 8.0    # a gated step with no buttons offers Skip after this long
 const TAP_AFTER_MS := 500        # a tap on the dark counts only once a card has been up this long: the player may still be tapping the egg
+const FOLLOW_MS := 1000         # this long after a card shows, its spotlight follows its target: after Next Level the HUD is still springing back into place
 
 var steps: Array = []
 var step_index := 0
@@ -69,6 +70,13 @@ func _init() -> void:
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
 			if Time.get_ticks_msec() - _shown_ms >= TAP_AFTER_MS:
 				_advance())
+
+
+func _process(_delta: float) -> void:
+	if not visible or step_index >= steps.size() or Time.get_ticks_msec() - _shown_ms > FOLLOW_MS:
+		return
+	if steps[step_index]["rect"] is Callable and _hole_for(steps[step_index]) != _hole:
+		_place()
 
 
 func start(p_steps: Array) -> void:
@@ -164,13 +172,17 @@ func _show_step() -> void:
 	step_shown.emit(step_index, str(step.get("id", "")))
 
 
-## The dark, the spotlight and the card, laid out for the screen as it is now.
-func _place() -> void:
-	var step: Dictionary = steps[step_index]
+## The spotlight for a step: its target with room round it, in whole pixels, so
+## the four dark panels meet without a hairline gap.
+func _hole_for(step: Dictionary) -> Rect2:
 	var target: Rect2 = step["rect"].call() if step["rect"] is Callable else step["rect"]
 	var hole := target.grow(PAD)
-	# Whole pixels, so the four dark panels meet without a hairline gap.
-	hole = Rect2(hole.position.floor(), (hole.end.ceil() - hole.position.floor()))
+	return Rect2(hole.position.floor(), (hole.end.ceil() - hole.position.floor()))
+
+
+## The dark, the spotlight and the card, laid out for the screen as it is now.
+func _place() -> void:
+	var hole := _hole_for(steps[step_index])
 	var vp := size
 	_masks[0].position = Vector2.ZERO
 	_masks[0].size = Vector2(vp.x, maxf(hole.position.y, 0.0))
