@@ -178,6 +178,39 @@ Release name: `1.3.2 (10) – Faster start`
     Thanks for playing!
     </en-US>
 
+## Release notes for version code 20 (1.4.2)
+
+What's new since 1.4.1 (19). Google Play, 488 of 500 characters.
+
+Release name: `1.4.2 (20) – New Year update`
+
+    <en-US>
+    Get ready for New Year!
+
+    • See your goal fill in at the top of every level
+    • Meet the Big Bad Woof, a scarier boss with its own storm
+    • A win streak slingshot, and an Ace! stamp for first-try wins
+    • Your Camp checklist shows what to build next, with a party at every level up
+    • From December 29: the Midnight Sparkle season, with fireworks, new stickers and critter expeditions
+    • The camp and Collection open earlier, with clearer lessons
+    • Fixes for season changes and other improvements
+    </en-US>
+
+App Store, What's New (iOS build 20): the same, plus the reminders and iPhone Duo. Drop either line if it
+doesn't work on a real iPhone or the Duo simulator.
+
+    Get ready for New Year!
+
+    • See your goal fill in at the top of every level
+    • Meet the Big Bad Woof, a scarier boss with its own storm
+    • A win streak slingshot, and an Ace! stamp for first-try wins
+    • Your Camp checklist shows what to build next, with a party at every level up
+    • From December 29: the Midnight Sparkle season, with fireworks, new stickers and critter expeditions
+    • The camp and Collection open earlier, with clearer lessons
+    • Optional reminders when a chest or build is ready
+    • Fits iPhone Duo, folded or open
+    • Fixes for season changes and other improvements
+
 ## Release notes for version code 19 (1.4.1)
 
 What's new since 1.4.0 (17). 432 of 500 characters. The App Store's What's New (iOS build 19) can use the same text.
