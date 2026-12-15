@@ -2736,10 +2736,10 @@ func _start_home_tutorial() -> void:
 		var chest_rect := func() -> Rect2: return (_chest_slots[slot]["btn"] as Control).get_global_rect()
 		steps.append({"rect": chest_rect, "text": "Here's a free chest to get you started!"})
 		steps.append({"rect": chest_rect, "text": "Tap it to start unlocking.", "gate": true})
-		steps.append({"rect": tray.get_global_rect(), "text": "It opens in %s. Tap it again then to collect coins, or open it sooner with coins. One chest unlocks at a time." % TSChests.format_unlock_time(TSChests.COMMON)})
-	steps.append({"rect": tray.get_global_rect(), "text": "Win 3 levels to earn another chest."})
-	steps.append({"rect": pass_btn.get_global_rect(), "text": "The Battle Pass is open! Hearts left on a win become stars, and stars climb the tiers for coins."})
-	steps.append({"rect": hunt_btn.get_global_rect(), "text": "And the 7-Day Eggsperience: three quests a day for a week, with coins for every day you finish."})
+		steps.append({"rect": tray.get_global_rect, "text": "It opens in %s. Tap it again then to collect coins, or open it sooner with coins. One chest unlocks at a time." % TSChests.format_unlock_time(TSChests.COMMON)})
+	steps.append({"rect": tray.get_global_rect, "text": "Win 3 levels to earn another chest."})
+	steps.append({"rect": pass_btn.get_global_rect, "text": "The Battle Pass is open! Hearts left on a win become stars, and stars climb the tiers for coins, critters and more."})
+	steps.append({"rect": hunt_btn.get_global_rect, "text": "And the 7-Day Eggsperience: three quests a day for a week, with coins for every day you finish."})
 	tutorial.start(steps)
 
 
@@ -2793,8 +2793,9 @@ func _start_ship_story() -> void:
 		TSProfile.ship_story_seen = true
 		TSProfile.save()
 		_start_walkthrough.call_deferred(), CONNECT_ONE_SHOT)   # and on to whatever else is new here
-	var ship := _world.get_global_rect().position + _world.ship_screen_rect().position
-	var spot := Rect2(ship, _world.ship_screen_rect().size)
+	var spot := func() -> Rect2:
+		var ship: Rect2 = _world.ship_screen_rect()
+		return Rect2(_world.get_global_rect().position + ship.position, ship.size)
 	tutorial.start([
 		{"rect": spot, "text": "Our ship crash-landed on this planet! To get off it, we have to rebuild the camp and fix up the ship."},
 		{"rect": spot, "text": "Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly!"},
@@ -2808,7 +2809,7 @@ func _start_daily_callout() -> void:
 	tutorial.finished.connect(func():
 		TSProfile.daily_callout_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
-	tutorial.start([{"rect": daily_btn.get_global_rect(), "text": "The Daily Egg is here! A new egg every day -- crack it for coins and a streak."}])
+	tutorial.start([{"rect": daily_btn.get_global_rect, "text": "The Daily Egg is here! A new egg every day -- crack it for coins and a streak."}])
 
 
 ## The first visit once the camp's nodes appear: the world glides to the
@@ -2829,8 +2830,10 @@ func _start_camp_callout() -> void:
 	tutorial.finished.connect(func():
 		TSProfile.camp_callout_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
-	var at := _world.get_global_rect().position + _world.node_screen_position(TSProfile.CAMP_FIRE)
-	tutorial.start([{"rect": Rect2(at - Vector2(48, 48), Vector2(96, 96)), "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}])
+	var plus := func() -> Rect2:
+		var at: Vector2 = _world.get_global_rect().position + _world.node_screen_position(TSProfile.CAMP_FIRE)
+		return Rect2(at - Vector2(48, 48), Vector2(96, 96))
+	tutorial.start([{"rect": plus, "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}])
 
 
 ## Android back: close whatever is open; with nothing open, Home quits.

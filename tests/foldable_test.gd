@@ -45,6 +45,16 @@ func _run() -> void:
 	_check("turned round, camera on the left: the trays move in, the pause button is back", is_equal_approx(tray.global_position.x, tray_x + 110.0) and is_equal_approx(pause.global_position.x, pause_x))
 	await _pose([0.0, 0.0, 0.0, 0.0])
 	_check("opened, no camera: everything is back where it was", is_equal_approx(tray.global_position.x, tray_x) and is_equal_approx(pause.global_position.x, pause_x))
+	# A lesson's spotlight follows its target, and its card keeps clear of the camera.
+	var lesson: TSTutorial = game._tutorial
+	lesson.start([{"rect": pause.get_global_rect, "text": "Pause"}])
+	await get_tree().process_frame
+	await _pose([0.0, 0.0, 110.0, 20.0])
+	lesson.resized.emit()
+	await get_tree().create_timer(0.7).timeout
+	_check("a lesson showing as it folds: the spotlight follows the button", lesson._hole.has_point(pause.get_global_rect().get_center()) and absf(lesson._hole.get_center().x - pause.get_global_rect().get_center().x) < 2.0)
+	_check("and its card is clear of the camera", lesson._caption.get_global_rect().end.x <= w - 110.0)
+	await _pose([0.0, 0.0, 0.0, 0.0])
 	game.queue_free()
 	await get_tree().process_frame
 	for path: String in ["res://scenes/home.tscn", "res://scenes/shop.tscn"]:

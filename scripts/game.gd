@@ -238,6 +238,7 @@ var _lesson_line := TSBoard.HOLE   # the sliding lesson's line (a piece id), whi
 var _shimmer_clock := 0     # when the last big clear's shimmer played (msec)
 const POP_SCALE := [0, 2, 4, 7, 9, 12, 14, 16]   # semitones up for chain waves 1, 2, 3...: major pentatonic
 const SHIMMER_CLEAR := 12   # blocks in one clear for the sparkle on top of the pops
+const GOAL_CARD_AFTER := 0.9   # level 1's goal card waits this long after the first pop, for the pieces to clear
 const COUNT_TICKS := 8    # coin ticks while the win card's coins count up
 var _shake := 0.0           # how hard the camera shakes, in world units, fading out
 var _egg_wobble: Tween      # the egg rocking after the critter bonks into its shell
@@ -919,6 +920,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	_stop_deal_animation()
 	lives = LIVES
 	lose_reason = ""
+	_clear_free_miss()
 	_free_misses = 0 if is_daily or is_challenge else int(FREE_MISSES.get(current_level, 0))
 	_point_next = false
 	_popped = false
@@ -1376,6 +1378,7 @@ func _drop() -> void:
 			# land on one not drawn yet.
 			view.hidden_plates.clear()
 			view.rebuild()
+		var spots := board.footprint_cells(offsets, landing).map(_screen_of_cell)   # before the drop changes the surface
 		res = board.place_and_resolve(offsets, landing, cur_type, _current_depth())
 		_trace("drop kind %d at %s depth %d: chain %d, pieces %d, geodes cracked %s" % [cur_type, landing, was_depth, int(res["chain"]), int(res["pieces"]), str(res.get("geode_shots", []))])
 		drops += 1
@@ -1393,7 +1396,10 @@ func _drop() -> void:
 			_fx.ring(landing_at, Color.WHITE, 16.0, 150.0, 0.35)
 			TSSfx.play("rainbow")
 		if int(res["chain"]) == 0:
+			var had := lives
 			_missed()
+			if lives == had:
+				_show_free_miss(spots)
 		else:
 			# The clear speaks for itself: blocks fly off the ball, and a
 			# chain is called out as it floats up.
@@ -1887,8 +1893,8 @@ func _show_aim() -> void:
 		# A miss: the footprint goes grey, an X across it.
 		_ghost_root.add_child(view.make_plate(shown, cols, depths, 0.45, 0.0, MISS_GREY))
 		_show_miss_x(cols)
-		if _aim_help():
-			_show_aim_bubble(cols, "free" if _unlimited_lives() else "miss")
+		if _aim_help() and not _miss_is_free():   # the X says enough when it costs nothing
+			_show_aim_bubble(cols, "miss")
 	# Level 1's lesson keeps the target glowing until the first pop, even while
 	# the piece is aimed somewhere else.
 	if _in_first_lesson() and not _lesson_glow.is_empty():
@@ -1956,11 +1962,12 @@ func _place_miss_x() -> void:
 # -- the aim bubble -------------------------------------------------------------------
 # Over where the piece would land (on the first AIM_HELP_THROUGH levels), a
 # bubble says what the drop will do: a green tick on a match, a red cross and
-# a heart on a miss -- "Free miss" on the levels where misses cost nothing. Hidden under fog (it would give the colours away) and while
-# a bomb is armed.
+# a heart on a miss that would cost one. Hidden under fog (it would give the
+# colours away) and while a bomb is armed. A miss that costs nothing has only its
+# X while aiming; "Free miss" pops up once the piece has landed (_show_free_miss).
 var _aim_bubble: PanelContainer
 var _aim_bubble_icon: TSIcon
-var _aim_bubble_text: Label
+var _free_miss: PanelContainer   # "Free miss", over a piece that just landed without a match
 var _aim_bubble_heart: TSIcon
 var _aim_bubble_kind := ""
 var _aim_bubble_cols: Array = []
@@ -1990,9 +1997,8 @@ func _show_aim_bubble(cols: Array, kind: String) -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_aim_bubble.add_child(row)
 		_aim_bubble_icon = TSIcon.make("check", 46)
-		_aim_bubble_text = TSUI.label("", 36)
 		_aim_bubble_heart = TSIcon.make("heart", 40)
-		for c in [_aim_bubble_icon, _aim_bubble_text, _aim_bubble_heart]:
+		for c in [_aim_bubble_icon, _aim_bubble_heart]:
 			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 			(c as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(c)
@@ -2012,17 +2018,63 @@ func _show_aim_bubble(cols: Array, kind: String) -> void:
 		_aim_bubble.add_theme_stylebox_override("panel", TSUI.sb(AIM_BUBBLE_COLOURS[kind], 99, 3, 3, 10))
 		_aim_tail.queue_redraw()
 		_aim_bubble_icon.set_icon("check" if kind == "match" else "close")
-		_aim_bubble_icon.visible = kind != "free"
 		_aim_bubble_heart.visible = kind != "match"
 		# A pop as it changes.
 		_aim_bubble.pivot_offset = _aim_bubble.size * 0.5
 		_aim_bubble.scale = Vector2.ONE * 0.6
 		_aim_bubble.create_tween().tween_property(_aim_bubble, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_aim_bubble_text.text = "Free miss" if kind == "free" else ""
-	_aim_bubble_text.visible = kind == "free"
 	_aim_bubble.reset_size()
 	_aim_bubble_on = true
 	_place_aim_bubble()
+
+
+## Whether a miss now would cost no heart.
+func _miss_is_free() -> bool:
+	return _unlimited_lives() or _free_misses > 0
+
+
+func _clear_free_miss() -> void:
+	if is_instance_valid(_free_miss):
+		_free_miss.free()
+
+
+const FREE_MISS_SECONDS := 1.1   # how long it stays before it fades
+
+
+## A piece landed without a match and cost nothing: "Free miss" pops up where
+## it landed, then floats off. The next aim's bubble waits for it.
+func _show_free_miss(spots: Array) -> void:
+	_clear_free_miss()
+	var mid := 0.0
+	var top := INF
+	for p: Vector2 in spots:
+		mid += p.x / float(spots.size())
+		top = minf(top, p.y)
+	var note := PanelContainer.new()
+	_free_miss = note
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill := TSUI.sb(AIM_BUBBLE_COLOURS["free"], 99, 3, 3, 10)
+	pill.content_margin_left = 22.0
+	pill.content_margin_right = 18.0
+	note.add_theme_stylebox_override("panel", pill)
+	var row := TSUI.hbox(6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.add_child(row)
+	for c: Control in [TSUI.label("Free miss", 36), TSIcon.make("heart", 40)]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(c)
+	_hud.add_child(note)
+	note.reset_size()
+	note.pivot_offset = note.size * 0.5
+	note.position = Vector2(mid - note.size.x * 0.5, top - AIM_BUBBLE_LIFT - note.size.y)
+	note.scale = Vector2.ONE * 0.6
+	var t := note.create_tween()
+	t.tween_property(note, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(FREE_MISS_SECONDS)
+	t.tween_property(note, "position:y", note.position.y - 40.0, 0.25)
+	t.parallel().tween_property(note, "modulate:a", 0.0, 0.25)
+	t.tween_callback(note.queue_free)
 
 
 func _hide_aim_bubble() -> void:
@@ -2037,7 +2089,7 @@ func _place_aim_bubble() -> void:
 	if _aim_bubble == null:
 		return
 	# Shown while there is an aim to judge, but not over a card or a walkthrough.
-	_aim_bubble.visible = _aim_bubble_on and not _aim_bubble_cols.is_empty() and state == State.PLAYING and not bomb_armed and not _any_card_open() and not _tutorial.visible
+	_aim_bubble.visible = _aim_bubble_on and not is_instance_valid(_free_miss) and not _aim_bubble_cols.is_empty() and state == State.PLAYING and not bomb_armed and not _any_card_open() and not _tutorial.visible
 	_aim_tail.visible = _aim_bubble.visible
 	if not _aim_bubble.visible:
 		return
@@ -4504,7 +4556,7 @@ func _start_boss_tutorial() -> void:
 	var steps: Array = [
 		{"rect": func() -> Rect2: return _piece_rect(spot),
 			"text": "A boss! Match right next to a glowing weak spot to hit it. Bombs and rocks hit twice as hard!"},
-		{"rect": _boss_bar.get_global_rect().grow(8.0),
+		{"rect": _boss_bar_rect,
 			"text": ("Knock its health to zero to win -- you must beat it to go on. It fights back every few drops!" if is_boss_fight
 				else "Knock its health to zero to free the Milky. It fights back every few drops!")},
 	]
@@ -4521,7 +4573,7 @@ func _start_boss_fight_intro() -> void:
 		TSProfile.boss_fight_intro_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"rect": _boss_bar.get_global_rect().grow(8.0),
+		{"rect": _boss_bar_rect,
 			"text": "A boss fight! The Big Bad Woof is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus!"},
 	])
 
@@ -4537,9 +4589,9 @@ func _start_challenge_intro() -> void:
 		TSProfile.challenge_intro_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"rect": _timer_pill.get_global_rect().grow(8.0),
+		{"rect": _timer_pill.get_global_rect,
 			"text": "A challenge level! Free the Milky before the clock runs out -- you have %d minutes and %d pieces." % [TSLevels.challenge_seconds(current_level) / 60, pieces_left]},
-		{"rect": _ball_rect(),
+		{"rect": _ball_rect,
 			"text": "Win for a big coin bonus. Out of time? You can buy a minute more. A challenge is played once -- win or lose, the next level follows."},
 	])
 
@@ -4555,7 +4607,7 @@ func _start_pieces_intro() -> void:
 		TSProfile.pieces_intro_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"rect": _pieces_pill.get_global_rect().grow(8.0),
+		{"rect": _pieces_pill.get_global_rect,
 			"text": "Your pieces for this egg! Run out and each extra piece costs a heart -- and comes at random. Free the Milky before then!"},
 	])
 
@@ -4818,9 +4870,9 @@ func _maybe_start_tutorials() -> void:
 	elif not board.fog.is_empty() and not TSProfile.fog_tutorial_seen:
 		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud.")
 	elif TSProfile.swaps_unlocked and not TSProfile.swap_tutorial_seen:
-		_start_booster_tutorial(_btn_swap, "swap", "The Any Piece! Tap it to turn your piece into a wild block that becomes whatever it touches -- drop it by any pair to make a match. Free on this level, and %d to keep." % TSProfile.SWAP_UNLOCK_GRANT)
+		_start_booster_tutorial(_btn_swap, "swap", "The Any Piece! Tap it to turn your piece into a wild block that becomes whatever it touches -- drop it by any pair to make a match. " + _booster_offer("swap", "%d to keep" % TSProfile.SWAP_UNLOCK_GRANT))
 	elif TSProfile.rocks_unlocked and not TSProfile.rocks_tutorial_seen:
-		_start_booster_tutorial(_btn_rocks, "rocks", "Rocks! Tap to fire two rocks: each one lands on a pair and finishes the match. Free on this level, and %d shots to keep." % TSProfile.ROCKS_UNLOCK_GRANT)
+		_start_rocks_tutorial()
 	elif not TSProfile.pieces_intro_seen and _has_piece_limit():
 		# Last in line: the first counted level with no other lesson.
 		_start_pieces_intro()
@@ -4841,9 +4893,9 @@ func _start_tie_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": func() -> Rect2: return _piece_rect(id),
-			"text": "A tie-down! These stakes hold the critter in. Break pieces right next to one -- a match, a bomb or a rock -- to knock off a layer. The dots show how many hits it needs."},
-		{"rect": _tie_pill.get_global_rect(),
-			"text": "This counts the tie-downs left. Break every one AND dig the hole to free the critter!"},
+			"text": "A tie-down! These stakes hold the Milky in. Break pieces right next to one -- a match, a bomb or a rock -- to knock off a layer. The dots show how many hits it needs."},
+		{"rect": func() -> Rect2: return _tie_pill.get_global_rect().grow_individual(0.0, -9.0, 0.0, -4.0),   # its own line, not the goal's over it
+			"text": "This counts the tie-downs left. Break every one AND dig the hole to free the Milky!"},
 	])
 
 
@@ -4859,7 +4911,10 @@ func _start_geode_tutorial() -> void:
 	_snap_camera()
 	_tutorial.finished.connect(func():
 		TSProfile.geode_tutorial_seen = true
-		TSProfile.save(), CONNECT_ONE_SHOT)
+		TSProfile.save()
+		# Level 13 brings the Rocks too, free there only: their card right after.
+		if _free_booster("rocks") and not TSProfile.rocks_tutorial_seen:
+			_start_rocks_tutorial.call_deferred(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": func() -> Rect2: return _piece_rect(id),
 			"text": "A geode! It takes three hits -- break pieces right next to it (the dots count down). On the last one it cracks open and fires a rock that finishes a match for you."},
@@ -4968,9 +5023,9 @@ func _start_tutorial() -> void:
 		TSProfile.save()
 		_point_first(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"id": "aim", "gate": true, "rect": _ball_rect(),
+		{"id": "aim", "gate": true, "rect": _ball_rect,
 			"text": "Tap the egg where it glows."},
-		{"id": "drop", "gate": true, "rect": _ball_rect(),
+		{"id": "drop", "gate": true, "rect": _ball_rect,
 			"text": "Double-tap to drop it there."},
 	])
 	_refresh_piece()
@@ -5018,6 +5073,26 @@ func _on_first_pop(chain: int) -> void:
 		_tutorial.gate_passed()
 		if _in_first_lesson():
 			_tutorial.gate_passed()
+	if not TSProfile.goal_tutorial_seen:
+		_start_goal_card()
+
+
+## Level 1, once the first pop has played out: what all this is for. The goal's
+## squares have just begun to fill, so the card points at them; the arrow is
+## back on the next match after it. With a card open it waits for the next pop.
+func _start_goal_card() -> void:
+	var at_drop := drops
+	await get_tree().create_timer(GOAL_CARD_AFTER).timeout
+	if not is_inside_tree() or TSProfile.goal_tutorial_seen or not _forgiving() or state != State.PLAYING or drops < at_drop or _any_card_open() or _tutorial.visible:
+		return
+	var n := _escape_size()
+	_tutorial.finished.connect(func():
+		TSProfile.goal_tutorial_seen = true
+		TSProfile.save()
+		if state == State.PLAYING:
+			_point_to_match(), CONNECT_ONE_SHOT)
+	_tutorial.start([{"id": "goal", "rect": _goal_box.get_global_rect,
+		"text": "Nice pop! Now dig a %dx%d hole to free the Milky inside. These squares fill in as your hole grows." % [n, n]}])
 
 
 func _on_tutorial_step(index: int, id: String) -> void:
@@ -5058,7 +5133,7 @@ func _start_slide_tutorial() -> void:
 	_tutorial.start([
 		{"id": "slide", "gate": true, "rect": func() -> Rect2: return _piece_rect(id),
 			"text": "Sliding! Press this line and drag it. You can slide any piece like the one you're holding."},
-		{"rect": _ball_rect(), "text": "A slide smashes grey blocks in its way, but never makes a match by itself -- slide pieces together, then drop one on them. Slides never cost a heart."},
+		{"rect": _ball_rect, "text": "A slide smashes grey blocks in its way, but never makes a match by itself -- slide pieces together, then drop one on them. Slides never cost a heart."},
 	])
 
 
@@ -5180,7 +5255,8 @@ func _view_half(depth: float) -> Vector2:
 
 func _ball_rect() -> Rect2:
 	var vp := get_viewport().get_visible_rect().size
-	return Rect2(Vector2(60.0, vp.y * 0.28), Vector2(vp.x - 120.0, vp.y * 0.42))
+	var wide := minf(vp.x - 120.0, vp.y * 0.55)   # on an opened foldable the egg is far narrower than the screen
+	return Rect2(Vector2((vp.x - wide) * 0.5, vp.y * 0.28), Vector2(wide, vp.y * 0.42))
 
 
 # Put the camera where it is heading at once, so the walkthrough can point at
@@ -5203,12 +5279,17 @@ func _start_bomb_tutorial() -> void:
 		TSProfile.bomb_tutorial_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"id": "arm_bomb", "gate": true, "rect": _btn_bomb.get_global_rect(),
-			"text": "Bombs! They're free on this level -- use as many as you like, and keep %d for later. Tap the bomb to arm one." % TSProfile.BOMB_UNLOCK_GRANT},
-		{"id": "blast", "gate": true, "rect": _ball_rect(),
+		{"id": "arm_bomb", "gate": true, "rect": _btn_bomb.get_global_rect,
+			"text": ("Bombs! They're free on this level -- use as many as you like, and keep %d for later. Tap the bomb to arm one." % TSProfile.BOMB_UNLOCK_GRANT) if _free_booster("bomb") else "Bombs! Each one blasts a hole in the egg. Tap the bomb to arm one."},
+		{"id": "blast", "gate": true, "rect": _ball_rect,
 			"text": "Armed! Now double-tap the egg: the bomb blasts every piece around the spot."},
-		{"rect": _btn_bomb.get_global_rect(), "text": "Boom! Bombs never cost a heart. After this level, when you run out, the empty button offers more."},
+		{"rect": _btn_bomb.get_global_rect, "text": "Boom! Bombs never cost a heart. After this level, when you run out, the empty button offers more."},
 	])
+
+
+## The boss's health bar with the GOAL tag on its top edge.
+func _boss_bar_rect() -> Rect2:
+	return _boss_bar.get_global_rect().grow_individual(8.0, 18.0, 8.0, 8.0)
 
 
 func _hearts_rect() -> Rect2:
@@ -5251,6 +5332,16 @@ func _on_booster_button(at: Vector2) -> bool:
 	return false
 
 
+func _start_rocks_tutorial() -> void:
+	_start_booster_tutorial(_btn_rocks, "rocks", "Rocks! Tap to fire two rocks: each one lands on a pair and finishes the match. " + _booster_offer("rocks", "%d shots to keep" % TSProfile.ROCKS_UNLOCK_GRANT))
+
+
+## A booster's card ends with what the player gets: free on its lesson level,
+## else (the lesson came late) how many they hold.
+func _booster_offer(id: String, keep: String) -> String:
+	return "Free on this level, and %s." % keep if _free_booster(id) else "You have %d -- save them for a tricky egg!" % TSProfile.booster_count(id)
+
+
 ## The Any Piece's or Rocks' walkthrough, once, the first level it is there.
 func _start_booster_tutorial(btn: Button, id: String, text: String) -> void:
 	await get_tree().process_frame
@@ -5263,7 +5354,7 @@ func _start_booster_tutorial(btn: Button, id: String, text: String) -> void:
 		else:
 			TSProfile.rocks_tutorial_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
-	_tutorial.start([{"rect": btn.get_global_rect(), "text": text}])
+	_tutorial.start([{"rect": btn.get_global_rect, "text": text}])
 
 
 ## Tie-downs (TSBoard.TIE): keeps the counter by the hearts up to date (each

@@ -106,8 +106,8 @@ var armored := {}         # blocker id -> true while its armour is on
 var ties := {}            # tie-down id -> layers left (1 to TIE_MAX_LAYERS)
 var geodes := {}          # geode id -> hits left (1 to GEODE_HITS)
 ## Creeping vines (TSLevels.has_vines): a vine wraps a whole piece or blocker.
-## A wrapped piece never matches and never slides -- it stops a slide, like
-## armour -- and a hit (a pop beside it, a bomb, a rock) cuts the vine off and
+## A wrapped piece still matches its own colour (and pops, vine and all:
+## _vine_pops) but never slides -- it stops a slide, like armour -- and a hit (a pop beside it, a bomb, a rock) cuts the vine off and
 ## leaves the piece. Left alone, the vines spread: every VINE_GROW_EVERY drops
 ## that cut none, one more piece showing beside a vine is wrapped.
 var vined := {}           # piece id -> true while a vine wraps it

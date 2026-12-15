@@ -24,9 +24,11 @@ const PAD := 12.0
 const GAP := 18.0
 const CAPTION_WIDTH := 460.0
 const GATE_SKIP_SECONDS := 8.0    # a gated step with no buttons offers Skip after this long
+const TAP_AFTER_MS := 500        # a tap on the dark counts only once a card has been up this long: the player may still be tapping the egg
 
 var steps: Array = []
 var step_index := 0
+var _shown_ms := 0
 var _masks: Array[ColorRect] = []
 var _caption: PanelContainer
 var _text: Label
@@ -51,7 +53,7 @@ func _init() -> void:
 	add_child(_caption)
 	var v := TSUI.vbox(12)
 	_caption.add_child(v)
-	_text = TSUI.wrap(TSUI.label("", 26), CAPTION_WIDTH - 48.0)
+	_text = TSUI.wrap(TSUI.label("", 26), CAPTION_WIDTH - 40.0)   # the card less its padding: the height is worked out for this width
 	v.add_child(_text)
 	var row := TSUI.hbox(12)
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -62,9 +64,11 @@ func _init() -> void:
 	row.add_child(_next)
 	_skip.pressed.connect(func() -> void: _finish(true))
 	_next.pressed.connect(_on_next)
+	resized.connect(_on_resized)
 	gui_input.connect(func(e: InputEvent):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
-			_advance())
+			if Time.get_ticks_msec() - _shown_ms >= TAP_AFTER_MS:
+				_advance())
 
 
 func start(p_steps: Array) -> void:
@@ -141,6 +145,28 @@ func _draw() -> void:
 
 func _show_step() -> void:
 	var step: Dictionary = steps[step_index]
+	_text.text = step["text"]
+	_next.text = step.get("next", "Got it!" if step_index == steps.size() - 1 else "Next")
+	var gated: bool = step.get("gate", false)
+	_next.visible = not gated
+	_skip.visible = not gated and not step.has("action") and step_index < steps.size() - 1   # on the last card "Got it!" is all there is
+	if gated:
+		var shown := step_index
+		get_tree().create_timer(GATE_SKIP_SECONDS).timeout.connect(func():
+			if visible and step_index == shown and steps[step_index].get("gate", false):
+				_skip.visible = true)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if gated else Control.MOUSE_FILTER_STOP
+	for m in _masks:
+		m.mouse_filter = Control.MOUSE_FILTER_STOP if gated else Control.MOUSE_FILTER_IGNORE
+	_caption.mouse_filter = Control.MOUSE_FILTER_STOP if gated else Control.MOUSE_FILTER_PASS
+	_place()
+	_shown_ms = Time.get_ticks_msec()
+	step_shown.emit(step_index, str(step.get("id", "")))
+
+
+## The dark, the spotlight and the card, laid out for the screen as it is now.
+func _place() -> void:
+	var step: Dictionary = steps[step_index]
 	var target: Rect2 = step["rect"].call() if step["rect"] is Callable else step["rect"]
 	var hole := target.grow(PAD)
 	# Whole pixels, so the four dark panels meet without a hairline gap.
@@ -154,25 +180,22 @@ func _show_step() -> void:
 	_masks[2].size = Vector2(maxf(hole.position.x, 0.0), hole.size.y)
 	_masks[3].position = Vector2(hole.end.x, hole.position.y)
 	_masks[3].size = Vector2(maxf(vp.x - hole.end.x, 0.0), hole.size.y)
-	_text.text = step["text"]
-	_next.text = step.get("next", "Got it!" if step_index == steps.size() - 1 else "Next")
-	var gated: bool = step.get("gate", false)
-	_next.visible = not gated
-	_skip.visible = not gated and not step.has("action")
-	if gated:
-		var shown := step_index
-		get_tree().create_timer(GATE_SKIP_SECONDS).timeout.connect(func():
-			if visible and step_index == shown and steps[step_index].get("gate", false):
-				_skip.visible = true)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE if gated else Control.MOUSE_FILTER_STOP
-	for m in _masks:
-		m.mouse_filter = Control.MOUSE_FILTER_STOP if gated else Control.MOUSE_FILTER_IGNORE
-	_caption.mouse_filter = Control.MOUSE_FILTER_STOP if gated else Control.MOUSE_FILTER_PASS
 	_caption.reset_size()
-	var x := clampf(hole.get_center().x - _caption.size.x * 0.5, 16.0, vp.x - _caption.size.x - 16.0)
+	var x := clampf(hole.get_center().x - _caption.size.x * 0.5, 16.0 + TSUI.safe_left(), vp.x - _caption.size.x - 16.0 - TSUI.safe_right())
 	var below := hole.end.y + GAP
 	var above := hole.position.y - GAP - _caption.size.y
 	_caption.position = Vector2(x, below if below + _caption.size.y <= vp.y - 16.0 else maxf(above, 16.0))
 	_hole = hole
 	queue_redraw()
-	step_shown.emit(step_index, str(step.get("id", "")))
+
+
+## The phone folded, opened or turned mid-lesson: the spotlight follows its
+## target (a "rect" that is a Callable is read again), once the screen has
+## settled into its new shape.
+func _on_resized() -> void:
+	for wait: float in [0.05, 0.5]:
+		if not is_inside_tree():
+			return
+		await get_tree().create_timer(wait).timeout
+		if visible and step_index < steps.size():
+			_place()

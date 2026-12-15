@@ -59,6 +59,7 @@ static func use_test_profile(level := 1) -> void:
 	blast_tutorial_seen = true
 	bomb_tutorial_seen = true
 	slide_tutorial_seen = true
+	goal_tutorial_seen = true
 	bombs_unlocked = true
 	bomb_count = 5
 	swap_tutorial_seen = true
@@ -437,6 +438,7 @@ static var piece_counter_legacy: bool = false
 
 static var tutorial_seen: bool = false # the Level 1 walkthrough, once ever
 static var intro_seen: bool = false # the crash cutscene, once, before level 1
+static var goal_tutorial_seen: bool = false # level 1's goal card, once, after the first pop
 static var tie_tutorial_seen: bool = false # the tie-down walkthrough, once, on the first egg with them
 static var geode_tutorial_seen: bool = false # the geode walkthrough, once, on the first egg with them
 static var vine_tutorial_seen: bool = false # the creeping-vines card, once, on the first egg with them
@@ -3814,6 +3816,7 @@ static func _mark_all_seen() -> void:
 	tutorial_seen = true
 	intro_seen = true
 	slide_tutorial_seen = true
+	goal_tutorial_seen = true
 	swap_tutorial_seen = true
 	rocks_tutorial_seen = true
 	tie_tutorial_seen = true
@@ -3928,6 +3931,7 @@ static func ensure_loaded() -> void:
 	rocks_tutorial_seen = bool(g.call("rocks_tutorial_seen", false))
 	tutorial_seen = bool(g.call("tutorial_seen", false))
 	intro_seen = bool(g.call("intro_seen", false))
+	goal_tutorial_seen = bool(g.call("goal_tutorial_seen", false))
 	tie_tutorial_seen = bool(g.call("tie_tutorial_seen", false))
 	geode_tutorial_seen = bool(g.call("geode_tutorial_seen", false))
 	vine_tutorial_seen = bool(g.call("vine_tutorial_seen", false))
@@ -4165,6 +4169,7 @@ static func save() -> void:
 	s.call("rocks_tutorial_seen", rocks_tutorial_seen)
 	s.call("tutorial_seen", tutorial_seen)
 	s.call("intro_seen", intro_seen)
+	s.call("goal_tutorial_seen", goal_tutorial_seen)
 	s.call("tie_tutorial_seen", tie_tutorial_seen)
 	s.call("geode_tutorial_seen", geode_tutorial_seen)
 	s.call("vine_tutorial_seen", vine_tutorial_seen)
