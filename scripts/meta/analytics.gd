@@ -216,6 +216,11 @@ static func _to_ga(name: String, params: Dictionary) -> void:
 			if params.has("pieces_left"):
 				# A win's spare pieces, level by level (and summed up per kind).
 				g.design("Win:PiecesLeft:%s:Level_%03d" % [kind, int(params.get("level", "0"))], int(params["pieces_left"]))
+		"level_quit":
+			var qkind := _ga_kind(str(params.get("kind", "")))
+			var qid := "%s:%s:Level_%03d" % [qkind, str(params.get("how", "")).capitalize(), int(params.get("level", "0"))]
+			g.design("Level:Quit:" + qid, int(params.get("seconds", 0)))
+			g.design("Level:QuitDrops:" + qid, int(params.get("drops", 0)))
 		"intro_end":
 			g.design("FirstRun:Intro:" + str(params.get("how", "")).capitalize(), int(params.get("seconds", 0)))
 		"level_loaded":
@@ -294,6 +299,21 @@ static func tutorial_skip(index: int, step_name: String, level: int) -> void:
 static func level_start(level: int, kind: String) -> void:
 	event("level_start", {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind})
 	user_property("max_level", str(TSProfile.last_level))
+
+
+## A level left mid-play (level_quit): how ("home" from the pause menu,
+## "background" when the app was put away), the play time, pieces dropped and
+## hearts left by then. GameAnalytics gets it as Level:Quit:<kind>:<How>:Level_NNN
+## valued in seconds, and Level:QuitDrops:... valued in drops.
+static func level_quit(level: int, kind: String, how: String, seconds := 0.0, drops := 0, hearts := 0) -> void:
+	event("level_quit", {"level_name": "%s_%d" % [kind, level], "level": str(level), "kind": kind, "how": how,
+		"seconds": roundi(seconds), "drops": drops, "hearts_left": hearts})
+
+
+## An early level's play-time mark (game.gd TIME_MARKS), GameAnalytics only:
+## Level:Time:Level_NNN:<seconds>s.
+static func level_time_mark(level: int, seconds: int) -> void:
+	design("Level:Time:Level_%03d:%ds" % [level, seconds])
 
 
 ## A level won or lost (Firebase's level_end), with how long it took (play

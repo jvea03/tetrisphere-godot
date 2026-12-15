@@ -31,6 +31,7 @@
 # --challenge    a challenge level waiting (one sits behind --level, e.g. 41)
 # --look=<x,y>  Home centred on that point of the camp (world units), as far as its edges allow
 # --bare        Home with its buttons and bars hidden: the camp alone
+# --insets=<l,t,r,b> a safe area as on a phone with its camera there (viewport units)
 # --section=<id> the Shop scrolled to a section (members, noads, bundles, coins...)
 # --fake        the leaderboard filled with the editor's made-up players (no Firebase)
 # Over Home: camp (its info card), mine (a haul, and the ad to double it),
@@ -76,6 +77,8 @@ func _ready() -> void:
 		elif a.begins_with("--date="):   # pretend it is this day (UTC noon): a future season, sale...
 			_date_offset = Time.get_unix_time_from_datetime_string(a.substr(7) + "T12:00:00") - Time.get_unix_time_from_system()
 			TSClock.offset = _date_offset
+		elif a.begins_with("--insets="):
+			TSUI.fake_insets = Array(a.substr(9).split_floats(","))
 		elif a.begins_with("--level="):
 			level = int(a.substr(8))
 		elif a.begins_with("--size="):
@@ -106,6 +109,15 @@ func _ready() -> void:
 			TSProfile.planet_theme = th
 			TSProfile.season_trophies = [{"theme": th, "season": 2, "planet": 2}]
 			TSProfile.season_complete_pending = {"theme": th, "critter": int(TSProfile.SEASON_CRITTERS.get(th, -1)), "coins": 0}
+		if a == "--pass_gifts":   # Tier Skips and a full set of Pass Tickets
+			TSProfile.tier_skips = 3
+			TSProfile.pass_tickets = 10
+		if a.begins_with("--stage="):   # the first n of New Year's new critters unlocked: the platform under the mine cart
+			TSProfile.planet_season = 3
+			TSProfile.planet_theme = "newyear"
+			var newcomers := TSProfile.season_new_critters(3)
+			for i in newcomers.size():
+				TSProfile.critter_unlocked[newcomers[i]] = i < int(a.substr(8))
 		if a.begins_with("--camp="):   # every camp spot at level n: a plus on each one not finished
 			for i in TSProfile.PART_COUNT:
 				if TSProfile.PARTS[i]["group"] == "camp":
@@ -133,7 +145,7 @@ func _ready() -> void:
 		TSChests.win_progress = 0
 	var path := "res://scenes/%s.tscn" % scene_name
 	var game_cards := ["pause", "lose", "timeup", "bomb_empty", "swap_empty", "rocks_empty"]
-	var home_cards := ["settings", "camp", "mine", "chest_skip", "build"]
+	var home_cards := ["stage", "settings", "camp", "mine", "chest_skip", "build"]
 	if scene_name == "streak_double":
 		TSProfile.claim_login_reward()
 		path = "res://scenes/streak.tscn"
@@ -141,6 +153,8 @@ func _ready() -> void:
 		path = "res://tests/demo.tscn"   # the real game, six greedy drops in
 	elif home_cards.has(scene_name):
 		path = "res://scenes/home.tscn"
+	elif scene_name == "tickets":
+		path = "res://scenes/battle_pass.tscn"
 	var packed: PackedScene = load(path)
 	if packed == null:
 		printerr("FAILED_LOAD ", path)
@@ -188,7 +202,7 @@ func _ready() -> void:
 	if scene_name == "win":
 		inst._debug_win()
 		await get_tree().create_timer(wait).timeout
-	elif game_cards.has(scene_name) or home_cards.has(scene_name):
+	elif game_cards.has(scene_name) or home_cards.has(scene_name) or scene_name == "tickets":
 		match scene_name:   # the same hooks tests/card_capture.gd and menu_capture.gd use
 			"pause": inst._open_pause()
 			"lose":
@@ -210,6 +224,8 @@ func _ready() -> void:
 				inst._fire_rocks()
 			"settings": inst._open_settings()
 			"camp": inst._on_camp_badge_pressed()
+			"stage": inst._show_season_critters()
+			"tickets": inst._open_tickets()
 			"mine":
 				TSProfile.mine_since = int(Time.get_unix_time_from_system()) - 4000
 				inst._collect_mine()

@@ -43,6 +43,7 @@ func _ready() -> void:
 
 	_check("everyone has the three basic stickers", TSStickers.owned() == ["angry", "sad", "congrats"])
 	var xmas: Dictionary = TSProfile.BATTLE_PASS_SEASON_REWARDS[1]
+	_check("every season has its own name", TSProfile.BATTLE_PASS_SEASON_REWARDS.all(func(s: Dictionary) -> bool: return str(s.get("name", "")) != "") and TSProfile.season_name(2) == "Winter Wonderland" and TSProfile.season_name(3) == "Midnight Sparkle")
 	_check("the Christmas pass gives four more", xmas["theme"] == "christmas" and (xmas["free_stickers"] as Dictionary).size() + (xmas["paid_stickers"] as Dictionary).size() == 4)
 	TSProfile._apply_reward({"sticker": "jolly"})
 	_check("a pass reward grants its sticker", TSStickers.owns("jolly") and TSStickers.owned() == ["angry", "sad", "congrats", "jolly"])
@@ -112,6 +113,22 @@ func _test_bots() -> void:
 		_check("a blocked bot is left off", TSProfile.standings_for("daily").size() == rows.size() - 1)
 		TSProfile.blocked_players = []
 	_check("a finished board counts the bots above a score", TSBots.beating("daily_2026-11-27", 20, 0) == 20 and TSBots.beating("daily_2026-11-27", 20, TSBots.TOP_DAILY) == 0)
+	# Bots send stickers now and then.
+	_check("a bot's sticker is a real one", range(30).all(func(_i: int) -> bool: return TSStickers.ALL.has(Online._bot_sticker_pick())))
+	var now := int(Time.get_unix_time_from_system())
+	TSProfile.bot_sticker_at = now - 60
+	for i in 40:
+		Online._maybe_bot_sticker()
+	_check("no bot sticker within the gap of the last one", TSProfile.bot_sticker_at == now - 60)
+	TSProfile.bot_sticker_at = 0
+	for i in 40:
+		if TSProfile.bot_sticker_at == 0:
+			Online._maybe_bot_sticker()
+	_check("once the gap is up, a bot sends one (sometimes, so within a few looks)", TSProfile.bot_sticker_at >= now)
+	Online.received.clear()
+	Online._bot_sends(TSBots.rows(board, 18, 1.0)[0], "congrats")
+	var got: Array = Online.take_received()
+	_check("it arrives as a sticker from that bot", got.size() == 1 and TSBots.is_bot(str(got[0]["from"])) and got[0]["sticker"] == "congrats")
 
 
 func _test_naming() -> void:

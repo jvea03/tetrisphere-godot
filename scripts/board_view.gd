@@ -889,6 +889,9 @@ const JAW_OPEN_DOWN := 1.4   # and its bottom drops
 
 
 func _build_boss_face(cap_r: float) -> void:
+	if _charge_tween != null and _charge_tween.is_valid():
+		_charge_tween.kill()
+	_charge_level = -1   # a new face: its power loop starts afresh
 	boss_face = Node3D.new()
 	add_child(boss_face)
 	_boss_eyes.clear()
@@ -1078,6 +1081,7 @@ func spot_hit(at: Vector3, outward: Vector3) -> void:
 func knock_out() -> void:
 	if boss_face == null:
 		return
+	set_boss_charge(0)
 	if _hurt_tween != null and _hurt_tween.is_valid():
 		_hurt_tween.kill()   # no wince finishing over the knockout
 		for k in mini(_eye_parts.size(), _eye_scales.size()):
@@ -1139,6 +1143,55 @@ func _cap_height(part: Node3D) -> float:
 func set_boss_angry(angry: bool) -> void:
 	for m in _boss_eyes:
 		(m as ShaderMaterial).set_shader_parameter("albedo", WOLF_EYE_ANGRY if angry else WOLF_EYE)
+
+
+## Its power coming, shown on the face by how many drops are left till its
+## turn (`due`; 0 stops it), each step a different loop:
+##   3+  watching: a slow, heavy breath -- the face rising and sinking, its
+##       eyes' glow swelling with it;
+##   2   growling: a low shiver every second or so, and the eyes pulsing
+##       brighter, faster;
+##   1   about to strike: eyes blazing red and throbbing, and the whole face
+##       trembling without a stop.
+## It moves only the face's position and its eyes' glow, so a wince or the
+## roar (scale, tilt, jaws) plays over it.
+var _charge_tween: Tween
+var _charge_level := -1
+func set_boss_charge(due: int) -> void:
+	var level := 0 if due <= 0 or boss_face == null or board.boss_hp <= 0 else clampi(due, 1, 3)
+	if level == _charge_level:
+		return
+	_charge_level = level
+	if _charge_tween != null and _charge_tween.is_valid():
+		_charge_tween.kill()
+	if boss_face == null:
+		return
+	boss_face.position = Vector3.ZERO
+	var glow := func(v: float) -> void:
+		for m in _boss_eyes:
+			(m as ShaderMaterial).set_shader_parameter("glow", v)
+	glow.call(0.6)
+	if level == 0:
+		return
+	_charge_tween = boss_face.create_tween().set_loops()
+	match level:
+		3:
+			_charge_tween.tween_property(boss_face, "position:y", 0.12, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_charge_tween.parallel().tween_method(glow, 0.5, 0.9, 1.3).set_trans(Tween.TRANS_SINE)
+			_charge_tween.tween_property(boss_face, "position:y", 0.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_charge_tween.parallel().tween_method(glow, 0.9, 0.5, 1.3).set_trans(Tween.TRANS_SINE)
+		2:
+			_charge_tween.tween_method(glow, 0.6, 1.4, 0.35).set_trans(Tween.TRANS_SINE)
+			for k in 6:
+				_charge_tween.tween_property(boss_face, "position:x", 0.05 if k % 2 == 0 else -0.05, 0.045)
+			_charge_tween.tween_property(boss_face, "position:x", 0.0, 0.045)
+			_charge_tween.tween_method(glow, 1.4, 0.6, 0.35).set_trans(Tween.TRANS_SINE)
+			_charge_tween.tween_interval(0.5)
+		1:
+			_charge_tween.tween_callback(func() -> void: set_boss_angry(true))
+			for k in 8:
+				_charge_tween.tween_property(boss_face, "position", Vector3(0.045 if k % 2 == 0 else -0.045, 0.03 if k % 4 < 2 else 0.0, 0.0), 0.035)
+				_charge_tween.parallel().tween_method(glow, 2.2 if k % 4 < 2 else 1.0, 1.0 if k % 4 < 2 else 2.2, 0.035)
 
 
 ## The Keeper winds up for its turn: eyes flash red, it rears back and its

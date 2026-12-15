@@ -6,6 +6,10 @@ signal launched
 ## A camp spot's or ship part's build node was tapped (TSProfile.PARTS index).
 signal part_tapped(part: int)
 signal mine_tapped
+## The platform of the season's new critters was tapped.
+signal stage_tapped
+## The expeditions' flag (kind "") or the fuel tank ("fuel") was tapped.
+signal expedition_tapped(kind: String)
 ## A present on a Christmas planet was tapped (`at` on screen): Home decides
 ## whether there's something in it (TSProfile.open_present).
 signal present_tapped(at: Vector2)
@@ -83,7 +87,6 @@ const PATCH := Vector2(290.0, 176.0)        # the sticking plaster over a dent
 # campfire, a dancer and a juggler, and a stargazer out beyond it; and a
 # crater field to the south.
 const PLANET := Vector2(1900.0, 170.0)
-const MOON := Vector2(620.0, 120.0)
 const SUN := Vector2(1100.0, 290.0)   # the time of day's sun or moon, in view as Home opens
 const SUN_R := 62.0
 const SPOT_BEAM := Color(0.95, 0.95, 0.84)   # the floodlights on the ship at night: a cool white
@@ -131,11 +134,24 @@ const OBSERVATORY := Vector2(560.0, 640.0)
 const MINE := Vector2(1300.0, 985.0)
 const MINE_NODE := MINE + Vector2(0.0, -90.0)
 const MINE_HIT := -1             # the mine's entry in _node_hits
+## The platform under the mine cart: a place each for the season's new critters
+## the planet's trophy needs (TSProfile.season_stage). Not there when it needs none.
+const STAGE := Vector2(1300.0, 1110.0)
+const STAGE_GAP := 92.0
+const STAGE_HIT := -4
+const STAGE_DROP := 0.5          # seconds a newcomer takes to land on it
+## The expeditions' flag, right of the ship, and the fuel tank on its left
+## (TSExpeditions), with their entries in _node_hits.
+const FLAG := Vector2(1600.0, 665.0)
+const FUEL_TANK := Vector2(1025.0, 795.0)
+const FLAG_HIT := -2
+const TANK_HIT := -3
+const FUEL := Color(1.0, 0.62, 0.25)
 const LEAF := Color(0.48, 0.78, 0.5)
 ## The seasons a planet can be dressed for (TSProfile.planet_theme -- the
 ## season it was reached in): the ground's tint (and how far), the trees'
 ## four crown colours, what drifts down ("leaf" shapes in the crown colours,
-## or "snow"), and the clutter strewn about.
+## "snow", or "star": shooting stars), and the clutter strewn about.
 ## - autumn: golden grass, orange and red trees, fallen leaves and pumpkins;
 ## - christmas: snow on the ground, snowy pines, snowdrifts and presents, snowfall;
 ## - newyear: twilight-violet grass, silver and gold trees, stars and confetti;
@@ -146,7 +162,7 @@ const THEMES := {
 	"christmas": {"ground": Color(0.96, 0.97, 1.0), "tint": 0.88, "leaves": [Color(0.26, 0.6, 0.38), Color(0.97, 0.98, 1.0), Color(0.2, 0.5, 0.32), Color(0.36, 0.7, 0.46)],
 		"fall": "snow", "scatter": ["crater", "pebble", "snowdrift", "present", "snowdrift", "present"]},
 	"newyear": {"ground": Color(0.7, 0.64, 0.9), "tint": 0.65, "leaves": [Color(0.86, 0.72, 1.0), Color(1.0, 0.84, 0.36), Color(0.62, 0.8, 1.0), Color(0.9, 0.9, 0.96)],
-		"fall": "leaf", "scatter": ["crater", "pebble", "star", "confetti", "star", "pebble"]},
+		"fall": "star", "scatter": ["crater", "pebble", "star", "confetti", "star", "pebble"]},
 	"valentine": {"ground": Color(1.0, 0.8, 0.86), "tint": 0.6, "leaves": [Color(1.0, 0.72, 0.82), Color(1.0, 0.86, 0.9), Color(0.98, 0.56, 0.7), Color(1.0, 0.95, 0.96)],
 		"fall": "leaf", "scatter": ["crater", "pebble", "heart", "leaves", "heart", "pebble"]},
 }
@@ -285,7 +301,9 @@ var _xf := Transform2D()        # ship coordinates -> world coordinates
 var _world: Control             # everything that pans
 var _sky_layer: Control         # the sky: its time of day (drawn once)
 var _stars_layer: Control       # its twinkling stars or dots, the one part that moves
-var _sky_bodies: Control        # the sun or moon, the ringed planet and its moon (drawn once)
+var _sky_bodies: Control        # the sun or moon (drawn once)
+var _fireworks: TSFireworks       # New Year: fireworks bursting now and then in the sky
+var _shooting: Control           # New Year: shooting stars in place of the leaves
 var _ground: Control            # ground, scenery and shadows
 var _lights: Control            # night only: the fire's glow, the ship's lights, lanterns
 var _painters: Array = []       # layers that redraw every frame
@@ -293,6 +311,9 @@ var _ship_layer: Control
 var _props_layer: Control       # over the ship: the heap, ladder and flag
 var _glass_layer: Control       # the dome glass and porthole rims, over the crew inside
 var _lip_layer: Control         # the crater's front lip
+var _stage_places := 0          # how many places the platform has (0: no platform)
+var _stage_crew: Array = []     # who stands there: _crew entries, left to right
+var _stage_show := INF           # in _t: when the view moves to the platform, for a newcomer
 var _overlay: Control           # tools, lines, smoke: over everything
 var _crew: Array = []           # {icon, job, size, phase, centre, feet} (and antic, antic_at while it does one)
 ## Antics: now and then (every ANTIC_GAP seconds) a ground critter in view
@@ -331,7 +352,7 @@ var _falling: Array = []        # drifting leaves: [x, y, fall speed, sway phase
 ## spot stands, so it stays put however tall the spot is built up.
 const GROUND_NODES := {0: FIRE, 1: TENT, 2: BENCH, 3: GARDEN, 4: WELL, 5: LOOKOUT, 14: SOLAR,
 	15: HAMMOCK, 16: PICNIC, 17: CLOTHESLINE, 18: MAILBOX, 19: WINDMILL, 20: DOCK, 21: PLAYGROUND, 22: TREEHOUSE, 23: STALL,
-	24: GREENHOUSE, 25: SPRING, 26: OBSERVATORY, 27: OVEN, 28: STATUE}
+	24: GREENHOUSE, 25: SPRING, 26: OBSERVATORY, 27: OVEN, 28: STATUE, 29: FUEL_TANK}
 ## How tall each of those is drawn at levels 0-4, in world units over its
 ## spot -- measured by tools/measure_camp_tops.gd (rerun it after redrawing one).
 const SPOT_TOPS := {
@@ -356,6 +377,7 @@ const SPOT_TOPS := {
 	26: [48, 125, 219, 276, 276],   # Observatory
 	27: [46, 91, 188, 188, 188],   # Oven
 	28: [136, 136, 157, 201, 201],   # Statue
+	29: [14, 150, 150, 150, 150],   # Fuel Tank (one level)
 }
 const NODE_GAP := 10.0           # on screen, between a spot's top and its node's rim
 ## The ship parts' nodes ring the ship (too many to sit on the hull itself):
@@ -421,6 +443,8 @@ func _ready() -> void:
 	_sky_bodies = _layer(_draw_sky_bodies, -1.98)
 	_painters.erase(_sky_layer)
 	_painters.erase(_sky_bodies)
+	if theme_name() == "newyear":
+		_make_fireworks()
 	# At Christmas, now and then, Santa's sleigh across the sky in view.
 	if TSSleigh.in_season():
 		var sleigh := TSSleigh.new()
@@ -457,7 +481,13 @@ func _ready() -> void:
 	_props_layer = _layer(_draw_ship_props, _ship_depth + 1.0)
 	_glass_layer = _layer(_draw_ship_glass, _ship_depth + 3.0)
 	_overlay = _layer(_draw_overlay, 99999.0)
-	var owned := _owned_critters()
+	if theme()["fall"] == "star":
+		_shooting = _layer(_draw_shooting_stars, 99999.5)
+	var owned := _owned_critters().filter(func(c: int) -> bool: return not TSExpeditions.is_away(c))   # off on an expedition: not at camp
+	_make_stage()
+	owned = owned.filter(func(c: int) -> bool: return not _stage_crew.any(func(e: Dictionary) -> bool: return int(e["who"]) == c))   # on the platform instead
+	if owned.is_empty():
+		owned = [TSProfile.avatar()]
 	for i in mini(owned.size(), JOBS.size()):
 		var job: String = "walk" if owned.size() == 1 else JOBS[i]
 		var feet := _feet(job, 0.0)
@@ -473,16 +503,18 @@ func _ready() -> void:
 	for spot in [[_draw_campfire, FIRE], [_draw_tent, TENT], [_draw_bench, BENCH], [_draw_garden, GARDEN], [_draw_well, WELL], [_draw_lookout, LOOKOUT], [_draw_solar, SOLAR],
 			[_draw_hammock, HAMMOCK], [_draw_picnic, PICNIC], [_draw_clothesline, CLOTHESLINE], [_draw_mailbox, MAILBOX], [_draw_windmill, WINDMILL],
 			[_draw_dock, DOCK], [_draw_playground, PLAYGROUND], [_draw_treehouse, TREEHOUSE], [_draw_stall, STALL], [_draw_greenhouse, GREENHOUSE],
-			[_draw_spring, SPRING], [_draw_observatory, OBSERVATORY], [_draw_oven, OVEN], [_draw_statue, STATUE], [_draw_mine, MINE]]:
+			[_draw_spring, SPRING], [_draw_observatory, OBSERVATORY], [_draw_oven, OVEN], [_draw_statue, STATUE], [_draw_mine, MINE], [_draw_fuel_tank, FUEL_TANK]]:
 		var at: Vector2 = spot[1]
 		var painter: Callable = spot[0]
 		# On a season's planet each camp spot is that season's work site (TSSites).
 		var part := _camp_part_at(at)
-		if part >= 0 and TSSites.has(theme_name()):
+		if part >= 0 and part != TSProfile.CAMP_FUEL_TANK and TSSites.has(theme_name()):
 			painter = func(ci: Control) -> void: _draw_site(ci, part)
 		var layer := _area_layer(Rect2(at - Vector2(SPOT_REACH, SPOT_REACH), Vector2(SPOT_REACH * 2.0, SPOT_REACH + 140.0)), painter, at.y)
 		layer.set_meta("at", at)
 		_painters.append(layer)
+	# The expeditions' flag, once the camp is open (nodes_enabled).
+	_spot_layer(_draw_flag, FLAG.y)
 	# The season's dressing on some worksites, over each one (snow and lights at Christmas).
 	if SEASON_DRESS.has(theme_name()) and not TSSites.has(theme_name()):
 		for part: int in SEASON_DRESS[theme_name()]:
@@ -502,15 +534,18 @@ func _ready() -> void:
 	if float(_sky["stars"]) > 0.5:
 		_spot_layer(_draw_spot_lamps, _ship_depth + 40.0)
 	for child in _world.get_children():
-		if child != _sky_layer and child != _stars_layer and child != _sky_bodies:
+		if child != _sky_layer and child != _stars_layer and child != _sky_bodies and child != _fireworks and child != _shooting:
 			(child as CanvasItem).modulate = _sky["world"]
 	# At night the camp lights up: the fire, the ship, lanterns. Added on
 	# top, untinted, brightening what is under them.
 	if float(_sky["stars"]) > 0.5:
+		_spot_layer(_draw_wolf_eyes, -1.39)   # just over the far trees; untinted, so they glow
 		_lights = _layer(_draw_lights, 1.0e9)
 		var add := CanvasItemMaterial.new()
 		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		_lights.material = add
+		if _fireworks != null:
+			_fireworks.material = add
 	# The build nodes: on screen, over the world (and its night tint).
 	_nodes = Control.new()
 	_nodes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -518,7 +553,70 @@ func _ready() -> void:
 	_nodes.draw.connect(_draw_nodes)
 	add_child(_nodes)
 	_home_view()
+	_last_view = _view_size()
+	resized.connect(_refit)
 	_process(0.0)
+
+
+## The platform and who stands on it. Anyone new drops in from above, one
+## after another, a moment after Home opens.
+func _make_stage() -> void:
+	_stage_places = TSProfile.season_critters_needed() if TSNav.collection_unlocked() else 0
+	if _stage_places == 0:
+		return
+	_area_layer(Rect2(STAGE - Vector2(220.0, 70.0), Vector2(440.0, 130.0)), _draw_stage, STAGE.y - 14.0)   # still: drawn once
+	var stage := TSProfile.season_stage()
+	var on: Array = stage["on"]
+	var came := 0
+	for i in on.size():
+		var s := GROUND_SIZE * _depth_scale(STAGE.y)
+		var icon := TSIcon.make("critter", s, on[i])
+		icon.size = Vector2(s, s)
+		icon.pivot_offset = Vector2(s, s) * 0.5
+		if TSExpeditions.is_away(on[i]):   # its place is kept
+			icon.self_modulate.a = 0.4
+		_world.add_child(icon)
+		var entry := {"icon": icon, "job": "stage", "who": on[i], "size": s, "phase": float(i) * 1.7, "centre": Vector2.ZERO, "feet": _stage_place(i) + Vector2(0.0, 12.0)}
+		if (stage["new"] as Array).has(on[i]):
+			entry["lands"] = 1.2 + 0.6 * came + STAGE_DROP
+			came += 1
+			_stage_show = 0.5
+			_awake_until = maxf(_awake_until, float(entry["lands"]) + 1.0)
+		_crew.append(entry)
+		_stage_crew.append(entry)
+
+
+## Where place `i` on the platform is, in world coordinates.
+func _stage_place(i: int) -> Vector2:
+	return STAGE + Vector2((i - (_stage_places - 1) * 0.5) * STAGE_GAP, -4.0)
+
+
+## A low round platform in the season's colours with a ringed place for each
+## critter, a question mark on it until someone comes.
+func _draw_stage(ci: Control) -> void:
+	var rx := _stage_places * STAGE_GAP * 0.5 + 28.0
+	var top: Color = (_leaves[0] as Color).lerp(Color.WHITE, 0.35)
+	_ellipse(ci, STAGE + Vector2(0.0, 22.0), rx + 8.0, 34.0, SHADOW, false)
+	_ellipse(ci, STAGE + Vector2(0.0, 13.0), rx, 34.0, top.darkened(0.25))
+	_ellipse(ci, STAGE, rx, 34.0, top)
+	var font := TSToon.hand_font()
+	for i in _stage_places:
+		var p := _stage_place(i) + Vector2(0.0, 4.0)
+		_ellipse(ci, p, 36.0, 17.0, BUTTER)
+		_ellipse(ci, p, 28.0, 12.0, Color(1.0, 0.98, 0.93), false)
+		if i >= _stage_crew.size():
+			ci.draw_string_outline(font, p + Vector2(-40.0, 6.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 46, 12, INK)
+			ci.draw_string(font, p + Vector2(-40.0, 6.0), "?", HORIZONTAL_ALIGNMENT_CENTER, 80.0, 46, Color.WHITE)
+
+
+## Taps on the platform or anyone on it.
+func _add_stage_hit(inner: Rect2) -> void:
+	if _stage_places == 0:
+		return
+	var half := _stage_places * STAGE_GAP * 0.5 + 28.0
+	var r := Rect2(_world.position + (STAGE + Vector2(-half, -70.0)) * _zoom, Vector2(half * 2.0, 118.0) * _zoom).intersection(inner.grow(NODE_R))
+	if r.has_area():
+		_node_hits.append([r, STAGE_HIT])
 
 
 ## A layer whose painter draws on it (it is passed the layer).
@@ -565,10 +663,10 @@ func _make_scenery() -> void:
 	rng.seed = 7
 	while _stars.size() < 160:   # up into the sky past the top (SKY_ABOVE) too
 		var p := Vector2(rng.randf_range(10.0, W - 10.0), rng.randf_range(10.0 - SKY_ABOVE, 300.0))
-		if p.y < _horizon(p.x) - 24.0 and p.distance_to(PLANET) > 110.0 and p.distance_to(MOON) > 60.0:
+		if p.y < _horizon(p.x) - 24.0:
 			_stars.append([p, rng.randf_range(3.0, 8.0), rng.randf() * TAU])
 	# The meadow's clutter and trees keep clear of everything built or worked at.
-	var keep_clear := [SHIP_AT, POND, MOUND, FIRE, CRATER, Vector2(1250, 930), CHASE, TENT, BENCH, GARDEN, WELL, LOOKOUT, SOLAR,
+	var keep_clear := [SHIP_AT, POND, MOUND, FIRE, CRATER, Vector2(1250, 930), STAGE, CHASE, TENT, BENCH, GARDEN, WELL, LOOKOUT, SOLAR,
 		HAMMOCK, PICNIC, CLOTHESLINE, MAILBOX, WINDMILL, DOCK, PLAYGROUND, TREEHOUSE, STALL, GREENHOUSE, SPRING, OBSERVATORY, OVEN, STATUE]
 	while _scatter.size() < 150:
 		var p := Vector2(rng.randf_range(20.0, W - 20.0), rng.randf_range(_horizon(W * 0.5) + 30.0, H - 20.0))
@@ -632,6 +730,26 @@ func _home_view() -> void:
 	# Centred on the ship as it stands (tall when it is upright on the pad).
 	_offset = Vector2(view.x * 0.56, view.y * (0.42 if _stage < 2 else 0.36)) - (_ship_at + Vector2(-10.0, -10.0)) * _zoom
 	_clamp_offset()
+
+
+## The screen changed size (a foldable opened or closed): the world point that
+## was in the middle stays in the middle, zoomed in if the ground would now
+## run short of the wider screen.
+var _last_view := Vector2.ZERO
+func _refit() -> void:
+	var view := _view_size()
+	if _last_view == Vector2.ZERO or view.is_equal_approx(_last_view):
+		return
+	var middle := (_last_view * 0.5 - _offset) / _zoom
+	_last_view = view
+	_zoom = maxf(_zoom, maxf(ZOOM_MIN, maxf(view.x / W, view.y / H)))
+	_world.scale = Vector2.ONE * _zoom
+	_offset = view * 0.5 - middle * _zoom
+	_glide_to = null
+	_velocity = Vector2.ZERO
+	_clamp_offset()
+	_world.position = _offset.round()
+	_process(0.0)
 
 
 func _view_size() -> Vector2:
@@ -762,6 +880,14 @@ func _poke(at: Vector2) -> void:
 			TSSfx.play("tap")
 			if int(hit[1]) == MINE_HIT:
 				mine_tapped.emit()
+			elif int(hit[1]) == STAGE_HIT:
+				for c in _stage_crew:
+					c["hop"] = _t
+				stage_tapped.emit()
+			elif int(hit[1]) == FLAG_HIT:
+				expedition_tapped.emit("")
+			elif int(hit[1]) == TANK_HIT:
+				expedition_tapped.emit("fuel")
 			else:
 				part_tapped.emit(int(hit[1]))
 			return
@@ -889,6 +1015,8 @@ func _draw_nodes() -> void:
 		var mp := _world.position + MINE_NODE * _zoom
 		if inner.has_point(mp):
 			_draw_mine_node(mp + Vector2(0.0, sin(_t * 2.4) * 4.0))
+		_draw_expedition_nodes(inner)
+		_add_stage_hit(inner)
 	var parts := _node_parts()
 	if parts.is_empty():
 		return
@@ -957,7 +1085,8 @@ func _draw_node(i: int, p: Vector2) -> void:
 		ci.draw_string(font, pill.position + Vector2(10.0, 21.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 		_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 46.0)), i])
 		return
-	var can := TSProfile.part_build_block(i) == ""
+	var block := TSProfile.part_build_block(i)
+	var can := block == ""
 	r = NODE_R * (1.0 + 0.06 * sin(_t * 5.0) if can else 1.0)
 	_ellipse(ci, p + Vector2(0.0, r + 6.0), r * 0.8, 7.0, SHADOW, false)
 	if can:
@@ -967,7 +1096,11 @@ func _draw_node(i: int, p: Vector2) -> void:
 	ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
 	ci.draw_circle(p, r, Color(0.56, 0.87, 0.58) if can else Color(0.86, 0.84, 0.86), true, -1.0, true)
 	ci.draw_arc(p + Vector2(-4.0, -5.0), r * 0.62, PI * 1.05, PI * 1.55, 10, Color(1, 1, 1, 0.55), 4.0, true)
-	_plus(ci, p, r * 0.5)
+	if block == "season":   # not till next season: a padlock, not a +
+		ci.draw_arc(p + Vector2(0.0, -4.0), r * 0.3, PI, TAU, 12, INK, 5.0, true)
+		_round_rect(ci, Rect2(p + Vector2(-r * 0.42, -4.0), Vector2(r * 0.84, r * 0.62)), 4.0, Color(1.0, 0.78, 0.3), INK)
+	else:
+		_plus(ci, p, r * 0.5)
 	_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 16.0)), i])
 
 
@@ -1000,6 +1133,187 @@ func _draw_mine_node(p: Vector2) -> void:
 	_round_rect(ci, pill, 14.0, BUTTER if full else Color(1.0, 0.98, 0.93), INK)
 	ci.draw_string(font, pill.position + Vector2(10.0, 21.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 	_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 46.0)), MINE_HIT])
+
+
+## The flag's and the tank's nodes. Over the flag: a bouncing tick when an
+## expedition is back, a clock and the time left while one is out, a
+## pulsing ring when one could go. Under the tank: its fuel, out of the goal.
+## Tapping either -- or the flag or tank themselves -- opens the expeditions.
+func _draw_expedition_nodes(inner: Rect2) -> void:
+	var ci := _nodes
+	var font := TSToon.hand_font()
+	var flag := _world.position + FLAG * _zoom
+	var top := _world.position + (FLAG + Vector2(0.0, -175.0)) * _zoom
+	if inner.grow(60.0).has_point(flag):
+		_node_hits.append([Rect2(flag + Vector2(-30.0, -175.0) * _zoom, Vector2(130.0, 185.0) * _zoom), FLAG_HIT])
+		var r := 24.0
+		var p := top + Vector2(0.0, -r - 6.0)
+		var text := ""
+		var back := TSExpeditions.any_back()
+		if back:
+			p.y -= absf(sin(_t * 5.0)) * 8.0
+			ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
+			ci.draw_circle(p, r, Color(0.56, 0.87, 0.58), true, -1.0, true)
+			var tick := PackedVector2Array([p + Vector2(-10, 0), p + Vector2(-2, 8), p + Vector2(11, -9)])
+			ci.draw_polyline(tick, INK, 9.0, true)
+			ci.draw_polyline(tick, Color.WHITE, 5.0, true)
+			text = "Back!"
+		else:
+			var soonest := -1
+			for k: String in TSExpeditions.KINDS:
+				if TSExpeditions.is_out(k):
+					var left := TSExpeditions.seconds_left(k)
+					soonest = left if soonest < 0 else mini(soonest, left)
+			if soonest >= 0:
+				ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
+				ci.draw_circle(p, r, Color(1.0, 0.98, 0.93), true, -1.0, true)
+				ci.draw_line(p, p + Vector2(0, -r * 0.55), INK, 3.0, true)
+				ci.draw_line(p, p + Vector2(r * 0.4, 0).rotated(_t * 2.0), INK, 3.0, true)
+				text = _short_time(soonest)
+			elif TSExpeditions.any_ready():
+				var ping := fmod(_t, 1.3) / 1.3
+				ci.draw_arc(p, r + 6.0 + ping * 22.0, 0.0, TAU, 40, Color(1.0, 1.0, 0.85, 0.85 * (1.0 - ping)), 6.0 - 3.0 * ping, true)
+				ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
+				ci.draw_circle(p, r * (1.0 + 0.06 * sin(_t * 5.0)), BUTTER, true, -1.0, true)
+				# a little compass needle
+				var d := Vector2(0.0, -r * 0.6).rotated(sin(_t * 1.5) * 0.4)
+				ci.draw_colored_polygon(PackedVector2Array([p + d, p + d.orthogonal() * 0.3, p - d * 0.2, p - d.orthogonal() * 0.3]), Color(1.0, 0.45, 0.5))
+				ci.draw_colored_polygon(PackedVector2Array([p - d, p + d.orthogonal() * 0.3, p - d * 0.2, p - d.orthogonal() * 0.3]), Color.WHITE)
+				ci.draw_circle(p, 3.5, INK, true, -1.0, true)
+			elif not TSProfile.expeditions_open():
+				# Not open till next season: a padlock badge (the flag still opens the card that says so).
+				ci.draw_circle(p, r + 4.0, INK, true, -1.0, true)
+				ci.draw_circle(p, r, Color(1.0, 0.98, 0.93), true, -1.0, true)
+				ci.draw_arc(p + Vector2(0.0, -3.0), 7.0, PI, TAU, 12, INK, 4.0, true)
+				_round_rect(ci, Rect2(p + Vector2(-10.0, -3.0), Vector2(20.0, 15.0)), 3.0, Color(1.0, 0.78, 0.3), INK)
+				text = "Next season"
+		if text != "":
+			var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			var pill := Rect2(p + Vector2(-(tw + 18.0) * 0.5, r + 2.0), Vector2(tw + 18.0, 26.0))
+			_round_rect(ci, pill, 13.0, Color(0.56, 0.87, 0.58) if back else Color(1.0, 0.98, 0.93), INK)
+			ci.draw_string(font, pill.position + Vector2(9.0, 19.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+		if text != "" or TSExpeditions.any_ready():
+			_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 40.0)), FLAG_HIT])
+	var tank := _world.position + FUEL_TANK * _zoom
+	if TSProfile.is_part_fixed(TSProfile.CAMP_FUEL_TANK) and inner.grow(60.0).has_point(tank):   # unbuilt, its build node is there instead
+		_node_hits.append([Rect2(tank + Vector2(-55.0, -160.0) * _zoom, Vector2(110.0, 170.0) * _zoom), TANK_HIT])
+		var full := TSExpeditions.fuel_full()
+		var text := "%d/%d" % [mini(TSProfile.fuel, TSExpeditions.FUEL_GOAL), TSExpeditions.FUEL_GOAL]
+		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var pill := Rect2(tank + Vector2(-(tw + 44.0) * 0.5, 8.0), Vector2(tw + 44.0, 28.0))
+		_round_rect(ci, pill, 14.0, BUTTER if full else Color(1.0, 0.98, 0.93), INK)
+		# a fuel drop before the numbers
+		var dc := pill.position + Vector2(16.0, 16.0)
+		var drop := PackedVector2Array([dc + Vector2(0, -12)])
+		for k in 11:
+			var a := -PI * 0.15 + PI * 1.3 * float(k) / 10.0
+			drop.append(dc + Vector2(cos(a), sin(a)) * 7.0)
+		ci.draw_colored_polygon(drop, FUEL)
+		drop.append(drop[0])
+		ci.draw_polyline(drop, INK, 2.0, true)
+		ci.draw_string(font, pill.position + Vector2(30.0, 21.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+		_node_hits.append([pill.grow(6.0), TANK_HIT])
+
+
+## The expeditions' flag: a pole planted in a cairn of stones, a pennant
+## rippling in the wind with a star on it, a little map case at its foot.
+## Only once the camp is open.
+func _draw_flag(ci: Control) -> void:
+	if not nodes_enabled:
+		return
+	var foot := FLAG
+	var k := _depth_scale(foot.y)
+	_ellipse(ci, foot + Vector2(10.0, 6.0) * k, 60.0 * k, 14.0 * k, SHADOW, false)
+	# the cairn
+	for st in [[Vector2(-26, -6), 18.0], [Vector2(18, -4), 20.0], [Vector2(-4, -20), 17.0], [Vector2(2, 2), 15.0]]:
+		_ellipse(ci, foot + (st[0] as Vector2) * k, float(st[1]) * k, float(st[1]) * 0.7 * k, Color(0.78, 0.76, 0.82))
+	var top := foot + Vector2(0.0, -170.0) * k
+	ci.draw_line(foot + Vector2(0.0, -16.0) * k, top, INK, 9.0 * k, true)
+	ci.draw_line(foot + Vector2(0.0, -16.0) * k, top, WOOD, 5.0 * k, true)
+	# the pennant, waving: its far edge ripples
+	var pts := PackedVector2Array()
+	var n := 10
+	for i in n + 1:
+		var u := float(i) / float(n)
+		pts.append(top + Vector2(u * 95.0, 4.0 + u * 22.0 + sin(_t * 4.0 - u * 5.0) * 7.0 * u) * k)
+	for i in range(n, -1, -1):
+		var u := float(i) / float(n)
+		pts.append(top + Vector2(u * 95.0, 56.0 - u * 22.0 + sin(_t * 4.0 - u * 5.0) * 7.0 * u) * k)
+	ci.draw_colored_polygon(pts, Color(1.0, 0.62, 0.74))
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	ci.draw_polyline(outline, INK, 3.5 * k, true)
+	var mid := top + Vector2(38.0, 30.0 + sin(_t * 4.0 - 2.0) * 3.0) * k
+	var star := PackedVector2Array()
+	for i in 10:
+		var a := -PI * 0.5 + PI * float(i) / 5.0
+		star.append(mid + Vector2(cos(a), sin(a)) * (12.0 if i % 2 == 0 else 5.0) * k)
+	ci.draw_colored_polygon(star, BUTTER)
+	ci.draw_circle(top, 8.0 * k, INK, true, -1.0, true)
+	ci.draw_circle(top, 5.5 * k, GOLD, true, -1.0, true)
+	# a rolled-up map leaning on the cairn
+	var a0 := foot + Vector2(30.0, -6.0) * k
+	var a1 := foot + Vector2(52.0, -44.0) * k
+	ci.draw_line(a0, a1, INK, 15.0 * k, true)
+	ci.draw_line(a0, a1, Color(1.0, 0.95, 0.82), 10.0 * k, true)
+	ci.draw_line(a0.lerp(a1, 0.45), a0.lerp(a1, 0.55), Color(1.0, 0.45, 0.5), 10.0 * k, true)
+
+
+## The fuel tank: a round-topped tank on short legs, a gauge window up its
+## front showing how full it is (TSExpeditions.fuel_fraction) -- the fuel
+## sloshing gently -- and a dial on top. A camp spot of one level
+## (TSProfile.CAMP_FUEL_TANK): unbuilt, an empty concrete pad marked out for it.
+func _draw_fuel_tank(ci: Control) -> void:
+	var foot := FUEL_TANK
+	var k := _depth_scale(foot.y)
+	if _lv(TSProfile.CAMP_FUEL_TANK) < 1:
+		if not _spot_open(TSProfile.CAMP_FUEL_TANK):
+			return
+		_ellipse(ci, foot + Vector2(0.0, 2.0) * k, 62.0 * k, 16.0 * k, Color(0.8, 0.8, 0.86))
+		for n in 8:
+			var a := TAU * float(n) / 8.0
+			ci.draw_line(foot + Vector2(cos(a) * 40.0, 2.0 + sin(a) * 10.0) * k, foot + Vector2(cos(a) * 52.0, 2.0 + sin(a) * 13.0) * k, Color(1, 1, 1, 0.85), 4.0 * k, true)
+		return
+	var w := 46.0 * k
+	var body_bottom := foot.y - 14.0 * k
+	var body_top := foot.y - 118.0 * k
+	_ellipse(ci, foot + Vector2(0.0, 4.0) * k, 60.0 * k, 13.0 * k, SHADOW, false)
+	for sx in [-0.7, 0.7]:
+		ci.draw_line(Vector2(foot.x + w * sx, body_bottom), Vector2(foot.x + w * sx * 1.15, foot.y), INK, 7.0 * k, true)
+	var body := Rect2(Vector2(foot.x - w, body_top), Vector2(w * 2.0, body_bottom - body_top))
+	ci.draw_rect(body, Color(0.94, 0.94, 0.98))
+	ci.draw_circle(Vector2(foot.x, body_top), w, Color(0.94, 0.94, 0.98), true, -1.0, true)
+	ci.draw_arc(Vector2(foot.x, body_top), w, PI, TAU, 24, INK, 4.0 * k, true)
+	ci.draw_line(body.position, body.position + Vector2(0.0, body.size.y), INK, 4.0 * k, true)
+	ci.draw_line(body.position + Vector2(body.size.x, 0.0), body.end, INK, 4.0 * k, true)
+	ci.draw_line(Vector2(body.position.x, body.end.y), body.end, INK, 4.0 * k, true)
+	# a red band round it, and a highlight down the side
+	ci.draw_rect(Rect2(body.position + Vector2(2.0 * k, body.size.y * 0.72), Vector2(body.size.x - 4.0 * k, 12.0 * k)), Color(1.0, 0.45, 0.5))
+	ci.draw_line(body.position + Vector2(9.0 * k, 4.0 * k), body.position + Vector2(9.0 * k, body.size.y * 0.66), Color(1, 1, 1, 0.8), 5.0 * k, true)
+	# the gauge window and the fuel in it
+	var glass := Rect2(Vector2(foot.x - 12.0 * k, body_top - 22.0 * k), Vector2(24.0 * k, 92.0 * k))
+	ci.draw_rect(glass, Color(0.36, 0.33, 0.42))
+	var f := TSExpeditions.fuel_fraction()
+	if f > 0.0:
+		var level := glass.end.y - glass.size.y * f
+		var slosh := PackedVector2Array()
+		for i in 7:
+			var u := float(i) / 6.0
+			slosh.append(Vector2(glass.position.x + glass.size.x * u, level + sin(_t * 3.0 + u * 4.0) * 2.0 * k * float(f < 1.0)))
+		slosh.append(glass.end)
+		slosh.append(Vector2(glass.position.x, glass.end.y))
+		ci.draw_colored_polygon(slosh, FUEL)
+		ci.draw_rect(Rect2(glass.position + Vector2(3.0 * k, maxf(level - glass.position.y, 0.0) + 4.0 * k), Vector2(4.0 * k, maxf(glass.size.y * f - 8.0 * k, 0.0))), Color(1.0, 0.86, 0.6))
+	for i in range(1, 4):
+		var y := glass.end.y - glass.size.y * float(i) / 4.0
+		ci.draw_line(Vector2(glass.position.x, y), Vector2(glass.position.x + 7.0 * k, y), Color(1, 1, 1, 0.7), 2.0 * k, true)
+	ci.draw_rect(glass, INK, false, 3.5 * k)
+	# the cap on top, glinting gold once it's full
+	var cap := Vector2(foot.x, body_top - w)
+	ci.draw_rect(Rect2(cap + Vector2(-10.0, -8.0) * k, Vector2(20.0, 12.0) * k), GOLD if TSExpeditions.fuel_full() else Color(0.78, 0.76, 0.86))
+	ci.draw_rect(Rect2(cap + Vector2(-10.0, -8.0) * k, Vector2(20.0, 12.0) * k), INK, false, 3.0 * k)
+	if TSExpeditions.fuel_full():
+		_sparkle(ci, cap + Vector2(22.0, -18.0) * k + Vector2(0.0, sin(_t * 3.0) * 3.0), 9.0 * k, Color(1.0, 1.0, 0.85))
 
 
 ## "45s", "12m", "1h 20m": short enough for a node's pill.
@@ -1127,6 +1441,15 @@ func _process(delta: float) -> void:
 			launched.emit()
 	elif _launch_start < -1.0:
 		_xf.origin.y -= 100000.0
+	if _fireworks != null:
+		_fireworks.step(delta)
+	if _t >= _stage_show:   # someone new is about to land on the platform: bring it into view
+		_stage_show = INF
+		if not _area().grow(-50.0).has_point(_world.position + STAGE * _zoom):
+			var o := _area().get_center() - STAGE * _zoom
+			var view := _view_size()
+			_glide_to = Vector2(clampf(o.x, view.x - W * _zoom, 0.0), clampf(o.y, view.y - H * _zoom, 0.0))
+			_velocity = Vector2.ZERO
 	_pick_antic()
 	for c in _crew:
 		_place(c)
@@ -1173,12 +1496,23 @@ func _place(c: Dictionary) -> void:
 	var t: float = _t + float(c["phase"])
 	var job: String = c["job"]
 	var stand := s * 0.43          # from the feet up to the middle of the body
-	var feet := _feet(job, t)
+	var feet: Vector2 = c["feet"] if job == "stage" else _feet(job, t)
 	var centre := feet + Vector2(0.0, -stand)
 	var depth := feet.y
 	icon.rotation = 0.0
 	icon.scale = Vector2.ONE
 	match job:
+		"stage":
+			centre.y -= absf(sin(t * 2.2)) * 4.0
+			icon.rotation = sin(t * 1.1) * 0.06
+			if c.has("lands"):
+				var left := (float(c["lands"]) - _t) / STAGE_DROP   # 1 as it starts to fall, 0 as it lands
+				icon.visible = left <= 1.0
+				centre.y -= 420.0 * (1.0 - pow(1.0 - clampf(left, 0.0, 1.0), 2.0))
+				if left <= 0.0:
+					c.erase("lands")
+					c["hop"] = _t   # a happy hop and a spin
+					TSSfx.play("pop")
 		"pilot":
 			centre = _xf * (DOME + Vector2(sin(t * 0.9) * 8.0, -22.0))
 			icon.rotation = _tilt + sin(t * 1.3) * 0.2
@@ -1407,9 +1741,7 @@ func _draw_pad(ci: Control) -> void:
 	for n in 6:
 		var a := TAU * float(n) / 6.0 + 0.3
 		ci.draw_line(PAD + Vector2(cos(a) * 140.0, sin(a) * 28.0), PAD + Vector2(cos(a) * 190.0, sin(a) * 38.0), BUTTER, 6.0, true)
-	var tank := PAD + Vector2(-260.0, 30.0)
-	_blob(ci, [tank + Vector2(-34, -80), tank + Vector2(34, -80), tank + Vector2(34, 0), tank + Vector2(-34, 0)], Color(0.94, 0.94, 0.98))
-	ci.draw_line(tank + Vector2(-34, -40), tank + Vector2(34, -40), Color(1.0, 0.45, 0.5), 8.0, true)
+	var tank := FUEL_TANK + Vector2(10.0, -30.0)   # the hose runs from the fuel tank (_draw_fuel_tank)
 	var hose := PackedVector2Array()
 	for n in 9:
 		var u := float(n) / 8.0
@@ -1462,7 +1794,7 @@ func _sign(ci: Control, foot: Vector2, text: String, colour: Color) -> void:
 ## The sky at the time of day of the player's current level, as in the game
 ## (TSToon.SKIES): its colours top to horizon, soft sparkles by day that turn
 ## into bright twinkling stars at night, the sun -- or a crescent moon -- and
-## this world's own ringed planet and little moon.
+## fireworks now and then at New Year.
 func _draw_sky() -> void:
 	var ci := _sky_layer
 	var top: Color = _sky["top"]
@@ -1491,20 +1823,79 @@ func _draw_sky_bodies() -> void:
 			# The bite out of the moon: a disc of the sky behind it.
 			var bite := SUN + Vector2(SUN_R * 0.45, -SUN_R * 0.3)
 			ci.draw_circle(bite, SUN_R * 0.82, top.lerp(low, bite.y / 420.0), true, -1.0, true)
-	# A ringed planet and a little moon.
-	ci.draw_circle(PLANET, 60.0, Color(0.80, 0.70, 0.98), true, -1.0, true)
-	ci.draw_arc(PLANET, 60.0, 0.0, TAU, 48, INK, 5.0, true)
-	ci.draw_arc(PLANET + Vector2(-14, -14), 26.0, PI * 1.1, PI * 1.5, 10, Color(1, 1, 1, 0.7), 6.0, true)
-	var ring := PackedVector2Array()
-	for k in 49:
-		var a := TAU * float(k) / 48.0
-		ring.append(PLANET + Vector2(cos(a) * 100.0, sin(a) * 22.0).rotated(-0.3))
-	ci.draw_polyline(ring, INK, 10.0, true)
-	ci.draw_polyline(ring, Color(1.0, 0.82, 0.5), 5.0, true)
-	ci.draw_circle(MOON, 32.0, Color(1.0, 0.97, 0.9), true, -1.0, true)
-	ci.draw_arc(MOON, 32.0, 0.0, TAU, 32, INK, 4.0, true)
-	for dimple in [[Vector2(-10, -6), 7.0], [Vector2(10, 10), 5.0], [Vector2(8, -14), 4.0]]:
-		ci.draw_circle(MOON + dimple[0], dimple[1], Color(0.9, 0.86, 0.8), true, -1.0, true)
+
+
+## New Year's fireworks over the camp (TSFireworks), in the clear sky between
+## Home's top bar and the horizon, in front of the far trees.
+const TOP_BAR := 175.0   # Home's coins and camp pills, in view units
+func _make_fireworks() -> void:
+	_fireworks = TSFireworks.new()
+	_fireworks.size = Vector2(W, H)
+	_fireworks.night = float(_sky["stars"]) > 0.5
+	_fireworks.ground = _horizon
+	_fireworks.area = func() -> Rect2:
+		var v := _visible_world()
+		var from := Vector2(v.position.x + 110.0 / _zoom, maxf(v.position.y + TOP_BAR / _zoom, 60.0 - SKY_ABOVE))
+		var to := Vector2(v.end.x - 60.0 / _zoom, _horizon(v.get_center().x) + 10.0)
+		return Rect2(from, to - from) if to.y - from.y > 60.0 and to.y < v.end.y else Rect2()
+	_fireworks.set_meta("depth", -1.385)
+	_world.add_child(_fireworks)
+	_painters.append(_fireworks)
+
+
+## Shooting stars, in place of leaves: each slants down out of the sky on a
+## long tail, lands somewhere on the camp's ground with a puff of sparkles,
+## and after a while falls again somewhere else.
+const SHOOTING_STARS := 24   # over the whole world: one in view every couple of seconds
+const SHOOT_SECONDS := 1.3
+const SHOOT_PATH := Vector2(420.0, 1000.0)
+const SHOOT_GOLD := Color(1.0, 0.82, 0.3)
+func _draw_shooting_stars() -> void:
+	var ci := _shooting
+	if _launch_start >= 0.0:
+		return
+	var night := float(_sky["stars"]) > 0.5
+	var seen := _visible_world().grow(40.0)
+	for n in SHOOTING_STARS:
+		var period := 8.0 + 6.0 * _star_hash(n, 1.0)
+		var turn := _t / period + _star_hash(n, 2.0)
+		var since := fposmod(turn, 1.0) * period
+		var lap := floorf(turn)
+		var x := W * _star_hash(n, 3.0 + lap)
+		var land := Vector2(x, lerpf(_horizon(x) + 40.0, H, _star_hash(n, 90.0 + lap)))
+		if since < SHOOT_SECONDS:
+			var head := land - SHOOT_PATH * (1.0 - since / SHOOT_SECONDS)
+			var tail := head - SHOOT_PATH * 0.17 * minf(since / 0.2, 1.0)
+			if not seen.has_point(head) and not seen.has_point(tail):
+				continue
+			var side := SHOOT_PATH.orthogonal().normalized() * 7.0
+			ci.draw_primitive(PackedVector2Array([head + side, head - side, tail]),
+				PackedColorArray([Color(SHOOT_GOLD, 0.85), Color(SHOOT_GOLD, 0.85), Color(1.0, 0.95, 0.75, 0.0)]), PackedVector2Array())
+			_shooting_star(ci, head, 13.0, _t * 5.0 + n, night)
+		elif since < SHOOT_SECONDS + 0.7 and seen.has_point(land):
+			var u := (since - SHOOT_SECONDS) / 0.7
+			_ellipse(ci, land, 34.0 * u + 8.0, (34.0 * u + 8.0) * 0.4, Color(SHOOT_GOLD, 0.45 * (1.0 - u)), false)
+			for k in 5:
+				var a := PI + PI * (k + 0.5) / 5.0
+				var at := land + Vector2(cos(a) * 44.0, sin(a) * 44.0) * (1.0 - pow(1.0 - u, 2.0)) + Vector2(0.0, 26.0 * u * u)
+				_shooting_star(ci, at, 6.0 * (1.0 - u), a + u * 3.0, night)
+
+
+func _star_hash(n: int, salt: float) -> float:
+	return fposmod(sin(float(n) * 127.1 + salt * 311.7) * 43758.5453, 1.0)
+
+
+## A five-pointed star: gold with an ink rim, or bare and bright at night.
+func _shooting_star(ci: CanvasItem, at: Vector2, r: float, turn: float, night: bool) -> void:
+	if r < 0.6:
+		return
+	var pts := PackedVector2Array()
+	for k in 10:
+		pts.append(at + Vector2.from_angle(turn + TAU * k / 10.0) * (r if k % 2 == 0 else r * 0.5))
+	ci.draw_colored_polygon(pts, SHOOT_GOLD.lightened(0.25) if night else SHOOT_GOLD)
+	pts.append(pts[0])
+	if not night:
+		ci.draw_polyline(pts, INK, minf(2.6, r * 0.3), true)
 
 
 ## The camp's lights at night, drawn additively over the moonlit world. Each
@@ -1521,17 +1912,17 @@ func _draw_lights() -> void:
 		var k := _depth_scale(FIRE.y)
 		var reach := (440.0 if fire >= 4 else 340.0) * flick * k
 		_pool(ci, FIRE + Vector2(0, 6) * k, reach, Color(1.0, 0.58, 0.25), 0.34)
-		_glow(ci, FIRE + Vector2(0, -26) * k, 90.0 * flick * k, Color(1.0, 0.7, 0.35), 0.22)
+		glow(ci, FIRE + Vector2(0, -26) * k, 90.0 * flick * k, Color(1.0, 0.7, 0.35), 0.22)
 	if _launch_start < 0.0:
 		if _lv(TSProfile.PART_PORTHOLES) >= 1:
 			_pool(ci, Vector2(_ship_at.x, _ship_depth), 300.0, Color(1.0, 0.8, 0.5), 0.12)
 			for p in PORTHOLES:
-				_glow(ci, _xf * (p as Vector2), 40.0, Color(1.0, 0.8, 0.45), 0.18)
+				glow(ci, _xf * (p as Vector2), 40.0, Color(1.0, 0.8, 0.45), 0.18)
 		var blink := fposmod(_t, 1.2) < 0.6
-		_glow(ci, _xf * FIN_TIP, 24.0, Color(1.0, 0.25, 0.25) if blink else Color(0.25, 1.0, 0.4), 0.45)
-		_glow(ci, _xf * Vector2(100.0, 306.0), 24.0, Color(0.25, 1.0, 0.4) if blink else Color(1.0, 0.25, 0.25), 0.45)
+		glow(ci, _xf * FIN_TIP, 24.0, Color(1.0, 0.25, 0.25) if blink else Color(0.25, 1.0, 0.4), 0.45)
+		glow(ci, _xf * Vector2(100.0, 306.0), 24.0, Color(0.25, 1.0, 0.4) if blink else Color(1.0, 0.25, 0.25), 0.45)
 		if _lv(TSProfile.PART_ANTENNA) >= 1 and fposmod(_t, 0.9) < 0.3:
-			_glow(ci, _xf * _antenna_tip(), 20.0, Color(1.0, 0.3, 0.3), 0.5)
+			glow(ci, _xf * _antenna_tip(), 20.0, Color(1.0, 0.3, 0.3), 0.5)
 		# The floodlights' beams: bright at the lens, fading as they widen up
 		# to the hull, where each leaves a lit patch drifting along it.
 		for s in _spotlights():
@@ -1542,8 +1933,8 @@ func _draw_lights() -> void:
 			var lens := lamp + dir * 18.0
 			ci.draw_polygon(PackedVector2Array([lens + across * 9.0, lens - across * 9.0, aim - across * 80.0, aim + across * 80.0]),
 				PackedColorArray([Color(SPOT_BEAM, 0.32), Color(SPOT_BEAM, 0.32), Color(SPOT_BEAM, 0.05), Color(SPOT_BEAM, 0.05)]))
-			_glow(ci, aim, 100.0, SPOT_BEAM, 0.3)
-			_glow(ci, lens, 24.0, Color(1.0, 1.0, 0.92), 0.7)
+			glow(ci, aim, 100.0, SPOT_BEAM, 0.3)
+			glow(ci, lens, 24.0, Color(1.0, 1.0, 0.92), 0.7)
 			_pool(ci, lamp + Vector2(0, 30), 110.0, SPOT_BEAM, 0.14)
 	for spot in [[TSProfile.CAMP_TENT, TENT, Vector2(-66, -70)], [TSProfile.CAMP_BENCH, BENCH, Vector2(70, -60)],
 			[TSProfile.CAMP_GARDEN, GARDEN, Vector2(-70, -50)], [TSProfile.CAMP_WELL, WELL, Vector2(0, -130)],
@@ -1560,8 +1951,40 @@ func _draw_lights() -> void:
 		var k := _depth_scale(at.y)
 		var lamp: Vector2 = at + (spot[2] as Vector2) * k
 		_pool(ci, Vector2(lamp.x, at.y + 6.0 * k), 190.0 * flick * k, Color(1.0, 0.75, 0.42), 0.24)
-		_glow(ci, lamp, 56.0 * flick * k, Color(1.0, 0.75, 0.4), 0.2)
+		glow(ci, lamp, 56.0 * flick * k, Color(1.0, 0.75, 0.4), 0.2)
 		ci.draw_circle(lamp, 5.0 * k, Color(1.0, 0.88, 0.6, 0.7), true, -1.0, true)
+
+
+## Night only: wolves' eyes in the dark between the far trees along the
+## horizon. Each pair comes and goes on its own clock -- glows up, watches the
+## camp a while (blinking), and fades away -- so one or two are there at once.
+## [the gap between horizon trees n and n+1, its clock's length, its offset]
+const WOLF_EYES := [[1, 11.0, 0.0], [4, 13.0, 5.5], [8, 12.0, 2.5], [11, 14.0, 9.0], [13, 10.5, 7.0]]
+const WOLF_EYE := Color(1.0, 0.82, 0.25)
+func _draw_wolf_eyes(ci: Control) -> void:
+	for w: Array in WOLF_EYES:
+		var n := int(w[0])
+		var x_a := 70.0 + float(n) * 165.0 + sin(float(n) * 2.3) * 40.0
+		var x_b := 70.0 + float(n + 1) * 165.0 + sin(float(n + 1) * 2.3) * 40.0
+		var x := (x_a + x_b) * 0.5
+		var at := Vector2(x, _horizon(x) - 22.0)
+		var c := fposmod(_t + float(w[2]), float(w[1]))   # where on its clock
+		var on := 5.0                                     # seconds watching
+		if c > on + 1.2:
+			continue
+		var a := clampf(c / 0.6, 0.0, 1.0) * clampf((on + 1.2 - c) / 0.6, 0.0, 1.0)
+		# a blink now and then: the eyes squeeze shut for a moment
+		var b := fposmod(c, 2.3)
+		var open := 0.12 if b > 1.95 and b < 2.1 else 1.0
+		var look := clampf((W * 0.5 - x) / (W * 0.5), -1.0, 1.0) * 1.6   # glancing toward the camp
+		glow(ci, at, 26.0, WOLF_EYE, 0.35 * a * open)   # a faint glow round the pair
+		for side: float in [-1.0, 1.0]:
+			var e := at + Vector2(side * 10.0, 0.0)
+			ci.draw_set_transform(e, side * -0.3, Vector2(1.0, 0.55 * open))
+			ci.draw_circle(Vector2.ZERO, 6.0, Color(WOLF_EYE, a), true, -1.0, true)
+			ci.draw_set_transform(e + Vector2(look, 0.0), 0.0, Vector2(0.35, 0.55 * open))
+			ci.draw_circle(Vector2.ZERO, 4.5, Color(0.1, 0.05, 0.05, a), true, -1.0, true)
+			ci.draw_set_transform(Vector2.ZERO)
 
 
 ## The ship's two floodlights at night: [where the lamp stands, the point on
@@ -1597,7 +2020,7 @@ func _draw_spot_lamps(ci: Control) -> void:
 ## milliseconds of the frame on its own.)
 static var _glow_tex: GradientTexture2D
 
-func _glow(ci: CanvasItem, at: Vector2, radius: float, colour: Color, strength: float) -> void:
+static func glow(ci: CanvasItem, at: Vector2, radius: float, colour: Color, strength: float) -> void:
 	if _glow_tex == null:
 		var g := Gradient.new()
 		# The old ten discs' falloff: strong in the middle, fading out to the rim.
@@ -1618,7 +2041,7 @@ func _glow(ci: CanvasItem, at: Vector2, radius: float, colour: Color, strength: 
 # floor, as seen from the camera's low angle.
 func _pool(ci: CanvasItem, at: Vector2, radius: float, colour: Color, strength: float) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2(1.0, 0.34))
-	_glow(ci, Vector2.ZERO, radius, colour, strength)
+	glow(ci, Vector2.ZERO, radius, colour, strength)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -2855,7 +3278,7 @@ func _draw_falling_leaves(ci: CanvasItem) -> void:
 func _draw_overlay() -> void:
 	var ci := _overlay
 	_draw_antics(ci)
-	if _launch_start < 0.0:
+	if _launch_start < 0.0 and _shooting == null:
 		_draw_falling_leaves(ci)
 	var nozzle := _xf * NOZZLE
 	# Smoke puffs from the engine while it is broken.
@@ -3068,7 +3491,7 @@ func _pick_antic() -> void:
 	var pool: Array = []
 	for c in _crew:
 		var job: String = c["job"]
-		if ON_SHIP.has(job) or job == "crater" or c.has("antic") or c.has("hop"):
+		if ON_SHIP.has(job) or job == "crater" or job == "stage" or c.has("antic") or c.has("hop"):
 			continue
 		if seen.has_point(c["centre"]):
 			pool.append(c)

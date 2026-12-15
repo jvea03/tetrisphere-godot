@@ -227,6 +227,7 @@ func send_sticker(to_uid: String, sticker: String, done: Callable) -> void:
 		return
 	if TSBots.is_bot(to_uid):
 		get_tree().create_timer(0.4).timeout.connect(func() -> void: done.call(true))   # nobody to deliver to
+		_bot_reply(to_uid)
 		return
 	var fields := {"name": TSProfile.player_name, "avatar": TSProfile.avatar(), "sticker": sticker, "t": int(Time.get_unix_time_from_system())}
 	_call("PATCH", "%s/stickers/%s/got/%s" % [DOCS, to_uid, uid_placeholder()], {"fields": to_fields(fields)}, func(ok: bool, _data: Variant) -> void:
@@ -249,6 +250,7 @@ func check_stickers(force := false) -> void:
 	if not enabled() or (not force and Time.get_unix_time_from_system() - _stickers_at < STICKERS_EVERY):
 		return
 	_stickers_at = Time.get_unix_time_from_system()
+	_maybe_bot_sticker()
 	_call("GET", "%s/stickers/%s/got?pageSize=50" % [DOCS, uid_placeholder()], null, func(ok: bool, data: Variant) -> void:
 		if not ok or not data is Dictionary:
 			return
@@ -264,6 +266,59 @@ func check_stickers(force := false) -> void:
 		if fresh:
 			stickers_arrived.emit())
 
+
+
+# -- bots' stickers --------------------------------------------------------------
+# The leaderboard's bots (TSBots) send stickers too, now and then: one from a
+# bot on today's board at most every BOT_STICKER_GAP, and only some of the
+# times the player looks; and a bot sent one sometimes answers with its own.
+# Bots send the basic three, and in the Christmas season the festive ones too.
+
+const BOT_STICKER_GAP := 6 * 3600
+const BOT_STICKER_CHANCE := 0.4
+const BOT_REPLY_CHANCE := 0.35
+
+
+func _maybe_bot_sticker() -> void:
+	var now := int(Time.get_unix_time_from_system())
+	if now - TSProfile.bot_sticker_at < BOT_STICKER_GAP or randf() >= BOT_STICKER_CHANCE:
+		return
+	var board := TSProfile.current_board("daily")
+	var bots := TSBots.rows(board, TSBots.fill_count(board, 1), TSBots.progress(board)).filter(
+		func(e: Dictionary) -> bool: return not TSProfile.blocked_players.has(str(e["uid"])))
+	if bots.is_empty():
+		return
+	TSProfile.bot_sticker_at = now
+	TSProfile.save()
+	var bot: Dictionary = bots.pick_random()
+	get_tree().create_timer(randf_range(2.0, 6.0)).timeout.connect(func() -> void:
+		_bot_sends(bot, _bot_sticker_pick()))
+
+
+## A bot the player sent a sticker to answers, sometimes, a few seconds later.
+func _bot_reply(to_uid: String) -> void:
+	if randf() >= BOT_REPLY_CHANCE or TSProfile.blocked_players.has(to_uid):
+		return
+	var board := TSProfile.current_board("daily")
+	for e: Dictionary in TSBots.rows(board, TSBots.NAMES.size(), TSBots.progress(board)):
+		if str(e["uid"]) == to_uid:
+			get_tree().create_timer(randf_range(3.0, 8.0)).timeout.connect(func() -> void:
+				_bot_sends(e, _bot_sticker_pick()))
+			return
+
+
+func _bot_sends(bot: Dictionary, sticker: String) -> void:
+	received.append({"from": str(bot["uid"]), "name": str(bot["name"]), "avatar": int(bot["avatar"]), "sticker": sticker})
+	stickers_arrived.emit()
+
+
+static func _bot_sticker_pick() -> String:
+	var pool: Array = ["congrats", "congrats", "congrats", "sad", "angry"]
+	if TSProfile.season_theme() == "christmas":
+		pool.append_array(["jolly", "snowman", "gift", "cocoa"])
+	elif TSProfile.season_theme() == "newyear":
+		pool.append_array(["party", "midnight", "cheers", "boom"])
+	return pool.pick_random()
 
 ## Takes the waiting stickers (to show them).
 func take_received() -> Array:
@@ -444,6 +499,16 @@ func push_invite_level() -> void:
 		if ok:
 			TSProfile.invite_level_sent = level
 			TSProfile.save())
+
+
+## A screen an HTTP reply might return to. False once it has been freed or has
+## left the tree. Callers must capture the screen in the lambda (`var here := self`)
+## and ask this, not `is_inside_tree()`: that call on a freed node is a SIGSEGV
+## in a release export. Godot 4.7.1's validated call does not check the pointer
+## (Play: Node::is_inside_tree inside GodotLib_step, BuildId 5a324c51…). A freed
+## capture arrives here as null, which this rejects without touching it.
+static func still_open(node: Variant) -> bool:
+	return is_instance_valid(node) and node is Node and (node as Node).is_inside_tree()
 
 
 ## The friends this player invited, with their levels, into

@@ -192,6 +192,7 @@ else
 	rm -rf plugins/egganalytics
 	cp -R "$EA_SRC" plugins/egganalytics
 	mkdir -p bin
+	rm -rf bin/egganalytics.* bin/libegganalytics* # stale output makes xcodebuild -create-xcframework refuse
 	echo "  building egganalytics xcframeworks (device + simulator slices)..."
 	./scripts/generate_xcframework.sh egganalytics release 4.0
 	./scripts/generate_xcframework.sh egganalytics release_debug 4.0

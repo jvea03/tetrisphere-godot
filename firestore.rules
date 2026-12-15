@@ -192,7 +192,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'avatar', 'sticker', 't'])
         && okName(request.resource.data.name)
         && request.resource.data.avatar is int
-        && request.resource.data.sticker in ['angry', 'sad', 'congrats', 'jolly', 'snowman', 'gift', 'cocoa']
+        && request.resource.data.sticker in ['angry', 'sad', 'congrats', 'jolly', 'snowman', 'gift', 'cocoa', 'party', 'midnight', 'cheers', 'boom']
         && request.resource.data.t is int;
     }
 

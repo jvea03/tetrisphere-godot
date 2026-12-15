@@ -14,9 +14,7 @@ var _banner: PanelContainer
 func build() -> void:
 	add_header("Daily Streaks", true)
 	content.add_child(_prize_card())
-	var gap := TSUI.spacer(0, true)   # a third of the spare room here, the rest under the cards
-	gap.size_flags_stretch_ratio = 0.5
-	content.add_child(gap)
+	# The cards follow straight on (a gap here read as the screen ending); the spare room goes under them.
 	_banner = TSUI.card(TSUI.BUTTER, 22, 14, 2)
 	_banner.add_child(TSUI.wrap(TSUI.label("", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	content.add_child(_banner)

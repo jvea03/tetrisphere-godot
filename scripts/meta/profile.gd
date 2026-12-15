@@ -59,6 +59,7 @@ static func use_test_profile(level := 1) -> void:
 	blast_tutorial_seen = true
 	bomb_tutorial_seen = true
 	slide_tutorial_seen = true
+	goal_tutorial_seen = true
 	bombs_unlocked = true
 	bomb_count = 5
 	swap_tutorial_seen = true
@@ -72,6 +73,7 @@ static func use_test_profile(level := 1) -> void:
 	unlock_floor = level if level >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL else 0
 	piece_counter_legacy = false
 	last_level = level
+	collection_gift_claimed = true   # no first visit due (TSNav.first_visit_due)
 	TSTunables.apply({"weekend_star_multiplier": 1})   # so a test's stars don't depend on the day it runs
 
 ## Preset avatar ring colours to choose from on the Profile card.
@@ -98,6 +100,13 @@ static var starter_coin_claims_date: String = ""
 ## And the Shop's daily materials pack, claimed the same way, on its own count.
 static var starter_material_claims: int = 0
 static var starter_material_claims_date: String = ""
+
+
+## Whether today's free coins or free materials in the Shop wait to be
+## claimed (the Shop tab's red dot).
+static func shop_free_waiting() -> bool:
+	roll_starter_claims()
+	return starter_coin_claims == 0 or starter_material_claims == 0
 
 
 ## Zeroes the daily packs' claims on the first look each day.
@@ -430,6 +439,7 @@ static var piece_counter_legacy: bool = false
 
 static var tutorial_seen: bool = false # the Level 1 walkthrough, once ever
 static var intro_seen: bool = false # the crash cutscene, once, before level 1
+static var goal_tutorial_seen: bool = false # level 1's goal card, once, after the first pop
 static var tie_tutorial_seen: bool = false # the tie-down walkthrough, once, on the first egg with them
 static var geode_tutorial_seen: bool = false # the geode walkthrough, once, on the first egg with them
 static var vine_tutorial_seen: bool = false # the creeping-vines card, once, on the first egg with them
@@ -711,8 +721,10 @@ const PARTS := [
 	{"name": "Observatory", "group": "camp", "fix": 1800, "stages": ["Rubble", "Round Base", "Dome", "Telescope", "Star Banner"]},
 	{"name": "Oven", "group": "camp", "fix": 1900, "stages": ["Clay Lump", "Clay Oven", "Chimney", "Fresh Loaves", "Pie Shelf"]},
 	{"name": "Statue", "group": "camp", "fix": 2000, "stages": ["Big Rock", "Rough Carving", "Critter Statue", "Pedestal", "Golden Statue"]},
+	# the fuel tank by the ship: one of the first wave, a single level ("max"); it holds the fuel from expeditions (TSExpeditions)
+	{"name": "Fuel Tank", "group": "camp", "fix": 300, "max": 1, "stages": ["Empty Pad", "Fuel Tank"]},
 ]
-const PART_COUNT := 29
+const PART_COUNT := 30
 const CAMP_FIRE := 0
 const CAMP_TENT := 1
 const CAMP_BENCH := 2
@@ -742,6 +754,7 @@ const CAMP_SPRING := 25
 const CAMP_OBSERVATORY := 26
 const CAMP_OVEN := 27
 const CAMP_STATUE := 28
+const CAMP_FUEL_TANK := 29
 const PART_MAX_LEVEL := 4        # built / fixed (1), then three upgrades
 ## How far every camp spot must be upgraded before the ship can be worked on.
 const CAMP_LEVEL_FOR_SHIP := PART_MAX_LEVEL
@@ -750,7 +763,7 @@ const CAMP_LEVEL_FOR_SHIP := PART_MAX_LEVEL
 ## fully upgraded. Each finished wave is a Camp level -- Camp Lv 1 to start,
 ## Lv 5 with all four done -- and Camp Lv 5 opens the ship.
 const CAMP_WAVES := [
-	[CAMP_FIRE, CAMP_TENT, CAMP_BENCH, CAMP_GARDEN, CAMP_WELL],
+	[CAMP_FIRE, CAMP_TENT, CAMP_BENCH, CAMP_GARDEN, CAMP_WELL, CAMP_FUEL_TANK],
 	[CAMP_LOOKOUT, CAMP_HAMMOCK, CAMP_PICNIC, CAMP_CLOTHESLINE, CAMP_MAILBOX],
 	[CAMP_WINDMILL, CAMP_DOCK, CAMP_PLAYGROUND, CAMP_TREEHOUSE, CAMP_STALL],
 	[CAMP_GREENHOUSE, CAMP_SPRING, CAMP_OBSERVATORY, CAMP_OVEN, CAMP_STATUE],
@@ -1002,8 +1015,13 @@ static func is_part_fixed(i: int) -> bool:
 	return part_level_of(i) >= 1
 
 
+## A part's top level: PART_MAX_LEVEL, or its own "max" (the Fuel Tank's 1).
+static func part_max_level(i: int) -> int:
+	return int(PARTS[i].get("max", PART_MAX_LEVEL)) if i >= 0 and i < PART_COUNT else PART_MAX_LEVEL
+
+
 static func is_part_max_level(i: int) -> bool:
-	return part_level_of(i) >= PART_MAX_LEVEL
+	return part_level_of(i) >= part_max_level(i)
 
 
 ## What a part looks like at a level: "Smoking Wreck", "Chrome Nozzle"...
@@ -1019,7 +1037,7 @@ static func part_stage(i: int, level: int) -> String:
 ## scaled for camp spots and ship parts. Materials (PART_MATERIALS) pace the
 ## camp; coins are kept lighter so a few levels a day still reach the ship
 ## within a season (tools/econ_sim.gd), and spare coins go to critters.
-const CAMP_COIN_SCALE := 0.4235   # +10% twice (was 0.35, then 0.385)
+const CAMP_COIN_SCALE := 0.5294   # +10% twice, then +25% (was 0.35, 0.385, 0.4235)
 const SHIP_COIN_SCALE := 0.77   # +10% (was 0.7)
 
 static func part_next_cost(i: int) -> int:
@@ -1036,7 +1054,7 @@ static func is_camp(i: int) -> bool:
 static func camp_spots_done() -> int:
 	var n := 0
 	for i in PART_COUNT:
-		if is_camp(i) and part_level_of(i) >= CAMP_LEVEL_FOR_SHIP:
+		if is_camp(i) and part_level_of(i) >= mini(CAMP_LEVEL_FOR_SHIP, part_max_level(i)):
 			n += 1
 	return n
 
@@ -1050,9 +1068,14 @@ static func camp_spot_count() -> int:
 
 
 ## Whether every spot in a camp wave (CAMP_WAVES index) is fully upgraded.
+## The Fuel Tank sits in the first wave on the map but never holds back a
+## camp level (it opens with expeditions, expeditions_season, and a level once
+## reached shouldn't be lost when it does).
 static func is_camp_wave_done(wave: int) -> bool:
 	for i in CAMP_WAVES[wave]:
-		if part_level_of(int(i)) < CAMP_LEVEL_FOR_SHIP:
+		if int(i) == CAMP_FUEL_TANK:
+			continue
+		if part_level_of(int(i)) < mini(CAMP_LEVEL_FOR_SHIP, part_max_level(int(i))):
 			return false
 	return true
 
@@ -1081,9 +1104,13 @@ static func camp_level_progress() -> float:
 	if w >= CAMP_WAVES.size():
 		return 1.0
 	var done := 0
+	var most := 0
 	for i in CAMP_WAVES[w]:
+		if int(i) == CAMP_FUEL_TANK:
+			continue
 		done += part_level_of(int(i))
-	return float(done) / float(CAMP_WAVES[w].size() * PART_MAX_LEVEL)
+		most += part_max_level(int(i))
+	return float(done) / float(most)
 
 
 ## Which wave a camp spot is in (CAMP_WAVES index), or -1.
@@ -1123,14 +1150,14 @@ static func _fill_parts() -> void:
 
 ## Materials for a step: this much times the level it builds up to, by wave
 ## (CAMP_WAVES), with the ship last.
-const PART_MATERIALS := [44, 88, 132, 176]   # +10% (was 40, 80, 120, 160)
+const PART_MATERIALS := [55, 110, 165, 220]   # +10%, then +25% (was 40, 80, 120, 160, then 44, 88, 132, 176)
 const SHIP_MATERIALS := 220   # +10% (was 200)
 ## Build time for a step, in seconds: this times the level it builds up to, by
 ## wave (Camp Lv 1 to 4), with the ship last.
 const PART_BUILD_SECONDS := [30, 120, 360, 720]   # Camp Lv 3 and 4 +20% (were 300, 600)
 const SHIP_BUILD_SECONDS := 1440   # +20% (was 1200)
-## Finishing a build early: coins a minute of what is left (at least one minute's).
-const BUILD_SKIP_COINS_PER_MINUTE := 20
+## Finishing a build early costs the remote-tunable "build_skip_coins_per_minute"
+## (TSTunables) for each minute left, at least one minute's.
 ## Materials a win pays (the Daily Egg pays more).
 const MATERIALS_PER_WIN := 30
 const MATERIALS_PER_DAILY := 50
@@ -1216,6 +1243,15 @@ static func collect_mine() -> int:
 	return n
 
 
+## Expeditions (TSExpeditions): the ones out now (kind -> {level, critters,
+## start, end, week}), the week the levels done are for, and those levels.
+static var expedition_runs: Dictionary = {}
+static var expedition_week: int = -1
+static var expedition_done: Dictionary = {}
+## Fuel in the tank by the ship (TSExpeditions.FUEL_GOAL for the season's trophy). Empty on each new planet.
+static var fuel: int = 0
+
+
 ## The last haul from the mine, which a rewarded ad can double once (0 after).
 static var mine_last_haul: int = 0
 
@@ -1255,6 +1291,8 @@ static func free_builders() -> Array:
 	var busy := {}
 	for b in part_builds.values():
 		busy[int(b["critter"])] = true
+	for c in TSExpeditions.away():   # off on an expedition
+		busy[int(c)] = true
 	var out: Array = []
 	for c in [avatar()] + range(CRITTER_COUNT):
 		if is_critter_unlocked(c) and not busy.has(c) and not out.has(c):
@@ -1273,9 +1311,20 @@ static func builder_count() -> int:
 ## Why a step can't start now: "" if it can, else "locked", "max", "busy" (it
 ## is already being built), "builder" (every critter is busy), "materials" or
 ## "coins".
+## Expeditions and the Fuel Tank open from this Battle Pass season on (season
+## 3, from Dec 29 2026); until then the flag shows a locked card and the tank
+## can't be built.
+static var expeditions_season := 3   # tests may open them early
+
+static func expeditions_open() -> bool:
+	return battle_pass_season_number() >= expeditions_season
+
+
 static func part_build_block(i: int) -> String:
 	if i < 0 or i >= PART_COUNT or not is_part_available(i):
 		return "locked"
+	if i == CAMP_FUEL_TANK and not expeditions_open() and not is_part_fixed(i):
+		return "season"
 	if is_part_max_level(i):
 		return "max"
 	if is_part_building(i):
@@ -1315,15 +1364,15 @@ static func finish_part_build(i: int) -> bool:
 static func _complete_build(i: int) -> void:
 	part_builds.erase(i)
 	_fill_parts()
-	part_level[i] = mini(part_level[i] + 1, PART_MAX_LEVEL)
+	part_level[i] = mini(part_level[i] + 1, part_max_level(i))
 	TSAnalytics.design("Camp:Built:" + part_key(i), part_level[i])
 	_check_planet_complete()
 
 
-## Coins to finish a build now: BUILD_SKIP_COINS_PER_MINUTE a minute left.
+## Coins to finish a build now: "build_skip_coins_per_minute" a minute left.
 static func part_build_skip_cost(i: int) -> int:
 	var minutes := maxi(1, ceili(part_build_seconds_left(i) / 60.0))
-	return minutes * BUILD_SKIP_COINS_PER_MINUTE
+	return minutes * TSTunables.get_int("build_skip_coins_per_minute")
 
 
 ## How many time skips would finish a build (each takes a minute off).
@@ -1450,6 +1499,15 @@ static func launch_reward() -> int:
 ## here: a brand-new player's is this season's, so nobody flies off the moment
 ## they arrive.
 static func voyage_due() -> bool:
+	# A planet reached in a season still to come: the phone's clock had been set
+	# ahead. No voyage would come until that season had passed, so it counts as
+	# last season's, and the ship flies on to this one's. Only on the network's
+	# word for the date: a clock set back, offline, must not cost a camp.
+	if TSClock.synced and planet_season > battle_pass_season_number():
+		planet_season = battle_pass_season_number()
+		if planet_theme != season_theme():
+			planet_season = maxi(planet_season - 1, 1)
+		save()
 	if planet_season <= 0:
 		# A brand-new player (nothing built yet) lands on this season's planet,
 		# not the autumn one the save starts with. An old save with work done
@@ -1470,12 +1528,19 @@ static func voyage_due() -> bool:
 	# middle of the walkthroughs) and nothing is built yet: they simply wake up
 	# on this season's planet. With a camp built, the voyage waits for the
 	# opening to finish, and flies them on then.
-	if planet_season < battle_pass_season_number() and not (intro_seen and tutorial_seen) and not _anything_built():
+	if planet_season < battle_pass_season_number() and not _past_opening() and not _anything_built():
 		planet_season = battle_pass_season_number()
 		planet_theme = season_theme()
 		save()
 		return false
-	return intro_seen and tutorial_seen and planet_season < battle_pass_season_number()
+	return _past_opening() and planet_season < battle_pass_season_number()
+
+
+## The cutscene and level 1's walkthrough are behind the player. Both belong to
+## level 1, so anyone past it counts, even if a flag was never set (level 1
+## left halfway and picked up again): those players never got a voyage.
+static func _past_opening() -> bool:
+	return (intro_seen and tutorial_seen) or last_level > 1
 
 
 ## Any camp site or ship part built on this planet.
@@ -1526,6 +1591,7 @@ static func take_voyage() -> int:
 	coin_count += reward
 	TSAnalytics.earned("Voyage", "Return", reward)
 	part_builds.clear()   # a new planet: every builder is free
+	fuel = 0   # and an empty tank: fuel doesn't carry over
 	for i in PART_COUNT:
 		part_level[i] = 0
 	planet_number += 1
@@ -1561,12 +1627,16 @@ const SEASON_CRITTERS_NEEDED := 3
 static var season_trophies: Array = []
 ## A season just completed, waiting for Home's card: {"theme", "critter", "coins"}; empty when none.
 static var season_complete_pending: Dictionary = {}
+## The new critters standing on the camp's platform (season_stage), in the order they came.
+static var stage_critters: Array = []
 
 
 ## Every camp site and ship part on this planet at the top level.
 static func is_planet_complete() -> bool:
 	for i in PART_COUNT:
-		if part_level_of(i) < PART_MAX_LEVEL:
+		if i == CAMP_FUEL_TANK and not expeditions_open():
+			continue   # it can't be built yet
+		if part_level_of(i) < part_max_level(i):
 			return false
 	return true
 
@@ -1600,9 +1670,28 @@ static func season_critters_owned() -> int:
 	return season_new_critters(n).filter(func(c: int) -> bool: return is_critter_unlocked(c)).size()
 
 
+## Who stands on the platform under Home's mine cart: this planet's season's
+## new critters that are owned, as many as the trophy needs, first come first.
+## {"on": who, "new": those who weren't there last time}; they count as there
+## from now on.
+static func season_stage() -> Dictionary:
+	var need := season_critters_needed()
+	var fresh := season_new_critters(planet_season if planet_season > 0 else battle_pass_season_number())
+	var on: Array = stage_critters.filter(func(c: int) -> bool: return fresh.has(c) and is_critter_unlocked(c)).slice(0, need)
+	var came: Array = []
+	for c: int in fresh:
+		if on.size() < need and is_critter_unlocked(c) and not on.has(c):
+			on.append(c)
+			came.append(c)
+	if on != stage_critters and need > 0:
+		stage_critters = on.duplicate()
+		save()
+	return {"on": on, "new": came}
+
+
 ## Built right up and, from SEASON_CRITTERS_FROM on, enough new critters: the trophy is due.
 static func is_season_complete() -> bool:
-	return is_planet_complete() and season_critters_owned() >= season_critters_needed()
+	return is_planet_complete() and season_critters_owned() >= season_critters_needed() and (TSExpeditions.fuel_full() or not expeditions_open())   # no fuel needed before expeditions open
 
 
 static func has_planet_trophy() -> bool:
@@ -2480,6 +2569,8 @@ static var sets_rank: Dictionary = {}
 ## stars], so the leaderboard can animate a climb (or a slip) since then.
 static var board_seen: Dictionary = {}
 static var blocked_players: Array = []
+## When a leaderboard bot last sent this player a sticker (Online._maybe_bot_sticker).
+static var bot_sticker_at := 0
 
 # -- invite a friend (in the Inbox; online.gd's invite section) ----------------
 ## Each player has a friend code; a newer player enters it in their Inbox (any
@@ -3205,18 +3296,18 @@ static func purchase_battle_pass() -> bool:
 ## Collectibles per season -- {tier: critter} per track, and {tier: part} on
 ## the premium one (a free fix or upgrade of that ship part); coins and bombs
 ## are the same every season -- and its "theme", which dresses the pass (the
-## banner, the icon). Season 1 is the autumn one that was running when the
-## calendar came in (so what players saw stays put); season 2 is Christmas,
+## banner, the icon), and its "name", shown under "Season N" on the banner.
+## Season 1 is the autumn one that was running when the calendar came in (so what players saw stays put); season 2 is Christmas,
 ## 3 New Year's, 4 Valentine's.
 ## The packs (res://seasons/) are what the pass reads now; the critters are
 ## named there and resolved back to these indexes. Past the last pack, later
 ## seasons still walk this list and wrap. Each season's premium critters are
 ## pass-only.
 const BATTLE_PASS_SEASON_REWARDS := [
-	{"theme": "autumn", "free_critters": {15: 31, 30: 99}, "paid_critters": {1: 52, 30: 82}, "paid_parts": {25: PART_COCKPIT}}, # Autumn, Patch; Camper, Turkey; the cockpit
-	{"theme": "christmas", "free_critters": {15: 70, 30: 3}, "paid_critters": {1: 91, 30: 71}, "paid_parts": {25: PART_ENGINE}, "free_stickers": {10: "snowman", 20: "cocoa"}, "paid_stickers": {5: "jolly", 15: "gift"}}, # Snowman, Ginger; Santa, Frost Queen; the engine
-	{"theme": "newyear", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}}, # Party, Flurry; Firework, Goldie; the fins
-	{"theme": "valentine", "free_critters": {15: 87, 30: 11}, "paid_critters": {1: 42, 30: 101}, "paid_parts": {25: PART_PORTHOLES}}, # Rosie, Smooch; Cupid, Princess; the portholes
+	{"theme": "autumn", "name": "Harvest Feast", "free_critters": {15: 31, 30: 99}, "paid_critters": {1: 52, 30: 82}, "paid_parts": {25: PART_COCKPIT}}, # Autumn, Patch; Camper, Turkey; the cockpit
+	{"theme": "christmas", "name": "Winter Wonderland", "free_critters": {15: 70, 30: 3}, "paid_critters": {1: 91, 30: 71}, "paid_parts": {25: PART_ENGINE}, "free_stickers": {10: "snowman", 20: "cocoa"}, "paid_stickers": {5: "jolly", 15: "gift"}}, # Snowman, Ginger; Santa, Frost Queen; the engine
+	{"theme": "newyear", "name": "Midnight Sparkle", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}, "free_stickers": {10: "party", 20: "midnight"}, "paid_stickers": {5: "cheers", 15: "boom"}}, # Party, Flurry; Firework, Goldie; the fins
+	{"theme": "valentine", "name": "Love in Bloom", "free_critters": {15: 87, 30: 11}, "paid_critters": {1: 42, 30: 101}, "paid_parts": {25: PART_PORTHOLES}}, # Rosie, Smooch; Cupid, Princess; the portholes
 ]
 ## The premium critters -- the Camper and the Turkey (autumn),
 ## Santa and the Frost Queen (Christmas), Firework and Goldie (New Year),
@@ -3230,6 +3321,11 @@ const BATTLE_PASS_EXCLUSIVE_CRITTERS := [52, 82, 91, 71, 32, 4, 42, 101]
 ## from this season's pack.
 static func season_theme() -> String:
 	return str(season_rewards().get("theme", "autumn"))
+
+
+## The name of the season running now (or season `n`), for the Battle Pass's banner.
+static func season_name(n := 0) -> String:
+	return str(season_rewards(n).get("name", ""))
 
 
 ## The Battle Pass banner for the season running now (the Shop's pass card
@@ -3351,7 +3447,7 @@ static func _apply_reward(reward: Dictionary) -> void:
 		# pays out its top upgrade's price instead.
 		var p := int(reward["part"])
 		if not grant_part_level(p):
-			coin_count += int(PARTS[p]["fix"]) * PART_MAX_LEVEL
+			coin_count += int(PARTS[p]["fix"]) * part_max_level(p)
 	if int(reward.get("bomb", 0)) > 0:
 		bomb_count += int(reward["bomb"])
 		bombs_unlocked = true
@@ -3714,6 +3810,7 @@ static func _mark_all_seen() -> void:
 	tutorial_seen = true
 	intro_seen = true
 	slide_tutorial_seen = true
+	goal_tutorial_seen = true
 	swap_tutorial_seen = true
 	rocks_tutorial_seen = true
 	tie_tutorial_seen = true
@@ -3794,6 +3891,10 @@ static func ensure_loaded() -> void:
 	season_trophies = (g.call("season_trophies", []) as Array).filter(func(t: Variant) -> bool: return t is Dictionary)
 	var done: Variant = g.call("season_complete_pending", {})
 	season_complete_pending = done if done is Dictionary else {}
+	stage_critters = []
+	for c: Variant in g.call("stage_critters", []):
+		if c is int or c is float:
+			stage_critters.append(int(c))
 	is_payer = bool(g.call("is_payer", false)) or no_ads
 	interstitial_owed = bool(g.call("interstitial_owed", false))
 	interstitial_win_count = int(g.call("interstitial_win_count", 0))
@@ -3824,6 +3925,7 @@ static func ensure_loaded() -> void:
 	rocks_tutorial_seen = bool(g.call("rocks_tutorial_seen", false))
 	tutorial_seen = bool(g.call("tutorial_seen", false))
 	intro_seen = bool(g.call("intro_seen", false))
+	goal_tutorial_seen = bool(g.call("goal_tutorial_seen", false))
 	tie_tutorial_seen = bool(g.call("tie_tutorial_seen", false))
 	geode_tutorial_seen = bool(g.call("geode_tutorial_seen", false))
 	vine_tutorial_seen = bool(g.call("vine_tutorial_seen", false))
@@ -3860,6 +3962,16 @@ static func ensure_loaded() -> void:
 	materials = maxi(0, int(g.call("materials", 0)))
 	mine_since = maxi(0, int(g.call("mine_since", 0)))
 	mine_last_haul = maxi(0, int(g.call("mine_last_haul", 0)))
+	var er: Variant = g.call("expedition_runs", {})
+	expedition_runs = {}
+	if er is Dictionary:
+		for k in er:
+			if TSExpeditions.KINDS.has(str(k)) and er[k] is Dictionary and (er[k] as Dictionary).has("end"):
+				expedition_runs[str(k)] = er[k]
+	expedition_week = int(g.call("expedition_week", -1))
+	var ed: Variant = g.call("expedition_done", {})
+	expedition_done = ed if ed is Dictionary else {}
+	fuel = maxi(0, int(g.call("fuel", 0)))
 	time_skips = maxi(0, int(g.call("time_skips", 0)))
 	part_builds = {}
 	var pb: Variant = g.call("part_builds", {})
@@ -3879,7 +3991,16 @@ static func ensure_loaded() -> void:
 			critter_level[i] = maxi(int(cl[i]), 1 if critter_unlocked[i] else 0)
 	for i in PART_COUNT:
 		if i < pl.size() and pl[i] != null:
-			part_level[i] = clampi(int(pl[i]), 0, PART_MAX_LEVEL)
+			part_level[i] = clampi(int(pl[i]), 0, part_max_level(i))
+	# A save from before the Fuel Tank with the first wave already finished: it
+	# stands built, so the camp stays at the level it reached.
+	if pl.size() > 0 and pl.size() <= CAMP_FUEL_TANK and part_level_of(CAMP_FUEL_TANK) == 0:
+		var first_done := true
+		for i: int in CAMP_WAVES[0]:
+			if i != CAMP_FUEL_TANK and part_level_of(i) < CAMP_LEVEL_FOR_SHIP:
+				first_done = false
+		if first_done:
+			part_level[CAMP_FUEL_TANK] = 1
 	new_critters = []
 	for i in g.call("new_critters", []):
 		if int(i) >= 0 and int(i) < CRITTER_COUNT:
@@ -3932,6 +4053,7 @@ static func ensure_loaded() -> void:
 			pending_board_results.append(r)
 	stickers_owned = (g.call("stickers_owned", []) as Array).filter(func(id: Variant) -> bool: return TSStickers.ALL.has(str(id)))
 	blocked_players = (g.call("blocked_players", []) as Array).duplicate()
+	bot_sticker_at = int(g.call("bot_sticker_at", 0))
 	invite_code = str(g.call("invite_code", ""))
 	first_play_date = str(g.call("first_play_date", ""))   # none kept: a save from before, so not a new player
 	invited_by = str(g.call("invited_by", ""))
@@ -4017,6 +4139,7 @@ static func save() -> void:
 	s.call("memberships", memberships)
 	s.call("season_trophies", season_trophies)
 	s.call("season_complete_pending", season_complete_pending)
+	s.call("stage_critters", stage_critters)
 	s.call("is_payer", is_payer)
 	s.call("interstitial_owed", interstitial_owed)
 	s.call("interstitial_win_count", interstitial_win_count)
@@ -4040,6 +4163,7 @@ static func save() -> void:
 	s.call("rocks_tutorial_seen", rocks_tutorial_seen)
 	s.call("tutorial_seen", tutorial_seen)
 	s.call("intro_seen", intro_seen)
+	s.call("goal_tutorial_seen", goal_tutorial_seen)
 	s.call("tie_tutorial_seen", tie_tutorial_seen)
 	s.call("geode_tutorial_seen", geode_tutorial_seen)
 	s.call("vine_tutorial_seen", vine_tutorial_seen)
@@ -4074,6 +4198,10 @@ static func save() -> void:
 	s.call("materials", materials)
 	s.call("mine_since", mine_since)
 	s.call("mine_last_haul", mine_last_haul)
+	s.call("expedition_runs", expedition_runs)
+	s.call("expedition_week", expedition_week)
+	s.call("expedition_done", expedition_done)
+	s.call("fuel", fuel)
 	s.call("time_skips", time_skips)
 	s.call("planet_number", planet_number)
 	s.call("planet_season", planet_season)
@@ -4124,6 +4252,7 @@ static func save() -> void:
 	s.call("pass_tickets", pass_tickets)
 	s.call("battle_pass_auto_claimed", battle_pass_auto_claimed)
 	s.call("blocked_players", blocked_players)
+	s.call("bot_sticker_at", bot_sticker_at)
 	s.call("invite_code", invite_code)
 	s.call("first_play_date", first_play_date)
 	s.call("invited_by", invited_by)

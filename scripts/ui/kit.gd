@@ -347,7 +347,29 @@ static func dot(parent: Control, px := 26.0) -> Panel:
 	d.offset_bottom = px * 0.8
 	d.visible = false
 	parent.add_child(d)
+	# It pulses, and every few seconds the small button it sits on gives a
+	# little wiggle, so something waiting there catches the eye.
+	d.resized.connect(func() -> void: d.pivot_offset = d.size * 0.5)
+	var pulse := d.create_tween().set_loops()
+	pulse.tween_property(d, "scale", Vector2.ONE * 1.2, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pulse.tween_property(d, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	pulse.tween_interval(0.6)
+	var beat := [0]
+	pulse.step_finished.connect(func(idx: int) -> void:
+		if idx != 2:
+			return
+		beat[0] += 1
+		if beat[0] % 3 == 0 and d.is_visible_in_tree() and parent.size.x < 200.0 and not (parent is BaseButton and (parent as BaseButton).is_pressed()):
+			_wiggle(parent))
 	return d
+
+
+## A quick side-to-side rock, back to straight.
+static func _wiggle(c: Control) -> void:
+	c.pivot_offset = c.size * 0.5
+	var tw := c.create_tween()
+	for a in [0.1, -0.08, 0.05, 0.0]:
+		tw.tween_property(c, "rotation", a, 0.08).set_trans(Tween.TRANS_SINE)
 
 
 ## A pill tab row. on_pick(index) runs on a tap; returns the row, with the
@@ -388,7 +410,7 @@ static func style_tabs(tab_row: PanelContainer, active: int) -> void:
 
 ## A hero icon on a slowly turning sunburst: soft rays in `color` round a
 ## pale disc, the icon centred on top. `px` is the whole square's size.
-static func halo(icon: Control, px: float, color := GOLD, spin := true) -> Control:
+static func halo(icon: Control, px: float, color := GOLD, spin := true, turn_seconds := 24.0) -> Control:
 	var box := CenterContainer.new()
 	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -409,7 +431,7 @@ static func halo(icon: Control, px: float, color := GOLD, spin := true) -> Contr
 	box.add_child(rays)
 	if spin:
 		var tw := rays.create_tween().set_loops()
-		tw.tween_property(rays, "rotation", TAU, 24.0).from(0.0)
+		tw.tween_property(rays, "rotation", TAU, turn_seconds).from(0.0)
 	box.add_child(icon)
 	return box
 
@@ -444,6 +466,16 @@ static func ribbon(text: String, color := PINK, font_size := 44, width := 440.0)
 	l.set_anchors_preset(Control.PRESET_FULL_RECT)
 	l.offset_bottom = -10.0
 	box.add_child(l)
+	# Long text ("Level 32 Complete!") shrinks to sit inside the band, clear of
+	# the tails, however wide the ribbon ends up.
+	var fit := func():
+		var room := box.size.x - h * 0.55 * 2.0 - 36.0
+		var font := l.get_theme_font("font")
+		var size := font_size
+		while size > 18 and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 10.0 > room:
+			size -= 1
+		l.add_theme_font_size_override("font_size", size)
+	box.resized.connect(fit)
 	return box
 
 
@@ -556,8 +588,8 @@ static func reveal(overlay: CanvasItem, panel: Control = null) -> void:
 		if not is_instance_valid(panel):
 			return
 		panel.pivot_offset = panel.size / 2.0
-		panel.scale = Vector2(0.9, 0.9)
-		panel.create_tween().tween_property(panel, "scale", Vector2.ONE, REVEAL_SECONDS * 1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		panel.scale = Vector2(0.82, 0.82)
+		panel.create_tween().tween_property(panel, "scale", Vector2.ONE, REVEAL_SECONDS * 2.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 static func conceal(overlay: CanvasItem) -> void:
@@ -635,20 +667,37 @@ static func breathe(c: Control, every := 3.2) -> void:
 		tw.tween_property(c, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_SINE))
 
 
-## Safe-area insets in viewport units, for phones with a notch or cutout.
-static func safe_top() -> float:
+## Safe-area insets in viewport units, for phones with a notch or cutout. Each
+## side is its own: the iPhone Duo (foldable) has its camera and status bar
+## down one side, not across the top. A screen open when the phone folds,
+## unfolds or turns reads them again (TSScreen._fit_safe, game.gd _fit_insets).
+static var fake_insets: Array = []   # tools only: [left, top, right, bottom] as if on such a phone
+static func _safe_inset(side: int) -> float:
+	if fake_insets.size() == 4:
+		return float(fake_insets[side])
 	var win := DisplayServer.window_get_size()
-	if win.x <= 0 or not OS.has_feature("mobile"):
+	if win.x <= 0 or win.y <= 0 or not OS.has_feature("mobile"):
 		return 0.0
-	return maxf(float(DisplayServer.get_display_safe_area().position.y), 0.0) * WIDTH / float(win.x)
+	var safe := DisplayServer.get_display_safe_area()
+	var px: float = [safe.position.x, safe.position.y, win.x - safe.end.x, win.y - safe.end.y][side]
+	# The stretch fits 720 x 1280 in the window, so a wide one is scaled by its height.
+	return maxf(px, 0.0) / minf(win.x / WIDTH, win.y / 1280.0)
+
+
+static func safe_left() -> float:
+	return _safe_inset(0)
+
+
+static func safe_top() -> float:
+	return _safe_inset(1)
+
+
+static func safe_right() -> float:
+	return _safe_inset(2)
 
 
 static func safe_bottom() -> float:
-	var win := DisplayServer.window_get_size()
-	if win.x <= 0 or not OS.has_feature("mobile"):
-		return 0.0
-	var safe := DisplayServer.get_display_safe_area()
-	return maxf(float(win.y - safe.end.y), 0.0) * WIDTH / float(win.x)
+	return _safe_inset(3)
 
 
 ## "4h 12m" / "2d 5h" / "3:05".

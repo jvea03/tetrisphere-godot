@@ -8,6 +8,13 @@ extends Node
 var _failures := 0
 
 
+func _press(screen: Node, text: String) -> void:
+	for b in (screen._gift["box"] as Node).get_children():
+		if b is Button and (b as Button).text == text:
+			(b as Button).pressed.emit()
+			return
+
+
 func _check(label: String, cond: bool) -> void:
 	print(("PASS  " if cond else "FAIL  ") + label)
 	if not cond:
@@ -94,6 +101,24 @@ func _ready() -> void:
 	c0 = TSProfile.coin_count
 	TSProfile._apply_reward({"part": cockpit})
 	_check("fully upgraded, it pays the coins too", TSProfile.coin_count == c0 + price)
+	# The Battle Pass's counters at the top, and the cards they open.
+	TSProfile.battle_pass_purchased = false
+	TSProfile.battle_pass_xp = 0
+	TSProfile.tier_skips = 2
+	TSProfile.pass_tickets = 10
+	var pass_screen: Node = (load("res://scenes/battle_pass.tscn") as PackedScene).instantiate()
+	add_child(pass_screen)
+	var skips: Label = pass_screen._skip_count.get_meta("label")
+	var tickets: Label = pass_screen._ticket_count.get_meta("label")
+	_check("the pass counts them at the top", skips.text == "2" and tickets.text == "10/10")
+	var tier_before := TSProfile.battle_pass_tier()
+	pass_screen._skip_count.pressed.emit()
+	_check("a tap alone spends nothing", TSProfile.tier_skips == 2 and (pass_screen._gift["root"] as Control).visible)
+	_press(pass_screen, "Use 1")
+	_check("Use 1 moves up a tier", TSProfile.tier_skips == 1 and TSProfile.battle_pass_tier() == tier_before + 1 and skips.text == "1")
+	pass_screen._ticket_count.pressed.emit()
+	_press(pass_screen, "Use 10")
+	_check("Use 10 unlocks premium", TSProfile.battle_pass_purchased and tickets.text == "0/10")
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

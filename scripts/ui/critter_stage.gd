@@ -23,6 +23,7 @@ const EVENTS := {
 	"flowers": [7.5, 1], "kite": [7.0, 1], "rain": [8.0, 1],
 	"icecream": [7.5, 1], "beachball": [7.5, 2], "sprinkler": [7.5, 1],
 	"leaves": [7.0, 1], "pumpkin": [6.5, 1], "ghost": [7.5, 2],
+	"panic": [6.5, 3], "cower": [7.0, 3], "flee": [5.5, 3],
 }
 const GENERIC := ["parade", "chase", "ball", "dance", "tumble", "butterfly", "balloon"]
 const SEASONAL := {
@@ -31,6 +32,10 @@ const SEASONAL := {
 	"summer": ["icecream", "beachball", "sprinkler"],
 	"autumn": ["leaves", "pumpkin"],
 }
+## On a boss egg, only these: three critters scared of the Shell Keeper.
+const BOSS := ["panic", "cower", "flee"]
+const SWEAT := Color(0.6, 0.84, 1.0)
+const FLEE_FREEZE := 2.0   # in "flee", when they see the Keeper
 const SEASON_CHANCE := 0.6
 const FIRST_WAIT := Vector2(6.0, 12.0)
 const GAP := Vector2(12.0, 24.0)
@@ -42,6 +47,7 @@ const LEAF_COLORS := [Color(0.95, 0.55, 0.2), Color(0.9, 0.35, 0.2), Color(0.98,
 const PUMPKIN := Color(1.0, 0.58, 0.18)
 
 var allowed := true       # the host turns it off when the egg isn't in play
+var boss := false         # a boss egg: only the scared ones (BOSS)
 var playing := false
 var event := ""
 var _t := 0.0
@@ -143,6 +149,8 @@ func start(which := "") -> void:
 	_clear()
 	if EVENTS.has(which):
 		event = which
+	elif boss:
+		event = BOSS[_rng.randi_range(0, BOSS.size() - 1)]
 	else:
 		var list: Array = seasonal_now() if _rng.randf() < SEASON_CHANCE else GENERIC
 		event = list[_rng.randi_range(0, list.size() - 1)]
@@ -352,6 +360,47 @@ func _pose() -> void:
 			else:
 				var w := (_t - 3.0) / (_len - 3.0)
 				_put(0, lerpf(pile, SIZE.x + PX if _dir > 0.0 else -PX, w), _hop(12.0, 10.0), 0.0, _dir)
+		"panic":   # three run in and dash about every which way, then bolt off
+			for k in 3:
+				var off := -PX if k % 2 == 0 else SIZE.x + PX
+				var x := SIZE.x * 0.5 + sin(_t * (3.1 + float(k) * 0.9) + float(k) * 2.1) * SIZE.x * 0.43
+				var face := signf(cos(_t * (3.1 + float(k) * 0.9) + float(k) * 2.1))
+				if _t < 0.8:
+					x = lerpf(off, x, smoothstep(0.0, 1.0, _t / 0.8))
+				elif _t > _len - 0.8:
+					x = lerpf(x, off, smoothstep(0.0, 1.0, (_t - (_len - 0.8)) / 0.8))
+					face = signf(off - x)
+				_put(k, x, _hop(17.0, 12.0, float(k) * 1.3), face * 0.16, face if face != 0.0 else 1.0)
+		"cower":   # scurry in, huddle shaking, one peeks now and then and ducks, then scurry back off
+			var spot := _side(false, 0.13)
+			var off := -PX * 2.0 if _dir > 0.0 else SIZE.x + PX * 2.0
+			for k in 3:
+				var home := spot + _dir * (float(k) - 1.0) * PX * 0.55
+				if _t < 1.0 or _t > _len - 0.9:
+					var w := _t / 1.0 if _t < 1.0 else 1.0 - (_t - (_len - 0.9)) / 0.9
+					var x := lerpf(off, home, smoothstep(0.0, 1.0, w))
+					_put(k, x, _hop(19.0, 6.0, float(k)), 0.0, _dir if _t < 1.0 else -_dir)
+				else:
+					var shake := sin(_t * 58.0 + float(k) * 1.7) * 2.5
+					var peek := int((_t - 1.0) / 1.5) % 3 == k
+					var w := fmod(_t - 1.0, 1.5) / 1.5
+					if peek and w < 0.45:
+						var up := sin(w / 0.45 * PI)
+						_put(k, home + shake * 0.4, up * 16.0, 0.0, _dir, Vector2(0.94, 1.0 + 0.12 * up))
+					else:
+						_put(k, home + shake, 0.0, shake * 0.01, _dir, Vector2(1.08, 0.86))
+		"flee":   # three stroll in, see the Keeper, jump out of their skins and run back the way they came
+			for k in 3:
+				var stroll := _across(minf(_t, FLEE_FREEZE) * 0.11 - float(k) * 0.1)
+				if _t < FLEE_FREEZE:
+					_put(k, stroll, _hop(7.0, 6.0, float(k)), sin(_t * 3.5 + float(k)) * 0.05, _dir)
+				elif _t < FLEE_FREEZE + 0.5:
+					var w := (_t - FLEE_FREEZE - float(k) * 0.06) / 0.44
+					var j := sin(clampf(w, 0.0, 1.0) * PI)
+					_put(k, stroll + sin(_t * 60.0) * 2.0, j * 48.0, 0.0, -_dir, Vector2(1.0 - 0.14 * j, 1.0 + 0.2 * j))
+				else:
+					var run := (_t - FLEE_FREEZE - 0.5) * (560.0 + float(k) * 40.0)
+					_put(k, stroll - _dir * run, _hop(18.0, 10.0, float(k)), -_dir * 0.2, -_dir)
 		"ghost":   # one under a sheet creeps up on another -- BOO! -- and it jumps and runs
 			var mark := _side(true, 0.13)
 			var boo := _len * 0.55
@@ -586,6 +635,31 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, 23.0, 0.0, TAU, 24, INK, 2.5, true)
 			draw_line(Vector2(0, -22), Vector2(3, -32), Color(0.4, 0.6, 0.3), 5.0, true)
 			draw_set_transform(Vector2.ZERO)
+		"panic":
+			for k in 3:
+				_sweat(k, 2.6)
+		"cower":
+			if _t > 1.0 and _t < _len - 0.9:
+				for k in 3:
+					_sweat(k, 1.4)
+					var icon: TSIcon = _actors[k]
+					var mid := icon.position + Vector2(PX * 0.5, PX * 0.55)
+					var a := 0.5 + 0.5 * sin(_t * 30.0 + float(k))
+					for side: float in [-1.0, 1.0]:   # shaking lines
+						var x := mid.x + side * (PX * 0.52 + 4.0 * a)
+						draw_arc(Vector2(x - side * 10.0, mid.y), 12.0, -0.6 if side > 0.0 else PI - 0.6, 0.6 if side > 0.0 else PI + 0.6, 6, Color(INK, 0.6), 2.0, true)
+		"flee":
+			if _t > FLEE_FREEZE - 0.05 and _t < FLEE_FREEZE + 0.7:
+				var w := (_t - FLEE_FREEZE + 0.05) / 0.75
+				for k in 3:   # a jolt of fright off each head
+					var top := _head(k) + Vector2(0.0, 2.0)
+					for r in 3:
+						var a := -PI * 0.5 + (float(r) - 1.0) * 0.6
+						var d := Vector2(cos(a), sin(a))
+						draw_line(top + d * (14.0 + 10.0 * w), top + d * (26.0 + 14.0 * w), Color(INK, 1.0 - w), 3.0, true)
+			elif _t >= FLEE_FREEZE + 0.7:
+				for k in 3:
+					_sweat(k, 3.0)
 		"ghost":
 			var icon: TSIcon = _actors[0]
 			var c := icon.position + Vector2(PX * 0.5, PX * 0.5)
@@ -606,6 +680,20 @@ func _draw() -> void:
 			if _t > boo and _t < boo + 1.0:
 				_shout(c + Vector2(0.0, -PX * 0.62), "BOO!", 30)
 				_shout(_head(1) + Vector2(0.0, -14.0), "!", 30)
+
+
+## Beads of sweat flying off critter `i`'s head, `rate` a second each side.
+func _sweat(i: int, rate: float) -> void:
+	var head := _head(i) + Vector2(0.0, PX * 0.18)
+	for j in 2:
+		var p := fposmod(_t * rate + float(i) * 0.37 + float(j) * 0.5, 1.0)
+		var side := -1.0 if j == 0 else 1.0
+		var at := head + Vector2(side * (PX * 0.3 + p * 24.0), -sin(p * PI) * 18.0 + p * 14.0)
+		var c := Color(SWEAT, 1.0 - p * p)
+		var tip := at + Vector2(-side * 3.0, -9.0)
+		draw_colored_polygon(PackedVector2Array([tip, at + Vector2(4.5, 0.0), at + Vector2(-4.5, 0.0)]), c)
+		draw_circle(at, 4.5, c, true, -1.0, true)
+		draw_arc(at, 4.5, 0.0, PI, 8, Color(INK, 0.7 * (1.0 - p * p)), 1.5, true)
 
 
 ## A word called out over a critter: inked hand lettering, centred on `at`.

@@ -320,9 +320,21 @@ func _pass_card() -> Control:
 		if absf(art.custom_minimum_size.y - want) > 1.0:
 			art.custom_minimum_size.y = want)
 	art.clip_contents = true
-	var title := TSUI.outlined(TSUI.label("Premium Pass  ·  Season %d" % TSProfile.battle_pass_season_number(), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 9)
+	var theme := TSProfile.season_theme()
+	if TSHolidayBanner.THEMES.has(theme) and not ResourceLoader.exists("res://icons/battle_pass_banner_%s.png" % theme):
+		# No painted picture for this season: the pass screen's drawn scene.
+		art.texture = null
+		var scene := TSHolidayBanner.new()
+		scene.holiday = theme
+		scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		art.add_child(scene)
+	var title := TSUI.vbox(-8)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	title.offset_top = 8.0
+	title.offset_top = 0.0
+	title.add_child(TSUI.outlined(TSUI.label("Premium Pass  ·  Season %d" % TSProfile.battle_pass_season_number(), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 9))
+	title.add_child(TSUI.outlined(TSUI.label(TSProfile.season_name(), 24, Color(1.0, 0.95, 0.74), HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 10))
 	art.add_child(title)
 	v.add_child(art)
 	# Only what's exclusive to premium this season: its critters, ship part and
@@ -347,7 +359,7 @@ func _pass_card() -> Control:
 	grid.columns = clampi(grid.get_child_count(), 1, 5)   # all on one row when they fit (five do)
 	var center := CenterContainer.new()
 	center.add_child(grid)
-	v.add_child(TSUI.label("Exclusive this season", 18, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(TSUI.label("Exclusive this season", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(center)
 	# Everything else, in one line: coins, boosters and the rest on every tier.
 	var more := TSUI.hbox(6)
@@ -364,14 +376,14 @@ func _pass_card() -> Control:
 	for perk in perks:
 		var line := TSUI.hbox(4)
 		line.add_child(TSIcon.make("check", 22))
-		line.add_child(TSUI.label(perk, 17))
+		line.add_child(TSUI.label(perk, 20))
 		pg.add_child(line)
 	var pc := CenterContainer.new()
 	pc.add_child(pg)
 	v.add_child(pc)
 	var tier := TSProfile.battle_pass_tier()
 	if tier > 0 and not TSProfile.battle_pass_purchased:
-		v.add_child(TSUI.wrap(TSUI.label("Unlocks tier 1's rewards right away!" if tier == 1 else "Unlocks your %d tiers' rewards right away!" % tier, 17, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER), 560))
+		v.add_child(TSUI.wrap(TSUI.label("Unlocks tier 1's rewards right away!" if tier == 1 else "Unlocks your %d tiers' rewards right away!" % tier, 19, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER), 560))
 	var row := TSUI.hbox(10)
 	v.add_child(row)
 	var see := TSUI.expand(TSUI.button("See the Pass", TSUI.CARD, 20, Vector2(0, 54), 4)) as Button

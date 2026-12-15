@@ -37,6 +37,7 @@ var tutorial: TSTutorial
 var _world: TSShipScene      # the crash site behind everything
 var _gap: Control            # the open stretch of Home the crash site shows through
 var _part: Dictionary        # the build / upgrade card for a camp spot or ship part
+var _expeditions: TSExpeditionCard   # the flag's pop-up (TSExpeditions)
 var _part_index := -1
 var camp_badge: Button       # the Camp level, centred under the wallet
 var camp_label: Label
@@ -100,9 +101,11 @@ func build() -> void:
 	_refresh_side()
 	Online.push_invite_level()
 	if TSProfile.invite_code != "":
+		# `here`, not self: the reply can land after Home is gone (Play was tapped).
+		var here := self
 		Online.fetch_invited_friends(func(ok: bool) -> void:
-			if ok and is_inside_tree():
-				_refresh_inbox())
+			if ok and Online.still_open(here):
+				here._refresh_inbox())
 	TSInbox.fetch(self, func() -> void:
 		_refresh_inbox()
 		TSProfile.verify_name()   # the file may rule a name out
@@ -147,6 +150,8 @@ func build() -> void:
 			_play_review.call_deferred()
 		else:
 			_open_review.call_deferred()
+	elif OS.get_name() == "iOS" and TSProfile.review_due() and _ios_review_plugin() != null:
+		_app_store_review.call_deferred()
 	TSProfile.won_since_home = false
 	var tick := Timer.new()
 	tick.wait_time = 1.0
@@ -325,9 +330,132 @@ func _refresh_camp_badge() -> void:
 
 ## Glides to the next camp spot (or, once the camp is done, the ship) with a
 ## step left.
-## The Camp badge explains the camp: what it is, how it grows and what it
-## gives -- with this camp's own numbers -- and offers to go to the next build.
+## The Camp badge: a checklist of what finishes this Camp level -- each spot in
+## the open wave, with its stage, ticked off once fully built -- and what the
+## next level gives. It changes as the camp levels up. Its (i) button explains
+## the camp (_show_camp_info). A row not done glides Home to that spot.
 func _on_camp_badge_pressed() -> void:
+	var card := TSUI.dialog(self, 600)
+	var box: VBoxContainer = card["box"]
+	var close := func() -> void:   # built afresh each time, so let it go once hidden
+		TSUI.conceal(card["root"])
+		get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free)
+	var top := TSUI.hbox(8)
+	var info := TSUI.icon_button("info", 60, TSUI.CARD)
+	info.pressed.connect(func():
+		close.call()
+		_show_camp_info())
+	top.add_child(info)
+	var ribbon := TSUI.ribbon("Your Camp", TSUI.MINT, 40, 380.0)
+	ribbon.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	top.add_child(ribbon)
+	var x := TSUI.close_button()
+	x.pressed.connect(close)
+	top.add_child(x)
+	box.add_child(top)
+	var lv := TSProfile.camp_level()
+	box.add_child(TSUI.label("Camp Lv %d" % lv, 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	# Time til launch: when the season ends the ship flies on to a new planet and
+	# a new camp starts. Ticks while the card is open.
+	var clock := PanelContainer.new()
+	clock.add_theme_stylebox_override("panel", TSUI.sb(Color.WHITE, 99, 2, 0, 12))
+	clock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var clock_row := TSUI.hbox(6)
+	clock.add_child(clock_row)
+	clock_row.add_child(TSIcon.make("clock", 28))
+	var left_label := TSUI.label("", 21, TSUI.INK)
+	clock_row.add_child(left_label)
+	var tick := func() -> void:
+		left_label.text = "Time til launch: %s" % TSUI.fmt_duration(TSProfile.seconds_until_season_reset())
+	tick.call()
+	var timer := Timer.new()
+	timer.wait_time = 1.0
+	timer.autostart = true
+	timer.timeout.connect(tick)
+	clock.add_child(timer)
+	box.add_child(clock)
+	var bar := TSUI.bar(TSUI.GOLD if lv >= TSProfile.CAMP_MAX_LEVEL else TSUI.GREEN, 18)
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.value = TSProfile.camp_level_progress()
+	box.add_child(bar)
+	var list := TSUI.card(Color(1.0, 0.97, 0.9), 20, 12, 2)
+	var rows := TSUI.vbox(6)
+	list.add_child(rows)
+	if lv >= TSProfile.CAMP_MAX_LEVEL:
+		rows.add_child(TSUI.wrap(TSUI.label("Your camp is finished! Your ship is open -- fix it up to fly to the next planet.", 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	else:
+		rows.add_child(TSUI.label("To reach Camp Lv %d:" % (lv + 1), 24, TSUI.INK))
+		for i: int in TSProfile.CAMP_WAVES[lv - 1]:
+			if i == TSProfile.CAMP_FUEL_TANK:
+				continue   # it doesn't count toward a camp level
+			rows.add_child(_camp_check_row(i, func():
+				close.call()
+				_world.glide_to_part(i)))
+		var gift := TSUI.hbox(8)
+		gift.add_child(TSIcon.make("ship" if lv + 1 >= TSProfile.CAMP_MAX_LEVEL else "coin", 34))
+		var what := "Opens your ship!" if lv + 1 >= TSProfile.CAMP_MAX_LEVEL else "+%d%% coins on every win" % ((lv + 1) * TSProfile.CAMP_COIN_BONUS_PERCENT)
+		gift.add_child(TSUI.expand(TSUI.wrap(TSUI.label("Reward: %s (now +%d%%)" % [what, TSProfile.camp_coin_bonus_percent()], 20, TSFX.COL_GAIN))))
+		rows.add_child(gift)
+	box.add_child(list)
+	TSUI.juice(box)
+	TSUI.reveal(card["root"], card["panel"])
+
+
+## One spot on the camp checklist: its picture, its name and stage, a pip for
+## each level, and a tick once it's fully built (the row faded). A row still
+## to do is a button that goes to the spot.
+func _camp_check_row(i: int, go: Callable) -> Control:
+	var done := TSProfile.part_level_of(i) >= TSProfile.part_max_level(i)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 70)
+	var face := TSUI.sb(Color(0.86, 0.97, 0.88) if done else Color.WHITE, 16, 2, 3, 6)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, face)
+	b.disabled = done
+	if not done:
+		b.pressed.connect(go)
+	var row := TSUI.hbox(10)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 10.0
+	row.offset_right = -10.0
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	# Its picture on a round cream badge, like a sticker.
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", TSUI.sb(Color(1.0, 0.95, 0.84), 99, 2, 0, 3))
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.add_child(TSIcon.make("part", 50, i))
+	row.add_child(badge)
+	var name_col := TSUI.vbox(0)
+	name_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	TSUI.expand(name_col)
+	name_col.add_child(TSUI.label(TSProfile.part_name(i), 22, TSUI.INK))
+	var sub := "Building..." if TSProfile.is_part_building(i) else ("Done!" if done else ("Not built yet" if TSProfile.part_level_of(i) == 0 else TSProfile.part_stage(i, TSProfile.part_level_of(i))))
+	name_col.add_child(TSUI.label(sub, 16, TSUI.MUTED))
+	row.add_child(name_col)
+	var pips := TSUI.hbox(4)
+	pips.alignment = BoxContainer.ALIGNMENT_CENTER
+	for n in TSProfile.part_max_level(i):
+		var pip := Panel.new()
+		pip.custom_minimum_size = Vector2(16, 16)
+		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pip.add_theme_stylebox_override("panel", TSUI.sb(TSUI.GREEN if n < TSProfile.part_level_of(i) else Color(TSUI.INK, 0.1), 99, 2, 0, 0))
+		pips.add_child(pip)
+	row.add_child(pips)
+	var mark: Control = TSIcon.make("check", 32) if done else TSUI.spacer(32)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(mark)
+	if done:
+		row.modulate.a = 0.7
+	return b
+
+
+## The camp explained (the checklist's (i)): what it is, how it grows and what
+## it gives -- with this camp's own numbers -- and the way to the next build.
+func _show_camp_info() -> void:
 	var card := TSUI.dialog(self, 600)
 	var box: VBoxContainer = card["box"]
 	box.add_child(TSUI.ribbon("Your Camp", TSUI.MINT, 40, 420.0))
@@ -360,7 +488,7 @@ func _on_camp_badge_pressed() -> void:
 		box.add_child(row)
 	var next := -1
 	for i in TSProfile.PART_COUNT:
-		if TSProfile.is_part_available(i) and not TSProfile.is_part_max_level(i):
+		if TSProfile.is_part_available(i) and not TSProfile.is_part_max_level(i) and TSProfile.part_build_block(i) != "season":
 			next = i
 			break
 	var close := func() -> void:   # built afresh each time, so let it go once hidden
@@ -381,6 +509,51 @@ func _on_camp_badge_pressed() -> void:
 	TSUI.reveal(card["root"], card["panel"])
 
 
+## The platform under the mine cart, tapped: the season's new critters, the
+## ones unlocked in colour, how many the season's trophy needs, and where to
+## get them. Built afresh each time.
+func _show_season_critters() -> void:
+	var need := TSProfile.season_critters_needed()
+	var have := mini(TSProfile.season_critters_owned(), need)
+	var card := TSUI.dialog(self, 600)
+	var box: VBoxContainer = card["box"]
+	box.add_child(TSUI.ribbon("New Friends", TSUI.PINK, 40, 420.0))
+	var text := "Everyone is here! Finish building the camp and the ship%s for the season's trophy." % (", and fill the fuel tank," if TSProfile.expeditions_open() else "") if have >= need else "Unlock %d of this season's new critters to finish the camp. Each one takes a place on the platform." % need
+	box.add_child(TSUI.wrap(TSUI.label(text, 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.label("%d / %d" % [have, need], 34, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var grid := HFlowContainer.new()
+	grid.alignment = FlowContainer.ALIGNMENT_CENTER
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	for c: int in TSProfile.season_new_critters(TSProfile.planet_season if TSProfile.planet_season > 0 else TSProfile.battle_pass_season_number()):
+		var owned := TSProfile.is_critter_unlocked(c)
+		var icon := TSIcon.make("critter", 76, c)
+		icon.silhouette = not owned
+		var tile := _got_item(icon, TSProfile.critter_name(c))
+		tile.custom_minimum_size = Vector2(98, 0)
+		grid.add_child(tile)
+	box.add_child(grid)
+	if have < need:
+		box.add_child(TSUI.wrap(TSUI.label("Find them in the Battle Pass, or buy the season's set with coins in the Collection.", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	var buttons := TSUI.hbox(12)
+	if have < need:
+		var go := TSUI.expand(TSUI.button("Battle Pass", TSUI.GREEN, 26)) as Button
+		go.pressed.connect(func(): SceneFlow.go("res://scenes/battle_pass.tscn"))
+		buttons.add_child(go)
+		var sets := TSUI.expand(TSUI.button("Collection", TSUI.SKY, 26)) as Button
+		sets.pressed.connect(func(): SceneFlow.go("res://scenes/collection.tscn"))
+		buttons.add_child(sets)
+	else:
+		var ok := TSUI.expand(TSUI.button("Yay!", TSUI.GREEN, 26)) as Button
+		ok.pressed.connect(func() -> void:
+			TSUI.conceal(card["root"])
+			get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free))
+		buttons.add_child(ok)
+	box.add_child(buttons)
+	TSUI.juice(box)
+	TSUI.reveal(card["root"], card["panel"])
+
+
 func _refresh_avatar() -> void:
 	avatar_icon.set_icon("critter", TSProfile.avatar())
 	var face := TSUI.sb(TSProfile.avatar_color(), 36, 3, 5, 6)
@@ -391,11 +564,22 @@ func _refresh_avatar() -> void:
 	collection_bar.value = TSProfile.collection_level_progress()
 
 
+## The camp fills the screen, so Home's bars reach out to its edges.
+func max_column() -> float:
+	return INF
+
+
+func _fit_safe() -> void:
+	super()
+	if is_instance_valid(side):
+		side.position = Vector2(24 + TSUI.safe_left(), 196 + TSUI.safe_top())
+
+
 # -- side tiles ------------------------------------------------------------------
 
 func _build_side_tiles() -> void:
 	side = TSUI.vbox(18)
-	side.position = Vector2(24, 196 + TSUI.safe_top())
+	side.position = Vector2(24 + TSUI.safe_left(), 196 + TSUI.safe_top())
 	side.z_index = 2
 	add_child(side)
 	streak_btn = _side_tile("flame", _open_streaks)
@@ -436,6 +620,7 @@ func _fit_side() -> void:
 		_update_node_area()
 
 
+## A round tile in Home's left-hand column.
 func _side_tile(icon: String, on_press: Callable) -> Button:
 	var b := TSUI.icon_button(icon, 96, TSUI.CARD)
 	b.pressed.connect(on_press)
@@ -449,7 +634,7 @@ func _refresh_side() -> void:
 	daily_btn.visible = TSNav.daily_unlocked() and not TSProfile.is_daily_completed_today()
 	daily_dot.visible = daily_btn.visible and TSProfile.daily_streak_last_date != TSClock.date_string()
 	pass_dot.visible = TSProfile.has_claimable_battle_pass_reward() or TSProfile.has_unclaimed_quests()
-	hunt_dot.visible = TSHunt.has_alert()
+	hunt_dot.visible = TSHunt.has_alert()   # a new day, or a finished day's coins to collect on the event's page
 	TSSnowball.roll()
 	snowball_btn.visible = TSSnowball.show_tile()
 	snowball_dot.visible = TSSnowball.has_alert()
@@ -486,6 +671,8 @@ func _build_showcase() -> void:
 	_world.nodes_enabled = TSNav.collection_unlocked()
 	_world.part_tapped.connect(_open_part)
 	_world.mine_tapped.connect(_collect_mine)
+	_world.stage_tapped.connect(_show_season_critters)
+	_world.expedition_tapped.connect(func(kind: String) -> void: _expeditions.open(kind))
 	_world.present_tapped.connect(_open_present)
 	gap.resized.connect(_update_node_area)
 	_update_node_area.call_deferred()
@@ -577,6 +764,23 @@ func _build_part_card() -> void:
 	box.add_child(close)
 
 
+## An expedition came home with `amount` of `kind`: into the wallet (fuel
+## goes to the tank by the ship) -- and if that fuel completed the season,
+## its card.
+func _expedition_back(kind: String, amount: int) -> void:
+	match kind:
+		"coins":
+			coin_pill.spend(TSProfile.coin_count - amount, TSProfile.coin_count)
+			TSFX.sparkle_burst(self, coin_pill)
+		"materials":
+			_refresh_materials()
+			TSFX.pop_coin_change(self, materials_pill, amount)
+			TSFX.sparkle_burst(self, materials_pill)
+	if not TSProfile.season_complete_pending.is_empty():
+		_expeditions.close_card()
+		_open_season_complete()
+
+
 ## Empties the mine under the ship into the materials pill.
 func _collect_mine() -> void:
 	var n := TSProfile.collect_mine()
@@ -654,11 +858,11 @@ func _fill_part_card() -> void:
 		c.queue_free()
 	if built:
 		info.add_child(TSUI.pill(TSProfile.part_stage(i, level).to_upper(), TSUI.SKY, 18))
-		info.add_child(TSUI.label("Lv %d/%d" % [level, TSProfile.PART_MAX_LEVEL], 24, TSFX.COL_GAIN))
+		info.add_child(TSUI.label("Lv %d/%d" % [level, TSProfile.part_max_level(i)], 24, TSFX.COL_GAIN))
 	else:
 		info.add_child(TSUI.pill("UNBUILT" if camp else "BROKEN", TSUI.RED_DOT, 18, Color.WHITE))
 		info.add_child(TSUI.label(TSProfile.part_stage(i, 0), 22, TSUI.MUTED))
-	info.add_child(_part_stars(level))
+	info.add_child(_part_stars(level, TSProfile.part_max_level(i)))
 	var note: Label = _part["note"]
 	var go: Button = _part["go"]
 	var costs: HBoxContainer = _part["costs"]
@@ -699,7 +903,7 @@ func _fill_part_card() -> void:
 		TSUI.restyle(go, TSUI.GOLD)
 		return
 	var verb := "Upgrade" if built else ("Build" if camp else "Fix")
-	note.text = ("Next: %s" % next) if built else ("Build it to make camp more homely." if camp else "Fix it to get your ship flying again.")
+	note.text = ("Next: %s" % next) if built else ("Build it to store fuel from expeditions -- the ship needs a full tank this season." if i == TSProfile.CAMP_FUEL_TANK else "Build it to make camp more homely." if camp else "Fix it to get your ship flying again.")
 	var cost := TSProfile.part_next_cost(i)
 	var mats := TSProfile.part_next_materials(i)
 	costs.add_child(_cost_chip("coin", TSProfile.fmt_coins(cost), TSProfile.coin_count < cost))
@@ -721,6 +925,11 @@ func _fill_part_card() -> void:
 			go.disabled = true
 			TSUI.restyle(go, TSUI.GREY)
 			note.text = "Earn building materials by winning levels, opening chests and climbing the Battle Pass."
+		"season":
+			go.text = "Opens next season"
+			go.disabled = true
+			TSUI.restyle(go, TSUI.GREY)
+			note.text = "The Fuel Tank and expeditions open next season, in %s." % TSUI.fmt_duration(TSProfile.seconds_until_season_reset())
 		"builder":
 			go.text = "Every critter is busy"
 			go.disabled = true
@@ -732,9 +941,9 @@ func _fill_part_card() -> void:
 
 
 ## Five stars, one filled per fifth of the climb (all gold at max).
-func _part_stars(level: int) -> Control:
+func _part_stars(level: int, most := TSProfile.PART_MAX_LEVEL) -> Control:
 	var row := TSUI.hbox(2)
-	var filled := ceili(5.0 * level / TSProfile.PART_MAX_LEVEL)
+	var filled := ceili(5.0 * level / most)
 	for k in 5:
 		var s := TSIcon.make("star", 26)
 		if k >= filled:
@@ -832,41 +1041,95 @@ func _built(i: int, camp_before: int) -> void:
 	var camp_now := TSProfile.camp_level()
 	if camp_now > camp_before:
 		TSUI.conceal(_part["root"])
-		if TSProfile.is_ship_open():
-			_camp_banner("Camp Lv %d!" % camp_now, "+%d%% coins on every win\nCamp complete -- now fix up your ship" % TSProfile.camp_coin_bonus_percent(), TSProfile.PART_ENGINE)
-		else:
-			var wave: Array = TSProfile.CAMP_WAVES[camp_now - 1]
-			_camp_banner("Camp Lv %d!" % camp_now, "+%d%% coins on every win\n%d new spots to build" % [TSProfile.camp_coin_bonus_percent(), wave.size()], int(wave[0]))
+		_camp_level_up(camp_before, camp_now)
 		return
 	if _part["root"].visible:
 		_fill_part_card()
 
 
-## A Camp level reached: the banner, and the world glides to what it opened --
-## the next wave's first spot, or, with the camp finished, the ship.
-func _camp_banner(title: String, sub: String, glide_to: int) -> void:
-	var banner := TSUI.card(TSUI.CARD, 30, 24, 6)
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	banner.top_level = true
-	banner.z_index = 80
-	var v := TSUI.vbox(4)
-	banner.add_child(v)
-	v.add_child(TSUI.title(title, 42))
-	v.add_child(TSUI.label(sub, 26, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	add_child(banner)
-	banner.reset_size()
-	var area := get_viewport_rect().size
-	banner.global_position = Vector2((area.x - banner.size.x) / 2.0, area.y * 0.36)
-	banner.pivot_offset = banner.size / 2.0
-	banner.scale = Vector2(0.5, 0.5)
-	var t := banner.create_tween().set_parallel(true)
-	t.tween_property(banner, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.chain().tween_interval(1.8)
-	t.chain().tween_property(banner, "modulate:a", 0.0, 0.35)
-	t.chain().tween_callback(banner.queue_free)
+## A Camp level reached: a celebration. Confetti twice and a fanfare; a card
+## with a gold "Camp Level Up!" ribbon over the camp's tent in a gold halo; the
+## old level, an arrow, and the new one stamping in; then what it gives, row
+## by row -- the bigger coin bonus, and the next wave's new spots (or, the
+## camp finished, the ship). "Awesome!" closes it, the world glides to what
+## opened, and the Camp badge bumps.
+func _camp_level_up(old_lv: int, new_lv: int) -> void:
+	var card := TSUI.dialog(self, 560)
+	var box: VBoxContainer = card["box"]
+	box.add_child(TSUI.ribbon("Camp Level Up!", TSUI.GOLD, 40, 440.0))
+	box.add_child(TSUI.halo(TSIcon.make("part", 170, TSProfile.CAMP_TENT), 240.0, TSUI.GOLD, true, 6.0))
+	var levels := TSUI.hbox(14)
+	levels.alignment = BoxContainer.ALIGNMENT_CENTER
+	var old_l := TSUI.label("Lv %d" % old_lv, 34, TSUI.MUTED)
+	levels.add_child(old_l)
+	levels.add_child(TSIcon.make("play", 40))
+	var new_l := TSUI.title("Lv %d" % new_lv, 52)
+	new_l.modulate.a = 0.0
+	levels.add_child(new_l)
+	box.add_child(levels)
+	var glide_to := TSProfile.PART_ENGINE
+	var gifts: Array = [["coin", "+%d%% coins on every win" % TSProfile.camp_coin_bonus_percent()]]
+	if TSProfile.is_ship_open():
+		gifts.append(["ship", "Camp complete -- your ship is open!"])
+	else:
+		var wave: Array = TSProfile.CAMP_WAVES[new_lv - 1]
+		glide_to = int(wave[0])
+		gifts.append(["part:%d" % glide_to, "%d new spots to build" % wave.size()])
+	var gift_rows: Array = []
+	for g in gifts:
+		var row := TSUI.card(Color(1.0, 0.95, 0.8), 18, 10, 2)
+		var h := TSUI.hbox(12)
+		row.add_child(h)
+		var parts := str(g[0]).split(":")
+		h.add_child(TSIcon.make(parts[0], 44, int(parts[1]) if parts.size() > 1 else 0))
+		h.add_child(TSUI.expand(TSUI.wrap(TSUI.label(str(g[1]), 24, TSUI.INK))))
+		row.modulate.a = 0.0
+		box.add_child(row)
+		gift_rows.append(row)
+	var ok := TSUI.button("Awesome!", TSUI.GREEN, 30, Vector2(0, 84))
+	ok.modulate.a = 0.0
+	ok.disabled = true
+	box.add_child(ok)
+	ok.pressed.connect(func():
+		TSUI.conceal(card["root"])
+		get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free)
+		_world.glide_to_part(glide_to)
+		camp_badge.pivot_offset = camp_badge.size * 0.5
+		var bump := camp_badge.create_tween()
+		bump.tween_property(camp_badge, "scale", Vector2(1.18, 1.18), 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		bump.tween_property(camp_badge, "scale", Vector2.ONE, 0.25)
+		TSFX.sparkle_burst(self, camp_badge))
+	TSUI.juice(box)
+	TSUI.reveal(card["root"], card["panel"])
 	TSFX.confetti(self)
+	TSSfx.play("popper")
 	TSHaptics.heavy()
-	_world.glide_to_part(glide_to)
+	# The new level stamps in, then each gift, then the button.
+	var tw := new_l.create_tween()
+	tw.tween_interval(0.5)
+	tw.tween_callback(func():
+		new_l.pivot_offset = new_l.size * 0.5
+		new_l.scale = Vector2(2.2, 2.2)
+		old_l.modulate.a = 0.5
+		TSSfx.play("upgrade")
+		TSHaptics.medium())
+	tw.tween_property(new_l, "modulate:a", 1.0, 0.1)
+	tw.parallel().tween_property(new_l, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func():
+		TSFX.sparkle_burst(self, new_l)
+		TSFX.confetti(self)
+		TSSfx.play("popper"))
+	for row: Control in gift_rows:
+		tw.tween_interval(0.25)
+		tw.tween_callback(func():
+			row.pivot_offset = row.size * 0.5
+			row.scale = Vector2(0.85, 0.85)
+			TSSfx.play("coin"))
+		tw.tween_property(row, "modulate:a", 1.0, 0.15)
+		tw.parallel().tween_property(row, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.2)
+	tw.tween_callback(func(): ok.disabled = false)
+	tw.tween_property(ok, "modulate:a", 1.0, 0.2)
 
 
 func _build_chest_tray() -> void:
@@ -1276,6 +1539,25 @@ func _play_review() -> void:
 	Engine.get_singleton("EggReview").requestReview()
 
 
+
+## The EggAnalytics iOS plugin, if this build's has the App Store rating sheet.
+static func _ios_review_plugin() -> Object:
+	if not Engine.has_singleton("EggAnalytics"):
+		return null
+	var p: Object = Engine.get_singleton("EggAnalytics")
+	return p if p.has_method("requestReview") else null
+
+
+## The same on iPhone and iPad: Apple's own rating sheet (SKStoreReviewController)
+## after a win, at the same levels as Play's. Apple shows it at most three
+## times a year and never says if they rated, so it's counted as asked.
+func _app_store_review() -> void:
+	await _settled()
+	if not is_inside_tree():
+		return
+	TSProfile.note_review_asked()
+	_ios_review_plugin().requestReview()
+
 ## Without the plugin: a button to the Play listing's review page, a later, or
 ## never. Counted as asked as it goes up, so Back is a later.
 func _open_review() -> void:
@@ -1331,7 +1613,7 @@ func _open_notify_ask() -> void:
 	var art := TSIcon.make("chest", 140, 0, "rare")
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(art)
-	box.add_child(TSUI.wrap(TSUI.label("We can let you know when a chest is ready, a build is done or a new Daily Egg hatches.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.wrap(TSUI.label("We can let you know when a chest is ready, %s or a new Daily Egg hatches." % ("an expedition is back" if TSProfile.expeditions_open() else "a build is done"), 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var yes := TSUI.button("Yes, remind me", TSUI.GREEN, 30, Vector2(0, 84))
 	yes.pressed.connect(func():
 		TSProfile.set_toggle("notifications_enabled", true)
@@ -1576,14 +1858,18 @@ func _open_invite() -> void:
 	TSUI.conceal(_inbox["root"])
 	_fill_invite()
 	TSUI.reveal(_invite["root"], _invite["panel"])
+	var here := self
 	Online.ensure_invite_code(func(_code: String) -> void:
-		if is_inside_tree() and _invite["root"].visible:
-			_fill_invite()
+		if not Online.still_open(here):
+			return
+		if here._invite["root"].visible:
+			here._fill_invite()
 		Online.fetch_invited_friends(func(ok: bool) -> void:
-			if ok and is_inside_tree():
-				_refresh_inbox()
-				if _invite["root"].visible:
-					_fill_invite()))
+			if not ok or not Online.still_open(here):
+				return
+			here._refresh_inbox()
+			if here._invite["root"].visible:
+				here._fill_invite()))
 
 
 func _close_invite() -> void:
@@ -1714,19 +2000,20 @@ func _fill_invite() -> void:
 				_fill_invite()
 				return
 			enter.disabled = true
+			var here := self
 			Online.redeem_invite(typed, func(result: String) -> void:
-				if not is_inside_tree():
+				if not Online.still_open(here):
 					return
-				_invite_note = {"ok": "", "own": "That's your own code!", "unknown": "That code wasn't found. Check it and try again.",
+				here._invite_note = {"ok": "", "own": "That's your own code!", "unknown": "That code wasn't found. Check it and try again.",
 					"used": "You've already entered a friend's code.", "new_only": "Friend codes are for new players, in their first week.",
 					"device": "A friend's code was already entered on this phone.", "unavailable": "Couldn't connect. Try again when you're online."}.get(result, "")
 				if result == "ok":
 					TSAnalytics.event("invite_redeem")
-					_refresh_inbox()
-					TSUI.conceal(_invite["root"])
-					_open_inbox()   # the welcome gift waits there
+					here._refresh_inbox()
+					TSUI.conceal(here._invite["root"])
+					here._open_inbox()   # the welcome gift waits there
 				else:
-					_fill_invite())
+					here._fill_invite())
 		enter.pressed.connect(go)
 		entry.text_submitted.connect(func(_t: String) -> void: go.call())
 	TSUI.juice(box)
@@ -1920,7 +2207,7 @@ func _open_season_complete() -> void:
 	var d := TSUI.dialog(self, 600)
 	var box: VBoxContainer = d["box"]
 	box.add_child(TSUI.ribbon("Season Complete!", TSUI.GOLD, 38, 480.0))
-	box.add_child(TSUI.wrap(TSUI.label(("You built the %s all the way up -- every site and the whole ship" % TSProfile.season_title(theme)) + (" -- and found %d of its new critters!" % TSProfile.season_critters_needed() if TSProfile.season_critters_needed() > 0 else "!"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.wrap(TSUI.label(("You built the %s all the way up -- every site and the whole ship%s" % [TSProfile.season_title(theme), " -- and filled the fuel tank" if TSProfile.expeditions_open() else ""]) + (", and found %d of its new critters!" % TSProfile.season_critters_needed() if TSProfile.season_critters_needed() > 0 else "!"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var row := TSUI.hbox(30)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var plate := TSUI.card(SEASON_TINTS.get(theme, TSUI.CARD), 24, 12, 4)
@@ -1976,9 +2263,9 @@ func _fill_trophies() -> void:
 		c.queue_free()
 	var need := TSProfile.season_critters_needed()
 	if need > 0 and not TSProfile.has_planet_trophy():
-		flow.add_child(TSUI.wrap(TSUI.label("This season's trophy: build every site and the whole ship, and unlock %d of the season's new critters (%d/%d)." % [need, mini(TSProfile.season_critters_owned(), need), need], 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
+		flow.add_child(TSUI.wrap(TSUI.label("This season's trophy: build every site and the whole ship%s, and unlock %d of the season's new critters (%d/%d)." % [", fill the fuel tank" if TSProfile.expeditions_open() else "", need, mini(TSProfile.season_critters_owned(), need), need], 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 	if TSProfile.season_trophies.is_empty():
-		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
+		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet%s, to win its trophy, a critter, and +%d%% coins and materials for good." % [", and fill its fuel tank" if TSProfile.expeditions_open() else "", TSProfile.SEASON_TROPHY_BONUS_PERCENT], 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 		return
 	for t in TSProfile.season_trophies:
 		var theme := str((t as Dictionary).get("theme", "autumn"))
@@ -2151,6 +2438,10 @@ func _build_dialogs() -> void:
 	_build_settings()
 	_build_profile()
 	_build_part_card()
+	_expeditions = TSExpeditionCard.new()
+	add_child(_expeditions)
+	_expeditions.build(self)
+	_expeditions.collected.connect(_expedition_back)
 	TSUI.juice(self)
 
 
@@ -2446,10 +2737,10 @@ func _start_home_tutorial() -> void:
 		var chest_rect := func() -> Rect2: return (_chest_slots[slot]["btn"] as Control).get_global_rect()
 		steps.append({"rect": chest_rect, "text": "Here's a free chest to get you started!"})
 		steps.append({"rect": chest_rect, "text": "Tap it to start unlocking.", "gate": true})
-		steps.append({"rect": tray.get_global_rect(), "text": "It opens in %s. Tap it again then to collect coins, or open it sooner with coins. One chest unlocks at a time." % TSChests.format_unlock_time(TSChests.COMMON)})
-	steps.append({"rect": tray.get_global_rect(), "text": "Win 3 levels to earn another chest."})
-	steps.append({"rect": pass_btn.get_global_rect(), "text": "The Battle Pass is open! Hearts left on a win become stars, and stars climb the tiers for coins."})
-	steps.append({"rect": hunt_btn.get_global_rect(), "text": "And the 7-Day Eggsperience: three quests a day for a week, with coins for every day you finish."})
+		steps.append({"rect": tray.get_global_rect, "text": "It opens in %s. Tap it again then to collect coins, or open it sooner with coins. One chest unlocks at a time." % TSChests.format_unlock_time(TSChests.COMMON)})
+	steps.append({"rect": tray.get_global_rect, "text": "Win 3 levels to earn another chest."})
+	steps.append({"rect": pass_btn.get_global_rect, "text": "The Battle Pass is open! Hearts left on a win become stars, and stars climb the tiers for coins, critters and more."})
+	steps.append({"rect": hunt_btn.get_global_rect, "text": "And the 7-Day Eggsperience: three quests a day for a week, with coins for every day you finish."})
 	tutorial.start(steps)
 
 
@@ -2464,8 +2755,8 @@ func _tutorial_chest_slot() -> int:
 ## The first visit to Home (a player already past the camp's unlock has had
 ## it explained): where the story is going.
 ## The first of Home's one-time walkthroughs still to see, if any: the story
-## first (a new player's first Home visit is often level 7, past the camp's
-## unlock), then the chests and pass, the Daily Egg, the camp.
+## first. After level 4 the camp comes right behind it, and then the Collection
+## (TSNav.first_visit_due); later, the chests and pass, and the Daily Egg.
 func _start_walkthrough() -> bool:
 	if not TSProfile.ship_story_seen:
 		_start_ship_story()
@@ -2473,6 +2764,11 @@ func _start_walkthrough() -> bool:
 		return true
 	elif TSProfile.must_name():
 		_start_naming()
+	elif TSNav.first_visit_due():
+		if TSProfile.camp_callout_seen:
+			_on_to_collection()
+		else:
+			_start_camp_callout()
 	elif TSNav.features_unlocked() and not TSProfile.home_tutorial_seen:
 		_start_home_tutorial()
 	elif daily_btn.visible and not TSProfile.daily_callout_seen:
@@ -2503,11 +2799,12 @@ func _start_ship_story() -> void:
 		TSProfile.ship_story_seen = true
 		TSProfile.save()
 		_start_walkthrough.call_deferred(), CONNECT_ONE_SHOT)   # and on to whatever else is new here
-	var ship := _world.get_global_rect().position + _world.ship_screen_rect().position
-	var spot := Rect2(ship, _world.ship_screen_rect().size)
+	var spot := func() -> Rect2:
+		var ship: Rect2 = _world.ship_screen_rect()
+		return Rect2(_world.get_global_rect().position + ship.position, ship.size)
 	tutorial.start([
 		{"rect": spot, "text": "Our ship crash-landed on this planet! To get off it, we have to rebuild the camp and fix up the ship."},
-		{"rect": spot, "text": "Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly!"},
+		{"rect": spot, "text": "Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly!"}.merged({"next": "Next"} if TSNav.first_visit_due() else {}),
 	])
 
 
@@ -2518,7 +2815,7 @@ func _start_daily_callout() -> void:
 	tutorial.finished.connect(func():
 		TSProfile.daily_callout_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
-	tutorial.start([{"rect": daily_btn.get_global_rect(), "text": "The Daily Egg is here! A new egg every day -- crack it for coins and a streak."}])
+	tutorial.start([{"rect": daily_btn.get_global_rect, "text": "The Daily Egg is here! A new egg every day -- crack it for coins and a streak."}])
 
 
 ## The first visit once the camp's nodes appear: the world glides to the
@@ -2538,9 +2835,20 @@ func _start_camp_callout() -> void:
 		return
 	tutorial.finished.connect(func():
 		TSProfile.camp_callout_seen = true
-		TSProfile.save(), CONNECT_ONE_SHOT)
-	var at := _world.get_global_rect().position + _world.node_screen_position(TSProfile.CAMP_FIRE)
-	tutorial.start([{"rect": Rect2(at - Vector2(48, 48), Vector2(96, 96)), "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}])
+		TSProfile.save()
+		if TSNav.first_visit_due():
+			_on_to_collection.call_deferred(), CONNECT_ONE_SHOT)
+	var plus := func() -> Rect2:
+		var at: Vector2 = _world.get_global_rect().position + _world.node_screen_position(TSProfile.CAMP_FIRE)
+		return Rect2(at - Vector2(48, 48), Vector2(96, 96))
+	tutorial.start([{"rect": plus, "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}.merged({"next": "Next"} if TSNav.first_visit_due() else {})])
+
+
+## The first visit's last stop: the Collection, which runs its own walkthrough.
+func _on_to_collection() -> void:
+	await _settled()
+	if is_inside_tree() and TSNav.first_visit_due():
+		SceneFlow.slide("res://scenes/collection.tscn", -1)
 
 
 ## Android back: close whatever is open; with nothing open, Home quits.
@@ -2549,6 +2857,9 @@ func on_back_requested() -> bool:
 		return true   # Update Required can't be closed
 	if _chest["root"].visible:
 		_close_chest()
+		return true
+	if _expeditions.is_open():
+		_expeditions.close_card()
 		return true
 	if _invite["root"].visible:
 		_close_invite()

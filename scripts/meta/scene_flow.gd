@@ -60,7 +60,9 @@ func _notification(what: int) -> void:
 	# network's time -- the phone may have been offline at launch -- then fly
 	# on if a new season has begun.
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
-		TSClock.sync(self, _check_new_season)
+		# Deferred: the tree takes no new child while it is handing out this
+		# notification, so the request could not be added and was never sent.
+		TSClock.sync.call_deferred(self, _check_new_season)
 
 
 ## A new season while the game sat in the background: on Home, the ship flies

@@ -85,6 +85,21 @@ func _run() -> void:
 		await get_tree().process_frame
 	_check("a double-tap pop ends the lesson", not _tutorial.visible and TSProfile.tutorial_seen and _popped)
 	_check("tutorial_complete still fires only when level 1 is won", (state == State.WON) == (not _last_analytics("tutorial_complete").is_empty()))
+	# Then the goal: one card, once, pointing at the hole to dig.
+	TSProfile.goal_tutorial_seen = false
+	_start_goal_card()
+	await get_tree().create_timer(GOAL_CARD_AFTER + 0.2).timeout
+	_check("then a card says what the goal is", _tutorial.on_step("goal") and str(_tutorial._text.text).contains("dig a %dx%d hole" % [_escape_size(), _escape_size()]))
+	var stray := InputEventMouseButton.new()
+	stray.button_index = MOUSE_BUTTON_LEFT
+	stray.pressed = true
+	_tutorial._shown_ms = Time.get_ticks_msec()
+	_tutorial.gui_input.emit(stray)
+	await get_tree().process_frame
+	_check("a stray tap just after it opens doesn't close it", _tutorial.visible)
+	_tutorial._on_next()
+	await get_tree().process_frame
+	_check("Got it! closes it for good, the arrow back on a match", not _tutorial.visible and TSProfile.goal_tutorial_seen and _pointer.visible and _aimed() >= TSBoard.MIN_MATCH)
 	# Skip, on a fresh egg: the walkthrough's own Skip, reported, and the lesson counts as seen.
 	TSAnalytics.recent.clear()
 	TSProfile.tutorial_seen = false
@@ -161,14 +176,17 @@ func _run() -> void:
 	_check("level 2 plays a two-layer egg", board.shell_depth == 2)
 	_check("level 2 has no arrow before a miss", not _pointer.visible)
 	_aim_at_miss()
+	_refresh_piece()
+	_check("aiming at a miss says nothing about a free miss", not is_instance_valid(_free_miss) and not _aim_bubble_on)
 	_drop()
+	_check("a missed piece landing does", is_instance_valid(_free_miss))
 	await get_tree().process_frame
 	_check("level 2's first miss is free", lives == LIVES and state == State.PLAYING)
 	aimed = _aimed()
 	_check("and aims the next piece at a match (%d pieces), arrow up" % aimed, _pointer.visible and aimed >= TSBoard.MIN_MATCH)
-	notes = _hud.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text.begins_with("Free miss!"))
-	_check("and no note on the board", notes.is_empty())
+	_free_miss.free()
 	_drop()   # where the arrow points
+	_check("a match says nothing of a free miss", not is_instance_valid(_free_miss))
 	await get_tree().process_frame
 	_check("a match on level 2 brings no arrow", state != State.PLAYING or not _pointer.visible)
 	_close_cards()
@@ -200,6 +218,24 @@ func _run() -> void:
 	_missed()
 	_check("a Daily Egg's first miss costs a heart at level 2", lives == LIVES - 1)
 	is_daily = false
+	_close_cards()
+	_start_level(1)
+
+	# Next Level: the HUD springs back as the pieces card opens, its spotlight with it.
+	_close_cards()
+	TSProfile.last_level = 9
+	TSProfile.pieces_intro_seen = true
+	_start_level(9)
+	await get_tree().process_frame
+	for n: Control in _tray_nodes + _top_nodes + [_under_hearts]:
+		_hud_slid[n] = n.position
+	_slide_hud_back()
+	TSProfile.pieces_intro_seen = false
+	await _start_pieces_intro()
+	_check("the pieces card opens as the HUD springs back", _tutorial.visible)
+	await get_tree().create_timer(0.9).timeout
+	var want := _pieces_pill.get_global_rect()
+	_check("its spotlight sits on the counter (%s on %s)" % [_tutorial._hole, want], _tutorial._hole.encloses(want) and _tutorial._hole.get_center().distance_to(want.get_center()) < 2.0 and _tutorial._hole.size.x < want.size.x + 28.0)
 	_close_cards()
 	_start_level(1)
 

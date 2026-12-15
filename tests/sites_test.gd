@@ -18,9 +18,9 @@ func _ready() -> void:
 	TSProfile.use_test_profile(30)
 	var camp: Array = []
 	for i in TSProfile.PART_COUNT:
-		if TSProfile.is_camp(i):
+		if TSProfile.is_camp(i) and i != TSProfile.CAMP_FUEL_TANK:   # the Fuel Tank looks the same every season
 			camp.append(i)
-	_check("20 camp spots", camp.size() == 20)
+	_check("20 seasonal camp spots (and the Fuel Tank)", camp.size() == 20 and TSProfile.is_camp(TSProfile.CAMP_FUEL_TANK))
 	TSProfile.planet_theme = "autumn"
 	_check("the autumn planet keeps the camp's names", TSProfile.part_name(TSProfile.CAMP_FIRE) == "Campfire" and TSProfile.part_stage(TSProfile.CAMP_FIRE, 4) == "Bonfire")
 	for theme in TSSites.THEMES:

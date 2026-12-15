@@ -6,13 +6,16 @@ extends RefCounted
 
 ## What a new player meets, one thing at a time. Level 1 is the hands-on aim
 ## and drop, level 2 is sliding, level 3 is bombs. After that, one new mechanic
-## about every 2-3 levels, and Play Next keeps going until Home's features:
-##   6 Any Piece, 9 piece counter, 10 tie-downs (already on the egg),
+## about every 2-3 levels, and Play Next keeps going until Home's features, but
+## for one stop on Home after level 4 (first_visit_due):
+##   5 ship story + camp building + Collection, 6 Any Piece, 9 piece counter, 10 tie-downs (already on the egg),
 ##   13 Rocks, 15 chest + Battle Pass + Eggsperience, 16 Starter Sprinkle,
-##   19 Collection (18 is the level after the first challenge), 21 Daily Egg.
+##   19 the win card's X and coins ad (18 is the level after the first
+##   challenge), 21 Daily Egg.
 ## LEGACY_* are the gates this replaced. A save that had already passed one
 ## keeps it (TSProfile.unlock_floor); a new player uses the levels above.
-const COLLECTION_UNLOCK_LEVEL := 19
+const COLLECTION_UNLOCK_LEVEL := 5 # and the camp's build spots on Home
+const FULL_WIN_CARD_LEVEL := 19 # before it, the win card has no X and no coins ad: Next Level, and Home from level 5
 const CLUBS_UNLOCK_LEVEL := 25
 const FEATURES_UNLOCK_LEVEL := 15 # chest tray + Battle Pass + Eggsperience (with their Home walkthrough)
 const DAILY_UNLOCK_LEVEL := 21 # the Daily Egg tile on Home
@@ -25,6 +28,13 @@ const LOCKED_ALPHA := 0.45
 
 static func collection_unlocked() -> bool:
 	return TSProfile.last_level >= COLLECTION_UNLOCK_LEVEL or TSProfile.unlock_floor >= LEGACY_COLLECTION_UNLOCK_LEVEL
+
+
+## The stop after level 4: Home's ship story and camp, then the Collection,
+## whose Play goes back to the levels. Due until the Collection's gift is taken,
+## so Replay Tips never brings it back.
+static func first_visit_due() -> bool:
+	return collection_unlocked() and not TSProfile.collection_tutorial_seen and not TSProfile.collection_gift_claimed
 
 
 static func clubs_unlocked() -> bool:
@@ -52,11 +62,11 @@ static func social_enabled() -> bool:
 ## then their tabs say so.
 const LEADERBOARDS_OPEN_DATE := "2026-11-11"
 const LEADERBOARDS_SOON := "Leaderboards open November 11!"
-## Clubs open January 7, 2027 (as a beta: their teams are simulated on the phone).
-## "" would keep them "coming soon" with no date.
-const CLUBS_OPEN_DATE := "2027-01-07"
-const CLUBS_SOON := "Clubs open January 7!"
-const CLUBS_SOON_TAG := "JAN 7"
+## Clubs have no date yet: "" keeps them "coming soon" (their teams are still
+## simulated on the phone). A "YYYY-MM-DD" here would open them that day.
+const CLUBS_OPEN_DATE := ""
+const CLUBS_SOON := "Clubs are coming soon!"
+const CLUBS_SOON_TAG := "SOON"
 
 
 static func leaderboards_open() -> bool:
@@ -67,9 +77,9 @@ static func leaderboards_open_on(date: String) -> bool:   # a "YYYY-MM-DD" local
 	return date >= LEADERBOARDS_OPEN_DATE
 
 
-## Clubs (teams) open on their own date.
+## Clubs (teams) open on their own date, in the editor too.
 static func clubs_open() -> bool:
-	return social_enabled() or clubs_open_on(TSClock.date_string())
+	return TSTunables.get_bool("social_enabled") or clubs_open_on(TSClock.date_string())
 
 
 static func clubs_open_on(date: String) -> bool:

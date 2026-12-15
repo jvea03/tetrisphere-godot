@@ -326,7 +326,7 @@ func _test_building() -> void:
 	TSProfile.start_part_build(p)
 	var coins := TSProfile.coin_count
 	var skip := TSProfile.part_build_skip_cost(p)
-	_check("finishing early costs %d coins" % skip, skip > 0 and TSProfile.skip_part_build(p) and TSProfile.coin_count == coins - skip and TSProfile.part_level_of(p) == 3)
+	_check("finishing early costs %d coins" % skip, skip > 0 and skip == maxi(1, ceili(TSProfile.part_build_seconds_left(p) / 60.0)) * 40 and TSProfile.skip_part_build(p) and TSProfile.coin_count == coins - skip and TSProfile.part_level_of(p) == 3)
 	# Where materials come from.
 	var before := TSProfile.materials
 	TSProfile.claim_battle_pass_free(1)
@@ -358,13 +358,13 @@ func _test_collection() -> void:
 	var all_broken := true
 	for p in TSProfile.PART_COUNT:
 		all_broken = all_broken and not TSProfile.is_part_fixed(p)
-	_check("every camp spot and ship part starts broken", all_broken and TSProfile.parts_fixed() == 0 and TSProfile.PART_COUNT == 29 and TSProfile.camp_spot_count() == 20)
+	_check("every camp spot and ship part starts broken", all_broken and TSProfile.parts_fixed() == 0 and TSProfile.PART_COUNT == 30 and TSProfile.camp_spot_count() == 21)
 	_check("the ship waits for the camp: no fixing the engine yet", not TSProfile.is_ship_open() and not TSProfile.improve_part(TSProfile.PART_ENGINE))
 	# The camp opens in waves of five; each finished wave is a Camp level.
 	var wave_sizes_ok := TSProfile.CAMP_WAVES.size() == 4
 	for w in TSProfile.CAMP_WAVES:
-		wave_sizes_ok = wave_sizes_ok and (w as Array).size() == 5
-	_check("the camp is four waves of five spots", wave_sizes_ok)
+		wave_sizes_ok = wave_sizes_ok and (w as Array).size() == (6 if (w as Array).has(TSProfile.CAMP_FUEL_TANK) else 5)
+	_check("the camp is four waves of five spots (the first has the Fuel Tank too)", wave_sizes_ok)
 	_check("it starts at Camp Lv 1 with only the first wave open", TSProfile.camp_level() == 1 and TSProfile.is_part_available(TSProfile.CAMP_WELL) and not TSProfile.is_part_available(TSProfile.CAMP_LOOKOUT) and not TSProfile.improve_part(TSProfile.CAMP_HAMMOCK))
 	var coins := TSProfile.coin_count
 	var points_before_camp := TSProfile.collection_points()
@@ -380,7 +380,14 @@ func _test_collection() -> void:
 		for p in TSProfile.CAMP_WAVES[w]:
 			while TSProfile.improve_part(p):
 				pass
-	_check("finishing all four waves (Camp Lv %d) opens the ship" % TSProfile.CAMP_MAX_LEVEL, TSProfile.camp_level() == TSProfile.CAMP_MAX_LEVEL and TSProfile.camp_spots_done() == 20 and TSProfile.is_ship_open())
+	# The Fuel Tank opens with expeditions (next season) and never holds back a level.
+	var tank_locked := not TSProfile.expeditions_open()
+	_check("finishing all four waves (Camp Lv %d) opens the ship" % TSProfile.CAMP_MAX_LEVEL, TSProfile.camp_level() == TSProfile.CAMP_MAX_LEVEL and TSProfile.camp_spots_done() == (20 if tank_locked else 21) and TSProfile.is_ship_open())
+	if tank_locked:
+		_check("the Fuel Tank waits for expeditions' season", not TSProfile.improve_part(TSProfile.CAMP_FUEL_TANK) and TSProfile.part_build_block(TSProfile.CAMP_FUEL_TANK) == "season")
+		TSProfile.expeditions_season = 1
+		_check("and builds once they open", TSProfile.improve_part(TSProfile.CAMP_FUEL_TANK) and TSProfile.camp_spots_done() == 21)
+		TSProfile.expeditions_season = 3
 	var fix_cost := TSProfile.part_next_cost(TSProfile.PART_ENGINE)
 	_check("then the engine can be fixed, for %s" % TSProfile.fmt_coins(fix_cost), TSProfile.improve_part(TSProfile.PART_ENGINE) and TSProfile.part_stage(TSProfile.PART_ENGINE, 1) == "Running")
 	while TSProfile.improve_part(TSProfile.PART_ENGINE):
@@ -460,6 +467,8 @@ func _test_collection() -> void:
 	var was_tut := TSProfile.tutorial_seen
 	var was_levels := TSProfile.part_level.duplicate()
 	var was_number := TSProfile.planet_number
+	var was_level := TSProfile.last_level
+	TSProfile.last_level = 1
 	TSProfile.tutorial_seen = false
 	for i in TSProfile.PART_COUNT:
 		TSProfile.part_level[i] = 0
@@ -473,6 +482,25 @@ func _test_collection() -> void:
 	TSProfile.tutorial_seen = was_tut
 	TSProfile.intro_seen = true
 	_check("and flies on once it has", TSProfile.voyage_due())
+	TSProfile.tutorial_seen = false
+	_check("not while still on level 1's walkthrough", not TSProfile.voyage_due())
+	TSProfile.last_level = 2
+	_check("but past level 1 it flies on, even if the walkthrough was never marked seen", TSProfile.voyage_due())
+	TSProfile.tutorial_seen = true
+	TSProfile.last_level = was_level
+	# A planet reached with the clock set ahead (season 5 is autumn again).
+	var was_synced := TSClock.synced
+	TSProfile.planet_season = 5
+	TSProfile.planet_theme = "autumn"
+	TSClock.synced = false
+	_check("a planet from a season to come is left alone without the network's time", not TSProfile.voyage_due() and TSProfile.planet_season == 5)
+	TSClock.synced = true
+	_check("with it, the ship flies on to this season's", TSProfile.voyage_due() and TSProfile.take_voyage() > 0 and TSProfile.planet_theme == "newyear" and TSProfile.planet_season == 3 and not TSProfile.voyage_due())
+	TSProfile.planet_season = 7
+	_check("already dressed for this season: it stays, camp and all", not TSProfile.voyage_due() and TSProfile.planet_season == 3)
+	TSClock.synced = was_synced
+	TSProfile.planet_number = was_number
+	TSProfile.tutorial_seen = was_tut
 	TSProfile.intro_seen = was_intro
 	TSProfile.part_level = was_levels
 	TSClock.offset = was_clock
@@ -525,8 +553,19 @@ func _test_hunt() -> void:
 	TSHunt.note_level_reached(TSHunt.goal_level(1, 0))
 	TSProfile.record_quest_event("clear", 60)
 	TSProfile.record_quest_event("booster", 1)
-	_check("finishing day 1's quests pays its coins", TSHunt.day_claimed(1) and TSProfile.coin_count > before)
-	_check("and lists them for the win card", TSProfile.coin_notices.size() == 1)
+	_check("finishing day 1's quests readies its coins, unpaid", TSHunt.claimable(1) and not TSHunt.day_claimed(1) and TSProfile.coin_count == before)
+	_check("and lights the event's dot", TSHunt.has_alert())
+	_check("collecting pays them, once", TSHunt.claim(1) > 0 and TSHunt.day_claimed(1) and TSProfile.coin_count > before and TSHunt.claim(1) == 0)
+	_check("nothing listed for the win card", TSProfile.coin_notices.is_empty())
+	# Day 2 finished but never collected: a new hunt pays it rather than lose it.
+	TSHunt.start_day -= 1
+	TSHunt.note_level_reached(TSHunt.goal_level(2, 0))
+	TSHunt.progress[1]["sticker"] = 1
+	var left_unclaimed := TSHunt.claimable(2) or TSProfile.collection_level() < 2
+	before = TSProfile.coin_count
+	TSHunt.start_day -= TSHunt.HUNT_LENGTH_DAYS
+	TSHunt.roll()
+	_check("a new hunt pays a finished day left uncollected", not TSHunt.claimable(2) and (TSProfile.coin_count > before or TSProfile.collection_level() < 2) and left_unclaimed)
 
 
 func _test_purchases() -> void:
@@ -781,11 +820,11 @@ func _test_cadence() -> void:
 	TSProfile.unlock_floor = 0
 	TSProfile.piece_counter_legacy = false
 	TSProfile.last_level = 8
-	_check("a new player at 8 has no collection, features or daily egg", not TSNav.collection_unlocked() and not TSNav.features_unlocked() and not TSNav.daily_unlocked())
+	_check("a new player at 8 has the collection, but no features or daily egg", TSNav.collection_unlocked() and not TSNav.features_unlocked() and not TSNav.daily_unlocked())
 	_check("and no piece counter yet", TSLevels.piece_budget(8) == 0 and TSLevels.piece_budget(9) > 0)
 	var l2 := TSLevels.rules_for_level(2)
 	_check("level 2 is a thin shell, a small hole and a helpful deal", int(l2["shell_depth"]) == 2 and int(l2["escape_size"]) == 2 and float(l2["common_bias"]) >= 0.9)
-	_check("the early gates are spaced out", TSProfile.SWAP_UNLOCK_LEVEL >= TSProfile.BOMB_UNLOCK_LEVEL + 2 and TSProfile.ROCKS_UNLOCK_LEVEL >= TSProfile.SWAP_UNLOCK_LEVEL + 2 and TSNav.FEATURES_UNLOCK_LEVEL > 10 and TSNav.COLLECTION_UNLOCK_LEVEL >= TSNav.FEATURES_UNLOCK_LEVEL + 2 and TSNav.DAILY_UNLOCK_LEVEL >= TSNav.COLLECTION_UNLOCK_LEVEL + 2 and int(TSSales.offer("starter_sprinkle")["level"]) > TSProfile.ROCKS_UNLOCK_LEVEL)
+	_check("the early gates are spaced out", TSProfile.SWAP_UNLOCK_LEVEL >= TSProfile.BOMB_UNLOCK_LEVEL + 2 and TSProfile.ROCKS_UNLOCK_LEVEL >= TSProfile.SWAP_UNLOCK_LEVEL + 2 and TSNav.FEATURES_UNLOCK_LEVEL > 10 and TSNav.COLLECTION_UNLOCK_LEVEL < TSProfile.SWAP_UNLOCK_LEVEL and TSNav.DAILY_UNLOCK_LEVEL >= TSNav.FEATURES_UNLOCK_LEVEL + 2 and int(TSSales.offer("starter_sprinkle")["level"]) > TSProfile.ROCKS_UNLOCK_LEVEL)
 	TSProfile.unlock_floor = 9
 	_check("an older save past 5 keeps the collection", TSNav.collection_unlocked())
 	_check("and past 7 keeps home features", TSNav.features_unlocked())
@@ -828,7 +867,7 @@ func _test_level_music() -> void:
 		distinct[orders[k]] = true
 	_check("each round of level songs plays all %d once" % TSSfx.level_songs().size(), rounds_ok)
 	var xmas := TSSfx.level_songs("christmas")
-	_check("the Christmas season adds its jingle to the rotation, and only then", xmas.size() == TSSfx.LEVEL_MUSIC.size() + 1 and xmas.has("res://audio/christmas_puzzle_jingle.mp3") and TSSfx.level_songs("autumn") == TSSfx.LEVEL_MUSIC and ResourceLoader.exists("res://audio/christmas_puzzle_jingle.mp3"))
+	_check("Christmas plays Christmas Puzzle on Home, the usual level songs in levels", xmas == TSSfx.LEVEL_MUSIC and TSSfx.menu_song("christmas") == "res://audio/christmas_puzzle.mp3" and ResourceLoader.exists("res://audio/christmas_puzzle.mp3") and TSSfx.menu_song("autumn") == TSSfx.MENU_MUSIC and not ResourceLoader.exists("res://audio/christmas_puzzle_jingle.mp3"))
 	_check("the boss song is there, looping on its own, and not in the level rotation", ResourceLoader.exists(TSSfx.BOSS_MUSIC) and not TSSfx.level_songs().has(TSSfx.BOSS_MUSIC) and TSSfx.MUSIC_VOLUME_DB.has("boss"))
 	_check("no level song plays twice in a row", no_repeat)
 	_check("the order is shuffled round to round", distinct.size() > 1)
@@ -882,12 +921,11 @@ func _test_clock() -> void:
 
 
 # Leaderboards and the win streak open on their dates (the editor has them on
-# regardless); so do Clubs, on January 7, 2027.
+# regardless); Clubs have no date yet and stay "coming soon", in the editor too.
 func _test_soon() -> void:
 	_check("leaderboards stay shut the day before November 11 and open on it",
 		not TSNav.leaderboards_open_on("2026-11-10") and TSNav.leaderboards_open_on("2026-11-11") and TSNav.leaderboards_open_on("2027-01-02"))
-	_check("Clubs stay shut the day before January 7 and open on it",
-		not TSNav.clubs_open_on("2027-01-06") and TSNav.clubs_open_on("2027-01-07") and TSNav.clubs_open_on("2027-06-01"))
+	_check("Clubs stay shut, with no date", not TSNav.clubs_open() and not TSNav.clubs_open_on("2027-01-07") and not TSNav.clubs_open_on("2030-01-01"))
 	_check("the win streak stays off the day before November 4 and starts on it",
 		not TSNav.win_streak_open_on("2026-11-03") and TSNav.win_streak_open_on("2026-11-04") and TSNav.win_streak_open_on("2027-01-02"))
 	var released := TSNav.as_released

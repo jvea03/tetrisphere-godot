@@ -12,9 +12,34 @@ and What's New is the 1.3.9 Christmas notes from store/aso.md.
 Live today (1.0 and 1.3.4): name "Egg Escape: Puzzle Break" (24/30), subtitle
 "Spin the egg, free critters" (27/30). Both are fine and stay.
 
-Proposed for the next version (4 Dec 2026): the name "Egg Escape: Block Puzzle
+Set on 1.4.1 (8 Dec 2026, goes live with it): the name "Egg Escape: Block Puzzle
 Match" (30/30), as on Play. "Block" and "match" then come from the name, the
 strongest field, which frees keyword room (see Keywords). The subtitle stays.
+
+1.4.2 (build 20, set up and submitted 15 Dec 2026): What's New is the App Store notes for build 20
+from store/aso.md without the reminders line (iOS reminders not yet checked on a real
+iPhone); review notes heading says 1.4.2 and Clubs "coming soon"; the search fields
+below set with tools/asc_aso.py, adding es-MX and fr-CA (English text and screenshots).
+
+## Search fields (written 11 Dec 2026, set on 1.4.2 on 15 Dec 2026)
+
+On 1.4.1 the game is 6th for its own name ("egg escape", behind five "Steal Egg"
+games with 500-4,000 ratings), 8th for "egg puzzle", and outside the top 200 for
+"block puzzle", "cute puzzle", "cozy puzzle", "critter" and "animal rescue puzzle"
+(iTunes Search API, US). With 2 ratings, huge terms like "block puzzle" can't be won;
+the subtitle now goes after smaller ones the Collect ads already sell.
+
+- **Subtitle** (28/30): `Cozy Cute Animal Rescue Game` (was "Spin the egg, free critters").
+- **Keywords, en-US** (97/100), nothing from the name or subtitle:
+  `pet,kawaii,kitty,puppy,relax,chill,brain,teaser,logic,casual,3d,rotate,daily,collect,offline,boss`
+- **Keywords, es-MX and fr-CA** (97/100 each): the US store also reads es-MX keywords
+  and Canada reads fr-CA, so these add search terms without changing what players see
+  (those locales copy the English name, subtitle and description):
+  `cat,dog,bunny,kitten,hamster,penguin,sphere,spin,critters,blast,tile,stack,zen,calm,satisfying,iq`
+
+Set them with `tools/asc_aso.py 6819941762` on the Mac once the next version exists in
+App Store Connect (`--check` first). They go to review with that version. Recheck the
+ranks about two weeks after it is live.
 
 ## Promotional text (170 max)
 
@@ -37,7 +62,7 @@ On 1.3.9 (set 28 Nov 2026; shows once 1.3.9 is released):
 
     Christmas has landed on the critters' planet! Snowball Fights, double-star weekends and 12 Days of Christmas gifts, Dec 14–25.
 
-On 1.4.0 (set once 1.4.0 is released; promotional text needs no review). No
+On 1.4.0 (set on the live 1.4.0 and on 1.4.1, 8 Dec 2026; promotional text needs no review). No
 "double-star weekends": they are off some weekends (store/inbox.json):
 
     NEW: Boss battles! Beat the Shell Keeper to free its critter. Christmas is here too: Snowball Fights and 12 Days of Christmas gifts, Dec 14–25.
@@ -117,8 +142,9 @@ purchases line kept from the live iOS text. About 2,000 characters.
     Egg Escape: Puzzle Break is free to play, with optional in-app purchases and ads. Remove the ads with the No Ads Pass.
 
 Updated 4 Dec 2026 for 1.4.0 (boss battles, chain-reaction levels, the catch,
-Invite Friends, 100+ critters: 104 in the Collection). Goes in with the next iOS
-version after 1.4.0 (build 18 was submitted with the old text).
+Invite Friends, 100+ critters: 104 in the Collection). Set on 1.4.1 (build 19,
+8 Dec 2026) with the proposed keywords, and the last line's "Egg Escape: Puzzle
+Break is free to play" shortened to "Egg Escape is free to play" for the new name.
 
 ## Screenshots
 
@@ -168,5 +194,5 @@ with (`tools/asc.py screenshots <loc-id>
 build/store/ios_christmas/<size> <APP_IPHONE_67|APP_IPHONE_65|APP_IPAD_PRO_3GEN_129>`
 for each set). Re-rendered 4 Dec 2026 with the Play set's new order (02 the
 catch, 03 the Shell Keeper, 07 "Collect 100+"; "Clever blockers" dropped), to
-upload with the next iOS version. After 29 December, put the all-year set
+upload with the next iOS version: uploaded on 1.4.1 (build 19, 8 Dec 2026). After 29 December, put the all-year set
 (`build/store/ios_captioned/`) back with the version after that.
