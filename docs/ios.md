@@ -33,6 +33,25 @@ the same Mac, Xcode, Godot 4.7.2 and App Store Connect API key are used.
 - **Tools**: `tools/ios-setup.sh [check|release]` (export), `tools/ios-upload.sh`
   (release export, archive, upload), `tools/asc.py` (App Store Connect helper).
 
+## iPhone Duo (foldable)
+
+- Closed 1398x2034 px, open 2670x1878 px (either way up: the open display ignores the
+  portrait lock). The camera and status bar run down one **side**, so the safe area is
+  uneven: use `TSUI.safe_left/top/right/bottom()`, each on its own. Screens re-read them
+  when the phone folds or turns (`TSScreen._fit_safe`, `game.gd` `_fit_insets`), and menu
+  columns stop at `TSScreen.MAX_COLUMN` wide. `tests/foldable_test` covers it.
+- **Build with Xcode 27.1 or later.** The iOS 27.1 SDK fills both displays; 27.0 stops short
+  of the status bar; Xcode 26 shows the game in a small window in the middle of the open
+  display. An app built with the iOS 27 SDK must use UIScene or it dies at launch: Godot 4.7
+  has it, but the plugins (AdMob, Meta, Firebase, EggNotify, EggReview) must be checked on it.
+- **Check in the Duo simulator (Device Hub)**: close, open, turn and half-fold it on Home and
+  mid-level. `UIRequiresFullScreen` (kept: without it an iPad app must support every
+  orientation) is deprecated from iOS 26; make sure it does not stop the game resizing.
+- Preview here: `tools/store_shot.tscn -- --size=1398x2034 --insets=0,0,110,20` (left, top,
+  right, bottom; the 110 is a guess at the camera strip).
+- Store: Duo screenshots are 1398x2034 (`tools/ios-screenshots.sh` makes them); they earn the
+  "made for iPhone Duo" badge, and are required from April 2027 for iOS 27.1 SDK builds.
+
 ## Privacy manifest
 
 The iOS preset keeps `privacy/tracking_enabled=false` (NSPrivacyTracking) and an empty

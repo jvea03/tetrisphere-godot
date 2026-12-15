@@ -519,11 +519,22 @@ func _refresh_avatar() -> void:
 	collection_bar.value = TSProfile.collection_level_progress()
 
 
+## The camp fills the screen, so Home's bars reach out to its edges.
+func max_column() -> float:
+	return INF
+
+
+func _fit_safe() -> void:
+	super()
+	if is_instance_valid(side):
+		side.position = Vector2(24 + TSUI.safe_left(), 196 + TSUI.safe_top())
+
+
 # -- side tiles ------------------------------------------------------------------
 
 func _build_side_tiles() -> void:
 	side = TSUI.vbox(18)
-	side.position = Vector2(24, 196 + TSUI.safe_top())
+	side.position = Vector2(24 + TSUI.safe_left(), 196 + TSUI.safe_top())
 	side.z_index = 2
 	add_child(side)
 	streak_btn = _side_tile("flame", _open_streaks)

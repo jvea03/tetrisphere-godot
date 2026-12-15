@@ -667,20 +667,37 @@ static func breathe(c: Control, every := 3.2) -> void:
 		tw.tween_property(c, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_SINE))
 
 
-## Safe-area insets in viewport units, for phones with a notch or cutout.
-static func safe_top() -> float:
+## Safe-area insets in viewport units, for phones with a notch or cutout. Each
+## side is its own: the iPhone Duo (foldable) has its camera and status bar
+## down one side, not across the top. A screen open when the phone folds,
+## unfolds or turns reads them again (TSScreen._fit_safe, game.gd _fit_insets).
+static var fake_insets: Array = []   # tools only: [left, top, right, bottom] as if on such a phone
+static func _safe_inset(side: int) -> float:
+	if fake_insets.size() == 4:
+		return float(fake_insets[side])
 	var win := DisplayServer.window_get_size()
-	if win.x <= 0 or not OS.has_feature("mobile"):
+	if win.x <= 0 or win.y <= 0 or not OS.has_feature("mobile"):
 		return 0.0
-	return maxf(float(DisplayServer.get_display_safe_area().position.y), 0.0) * WIDTH / float(win.x)
+	var safe := DisplayServer.get_display_safe_area()
+	var px: float = [safe.position.x, safe.position.y, win.x - safe.end.x, win.y - safe.end.y][side]
+	# The stretch fits 720 x 1280 in the window, so a wide one is scaled by its height.
+	return maxf(px, 0.0) / minf(win.x / WIDTH, win.y / 1280.0)
+
+
+static func safe_left() -> float:
+	return _safe_inset(0)
+
+
+static func safe_top() -> float:
+	return _safe_inset(1)
+
+
+static func safe_right() -> float:
+	return _safe_inset(2)
 
 
 static func safe_bottom() -> float:
-	var win := DisplayServer.window_get_size()
-	if win.x <= 0 or not OS.has_feature("mobile"):
-		return 0.0
-	var safe := DisplayServer.get_display_safe_area()
-	return maxf(float(win.y - safe.end.y), 0.0) * WIDTH / float(win.x)
+	return _safe_inset(3)
 
 
 ## "4h 12m" / "2d 5h" / "3:05".

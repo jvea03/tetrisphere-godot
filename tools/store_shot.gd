@@ -31,6 +31,7 @@
 # --challenge    a challenge level waiting (one sits behind --level, e.g. 41)
 # --look=<x,y>  Home centred on that point of the camp (world units), as far as its edges allow
 # --bare        Home with its buttons and bars hidden: the camp alone
+# --insets=<l,t,r,b> a safe area as on a phone with its camera there (viewport units)
 # --section=<id> the Shop scrolled to a section (members, noads, bundles, coins...)
 # --fake        the leaderboard filled with the editor's made-up players (no Firebase)
 # Over Home: camp (its info card), mine (a haul, and the ad to double it),
@@ -76,6 +77,8 @@ func _ready() -> void:
 		elif a.begins_with("--date="):   # pretend it is this day (UTC noon): a future season, sale...
 			_date_offset = Time.get_unix_time_from_datetime_string(a.substr(7) + "T12:00:00") - Time.get_unix_time_from_system()
 			TSClock.offset = _date_offset
+		elif a.begins_with("--insets="):
+			TSUI.fake_insets = Array(a.substr(9).split_floats(","))
 		elif a.begins_with("--level="):
 			level = int(a.substr(8))
 		elif a.begins_with("--size="):

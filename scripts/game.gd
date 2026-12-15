@@ -187,6 +187,9 @@ var _hold_box: Control
 var _next_box: Control
 var _hold_tray: Panel      # the tray the held piece sits in
 var _top := 0.0             # the top margin, clear of a phone camera (see the HUD)
+var _inset_left := 0.0        # the trays and the right column, in from a camera at the side (_fit_insets)
+var _inset_right := 0.0
+var _right_pins: Array = []   # the pause button, hearts and piece counter
 var _next_mid_y := 0.0      # NEXT_MID_Y and TRAY_TOP below that margin
 var _tray_top := 0.0
 var _drawn_hold := -1       # the piece kinds last drawn in the tray and the next slot
@@ -306,6 +309,7 @@ func _build_environment() -> void:
 	add_child(_camera)
 	_fit_camera()
 	get_viewport().size_changed.connect(_fit_camera)   # a foldable opened or closed mid-level
+	get_viewport().size_changed.connect(_on_screen_changed)
 	# The paper: a quad far behind the ball that rides with the camera and is
 	# big enough to fill the tallest phone screen.
 	var paper := MeshInstance3D.new()
@@ -592,6 +596,8 @@ func _build_hud() -> void:
 	pieces_at.add_child(_pieces_pill)
 	_tray_nodes.append_array([_next_box, _hold_tray])
 	_top_nodes.append(pieces_at)   # flies off the top with the pause button for a win
+	_right_pins = [pause_at, hearts_at, pieces_at]
+	_fit_insets()
 
 	var boosters_at := _pin(root, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, 0.0))
 	_build_bomb_button(boosters_at)
@@ -618,6 +624,36 @@ func _make_label(parent: Node, pos: Vector2, font_size: int) -> Label:
 	l.add_theme_constant_override("outline_size", 8)
 	parent.add_child(l)
 	return l
+
+
+## Keeps the trays and the right column clear of a camera or status bar down
+## the side (the iPhone Duo). Read again when the phone folds or turns.
+func _fit_insets() -> void:
+	var left := TSUI.safe_left() - _inset_left
+	var right := TSUI.safe_right() - _inset_right
+	_inset_left += left
+	_inset_right += right
+	var moves := {}
+	for n: Control in _tray_nodes:
+		moves[n] = left
+	moves[_next_box] = left
+	for n: Control in _right_pins:
+		moves[n] = -right
+	for n: Control in moves:
+		if is_zero_approx(moves[n]):
+			continue
+		n.position.x += moves[n]
+		if _hud_slid.has(n):   # away for the win card: where it comes back to
+			_hud_slid[n] = (_hud_slid[n] as Vector2) + Vector2(moves[n], 0.0)
+
+
+func _on_screen_changed() -> void:
+	if not is_inside_tree():
+		return
+	_fit_insets()
+	await get_tree().create_timer(0.4).timeout   # the new safe area can come a little after the new size
+	if is_inside_tree():
+		_fit_insets()
 
 
 # A zero-size anchor point pinned to a screen edge or corner, so children can
@@ -1721,7 +1757,7 @@ func _hold_rest() -> Vector2:
 
 
 func _next_rest() -> Vector2:
-	return Vector2(PIECE_COLUMN_X + (TRAY_SIZE - _next_box.size.x) * 0.5, _next_mid_y - _next_box.size.y * 0.5)
+	return Vector2(_inset_left + PIECE_COLUMN_X + (TRAY_SIZE - _next_box.size.x) * 0.5, _next_mid_y - _next_box.size.y * 0.5)
 
 
 func _dealing() -> bool:
@@ -1750,7 +1786,7 @@ func _stop_deal_animation() -> void:
 func _animate_deal() -> void:
 	_stop_deal_animation()
 	_draw_piece_boxes()
-	var slot_centre := Vector2(PIECE_COLUMN_X + TRAY_SIZE * 0.5, _next_mid_y) - _hold_tray.position
+	var slot_centre := Vector2(_inset_left + PIECE_COLUMN_X + TRAY_SIZE * 0.5, _next_mid_y) - _hold_tray.position
 	var rest := _hold_rest()
 	_hold_box.scale = Vector2.ONE * (NEXT_PX / HOLD_PX)
 	_hold_box.position = slot_centre - _hold_box.size * 0.5
@@ -2276,7 +2312,7 @@ func _slide_hud_away() -> void:
 	_hud_slide.tween_callback(func() -> void:
 		if state != State.WON:
 			return
-		var off := PIECE_COLUMN_X + TRAY_SIZE + 60.0
+		var off := _inset_left + PIECE_COLUMN_X + TRAY_SIZE + 60.0
 		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		for n: Control in _tray_nodes + _top_nodes + [_under_hearts]:
 			if not _hud_slid.has(n):
