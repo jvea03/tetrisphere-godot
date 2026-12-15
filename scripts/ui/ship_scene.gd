@@ -143,7 +143,7 @@ const LEAF := Color(0.48, 0.78, 0.5)
 ## The seasons a planet can be dressed for (TSProfile.planet_theme -- the
 ## season it was reached in): the ground's tint (and how far), the trees'
 ## four crown colours, what drifts down ("leaf" shapes in the crown colours,
-## or "snow"), and the clutter strewn about.
+## "snow", or "star": shooting stars), and the clutter strewn about.
 ## - autumn: golden grass, orange and red trees, fallen leaves and pumpkins;
 ## - christmas: snow on the ground, snowy pines, snowdrifts and presents, snowfall;
 ## - newyear: twilight-violet grass, silver and gold trees, stars and confetti;
@@ -154,7 +154,7 @@ const THEMES := {
 	"christmas": {"ground": Color(0.96, 0.97, 1.0), "tint": 0.88, "leaves": [Color(0.26, 0.6, 0.38), Color(0.97, 0.98, 1.0), Color(0.2, 0.5, 0.32), Color(0.36, 0.7, 0.46)],
 		"fall": "snow", "scatter": ["crater", "pebble", "snowdrift", "present", "snowdrift", "present"]},
 	"newyear": {"ground": Color(0.7, 0.64, 0.9), "tint": 0.65, "leaves": [Color(0.86, 0.72, 1.0), Color(1.0, 0.84, 0.36), Color(0.62, 0.8, 1.0), Color(0.9, 0.9, 0.96)],
-		"fall": "leaf", "scatter": ["crater", "pebble", "star", "confetti", "star", "pebble"]},
+		"fall": "star", "scatter": ["crater", "pebble", "star", "confetti", "star", "pebble"]},
 	"valentine": {"ground": Color(1.0, 0.8, 0.86), "tint": 0.6, "leaves": [Color(1.0, 0.72, 0.82), Color(1.0, 0.86, 0.9), Color(0.98, 0.56, 0.7), Color(1.0, 0.95, 0.96)],
 		"fall": "leaf", "scatter": ["crater", "pebble", "heart", "leaves", "heart", "pebble"]},
 }
@@ -294,11 +294,8 @@ var _world: Control             # everything that pans
 var _sky_layer: Control         # the sky: its time of day (drawn once)
 var _stars_layer: Control       # its twinkling stars or dots, the one part that moves
 var _sky_bodies: Control        # the sun or moon (drawn once)
-var _fireworks: Control         # New Year: fireworks bursting now and then in the sky
-var _rockets: Array = []         # each {from, to, age, fuse, colour, shape}: climbing, then bursting
-var _sparks: Array = []          # each {pos, vel, age, life, colour, size, fall}; a size under 0 is a burst's halo
-var _next_firework := 1.5        # seconds till the next rocket goes up
-var _year_shown := false         # the year has been up in fireworks since Home opened: it goes first
+var _fireworks: TSFireworks       # New Year: fireworks bursting now and then in the sky
+var _shooting: Control           # New Year: shooting stars in place of the leaves
 var _ground: Control            # ground, scenery and shadows
 var _lights: Control            # night only: the fire's glow, the ship's lights, lanterns
 var _painters: Array = []       # layers that redraw every frame
@@ -436,7 +433,7 @@ func _ready() -> void:
 	_painters.erase(_sky_layer)
 	_painters.erase(_sky_bodies)
 	if theme_name() == "newyear":
-		_fireworks = _layer(_draw_fireworks, -1.385)   # in front of the far trees, so they hide none of it
+		_make_fireworks()
 	# At Christmas, now and then, Santa's sleigh across the sky in view.
 	if TSSleigh.in_season():
 		var sleigh := TSSleigh.new()
@@ -473,6 +470,8 @@ func _ready() -> void:
 	_props_layer = _layer(_draw_ship_props, _ship_depth + 1.0)
 	_glass_layer = _layer(_draw_ship_glass, _ship_depth + 3.0)
 	_overlay = _layer(_draw_overlay, 99999.0)
+	if theme()["fall"] == "star":
+		_shooting = _layer(_draw_shooting_stars, 99999.5)
 	var owned := _owned_critters().filter(func(c: int) -> bool: return not TSExpeditions.is_away(c))   # off on an expedition: not at camp
 	if owned.is_empty():
 		owned = [TSProfile.avatar()]
@@ -522,7 +521,7 @@ func _ready() -> void:
 	if float(_sky["stars"]) > 0.5:
 		_spot_layer(_draw_spot_lamps, _ship_depth + 40.0)
 	for child in _world.get_children():
-		if child != _sky_layer and child != _stars_layer and child != _sky_bodies and child != _fireworks:
+		if child != _sky_layer and child != _stars_layer and child != _sky_bodies and child != _fireworks and child != _shooting:
 			(child as CanvasItem).modulate = _sky["world"]
 	# At night the camp lights up: the fire, the ship, lanterns. Added on
 	# top, untinted, brightening what is under them.
@@ -1363,7 +1362,8 @@ func _process(delta: float) -> void:
 			launched.emit()
 	elif _launch_start < -1.0:
 		_xf.origin.y -= 100000.0
-	_step_fireworks(delta)
+	if _fireworks != null:
+		_fireworks.step(delta)
 	_pick_antic()
 	for c in _crew:
 		_place(c)
@@ -1728,208 +1728,77 @@ func _draw_sky_bodies() -> void:
 			ci.draw_circle(bite, SUN_R * 0.82, top.lerp(low, bite.y / 420.0), true, -1.0, true)
 
 
-## New Year's fireworks: now and then a rocket (or a volley of two or three)
-## climbs from behind the horizon on a tapering trail and bursts in the clear
-## sky under Home's top bar: a double ring, a gold willow that hangs and
-## droops, a palm of a few thick plumes, or a heart. The first of them,
-## and one in five after, writes the new year in the sky. Each star is a tapering
-## streak from the middle of its burst; the last of it twinkles out. By day they
-## have ink rims, like the rest of the toon camp, over a dusky halo that lifts
-## the colours off the pale sky; at night they glow (added to the dark).
-const FIREWORK_COLOURS := [Color(1.0, 0.76, 0.12), Color(1.0, 0.32, 0.56), Color(0.22, 0.6, 1.0), Color(0.62, 0.36, 1.0), Color(0.16, 0.8, 0.5)]
-const FIREWORK_GOLD := Color(1.0, 0.72, 0.16)
-const FIREWORK_SHAPES := ["ring", "ring", "willow", "palm", "heart"]
-const FIREWORK_DRAG := 3.0       # a star slows this fast: it goes out speed / drag
-const FIREWORK_TOP_BAR := 175.0  # Home's coins and camp pills, in view units
-const FIREWORK_HALO := Color(0.46, 0.3, 0.86)
-## The year's digits as strokes, in a box one wide and one tall, y down.
-const FIREWORK_DIGITS := {
-	"0": [Vector2(0.5, 0), Vector2(0.88, 0.14), Vector2(1, 0.5), Vector2(0.88, 0.86), Vector2(0.5, 1), Vector2(0.12, 0.86), Vector2(0, 0.5), Vector2(0.12, 0.14), Vector2(0.5, 0)],
-	"1": [Vector2(0.2, 0.2), Vector2(0.55, 0), Vector2(0.55, 1)],
-	"2": [Vector2(0, 0.24), Vector2(0.16, 0.05), Vector2(0.5, 0), Vector2(0.86, 0.06), Vector2(1, 0.28), Vector2(0.84, 0.5), Vector2(0, 1), Vector2(1, 1)],
-	"3": [Vector2(0.05, 0.05), Vector2(0.6, 0), Vector2(0.95, 0.22), Vector2(0.45, 0.47), Vector2(1, 0.72), Vector2(0.6, 1), Vector2(0, 0.92)],
-	"4": [Vector2(0.78, 1), Vector2(0.78, 0), Vector2(0, 0.68), Vector2(1, 0.68)],
-	"5": [Vector2(0.95, 0), Vector2(0.1, 0), Vector2(0.05, 0.44), Vector2(0.6, 0.4), Vector2(1, 0.68), Vector2(0.65, 1), Vector2(0, 0.94)],
-	"6": [Vector2(0.85, 0), Vector2(0.2, 0.36), Vector2(0, 0.72), Vector2(0.4, 1), Vector2(0.95, 0.8), Vector2(0.7, 0.5), Vector2(0.1, 0.6)],
-	"7": [Vector2(0, 0), Vector2(1, 0), Vector2(0.36, 1)],
-	"8": [Vector2(0.5, 0.47), Vector2(0.08, 0.24), Vector2(0.5, 0), Vector2(0.92, 0.24), Vector2(0.5, 0.47), Vector2(0, 0.74), Vector2(0.5, 1), Vector2(1, 0.74), Vector2(0.5, 0.47)],
-	"9": [Vector2(0.9, 0.4), Vector2(0.3, 0.5), Vector2(0.05, 0.2), Vector2(0.6, 0), Vector2(1, 0.28), Vector2(0.8, 0.64), Vector2(0.15, 1)],
-}
-const FIREWORK_DIGIT := Vector2(50.0, 74.0)
-const FIREWORK_DIGIT_GAP := 22.0
+## New Year's fireworks over the camp (TSFireworks), in the clear sky between
+## Home's top bar and the horizon, in front of the far trees.
+const TOP_BAR := 175.0   # Home's coins and camp pills, in view units
+func _make_fireworks() -> void:
+	_fireworks = TSFireworks.new()
+	_fireworks.size = Vector2(W, H)
+	_fireworks.night = float(_sky["stars"]) > 0.5
+	_fireworks.ground = _horizon
+	_fireworks.area = func() -> Rect2:
+		var v := _visible_world()
+		var from := Vector2(v.position.x + 110.0 / _zoom, maxf(v.position.y + TOP_BAR / _zoom, 60.0 - SKY_ABOVE))
+		var to := Vector2(v.end.x - 60.0 / _zoom, _horizon(v.get_center().x) + 10.0)
+		return Rect2(from, to - from) if to.y - from.y > 60.0 and to.y < v.end.y else Rect2()
+	_fireworks.set_meta("depth", -1.385)
+	_world.add_child(_fireworks)
+	_painters.append(_fireworks)
 
-func _step_fireworks(delta: float) -> void:
-	if _fireworks == null:
+
+## Shooting stars, in place of leaves: each slants down out of the sky on a
+## long tail, lands somewhere on the camp's ground with a puff of sparkles,
+## and after a while falls again somewhere else.
+const SHOOTING_STARS := 24   # over the whole world: one in view every couple of seconds
+const SHOOT_SECONDS := 1.3
+const SHOOT_PATH := Vector2(420.0, 1000.0)
+const SHOOT_GOLD := Color(1.0, 0.82, 0.3)
+func _draw_shooting_stars() -> void:
+	var ci := _shooting
+	if _launch_start >= 0.0:
 		return
-	_next_firework -= delta
-	if _next_firework <= 0.0:
-		_next_firework = randf_range(3.0, 5.5)
-		if _year_shown and randf() > 0.2 or not _launch_year():
-			_launch_fireworks(1 if randf() < 0.5 else randi_range(2, 3))
-		else:
-			_next_firework += 1.5   # the sky to itself while it is read
-	for r in _rockets.duplicate():
-		r["age"] = float(r["age"]) + delta
-		if float(r["age"]) >= float(r["fuse"]):
-			_rockets.erase(r)
-			_burst_firework(r["to"], r["colour"], str(r["shape"]))
-	for s in _sparks.duplicate():
-		s["age"] += delta
-		if s["age"] >= s["life"]:
-			_sparks.erase(s)
-			continue
-		var v: Vector2 = s["vel"] * exp(-FIREWORK_DRAG * delta)
-		v.y += float(s["fall"]) * delta
-		s["vel"] = v
-		s["pos"] = (s["pos"] as Vector2) + v * delta
-
-
-## Sends up `count` rockets, one just after another, spread over the sky in
-## view. None when there is no sky to see.
-func _launch_fireworks(count: int) -> void:
-	var v := _visible_world()
-	var at := randf()
-	for k in count:
-		var x := lerpf(v.position.x + v.size.x * 0.2, v.end.x - v.size.x * 0.12, fposmod(at + float(k) / count + randf_range(-0.06, 0.06), 1.0))
-		var ground := _horizon(x)
-		var high := maxf(v.position.y + FIREWORK_TOP_BAR / _zoom, -SKY_ABOVE + 60.0)
-		var low := ground - 85.0
-		if ground > v.end.y or low - v.position.y < 60.0:
-			continue
-		_rockets.append({"from": Vector2(x + randf_range(-50.0, 50.0), ground), "to": Vector2(x, randf_range(minf(high, low), low)),
-			"age": -0.35 * k, "fuse": randf_range(0.8, 1.0), "colour": FIREWORK_COLOURS[randi() % FIREWORK_COLOURS.size()],
-			"shape": FIREWORK_SHAPES[randi() % FIREWORK_SHAPES.size()]})
-
-
-## Sends up the rocket that bursts into the year, where the whole of it fits
-## under the top bar. False when there is no room in view.
-func _launch_year() -> bool:
-	var v := _visible_world()
-	var half := FIREWORK_DIGIT.x * 2.0 + FIREWORK_DIGIT_GAP * 1.5 + 20.0
-	var left := v.position.x + 110.0 / _zoom + half   # clear of Home's left tiles
-	var right := v.end.x - half
-	if left > right:
-		return false
-	var x := randf_range(left, right)
-	var ground := _horizon(x)
-	var bar := v.position.y + FIREWORK_TOP_BAR / _zoom
-	if ground > v.end.y or ground - bar < FIREWORK_DIGIT.y:
-		return false
-	_year_shown = true
-	var y := minf(maxf(bar + FIREWORK_DIGIT.y * 0.5 + 12.0, ground - 160.0), ground - FIREWORK_DIGIT.y * 0.5 - 8.0)
-	_rockets.append({"from": Vector2(x, ground), "to": Vector2(x, y), "age": 0.0, "fuse": 0.95, "colour": FIREWORK_GOLD, "shape": "year"})
-	return true
-
-
-## The year being rung in: this one, or next year's in its last days.
-static func firework_year() -> String:
-	return str(Time.get_datetime_dict_from_unix_time(int(TSClock.now()) + 7 * 86400)["year"])
-
-
-func _burst_firework(at: Vector2, colour: Color, shape: String) -> void:
-	var second: Color = FIREWORK_COLOURS[(FIREWORK_COLOURS.find(colour) + randi_range(1, FIREWORK_COLOURS.size() - 1)) % FIREWORK_COLOURS.size()]
-	var reach := randf_range(115.0, 145.0)
-	var turn := randf() * TAU
-	_sparks.append({"pos": at, "vel": Vector2.ZERO, "age": 0.0, "life": 1.5, "colour": colour, "size": -reach * 1.5, "fall": 0.0})   # the halo and flash
-	match shape:
-		"year":
-			var text := firework_year()
-			var step := FIREWORK_DIGIT.x + FIREWORK_DIGIT_GAP
-			for d in text.length():
-				var corner := Vector2((d - text.length() * 0.5) * step + FIREWORK_DIGIT_GAP * 0.5, -FIREWORK_DIGIT.y * 0.5)
-				var stroke := PackedVector2Array(FIREWORK_DIGITS[text[d]].map(func(p: Vector2) -> Vector2: return corner + p * FIREWORK_DIGIT))
-				for p in _along_stroke(stroke, 12.0):
-					_firework_star(at, p, FIREWORK_COLOURS[d % FIREWORK_COLOURS.size()], 6.5, randf_range(2.9, 3.3), 3.0)
-					_sparks[-1]["streak"] = 0.0   # no streaks across the other digits once it has opened
-		"willow":
-			for k in 22:
-				_firework_star(at, Vector2.from_angle(turn + TAU * k / 22.0) * reach * randf_range(0.6, 1.0), FIREWORK_GOLD, 5.5, randf_range(1.7, 2.2), 130.0)
-		"palm":
-			for k in 9:
-				_firework_star(at, Vector2.from_angle(turn + TAU * k / 9.0) * reach * 1.05, colour, 10.0, randf_range(1.3, 1.5), 100.0)
-			for k in 9:
-				_firework_star(at, Vector2.from_angle(turn + TAU * (k + 0.5) / 9.0) * reach * 0.5, second, 5.5, 1.1, 70.0)
-		"heart":
-			for k in 26:
-				var a := TAU * k / 26.0
-				var p := Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)))
-				_firework_star(at, p / 17.0 * reach * 0.9, FIREWORK_COLOURS[1], 6.5, 1.5, 25.0)
-		_:
-			for k in 20:
-				_firework_star(at, Vector2.from_angle(turn + TAU * k / 20.0) * reach * randf_range(0.96, 1.04), colour, 7.0, randf_range(1.3, 1.6), 55.0)
-			for k in 12:
-				_firework_star(at, Vector2.from_angle(turn + TAU * (k + 0.5) / 12.0) * reach * 0.56, second, 6.0, randf_range(1.1, 1.4), 55.0)
-
-
-## Points evenly along a stroke, about `gap` apart, both ends included.
-func _along_stroke(stroke: PackedVector2Array, gap: float) -> PackedVector2Array:
-	var out := PackedVector2Array([stroke[0]])
-	for i in stroke.size() - 1:
-		var n := maxi(1, roundi(stroke[i].distance_to(stroke[i + 1]) / gap))
-		for k in range(1, n + 1):
-			out.append(stroke[i].lerp(stroke[i + 1], float(k) / n))
-	return out
-
-
-## One star of a burst, thrown `out` from its middle before it slows and falls.
-func _firework_star(at: Vector2, out: Vector2, colour: Color, size: float, life: float, fall: float) -> void:
-	_sparks.append({"from": at, "pos": at, "vel": out * FIREWORK_DRAG, "age": 0.0, "life": life, "colour": colour, "size": size, "fall": fall})
-
-
-func _draw_fireworks() -> void:
-	var ci := _fireworks
 	var night := float(_sky["stars"]) > 0.5
-	for s in _sparks:   # the halos first, under every star
-		if float(s["size"]) < 0.0:
-			var gone := float(s["age"]) / float(s["life"])
-			var reach := -float(s["size"])
-			_glow(ci, s["pos"], reach * (0.7 + 0.3 * minf(gone * 4.0, 1.0)), s["colour"] if night else FIREWORK_HALO, (0.4 if night else 0.42) * (1.0 - gone))
-			var flash := 1.0 - minf(float(s["age"]) / 0.22, 1.0)
-			if flash > 0.0:
-				_glow(ci, s["pos"], reach * 0.7, Color(1.0, 0.98, 0.86), flash)
-	for r in _rockets:
-		var t := float(r["age"]) / float(r["fuse"])
-		if t <= 0.0:
-			continue
-		var from: Vector2 = r["from"]
-		var to: Vector2 = r["to"]
-		var head := from.lerp(to, 1.0 - pow(1.0 - t, 2.0))   # slowing as it tops out
-		var tail := from.lerp(to, 1.0 - pow(1.0 - maxf(t - 0.28, 0.0), 2.0))
-		if not night:
-			_firework_streak(ci, tail, head, 8.0, INK, 0.85)
-		_firework_streak(ci, tail, head, 5.0, r["colour"], 1.0)
-		ci.draw_circle(head, 2.6, Color(1.0, 1.0, 0.9), true, -1.0, true)
-	# Every ink rim before any colour, so no star's rim cuts across another.
-	for pass_ink in ([false] if night else [true, false]):
-		for s in _sparks:
-			var size := float(s["size"])
-			if size < 0.0:
+	var seen := _visible_world().grow(40.0)
+	for n in SHOOTING_STARS:
+		var period := 8.0 + 6.0 * _star_hash(n, 1.0)
+		var turn := _t / period + _star_hash(n, 2.0)
+		var since := fposmod(turn, 1.0) * period
+		var lap := floorf(turn)
+		var x := W * _star_hash(n, 3.0 + lap)
+		var land := Vector2(x, lerpf(_horizon(x) + 40.0, H, _star_hash(n, 90.0 + lap)))
+		if since < SHOOT_SECONDS:
+			var head := land - SHOOT_PATH * (1.0 - since / SHOOT_SECONDS)
+			var tail := head - SHOOT_PATH * 0.17 * minf(since / 0.2, 1.0)
+			if not seen.has_point(head) and not seen.has_point(tail):
 				continue
-			var gone := float(s["age"]) / float(s["life"])
-			var fade := 1.0 - smoothstep(0.6, 1.0, gone)
-			var r := size * (0.85 - 0.4 * gone)
-			var head: Vector2 = s["pos"]
-			# The streak runs back toward the middle of the burst, burning up from there.
-			var tail := head.lerp(s["from"], lerpf(0.92, 0.12, smoothstep(0.12, 0.95, gone))) if not s.has("streak") else head - (s["vel"] as Vector2) * 0.1
-			if pass_ink:
-				_firework_streak(ci, tail, head, r + 2.2, INK, 0.8 * fade)
-				continue
-			_firework_streak(ci, tail, head, r, s["colour"], fade)
-			ci.draw_circle(head, r * 0.45, Color(1.0, 1.0, 0.92, fade), true, -1.0, true)
-			if gone > 0.5 and sin(float(s["age"]) * 26.0 + float(s["life"]) * 40.0) > 0.2:   # twinkling out
-				var arm := r * 2.0
-				for d: Vector2 in [Vector2(arm, 0.0), Vector2(0.0, arm)]:
-					ci.draw_line(head - d, head + d, Color(1.0, 1.0, 0.9, fade), 2.2, true)
+			var side := SHOOT_PATH.orthogonal().normalized() * 7.0
+			ci.draw_primitive(PackedVector2Array([head + side, head - side, tail]),
+				PackedColorArray([Color(SHOOT_GOLD, 0.85), Color(SHOOT_GOLD, 0.85), Color(1.0, 0.95, 0.75, 0.0)]), PackedVector2Array())
+			_shooting_star(ci, head, 13.0, _t * 5.0 + n, night)
+		elif since < SHOOT_SECONDS + 0.7 and seen.has_point(land):
+			var u := (since - SHOOT_SECONDS) / 0.7
+			_ellipse(ci, land, 34.0 * u + 8.0, (34.0 * u + 8.0) * 0.4, Color(SHOOT_GOLD, 0.45 * (1.0 - u)), false)
+			for k in 5:
+				var a := PI + PI * (k + 0.5) / 5.0
+				var at := land + Vector2(cos(a) * 44.0, sin(a) * 44.0) * (1.0 - pow(1.0 - u, 2.0)) + Vector2(0.0, 26.0 * u * u)
+				_shooting_star(ci, at, 6.0 * (1.0 - u), a + u * 3.0, night)
 
 
-## A star and its trail: round at `head`, tapering away to nothing at `tail`.
-func _firework_streak(ci: CanvasItem, tail: Vector2, head: Vector2, r: float, colour: Color, alpha: float) -> void:
-	var along := head - tail
-	if along.length() > r:
-		var side := along.orthogonal().normalized() * r
-		ci.draw_primitive(PackedVector2Array([head + side, head - side, tail]),
-			PackedColorArray([Color(colour, alpha), Color(colour, alpha), Color(colour, alpha * 0.15)]), PackedVector2Array())
-	ci.draw_circle(head, r, Color(colour, alpha), true, -1.0, true)
+func _star_hash(n: int, salt: float) -> float:
+	return fposmod(sin(float(n) * 127.1 + salt * 311.7) * 43758.5453, 1.0)
+
+
+## A five-pointed star: gold with an ink rim, or bare and bright at night.
+func _shooting_star(ci: CanvasItem, at: Vector2, r: float, turn: float, night: bool) -> void:
+	if r < 0.6:
+		return
+	var pts := PackedVector2Array()
+	for k in 10:
+		pts.append(at + Vector2.from_angle(turn + TAU * k / 10.0) * (r if k % 2 == 0 else r * 0.5))
+	ci.draw_colored_polygon(pts, SHOOT_GOLD.lightened(0.25) if night else SHOOT_GOLD)
+	pts.append(pts[0])
+	if not night:
+		ci.draw_polyline(pts, INK, minf(2.6, r * 0.3), true)
 
 
 ## The camp's lights at night, drawn additively over the moonlit world. Each
@@ -1946,17 +1815,17 @@ func _draw_lights() -> void:
 		var k := _depth_scale(FIRE.y)
 		var reach := (440.0 if fire >= 4 else 340.0) * flick * k
 		_pool(ci, FIRE + Vector2(0, 6) * k, reach, Color(1.0, 0.58, 0.25), 0.34)
-		_glow(ci, FIRE + Vector2(0, -26) * k, 90.0 * flick * k, Color(1.0, 0.7, 0.35), 0.22)
+		glow(ci, FIRE + Vector2(0, -26) * k, 90.0 * flick * k, Color(1.0, 0.7, 0.35), 0.22)
 	if _launch_start < 0.0:
 		if _lv(TSProfile.PART_PORTHOLES) >= 1:
 			_pool(ci, Vector2(_ship_at.x, _ship_depth), 300.0, Color(1.0, 0.8, 0.5), 0.12)
 			for p in PORTHOLES:
-				_glow(ci, _xf * (p as Vector2), 40.0, Color(1.0, 0.8, 0.45), 0.18)
+				glow(ci, _xf * (p as Vector2), 40.0, Color(1.0, 0.8, 0.45), 0.18)
 		var blink := fposmod(_t, 1.2) < 0.6
-		_glow(ci, _xf * FIN_TIP, 24.0, Color(1.0, 0.25, 0.25) if blink else Color(0.25, 1.0, 0.4), 0.45)
-		_glow(ci, _xf * Vector2(100.0, 306.0), 24.0, Color(0.25, 1.0, 0.4) if blink else Color(1.0, 0.25, 0.25), 0.45)
+		glow(ci, _xf * FIN_TIP, 24.0, Color(1.0, 0.25, 0.25) if blink else Color(0.25, 1.0, 0.4), 0.45)
+		glow(ci, _xf * Vector2(100.0, 306.0), 24.0, Color(0.25, 1.0, 0.4) if blink else Color(1.0, 0.25, 0.25), 0.45)
 		if _lv(TSProfile.PART_ANTENNA) >= 1 and fposmod(_t, 0.9) < 0.3:
-			_glow(ci, _xf * _antenna_tip(), 20.0, Color(1.0, 0.3, 0.3), 0.5)
+			glow(ci, _xf * _antenna_tip(), 20.0, Color(1.0, 0.3, 0.3), 0.5)
 		# The floodlights' beams: bright at the lens, fading as they widen up
 		# to the hull, where each leaves a lit patch drifting along it.
 		for s in _spotlights():
@@ -1967,8 +1836,8 @@ func _draw_lights() -> void:
 			var lens := lamp + dir * 18.0
 			ci.draw_polygon(PackedVector2Array([lens + across * 9.0, lens - across * 9.0, aim - across * 80.0, aim + across * 80.0]),
 				PackedColorArray([Color(SPOT_BEAM, 0.32), Color(SPOT_BEAM, 0.32), Color(SPOT_BEAM, 0.05), Color(SPOT_BEAM, 0.05)]))
-			_glow(ci, aim, 100.0, SPOT_BEAM, 0.3)
-			_glow(ci, lens, 24.0, Color(1.0, 1.0, 0.92), 0.7)
+			glow(ci, aim, 100.0, SPOT_BEAM, 0.3)
+			glow(ci, lens, 24.0, Color(1.0, 1.0, 0.92), 0.7)
 			_pool(ci, lamp + Vector2(0, 30), 110.0, SPOT_BEAM, 0.14)
 	for spot in [[TSProfile.CAMP_TENT, TENT, Vector2(-66, -70)], [TSProfile.CAMP_BENCH, BENCH, Vector2(70, -60)],
 			[TSProfile.CAMP_GARDEN, GARDEN, Vector2(-70, -50)], [TSProfile.CAMP_WELL, WELL, Vector2(0, -130)],
@@ -1985,7 +1854,7 @@ func _draw_lights() -> void:
 		var k := _depth_scale(at.y)
 		var lamp: Vector2 = at + (spot[2] as Vector2) * k
 		_pool(ci, Vector2(lamp.x, at.y + 6.0 * k), 190.0 * flick * k, Color(1.0, 0.75, 0.42), 0.24)
-		_glow(ci, lamp, 56.0 * flick * k, Color(1.0, 0.75, 0.4), 0.2)
+		glow(ci, lamp, 56.0 * flick * k, Color(1.0, 0.75, 0.4), 0.2)
 		ci.draw_circle(lamp, 5.0 * k, Color(1.0, 0.88, 0.6, 0.7), true, -1.0, true)
 
 
@@ -2011,7 +1880,7 @@ func _draw_wolf_eyes(ci: Control) -> void:
 		var b := fposmod(c, 2.3)
 		var open := 0.12 if b > 1.95 and b < 2.1 else 1.0
 		var look := clampf((W * 0.5 - x) / (W * 0.5), -1.0, 1.0) * 1.6   # glancing toward the camp
-		_glow(ci, at, 26.0, WOLF_EYE, 0.35 * a * open)   # a faint glow round the pair
+		glow(ci, at, 26.0, WOLF_EYE, 0.35 * a * open)   # a faint glow round the pair
 		for side: float in [-1.0, 1.0]:
 			var e := at + Vector2(side * 10.0, 0.0)
 			ci.draw_set_transform(e, side * -0.3, Vector2(1.0, 0.55 * open))
@@ -2054,7 +1923,7 @@ func _draw_spot_lamps(ci: Control) -> void:
 ## milliseconds of the frame on its own.)
 static var _glow_tex: GradientTexture2D
 
-func _glow(ci: CanvasItem, at: Vector2, radius: float, colour: Color, strength: float) -> void:
+static func glow(ci: CanvasItem, at: Vector2, radius: float, colour: Color, strength: float) -> void:
 	if _glow_tex == null:
 		var g := Gradient.new()
 		# The old ten discs' falloff: strong in the middle, fading out to the rim.
@@ -2075,7 +1944,7 @@ func _glow(ci: CanvasItem, at: Vector2, radius: float, colour: Color, strength: 
 # floor, as seen from the camera's low angle.
 func _pool(ci: CanvasItem, at: Vector2, radius: float, colour: Color, strength: float) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2(1.0, 0.34))
-	_glow(ci, Vector2.ZERO, radius, colour, strength)
+	glow(ci, Vector2.ZERO, radius, colour, strength)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -3312,7 +3181,7 @@ func _draw_falling_leaves(ci: CanvasItem) -> void:
 func _draw_overlay() -> void:
 	var ci := _overlay
 	_draw_antics(ci)
-	if _launch_start < 0.0:
+	if _launch_start < 0.0 and _shooting == null:
 		_draw_falling_leaves(ci)
 	var nozzle := _xf * NOZZLE
 	# Smoke puffs from the engine while it is broken.

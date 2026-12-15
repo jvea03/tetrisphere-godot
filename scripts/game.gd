@@ -135,6 +135,8 @@ var _key_light: DirectionalLight3D
 var _sky_mat: ShaderMaterial   # the background: a sky for the time of day (TSToon.SKIES)
 var _sleigh: TSSleigh          # at Christmas: Santa's sleigh, now and then, across the sky behind the egg
 var _sleigh_quad: MeshInstance3D
+var _fireworks: TSFireworks    # at New Year: fireworks now and then in the sky behind the egg
+var _fireworks_quad: MeshInstance3D
 var _stage: TSCritterStage     # now and then, critters up to something on the ground behind the egg
 var _stage_quad: MeshInstance3D
 const STAGE_DEPTH := 84.0      # behind the egg, in front of the paper (90)
@@ -317,6 +319,8 @@ func _build_environment() -> void:
 	_camera.add_child(paper)
 	if TSSleigh.in_season():
 		_make_sleigh()
+	if TSFireworks.in_season():
+		_make_fireworks()
 	_make_stage()
 
 	# The prize buried under the shell: a wide-eyed creature sealed inside, with
@@ -2771,6 +2775,7 @@ func _process(delta: float) -> void:
 	_place_aim_bubble()
 	_place_miss_x()
 	_fly_sleigh()
+	_fly_fireworks(delta)
 	_place_stage()
 	_tick_challenge(delta)
 	_storm(delta)
@@ -5432,6 +5437,60 @@ func _fly_sleigh() -> void:
 	_sleigh_quad.scale = Vector3(-w if _sleigh.flip else w, h, 1.0)
 
 
+## New Year's fireworks behind the egg (TSFireworks), drawn like the sleigh: in
+## a see-through texture on a quad between the paper and the egg. They climb
+## from the far hill and burst in the clear sky between the goal and the egg.
+func _make_fireworks() -> void:
+	var vp := SubViewport.new()
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.size_2d_override_stretch = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(vp)
+	_fireworks = TSFireworks.new()
+	_fireworks.gap = Vector2(4.5, 8.0)   # rarer than on Home: the egg is what matters here
+	_fireworks.area = func() -> Rect2:
+		var view := get_viewport().get_visible_rect().size
+		return Rect2(view.x * 0.18, view.y * 0.17, view.x * 0.78, view.y * 0.18)
+	_fireworks.ground = func(_x: float) -> float: return get_viewport().get_visible_rect().size.y * 0.71
+	vp.add_child(_fireworks)
+	_fireworks_quad = MeshInstance3D.new()
+	_fireworks_quad.mesh = QuadMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA   # as the texture comes out
+	mat.albedo_texture = vp.get_texture()
+	_fireworks_quad.material_override = mat
+	_fireworks_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fireworks_quad.visible = false
+	_camera.add_child(_fireworks_quad)
+
+
+## Moves the fireworks on, the texture filling the screen and redrawn only
+## while something is in the air. None over a boss's storm.
+func _fly_fireworks(delta: float) -> void:
+	if _fireworks == null:
+		return
+	var vp := _fireworks.get_parent() as SubViewport
+	if board == null or board.boss_max <= 0 or _fireworks.busy():
+		_fireworks.step(minf(delta, 0.1))
+	var busy := _fireworks.busy()
+	_fireworks_quad.visible = busy
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if busy else SubViewport.UPDATE_DISABLED
+	if not busy:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var shown := Vector2i(view)
+	if vp.size_2d_override != shown:
+		vp.size_2d_override = shown
+		vp.size = shown
+	_fireworks.queue_redraw()
+	var half := _view_half(SLEIGH_DEPTH)
+	_fireworks_quad.position = Vector3(0.0, 0.0, -SLEIGH_DEPTH)
+	_fireworks_quad.scale = Vector3(half.x * 2.0, half.y * 2.0, 1.0)
+
+
 ## A boss egg's sky flickers with lightning now and then while it's played:
 ## the sky flashes pale, twice, and fades back.
 var _storm_next := 4.0
@@ -5473,6 +5532,8 @@ func _apply_sky() -> void:
 	elif is_challenge:
 		sky = TSToon.CHALLENGE_SKY   # a violet arena dusk, gold sparks
 	TSToon.apply_sky(_sky_mat, sky)
+	if _fireworks != null:
+		_fireworks.night = float(sky["stars"]) > 0.5
 	_key_light.light_color = sky["light"]
 	_env.ambient_light_color = sky["ambient"]
 

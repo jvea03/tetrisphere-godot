@@ -165,6 +165,7 @@ uniform vec4 leaf_b : source_color = vec4(0.94, 0.36, 0.26, 1.0);
 uniform vec4 leaf_c : source_color = vec4(1.0, 0.78, 0.3, 1.0);
 uniform vec4 meadow_col : source_color = vec4(0.9, 0.76, 0.46, 1.0);   // the near hill
 uniform float snow = 0.0;         // 1: round white snowflakes fall instead of leaves
+uniform float shooting = 0.0;     // 1: shooting stars streak down and land on the hills instead
 uniform vec4 world : source_color = vec4(1.0);   // tints the hills and leaves (moonlit at night)
 uniform vec4 ink : source_color = vec4(0.27, 0.16, 0.19, 1.0);
 
@@ -175,6 +176,20 @@ float hash(vec2 p) {
 // A hill's top edge at x (in screen widths), as a fraction of the screen height.
 float hill(float x, float base, float amp, float f, float ph) {
 	return base - amp * (0.55 + 0.45 * sin(x * f + ph)) - amp * 0.3 * sin(x * f * 2.3 + ph * 1.7);
+}
+
+// The distance to a five-pointed star of radius r.
+float star5(vec2 p, float r) {
+	const vec2 k1 = vec2(0.809016994375, -0.587785252292);
+	const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+	p.x = abs(p.x);
+	p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+	p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+	p.x = abs(p.x);
+	p.y -= r;
+	vec2 ba = 0.5 * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+	float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+	return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
 }
 
 // Paints a filled shape (signed distance d, in pixels; < 0 inside) with an ink rim.
@@ -256,11 +271,50 @@ void fragment() {
 			float tuft = abs(tp.x) < W * 0.02 ? abs(tp.y + abs(sin(tp.x / W * 160.0)) * H * 0.008) - rim * 0.4 : 1e3;
 			col = mix(col, near_low * 0.82, (1.0 - smoothstep(0.0, 1.0, tuft)) * 0.8);
 		}
+		if (shooting > 0.5) {
+			// Shooting stars slanting down on long tails, each landing on the
+			// near hill with a puff of sparks, then falling again elsewhere.
+			const vec3 gold = vec3(1.0, 0.82, 0.3);
+			vec2 dir = normalize(vec2(0.4, 1.0));
+			for (int i = 0; i < 3; i++) {
+				float n = float(i);
+				float period = 10.0 + 6.0 * hash(vec2(n, 51.0));
+				float turn = TIME / period + hash(vec2(n, 52.0));
+				float lap = floor(turn);
+				float since = fract(turn) * period;
+				vec2 land = vec2(0.03 + 0.94 * hash(vec2(n, lap + 53.0)), 0.85 + 0.12 * hash(vec2(n + 9.0, lap + 54.0))) * VIEWPORT_SIZE;
+				float r = W * 0.017;
+				if (since < 1.5) {
+					vec2 q = px - (land - dir * H * 1.05 * (1.0 - since / 1.5));
+					float back = -dot(q, dir) / (H * 0.15);
+					float wide = abs(dot(q, vec2(dir.y, -dir.x)));
+					if (back > 0.0 && back < 1.0) {
+						float w = r * 0.6 * (1.0 - back);
+						col = mix(col, gold, (1.0 - smoothstep(w - 1.0, w + 1.0, wide)) * (1.0 - back) * 0.85);
+					}
+					if (dot(q, q) < r * r * 4.0) {
+						float a = TIME * 4.0 + n;
+						col = shape(col, star5(mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q, r), gold, rim * 0.6);
+					}
+				} else if (since < 2.2) {
+					float u = (since - 1.5) / 0.7;
+					vec2 q = px - land;
+					if (dot(q, q) < r * r * 30.0) {
+						// Five sparks thrown up and out.
+						for (int k = 0; k < 5; k++) {
+							float a = 3.14159 * (1.0 + (float(k) + 0.5) / 5.0);
+							vec2 at2 = vec2(cos(a), sin(a)) * r * 3.6 * (1.0 - (1.0 - u) * (1.0 - u)) + vec2(0.0, r * 2.0 * u * u);
+							col = mix(col, gold, 1.0 - smoothstep(-0.75, 0.75, star5(q - at2, r * 0.55 * (1.0 - u))));
+						}
+					}
+				}
+			}
+		}
 		// Leaves drifting down the whole screen, each tumbling at its own pace.
 		float lp = W / 6.5;
 		vec2 lg = (px + vec2(sin(TIME * 0.6 + floor((px.y - TIME * lp * 0.35) / lp)) * lp * 0.12, -TIME * lp * 0.35)) / lp;
 		vec2 lc = floor(lg);
-		if (hash(lc + 31.0) > 0.62) {
+		if (shooting < 0.5 && hash(lc + 31.0) > 0.62) {
 			vec2 lcen = vec2(hash(lc + 13.0), hash(lc + 17.0)) * 0.6 + 0.2;
 			vec2 lq = (fract(lg) - lcen) * lp;
 			float a = TIME * (0.8 + hash(lc + 2.0) * 1.6) + hash(lc) * 6.28;
@@ -394,6 +448,7 @@ static func apply_sky(mat: ShaderMaterial, sky: Dictionary) -> void:
 	mat.set_shader_parameter("leaf_c", look["leaves"][1] if look["fall"] != "snow" else look["leaves"][3])
 	mat.set_shader_parameter("meadow_col", look["ground"])
 	mat.set_shader_parameter("snow", 1.0 if look["fall"] == "snow" else 0.0)
+	mat.set_shader_parameter("shooting", 1.0 if look["fall"] == "star" else 0.0)
 
 
 static func paper() -> ShaderMaterial:
