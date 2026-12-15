@@ -467,6 +467,8 @@ func _test_collection() -> void:
 	var was_tut := TSProfile.tutorial_seen
 	var was_levels := TSProfile.part_level.duplicate()
 	var was_number := TSProfile.planet_number
+	var was_level := TSProfile.last_level
+	TSProfile.last_level = 1
 	TSProfile.tutorial_seen = false
 	for i in TSProfile.PART_COUNT:
 		TSProfile.part_level[i] = 0
@@ -480,6 +482,25 @@ func _test_collection() -> void:
 	TSProfile.tutorial_seen = was_tut
 	TSProfile.intro_seen = true
 	_check("and flies on once it has", TSProfile.voyage_due())
+	TSProfile.tutorial_seen = false
+	_check("not while still on level 1's walkthrough", not TSProfile.voyage_due())
+	TSProfile.last_level = 2
+	_check("but past level 1 it flies on, even if the walkthrough was never marked seen", TSProfile.voyage_due())
+	TSProfile.tutorial_seen = true
+	TSProfile.last_level = was_level
+	# A planet reached with the clock set ahead (season 5 is autumn again).
+	var was_synced := TSClock.synced
+	TSProfile.planet_season = 5
+	TSProfile.planet_theme = "autumn"
+	TSClock.synced = false
+	_check("a planet from a season to come is left alone without the network's time", not TSProfile.voyage_due() and TSProfile.planet_season == 5)
+	TSClock.synced = true
+	_check("with it, the ship flies on to this season's", TSProfile.voyage_due() and TSProfile.take_voyage() > 0 and TSProfile.planet_theme == "newyear" and TSProfile.planet_season == 3 and not TSProfile.voyage_due())
+	TSProfile.planet_season = 7
+	_check("already dressed for this season: it stays, camp and all", not TSProfile.voyage_due() and TSProfile.planet_season == 3)
+	TSClock.synced = was_synced
+	TSProfile.planet_number = was_number
+	TSProfile.tutorial_seen = was_tut
 	TSProfile.intro_seen = was_intro
 	TSProfile.part_level = was_levels
 	TSClock.offset = was_clock

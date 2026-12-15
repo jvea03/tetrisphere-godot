@@ -1496,6 +1496,15 @@ static func launch_reward() -> int:
 ## here: a brand-new player's is this season's, so nobody flies off the moment
 ## they arrive.
 static func voyage_due() -> bool:
+	# A planet reached in a season still to come: the phone's clock had been set
+	# ahead. No voyage would come until that season had passed, so it counts as
+	# last season's, and the ship flies on to this one's. Only on the network's
+	# word for the date: a clock set back, offline, must not cost a camp.
+	if TSClock.synced and planet_season > battle_pass_season_number():
+		planet_season = battle_pass_season_number()
+		if planet_theme != season_theme():
+			planet_season = maxi(planet_season - 1, 1)
+		save()
 	if planet_season <= 0:
 		# A brand-new player (nothing built yet) lands on this season's planet,
 		# not the autumn one the save starts with. An old save with work done
@@ -1516,12 +1525,19 @@ static func voyage_due() -> bool:
 	# middle of the walkthroughs) and nothing is built yet: they simply wake up
 	# on this season's planet. With a camp built, the voyage waits for the
 	# opening to finish, and flies them on then.
-	if planet_season < battle_pass_season_number() and not (intro_seen and tutorial_seen) and not _anything_built():
+	if planet_season < battle_pass_season_number() and not _past_opening() and not _anything_built():
 		planet_season = battle_pass_season_number()
 		planet_theme = season_theme()
 		save()
 		return false
-	return intro_seen and tutorial_seen and planet_season < battle_pass_season_number()
+	return _past_opening() and planet_season < battle_pass_season_number()
+
+
+## The cutscene and level 1's walkthrough are behind the player. Both belong to
+## level 1, so anyone past it counts, even if a flag was never set (level 1
+## left halfway and picked up again): those players never got a voyage.
+static func _past_opening() -> bool:
+	return (intro_seen and tutorial_seen) or last_level > 1
 
 
 ## Any camp site or ship part built on this planet.
