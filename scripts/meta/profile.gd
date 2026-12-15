@@ -1634,6 +1634,8 @@ static var stage_critters: Array = []
 ## Every camp site and ship part on this planet at the top level.
 static func is_planet_complete() -> bool:
 	for i in PART_COUNT:
+		if i == CAMP_FUEL_TANK and not expeditions_open():
+			continue   # it can't be built yet
 		if part_level_of(i) < part_max_level(i):
 			return false
 	return true

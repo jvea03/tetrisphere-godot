@@ -488,7 +488,7 @@ func _show_camp_info() -> void:
 		box.add_child(row)
 	var next := -1
 	for i in TSProfile.PART_COUNT:
-		if TSProfile.is_part_available(i) and not TSProfile.is_part_max_level(i):
+		if TSProfile.is_part_available(i) and not TSProfile.is_part_max_level(i) and TSProfile.part_build_block(i) != "season":
 			next = i
 			break
 	var close := func() -> void:   # built afresh each time, so let it go once hidden
@@ -518,7 +518,7 @@ func _show_season_critters() -> void:
 	var card := TSUI.dialog(self, 600)
 	var box: VBoxContainer = card["box"]
 	box.add_child(TSUI.ribbon("New Friends", TSUI.PINK, 40, 420.0))
-	var text := "Everyone is here! Finish building the camp and the ship for the season's trophy." if have >= need else "Unlock %d of this season's new critters to finish the camp. Each one takes a place on the platform." % need
+	var text := "Everyone is here! Finish building the camp and the ship%s for the season's trophy." % (", and fill the fuel tank," if TSProfile.expeditions_open() else "") if have >= need else "Unlock %d of this season's new critters to finish the camp. Each one takes a place on the platform." % need
 	box.add_child(TSUI.wrap(TSUI.label(text, 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	box.add_child(TSUI.label("%d / %d" % [have, need], 34, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	var grid := HFlowContainer.new()
@@ -533,7 +533,8 @@ func _show_season_critters() -> void:
 		tile.custom_minimum_size = Vector2(98, 0)
 		grid.add_child(tile)
 	box.add_child(grid)
-	box.add_child(TSUI.wrap(TSUI.label("Find them in the Battle Pass, or buy the season's set with coins in the Collection.", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	if have < need:
+		box.add_child(TSUI.wrap(TSUI.label("Find them in the Battle Pass, or buy the season's set with coins in the Collection.", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
 	var buttons := TSUI.hbox(12)
 	if have < need:
 		var go := TSUI.expand(TSUI.button("Battle Pass", TSUI.GREEN, 26)) as Button
@@ -1612,7 +1613,7 @@ func _open_notify_ask() -> void:
 	var art := TSIcon.make("chest", 140, 0, "rare")
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(art)
-	box.add_child(TSUI.wrap(TSUI.label("We can let you know when a chest is ready, an expedition is back or a new Daily Egg hatches.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.wrap(TSUI.label("We can let you know when a chest is ready, %s or a new Daily Egg hatches." % ("an expedition is back" if TSProfile.expeditions_open() else "a build is done"), 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var yes := TSUI.button("Yes, remind me", TSUI.GREEN, 30, Vector2(0, 84))
 	yes.pressed.connect(func():
 		TSProfile.set_toggle("notifications_enabled", true)
@@ -2206,7 +2207,7 @@ func _open_season_complete() -> void:
 	var d := TSUI.dialog(self, 600)
 	var box: VBoxContainer = d["box"]
 	box.add_child(TSUI.ribbon("Season Complete!", TSUI.GOLD, 38, 480.0))
-	box.add_child(TSUI.wrap(TSUI.label(("You built the %s all the way up -- every site and the whole ship -- and filled the fuel tank" % TSProfile.season_title(theme)) + (", and found %d of its new critters!" % TSProfile.season_critters_needed() if TSProfile.season_critters_needed() > 0 else "!"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.wrap(TSUI.label(("You built the %s all the way up -- every site and the whole ship%s" % [TSProfile.season_title(theme), " -- and filled the fuel tank" if TSProfile.expeditions_open() else ""]) + (", and found %d of its new critters!" % TSProfile.season_critters_needed() if TSProfile.season_critters_needed() > 0 else "!"), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var row := TSUI.hbox(30)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var plate := TSUI.card(SEASON_TINTS.get(theme, TSUI.CARD), 24, 12, 4)
@@ -2262,9 +2263,9 @@ func _fill_trophies() -> void:
 		c.queue_free()
 	var need := TSProfile.season_critters_needed()
 	if need > 0 and not TSProfile.has_planet_trophy():
-		flow.add_child(TSUI.wrap(TSUI.label("This season's trophy: build every site and the whole ship, and unlock %d of the season's new critters (%d/%d)." % [need, mini(TSProfile.season_critters_owned(), need), need], 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
+		flow.add_child(TSUI.wrap(TSUI.label("This season's trophy: build every site and the whole ship%s, and unlock %d of the season's new critters (%d/%d)." % [", fill the fuel tank" if TSProfile.expeditions_open() else "", need, mini(TSProfile.season_critters_owned(), need), need], 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 	if TSProfile.season_trophies.is_empty():
-		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet, and fill its fuel tank, to win its trophy, a critter, and +%d%% coins and materials for good." % TSProfile.SEASON_TROPHY_BONUS_PERCENT, 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
+		flow.add_child(TSUI.wrap(TSUI.label("Build every site and the whole ship on a season's planet%s, to win its trophy, a critter, and +%d%% coins and materials for good." % [", and fill its fuel tank" if TSProfile.expeditions_open() else "", TSProfile.SEASON_TROPHY_BONUS_PERCENT], 18, TSUI.MUTED), TROPHY_HINT_WIDTH))
 		return
 	for t in TSProfile.season_trophies:
 		var theme := str((t as Dictionary).get("theme", "autumn"))

@@ -19,6 +19,7 @@ var _week: Label
 var _body: VBoxContainer
 var _kind := "coins"
 var _team: Array = []
+var _auto_team := true   # _team is the card's own pick, not yet changed by the player
 var _state := ""             # what the body shows, so the tick rebuilds it only when that changes
 var _time_label: Label       # the live parts of the body, updated each tick
 var _bar: ProgressBar
@@ -77,9 +78,15 @@ func close_card() -> void:
 	TSUI.conceal(_d["root"])
 
 
+## The next view picks a team by itself -- until the player changes it.
+func _reset_team() -> void:
+	_team = []
+	_auto_team = true
+
+
 func _pick(kind: String) -> void:
 	_kind = kind
-	_team = []
+	_reset_team()
 	_state = ""
 	TSUI.style_tabs(_tabs, TSExpeditions.KINDS.find(kind))
 	_fill()
@@ -104,7 +111,7 @@ func _tick() -> void:
 	if not is_open():
 		return
 	if _state_key() != _state:
-		_team = []
+		_reset_team()
 		_fill()
 		return
 	if _locked():
@@ -265,7 +272,7 @@ func _out_view(kind: String) -> void:
 func _pick_view(kind: String, level: int) -> void:
 	var s := TSExpeditions.week_set()
 	_body.add_child(TSUI.wrap(TSUI.label("Send up to %d %s critters at Lv %d or higher. More critters, and higher levels, get back sooner." % [TSExpeditions.MAX_TEAM, str(s["name"]), level], 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 560))
-	if _team.is_empty():
+	if _auto_team:
 		_team = TSExpeditions.eligible(level).slice(0, TSExpeditions.MAX_TEAM)
 	var grid := GridContainer.new()
 	grid.columns = 4
@@ -313,6 +320,7 @@ func _tile(c: int, level: int) -> Control:
 		if why != "":
 			TSSfx.play("tap")
 			return
+		_auto_team = false
 		if _team.has(c):
 			_team.erase(c)
 		elif _team.size() < TSExpeditions.MAX_TEAM:
@@ -337,7 +345,7 @@ func _on_send() -> void:
 	if not TSExpeditions.send(_kind, _team):
 		return
 	TSSfx.play("upgrade")
-	_team = []
+	_reset_team()
 	_fill()
 
 
@@ -347,7 +355,7 @@ func _collect() -> void:
 	if paid <= 0:
 		return
 	TSSfx.play("coin")
-	_team = []
+	_reset_team()
 	_fill()
 	collected.emit(kind, paid)
 

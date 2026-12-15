@@ -24,6 +24,13 @@ func _ready() -> void:
 	TSProfile.expeditions_season = TSProfile.battle_pass_season_number() + 1
 	_check("before their season, expeditions are locked", not TSProfile.expeditions_open() and not TSExpeditions.is_open("coins") and TSExpeditions.send_block("coins", []) == "season")
 	_check("and the Fuel Tank can't be built", TSProfile.part_build_block(TSProfile.CAMP_FUEL_TANK) in ["season", "locked"])
+	var levels := TSProfile.part_level.duplicate()
+	for i in TSProfile.PART_COUNT:
+		TSProfile.part_level[i] = 0 if i == TSProfile.CAMP_FUEL_TANK else TSProfile.part_max_level(i)
+	_check("a planet built right up but for the locked tank is complete", TSProfile.is_planet_complete())
+	TSProfile.expeditions_season = 1
+	_check("but not once the tank can be built", not TSProfile.is_planet_complete())
+	TSProfile.part_level = levels
 	TSProfile.expeditions_season = 1   # open, for the rest
 	var s := TSExpeditions.week_set()
 	var crew: Array = s["critters"]
@@ -171,6 +178,10 @@ func _ready() -> void:
 	_check("the flag opens Expeditions", home._expeditions.is_open())
 	var labels := home.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	_check("it names this week's set", labels.any(func(t: String) -> bool: return t.contains(str(s["name"]))))
+	home._expeditions._pick("coins")
+	for c in home._expeditions._team.duplicate():
+		(home._expeditions._tile(c, 1) as Button).pressed.emit()
+	_check("everyone can be taken off the team, and stays off", home._expeditions._team.is_empty() and home._expeditions._send.disabled)
 	home._expeditions._pick("coins")
 	var sent: bool = home._expeditions._team.size() > 0
 	home._expeditions._on_send()
