@@ -67,11 +67,19 @@ func _run() -> void:
 	_check("which starts level 3", current_level == 3 and state == State.PLAYING)
 
 	_close_cards()
+	for n: int in [4, 5]:
+		TSProfile.last_level = n
+		_start_level(n)
+		_debug_win()
+		await get_tree().create_timer(7.0).timeout
+		var words := _live_buttons().map(func(b: Button) -> String: return b.text)
+		_check("level %d's win card: %s" % [n, words], words == (["Next Level"] if n == 4 else ["Next Level", "Home"]))
+		_close_cards()
 	TSProfile.last_level = TSNav.FULL_WIN_CARD_LEVEL
 	_start_level(TSNav.FULL_WIN_CARD_LEVEL)
 	_debug_win()
 	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
-	_check("from level 19, the close and the coins ad are back", _live_buttons().size() >= 3)
+	_check("from level 19, the close and the coins ad are back", _live_buttons().size() >= 4)
 
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)

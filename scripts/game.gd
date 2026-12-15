@@ -3640,9 +3640,8 @@ func _show_win_card() -> void:
 	var close := TSUI.close_button()
 	close.pressed.connect(_on_win_close)
 	top.add_child(close)
-	# The first few levels' card has one way on, Next Level: no detour Home, no
-	# ad. (The pause menu in the next egg still goes Home.) Hidden, not
-	# removed, so the banner stays centred.
+	# The early levels' card has no X and no ad: Next Level, and from level 5 a
+	# Home button under it. Hidden, not removed, so the banner stays centred.
 	var early := _early_win()
 	close.modulate.a = 0.0 if early else 1.0
 	close.disabled = early
@@ -3705,6 +3704,10 @@ func _show_win_card() -> void:
 	var next := TSUI.button(next_text, TSUI.GREEN, 34, Vector2(0, 90))
 	next.pressed.connect(_on_next_pressed)
 	box.add_child(next)
+	if not is_daily and current_level >= TSNav.COLLECTION_UNLOCK_LEVEL:   # back to the camp, once there is one
+		var home := TSUI.button("Home", TSUI.GREY, 24, Vector2(0, 60))
+		home.pressed.connect(_on_win_close)
+		box.add_child(home)
 	TSUI.juice(box)
 	TSUI.reveal(_win_card["root"], _win_card["panel"])
 	TSFX.confetti(_hud)
@@ -4025,7 +4028,8 @@ func _pop_in(c: Control, delay: float) -> void:
 		TSFX.sparkle_burst(_hud, c))
 
 
-## On the early levels, the win card only goes on (Next Level). A save
+## On the early levels, the win card has no X and no ad: only Next Level, and
+## from level 5 Home. A save
 ## that already had the Collection keeps the full card from the old level.
 ## In 1.3.1 two in three new players who won level 1 never won level 5.
 func _early_win() -> bool:

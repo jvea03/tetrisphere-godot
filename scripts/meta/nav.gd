@@ -10,12 +10,12 @@ extends RefCounted
 ## for one stop on Home after level 4 (first_visit_due):
 ##   5 ship story + camp building + Collection, 6 Any Piece, 9 piece counter, 10 tie-downs (already on the egg),
 ##   13 Rocks, 15 chest + Battle Pass + Eggsperience, 16 Starter Sprinkle,
-##   19 the win card's Home and coins ad (18 is the level after the first
+##   19 the win card's X and coins ad (18 is the level after the first
 ##   challenge), 21 Daily Egg.
 ## LEGACY_* are the gates this replaced. A save that had already passed one
 ## keeps it (TSProfile.unlock_floor); a new player uses the levels above.
 const COLLECTION_UNLOCK_LEVEL := 5 # and the camp's build spots on Home
-const FULL_WIN_CARD_LEVEL := 19 # before it, the win card's one way on is Next Level
+const FULL_WIN_CARD_LEVEL := 19 # before it, the win card has no X and no coins ad: Next Level, and Home from level 5
 const CLUBS_UNLOCK_LEVEL := 25
 const FEATURES_UNLOCK_LEVEL := 15 # chest tray + Battle Pass + Eggsperience (with their Home walkthrough)
 const DAILY_UNLOCK_LEVEL := 21 # the Daily Egg tile on Home
