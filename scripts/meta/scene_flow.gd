@@ -62,6 +62,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		# Deferred: the tree takes no new child while it is handing out this
 		# notification, so the request could not be added and was never sent.
+		TSClock.resumed()
 		TSClock.sync.call_deferred(self, _check_new_season)
 
 
@@ -114,7 +115,14 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	layer = 128
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	TSClock.sync(self)   # read the network's time once, so the device clock can't be wound on
+	TSClock.sync(self)   # read the network's time, so the device clock can't be wound on
+	var again := Timer.new()   # and while it hasn't answered, ask again each minute
+	again.wait_time = 60.0
+	again.autostart = true
+	again.timeout.connect(func() -> void:
+		if not TSClock.synced:
+			TSClock.sync(self, _check_new_season))
+	add_child(again)
 	TSAnalytics.start()   # Firebase, on Android: its first_open counts this install
 	fade_rect = ColorRect.new()
 	fade_rect.color = TSToon.PAPER

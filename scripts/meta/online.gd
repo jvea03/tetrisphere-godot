@@ -129,7 +129,7 @@ func fetch(board: String, force := false) -> void:
 		boards_changed.emit.call_deferred()
 		return
 	var have: Dictionary = boards.get(board, {})
-	if not force and not have.is_empty() and Time.get_unix_time_from_system() - float(have["at"]) < FETCH_EVERY:
+	if not force and not have.is_empty() and absf(Time.get_unix_time_from_system() - float(have["at"])) < FETCH_EVERY:
 		return
 	var query := {"structuredQuery": {
 		"from": [{"collectionId": "entries"}],
@@ -247,7 +247,7 @@ func check_stickers(force := false) -> void:
 				received.append({"from": "fake_%d" % k, "name": FAKE_NAMES[k], "avatar": k * 7 % TSProfile.CRITTER_COUNT, "sticker": TSStickers.ALL.keys().pick_random()})
 				stickers_arrived.emit())
 		return
-	if not enabled() or (not force and Time.get_unix_time_from_system() - _stickers_at < STICKERS_EVERY):
+	if not enabled() or (not force and absf(Time.get_unix_time_from_system() - _stickers_at) < STICKERS_EVERY):
 		return
 	_stickers_at = Time.get_unix_time_from_system()
 	_maybe_bot_sticker()
@@ -280,8 +280,8 @@ const BOT_REPLY_CHANCE := 0.35
 
 
 func _maybe_bot_sticker() -> void:
-	var now := int(Time.get_unix_time_from_system())
-	if now - TSProfile.bot_sticker_at < BOT_STICKER_GAP or randf() >= BOT_STICKER_CHANCE:
+	var now := int(TSClock.now())
+	if absi(now - TSProfile.bot_sticker_at) < BOT_STICKER_GAP or randf() >= BOT_STICKER_CHANCE:
 		return
 	var board := TSProfile.current_board("daily")
 	var bots := TSBots.rows(board, TSBots.fill_count(board, 1), TSBots.progress(board)).filter(
@@ -644,8 +644,13 @@ func _send(method: String, url: String, body: Variant, done: Callable) -> void:
 	var http := HTTPRequest.new()
 	http.timeout = 10.0
 	add_child(http)
-	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, bytes: PackedByteArray) -> void:
+	var asked := Time.get_unix_time_from_system()
+	http.request_completed.connect(func(result: int, code: int, h: PackedStringArray, bytes: PackedByteArray) -> void:
 		http.queue_free()
+		if result == HTTPRequest.RESULT_SUCCESS and not TSClock.synced:
+			TSClock.read_headers(h, asked)   # any reply tells the time
+		if code == 401:
+			_id_token = ""   # lapsed, though this phone's clock says not: sign in again next time
 		var text := bytes.get_string_from_utf8()
 		var ok := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
 		if not ok:

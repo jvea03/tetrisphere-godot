@@ -139,6 +139,13 @@ static func give(rarity: String) -> int:
 	return slot
 
 
+## No chest has longer left than its whole timer (TSProfile.mend_clock).
+static func mend(now: int) -> void:
+	for i in slots.size():
+		if not is_empty(i) and int(slots[i].get("unlock_end", 0)) > 0:
+			slots[i]["unlock_end"] = mini(int(slots[i]["unlock_end"]), now + unlock_seconds(rarity_of(i)))
+
+
 static func start_unlock(i: int) -> bool:
 	if is_empty(i) or int(slots[i]["unlock_end"]) > 0 or not can_start_another():
 		return false

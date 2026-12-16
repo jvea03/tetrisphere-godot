@@ -107,7 +107,10 @@ A write must be all of the following:
 
 `t` is the phone's own clock and is **not** checked against the server. A phone
 with a wrong clock still posts. Which board it writes comes from the
-network-corrected clock (`TSClock`) once that sync has landed.
+network-corrected clock (`TSClock`) once that sync has landed. Until it has,
+a fight isn't settled, a new season doesn't start and no board prize is paid;
+a board or fight that a clock set ahead moved on comes back once the time is
+confirmed (tests/clock_test.gd).
 
 ### What this blocks
 

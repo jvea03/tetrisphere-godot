@@ -239,13 +239,13 @@ static func purchase_was_first() -> bool:
 ## shows theirs); this is for analytics and the Shop label before they answer.
 const NO_ADS_PRICE_UP_DAY := 20793
 ## Tests pin the unix time (seconds) the price is read from. Negative uses the
-## device clock, Time.get_unix_time_from_system(), so the day is UTC, the same
+## game's clock, TSClock.now(), so the day is UTC, the same
 ## instant the consoles' price change is measured from.
 static var no_ads_price_unix := -1.0
 
 
 static func no_ads_price_cents() -> int:
-	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else Time.get_unix_time_from_system()
+	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else TSClock.now()
 	return 799 if int(unix / 86400.0) >= NO_ADS_PRICE_UP_DAY else 499
 
 
@@ -1173,6 +1173,38 @@ static var part_builds: Dictionary = {}
 
 static func _now_unix() -> int:
 	return int(TSClock.now())
+
+
+## The network has confirmed the time: anything a clock set ahead left in the
+## future comes back to now, so no timer has days more to run than it should
+## and a reward collected "tomorrow" counts as today's.
+static func mend_clock() -> void:
+	var now := _now_unix()
+	var today := TSClock.date_string()
+	TSChests.mend(now)
+	TSExpeditions.mend(now)
+	TSSales.mend(now)
+	TSSnowball.mend()
+	for i: int in part_builds:
+		part_builds[i]["end"] = mini(int(part_builds[i]["end"]), now + part_build_seconds(i))
+	mine_since = mini(mine_since, now)
+	present_paid_at = mini(present_paid_at, now)
+	bot_sticker_at = mini(bot_sticker_at, now)
+	_mend_streak_dates(today)
+
+
+## Streak dates later than today (a clock that was ahead, or a flight west over
+## midnight) count as today's: the streak goes on, and nothing pays twice.
+static func _mend_streak_dates(today: String) -> void:
+	login_streak_last_date = _not_after(login_streak_last_date, today)
+	login_reward_claimed_date = _not_after(login_reward_claimed_date, today)
+	login_reward_doubled_date = _not_after(login_reward_doubled_date, today)
+	daily_streak_last_date = _not_after(daily_streak_last_date, today)
+	daily_reward_claimed_date = _not_after(daily_reward_claimed_date, today)
+
+
+static func _not_after(date: String, today: String) -> String:
+	return today if date > today else date   # "2026-12-16": they sort as text
 
 
 ## A step's tier for its materials and time: the camp spot's wave, or 4 for the ship.
@@ -2320,10 +2352,17 @@ static func _append_streak_message(msg: String) -> void:
 ## Once per real day the app is opened (Home calls it).
 static func record_login() -> void:
 	var today := TSClock.date_string()
+	_mend_streak_dates(today)
 	if login_streak_last_date == today:
 		return
 	if login_streak_last_date != "" and login_streak_last_date == _yesterday_of(today):
 		login_streak_count += 1
+	elif login_streak_count > 0 and not TSClock.sure():
+		# Days missed, by a clock that may be wrong: the streak isn't lost on its word.
+		login_streak_last_date = today
+		record_quest_event("login")
+		save()
+		return
 	else:
 		login_streak_count = 1
 	login_streak_last_date = today
@@ -2339,10 +2378,15 @@ static func record_login() -> void:
 ## Once when the player starts the day's Daily Egg.
 static func record_daily_play() -> void:
 	var today := TSClock.date_string()
+	_mend_streak_dates(today)
 	if daily_streak_last_date == today:
 		return
 	if daily_streak_last_date != "" and daily_streak_last_date == _yesterday_of(today):
 		daily_streak_count += 1
+	elif daily_streak_count > 0 and not TSClock.sure():
+		daily_streak_last_date = today   # as in record_login
+		save()
+		return
 	else:
 		daily_streak_count = 1
 	daily_streak_last_date = today
@@ -2647,10 +2691,24 @@ static func _roll_leaderboard_day() -> void:
 	var today := TSClock.utc_date_string()   # the shared board's day: UTC, the same for everyone
 	if daily_star_date == today:
 		return
+	if daily_star_date > today:   # the clock was ahead: back to the day it really is, with its stars
+		daily_star_total += _take_back_board(Online.board_id("daily", today))
+		daily_star_date = today
+		return
 	if daily_star_date != "" and daily_star_total > 0:
 		_resolve_leaderboard_day(daily_star_date, daily_star_total)
 	daily_star_date = today
 	daily_star_total = 0
+
+
+## A board closed early by a clock set ahead, open again: its result no longer
+## waits for a prize. Returns the stars it held.
+static func _take_back_board(board: String) -> int:
+	for r: Dictionary in pending_board_results:
+		if str(r["board"]) == board:
+			pending_board_results.erase(r)
+			return int(r["stars"])
+	return 0
 
 
 static func _resolve_leaderboard_day(date_str: String, player_total: int) -> void:
@@ -2663,8 +2721,9 @@ static func _resolve_leaderboard_day(date_str: String, player_total: int) -> voi
 ## top-3 place queues its coins (Home's results card pays them). Boards it can't
 ## ask about yet wait for the next try. done() runs after each one placed.
 static func resolve_board_results(done := Callable()) -> void:
-	if pending_board_results.is_empty() or not Online.enabled():
+	if pending_board_results.is_empty() or not Online.enabled() or not TSClock.sure():
 		return
+	settle_boards()   # on the confirmed time, so a board a wrong clock closed isn't paid early
 	for r: Dictionary in pending_board_results.duplicate():
 		if not boards_joined.has(str(r["board"])):
 			pending_board_results.erase(r)   # never played online: nothing to place
@@ -2973,6 +3032,11 @@ static func _roll_period(period: String) -> void:
 		return
 	var prev_key: String = period_star_key[period]
 	var prev_total: int = period_star_total[period]
+	if prev_key.substr(0, 1) == key.substr(0, 1) and prev_key.substr(1).is_valid_int() and int(prev_key.substr(1)) > int(key.substr(1)):
+		# As in _roll_leaderboard_day: the clock was ahead.
+		period_star_total[period] = prev_total + _take_back_board(Online.board_id(period, key))
+		period_star_key[period] = key
+		return
 	if prev_key != "" and prev_total > 0:
 		_resolve_period(period, prev_key, prev_total)
 	period_star_key[period] = key
@@ -3111,6 +3175,10 @@ static func _roll_battle_pass() -> void:
 	battle_pass_paid_claimed = _sized_claim_array(battle_pass_paid_claimed)
 	var key := _battle_pass_key()
 	if battle_pass_key == key:
+		return
+	if battle_pass_key != "" and _season_of_key(battle_pass_key) > battle_pass_season_number():
+		battle_pass_key = key   # the clock was ahead: keep the stars, the claims and a bought pass
+		save()
 		return
 	# A new season. Anything the last one owed that wasn't claimed is collected
 	# now, from that season's own rewards (the pass's tiers it reached; the
@@ -3344,9 +3412,13 @@ static func season_banner() -> Texture2D:
 
 
 ## The season running now (or `at`, in TSClock seconds), from 1
-## (BATTLE_PASS_CALENDAR).
+## (BATTLE_PASS_CALENDAR). A new one starts only on the network's word for the
+## date: it ends a bought pass and leaves the camp behind, and a phone's clock
+## set ahead must not do that. Until then it is the last confirmed time's.
 static func battle_pass_season_number(at := -1) -> int:
 	var now := at if at >= 0 else int(TSClock.now())
+	if at < 0 and not TSClock.sure() and TSClock.floor_now() > 0.0:
+		now = int(TSClock.floor_now())
 	var starts := _season_starts()
 	var n := 1
 	for i in starts.size():
@@ -3877,6 +3949,7 @@ static func ensure_loaded() -> void:
 		first_play_date = TSClock.date_string()
 		return
 	var g := func(key: String, default: Variant) -> Variant: return cfg.get_value("profile", key, default)
+	TSClock.restore_floor(float(g.call("clock_confirmed", 0.0)))   # first: what follows reads the date
 	player_name = str(g.call("name", DEFAULT_NAME))
 	if not TSFilter.is_clean(player_name):
 		player_name = DEFAULT_NAME
@@ -4130,6 +4203,7 @@ static func save() -> void:
 		return
 	var cfg := ConfigFile.new()
 	var s := func(key: String, value: Variant) -> void: cfg.set_value("profile", key, value)
+	s.call("clock_confirmed", TSClock.floor_now())
 	s.call("name", player_name)
 	s.call("name_claim", name_claim)
 	s.call("name_taken", name_taken)

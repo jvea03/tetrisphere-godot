@@ -11,6 +11,7 @@ extends Control
 static var target_scene_path: String = ""
 
 const MIN_SECONDS := 1.0
+const CLOCK_SECONDS := 2.5   # at most this long for the network's time (TSClock), so the day is right before Home counts it
 const ART := "res://icons/loading_screen.webp"
 const BAR_FROM_BOTTOM := 70.0   # px above the phone's safe area
 
@@ -103,6 +104,6 @@ func _process(delta: float) -> void:
 	if status == ResourceLoader.THREAD_LOAD_FAILED:
 		_advanced = true
 		SceneFlow.go(target_scene_path)
-	elif status == ResourceLoader.THREAD_LOAD_LOADED and _elapsed >= MIN_SECONDS:
+	elif status == ResourceLoader.THREAD_LOAD_LOADED and _elapsed >= MIN_SECONDS and (TSClock.checked or _elapsed >= CLOCK_SECONDS):
 		_advanced = true
 		SceneFlow.go_packed(ResourceLoader.load_threaded_get(target_scene_path))

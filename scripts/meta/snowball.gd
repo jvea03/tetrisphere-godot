@@ -49,6 +49,11 @@ static var claimed: Array = []           # milestone indexes claimed
 ## A finished fight's result, waiting to be shown and paid:
 ## {"team", "won", "coins", "bombs", "mine", "theirs"}; empty when none.
 static var result := {}
+## Snowballs thrown in a week's fight that can't be joined yet, as the last one
+## isn't settled (offline, or its scores are on their way): they join it with
+## the player. Week -1 for none.
+static var held := 0
+static var held_week := -1
 ## Set to force the event on (captures, tests), whatever the date.
 static var force_live := false
 ## When the last Giant Snowball was thrown (TSClock seconds); 0 never.
@@ -67,7 +72,7 @@ static var _settling := false
 
 static func to_save() -> Dictionary:
 	return {"week": week, "team": team, "thrown": thrown, "claimed": claimed.duplicate(), "result": result.duplicate(), "blast_at": blast_at,
-		"totals": totals.duplicate(), "row": row}
+		"totals": totals.duplicate(), "row": row, "held": held, "held_week": held_week}
 
 
 static func from_save(data: Dictionary) -> void:
@@ -79,6 +84,8 @@ static func from_save(data: Dictionary) -> void:
 	blast_at = float(data.get("blast_at", 0.0))
 	totals = (data.get("totals", {}) as Dictionary).duplicate()
 	row = int(data.get("row", 0))
+	held = int(data.get("held", 0))
+	held_week = int(data.get("held_week", -1))
 
 
 # -- the calendar ------------------------------------------------------------------
@@ -135,9 +142,23 @@ static func fraction() -> float:
 
 ## Settles a finished fight (its result waits to be shown) and joins this
 ## week's -- on a team picked at random, then balanced (_balance), and kept
-## all week.
+## all week. A fight ends only on the network's word for the date (TSClock.sure):
+## a phone's clock set to another day must not end it, or lose its throws.
 static func roll() -> void:
 	var now_week := _week_now()
+	if week > now_week:
+		# Joined with the clock ahead. The fight on now is the one they meant;
+		# before Monday (or just flown west, back into Sunday) it waits.
+		if is_live() and TSClock.sure():
+			week = now_week
+			thrown += _take_held()
+			row = 0
+			totals = {}
+			TSProfile.save()
+			push_board(true)
+		return
+	if week >= 0 and (week != now_week or _weekday() >= LENGTH_DAYS) and not TSClock.sure() and not force_live:
+		return
 	if week >= 0 and (week != now_week or (_weekday() >= LENGTH_DAYS and not force_live)):
 		# The final scores first (the last known ones if they can't be had).
 		if _settling:
@@ -152,7 +173,7 @@ static func roll() -> void:
 	if is_live() and week != now_week:
 		week = now_week
 		team = TEAMS[randi() % 2]
-		thrown = 0
+		thrown = _take_held()
 		row = 0
 		totals = {}
 		claimed = []
@@ -199,8 +220,33 @@ static func note_pieces(n: int) -> void:
 	if n <= 0 or not is_live():
 		return
 	roll()
-	thrown += n
-	push_board()
+	if _throw(n):
+		push_board()
+
+
+## Adds throws to the fight on now, or holds them until it can be joined.
+## Whether they went in.
+static func _throw(n: int) -> bool:
+	if week == _week_now():
+		thrown += n
+		return true
+	if held_week != _week_now():
+		held = 0
+	held_week = _week_now()
+	held += n
+	return false
+
+
+static func _take_held() -> int:
+	var n := held if held_week == _week_now() else 0
+	held = 0
+	held_week = -1
+	return n
+
+
+## After a clock set ahead (TSProfile.mend_clock): the Giant Snowball isn't put off.
+static func mend() -> void:
+	blast_at = minf(blast_at, TSClock.now())
 
 
 # -- top throwers ------------------------------------------------------------------
@@ -230,7 +276,7 @@ static func push_board(now := false) -> void:
 	if team == "" or thrown <= 0 or week < 0:
 		return
 	var t := Time.get_unix_time_from_system()
-	if not now and t - _pushed_at < PUSH_EVERY:
+	if not now and absf(t - _pushed_at) < PUSH_EVERY:
 		return
 	_pushed_at = t
 	Online.push(board(team), mini(thrown, 100000))
@@ -270,10 +316,11 @@ static func blast(taps: int) -> int:
 		return 0
 	roll()
 	var n := blast_amount(taps)
-	thrown += n
+	var went_in := _throw(n)
 	blast_at = TSClock.now()
 	TSProfile.save()
-	push_board(true)
+	if went_in:
+		push_board(true)
 	return n
 
 
@@ -281,7 +328,7 @@ static func blast(taps: int) -> int:
 ## `force`), then done() -- also when they can't be had, keeping the last.
 static func refresh_totals(force := false, done := Callable()) -> void:
 	var now := Time.get_unix_time_from_system()
-	if week < 0 or (not force and now - _totals_at < TOTALS_EVERY):
+	if week < 0 or (not force and absf(now - _totals_at) < TOTALS_EVERY):
 		if done.is_valid():
 			done.call()
 		return

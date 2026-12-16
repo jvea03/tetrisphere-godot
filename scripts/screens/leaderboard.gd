@@ -407,7 +407,7 @@ static func _sticker_wait(uid: String) -> int:
 		if cfg.load(STICKER_STATE) == OK:
 			for k in cfg.get_section_keys("sent") if cfg.has_section("sent") else []:
 				_sent_at[k] = int(cfg.get_value("sent", k, 0))
-	return maxi(int(_sent_at.get(uid, 0)) + STICKER_COOLDOWN - int(Time.get_unix_time_from_system()), 0)
+	return clampi(int(_sent_at.get(uid, 0)) + STICKER_COOLDOWN - int(TSClock.now()), 0, STICKER_COOLDOWN)
 
 
 static func _note_sent(uid: String, at: int) -> void:
@@ -538,7 +538,7 @@ func _send_sticker(id: String, from_face: Control, row: Control, entry: Dictiona
 	var start := from_face.get_global_rect()
 	_close_sticker_picker()
 	var uid := str(entry.get("uid", ""))
-	var now := int(Time.get_unix_time_from_system())
+	var now := int(TSClock.now())
 	_note_sent(uid, now)
 	var who := str(entry["name"])
 	var here := self
