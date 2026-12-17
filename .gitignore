@@ -39,3 +39,4 @@ addons/admob/ios/bin/
 
 # The story video (17 MB): rebuilt from store/social/story_video.filter (see captions.txt)
 /store/social/*.mp4
+/store/social/*/*.mp4

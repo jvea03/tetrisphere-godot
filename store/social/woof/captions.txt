@@ -1,0 +1,39 @@
+EGG ESCAPE: THE BIG BAD WOOF (1.4.2; Facebook Page, Instagram, TikTok, thelittleguygames)
+========================================================================================
+
+  woof_post_1080x1350.png    Feed post, Facebook and Instagram (tools/make_woof_social.tscn)
+  woof_video_1080x1920.mp4   TikTok, 19 s with the game's sound. Not in git; rebuild it:
+                             tools/make_shorts.ps1 -Only 08, then ffmpeg to 1080x1920 mp4
+
+Use before Dec 25 (the snowball and gift lines end then).
+
+INSTAGRAM
+---------
+Uh oh... it's the Big Bad Woof! 🐺🌩️
+
+He's wrapped himself around the egg, and there's a critter stuck inside. Hit his weak spots, weather his storm and set it free. Can you beat him on your first try?
+
+❄️ Snowball Fights all week
+🎁 A free gift in your Inbox every day until Dec 25
+
+Free on iPhone and Android: search "Egg Escape" on the App Store or Google Play.
+
+#EggEscape #PuzzleGame #MobileGame #CozyGames #IndieGame #BossFight #KawaiiGames
+
+FACEBOOK
+--------
+(The same without the hashtags, and these in place of the "Free on" line:)
+Play free:
+iPhone: https://apps.apple.com/app/id6819941762
+Android: https://play.google.com/store/apps/details?id=com.jvea.eggescape
+
+TIKTOK
+------
+Can you beat the Big Bad Woof? 🐺🥚 Free on iPhone and Android: search "Egg Escape" #EggEscape #puzzlegame #mobilegame #cozygames #indiegame
+
+PROFILE TEXT
+------------
+Facebook intro (it only names Duckdoku today):
+  Cozy indie puzzle games: Egg Escape and Duckdoku Blast. Free on iOS & Android!
+TikTok bio (empty today, 80 max):
+  Cozy indie puzzle games 🥚🦆 Egg Escape + Duckdoku Blast, free on mobile
