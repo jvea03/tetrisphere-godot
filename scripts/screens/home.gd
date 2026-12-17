@@ -2106,7 +2106,7 @@ func _invite_friend_row(f: Dictionary) -> Control:
 	var who := TSIcon.make("critter", 48, int(f.get("avatar", 0)))
 	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(who)
-	r.add_child(TSUI.expand(TSUI.label(str(f.get("name", "?")), 22, TSUI.INK)))
+	r.add_child(TSUI.expand(TSLang.raw(TSUI.label(str(f.get("name", "?")), 22, TSUI.INK))))
 	var lv := mini(int(f.get("level", 1)), TSProfile.INVITE_FRIEND_LEVEL)
 	if lv >= TSProfile.INVITE_FRIEND_LEVEL:
 		r.add_child(TSUI.label("Counted!", 20, TSUI.GREEN.darkened(0.45)))
@@ -2124,7 +2124,7 @@ func _invite_friend_row(f: Dictionary) -> Control:
 		if frac > 0.0:
 			bar.draw_style_box(TSUI.sb(TSUI.SKY, 12, 0, 0, 0), Rect2(Vector2(3, 3), Vector2(maxf((bar.size.x - 6.0) * frac, 24.0), bar.size.y - 6.0)))
 		var font := TSToon.hand_font()
-		var t := "Level %d/%d" % [lv, TSProfile.INVITE_FRIEND_LEVEL]
+		var t := TSLang.t("Level %d/%d" % [lv, TSProfile.INVITE_FRIEND_LEVEL])
 		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		bar.draw_string(font, Vector2((bar.size.x - w) * 0.5, bar.size.y * 0.5 + 6.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK))
 	r.add_child(bar)
@@ -2135,7 +2135,7 @@ func _invite_friend_row(f: Dictionary) -> Control:
 ## this phone's platform.
 func _invite_message(code: String) -> String:
 	var link := INVITE_IOS_URL if OS.get_name() == "iOS" else INVITE_PLAY_URL
-	return "Play Egg Escape with me! Enter my friend code %s in the game's Inbox for a free gift: %s" % [code, link]
+	return TSLang.t("Play Egg Escape with me! Enter my friend code %s in the game's Inbox for a free gift: %s" % [code, link])
 
 
 # -- leaderboard results -------------------------------------------------------------
@@ -2466,6 +2466,7 @@ func _build_settings() -> void:
 	box.add_child(help)
 	box.add_child(TSUI.volume_row("music", "Music", "music"))
 	box.add_child(TSUI.volume_row("sound", "Sound Effects", "sfx"))
+	box.add_child(_language_row())
 	var rows := [["vibrate", "Haptics", "haptics_enabled"]]
 	if Notify.available():
 		rows.append(["clock", "Reminders", "notifications_enabled"])
@@ -2555,6 +2556,25 @@ func _debug_card() -> Control:
 		get_tree().create_timer(0.8).timeout.connect(func(): get_tree().quit()))
 	v.add_child(reset)
 	return card
+
+
+## Settings' languages: a tap switches and opens Home afresh.
+func _language_row() -> Control:
+	var langs: Array = TSLang.NAMES.keys()
+	var row := TSUI.tabs(TSLang.NAMES.values(), func(i: int) -> void:
+		if langs[i] == TSLang.current:
+			return
+		TSProfile.language = langs[i]
+		TSProfile.save()
+		TSLang.apply()
+		SceneFlow.go(SceneFlow.HOME), 22)
+	for b: Button in row.get_meta("buttons"):
+		TSLang.raw(b)
+	TSUI.style_tabs(row, langs.find(TSLang.current))
+	var col := TSUI.vbox(4)
+	col.add_child(TSUI.label("Language", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(row)
+	return col
 
 
 func _toggle_row(icon: String, text: String, prop: String) -> Control:

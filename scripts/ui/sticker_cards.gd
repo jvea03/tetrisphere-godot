@@ -69,7 +69,7 @@ static func show_player(parent: Control, entry: Dictionary, changed: Callable) -
 	var top := TSUI.hbox(14)
 	top.add_child(TSIcon.make("critter", 96, int(entry.get("avatar", 0))))
 	var v := TSUI.vbox(2)
-	var who := TSUI.label(str(entry["name"]), 32)
+	var who := TSLang.raw(TSUI.label(str(entry["name"]), 32)) as Label
 	who.clip_text = true
 	v.add_child(who)
 	var stars := TSUI.hbox(6)

@@ -495,6 +495,7 @@ static var sfx_enabled: bool = true     # sfx_volume > 0
 static var music_volume: float = 1.0    # 0..1, Settings' slider: 0 is off
 static var sfx_volume: float = 1.0
 static var haptics_enabled: bool = true
+static var language := ""   # picked in Settings (TSLang): "en", "es" or "fr"; "" for none picked
 static var notifications_enabled: bool = true   # reminders (scripts/meta/notify.gd)
 static var notify_asked: bool = false   # Home's "want reminders?" ask, once
 
@@ -4036,6 +4037,7 @@ static func ensure_loaded() -> void:
 	music_enabled = music_volume > 0.0
 	sfx_enabled = sfx_volume > 0.0
 	haptics_enabled = bool(g.call("haptics_enabled", true))
+	language = str(g.call("language", ""))
 	notifications_enabled = bool(g.call("notifications_enabled", true))
 	notify_asked = bool(g.call("notify_asked", false))
 	var cu: Array = g.call("critter_unlocked", [])
@@ -4271,6 +4273,7 @@ static func save() -> void:
 	s.call("music_volume", music_volume)
 	s.call("sfx_volume", sfx_volume)
 	s.call("haptics_enabled", haptics_enabled)
+	s.call("language", language)
 	s.call("notifications_enabled", notifications_enabled)
 	s.call("notify_asked", notify_asked)
 	s.call("critter_unlocked", critter_unlocked)

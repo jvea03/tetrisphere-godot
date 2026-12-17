@@ -140,7 +140,7 @@ func _fit_title(t: Label) -> void:
 	var font := t.get_theme_font("font")
 	var outline := t.get_theme_constant("outline_size")
 	var fs := 44
-	while fs > 26 and font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline > t.size.x:
+	while fs > 26 and font.get_string_size(TSLang.t(t.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline > t.size.x:
 		fs -= 2
 	if t.get_theme_font_size("font_size") != fs:
 		t.add_theme_font_size_override("font_size", fs)
