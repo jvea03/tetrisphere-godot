@@ -349,6 +349,160 @@ Release name: `1.3.3 (11) – Leaderboards & stickers`
     Thanks for playing!
     </en-US>
 
+## Search update (18 Dec 2026)
+
+With only a few ratings, "block puzzle" can't be won yet. On 15 Dec the App Store
+subtitle moved to smaller searches the Collect ads already sell ("Cozy Cute Animal
+Rescue Game"); Play gets the same angle here, plus Spanish and French listings for
+the coming translated build. The title stays: "Block Puzzle Match" is the long-term
+term and Play weighs the title most.
+
+### English: short description (75/80), set now
+
+    Cozy animal rescue puzzle! Spin the egg, match blocks & save cute critters.
+
+### English: full description, two lines changed, set now
+
+The first line (adds "cozy"; Play reads the opening line most):
+
+    Crack eggs, match blocks and rescue the cutest critters in this cozy, relaxing block puzzle game!
+
+The first bullet under COLLECT CUTE CRITTERS (names the animals people search for;
+all four are in the Collection):
+
+    • Rescue kitties, puppies, bunnies, pandas and 100+ more adorable hand-drawn critters
+
+### Spanish (es-419) and French (fr-FR, fr-CA) listings
+
+Add these in Play Console (Store presence → Main store listing → Manage translations →
+add your own translations) **only once the build with the Spanish and French game text
+is live** (it is on main, after 1.4.2): a listing in a language the game doesn't speak
+draws one-star reviews. Words match the game's own (lang/*.txt): criaturas/bestioles,
+Comodín/Joker, Pase de batalla/Passe de combat, Huevo diario/Œuf du jour. Screenshots
+can stay English for now.
+
+**es-419** title (29/30): `Egg Escape: Puzzle de Bloques`
+short description (76/80):
+
+    ¡Gira el huevo, une bloques y rescata criaturas adorables! Puzzle relajante.
+
+full description (about 2,050 characters):
+
+    ¡Rompe huevos, une bloques y rescata a las criaturas más tiernas en este relajante puzzle de bloques!
+
+    Tu nave se estrelló en un planeta extraño y las criaturas quedaron atrapadas dentro de huevos gigantes. Gira cada huevo por completo, apunta tu bloque y une tres o más para abrir un camino a través del cascarón. ¡Abre una salida y atrapa a tu criatura cuando salga!
+
+    🧩 UN GIRO NUEVO A LOS PUZZLES DE BLOQUES
+    • Gira el huevo en 3D en cualquier dirección: cada vuelta es un puzzle nuevo
+    • Une 3 o más bloques, desliza piezas y provoca reacciones en cadena
+    • Fácil de aprender, con niveles cortos que terminas en minutos
+    • Cientos de niveles que se vuelven un verdadero reto mental
+
+    👑 BATALLAS CONTRA JEFES
+    • Enfréntate al jefe del cascarón: rómpelo y libera a la criatura que lleva dentro
+    • Niveles de reacción en cadena donde una combinación desata una lluvia de explosiones
+
+    💣 AYUDAS ÚTILES
+    • Bombas, Comodín y Rocas para cuando te atores
+    • Sin cronómetro en los niveles normales: piensa todo lo que quieras
+
+    🐣 COLECCIONA CRIATURAS ADORABLES
+    • Rescata gatitos, perritos, conejitos, pandas y más de 100 criaturas dibujadas a mano
+    • Completa colecciones temáticas y abre cofres llenos de monedas y premios
+
+    🏕️ RECONSTRUYE TU CAMPAMENTO
+    • Construye un campamento acogedor y repara tu nave
+    • Cada temporada, viaja a un nuevo planeta temático: otoño, Navidad, Año Nuevo y San Valentín
+
+    🏆 SUBE EN LAS CLASIFICACIONES
+    • Clasificaciones diarias, semanales y de temporada
+    • Envía stickers divertidos a tus rivales
+    • Invita a tus amigos con tu código y gana premios
+
+    📅 ALGO NUEVO CADA DÍA
+    • Un Huevo diario nuevo cada día
+    • Rachas, misiones y un Pase de batalla de temporada
+
+    🌙 RELÁJATE
+    • Arte pastel suave y música tranquila
+    • Juega sin conexión cuando quieras (las clasificaciones y los stickers necesitan internet)
+
+    Si te encantan los puzzles de bloques, los juegos de combinar 3 y los retos de lógica, Egg Escape es para ti. ¿Puedes salvar a todas las criaturas?
+
+**fr-FR and fr-CA** title (28/30): `Egg Escape : Puzzle de Blocs`
+short description (75/80):
+
+    Tourne l'œuf, aligne les blocs et sauve d'adorables bestioles ! Puzzle zen.
+
+full description (about 2,200 characters):
+
+    Casse des œufs, aligne des blocs et sauve les bestioles les plus mignonnes dans ce puzzle de blocs relaxant !
+
+    Ton vaisseau s'est écrasé sur une planète étrange et les bestioles sont coincées dans des œufs géants. Fais tourner chaque œuf, vise avec ton bloc et réunis-en trois ou plus pour creuser un chemin à travers la coquille. Ouvre une sortie et attrape ta bestiole quand elle s'échappe !
+
+    🧩 UN NOUVEAU TOUR POUR LES PUZZLES DE BLOCS
+    • Fais tourner l'œuf en 3D dans tous les sens : chaque tour cache un nouveau puzzle
+    • Réunis 3 blocs ou plus, fais glisser les pièces et déclenche des réactions en chaîne
+    • Facile à prendre en main, avec des niveaux courts qui se jouent en quelques minutes
+    • Des centaines de niveaux qui deviennent un vrai casse-tête
+
+    👑 COMBATS DE BOSS
+    • Affronte le boss de la coquille : brise-la et libère la bestiole cachée à l'intérieur
+    • Des niveaux en réaction en chaîne où un seul groupe déclenche une cascade d'explosions
+
+    💣 BONUS BIEN UTILES
+    • Bombes, Joker et Rochers quand tu bloques
+    • Pas de chrono dans les niveaux classiques : prends tout ton temps
+
+    🐣 COLLECTIONNE D'ADORABLES BESTIOLES
+    • Sauve des chatons, des chiots, des lapins, des pandas et plus de 100 bestioles dessinées à la main
+    • Complète des collections à thème et ouvre des coffres pleins de pièces et de récompenses
+
+    🏕️ REBÂTIS TON CAMPEMENT
+    • Construis un campement douillet et répare ton vaisseau
+    • À chaque saison, envole-toi vers une nouvelle planète : automne, Noël, Nouvel An et Saint-Valentin
+
+    🏆 GRIMPE DANS LES CLASSEMENTS
+    • Classements du jour, de la semaine et de la saison
+    • Envoie des autocollants rigolos à tes rivaux
+    • Invite tes amis avec ton code et gagne des récompenses
+
+    📅 DU NOUVEAU CHAQUE JOUR
+    • Un nouvel Œuf du jour chaque jour
+    • Séries, quêtes et un Passe de combat saisonnier
+
+    🌙 DÉTENDS-TOI
+    • Des couleurs pastel douces et une musique apaisante
+    • Joue hors ligne quand tu veux (les classements et les autocollants demandent une connexion)
+
+    Si tu aimes les puzzles de blocs, les jeux de match 3 et les casse-têtes de logique, Egg Escape est fait pour toi. Sauras-tu sauver toutes les bestioles ?
+
+### New Year listing (29 December to 25 January)
+
+Replaces the Christmas dress on 29 December. Put this block after the first paragraph of
+the all-year description (in place of the Christmas one):
+
+    🎆 HAPPY NEW YEAR!
+    • The critters fly to a starry New Year planet with a whole new camp to build
+    • Send your critters on expeditions for coins, materials and rocket fuel
+    • New season critters, including Firework and Goldie, and four New Year stickers
+
+Spanish and French, once those listings exist:
+
+    🎆 ¡FELIZ AÑO NUEVO!
+    • Las criaturas viajan a un planeta estrellado con un campamento nuevo por construir
+    • Manda a tus criaturas de expedición por monedas, materiales y combustible
+    • Nuevas criaturas de temporada y cuatro stickers de Año Nuevo
+
+    🎆 BONNE ANNÉE !
+    • Les bestioles s'envolent vers une planète étoilée avec un tout nouveau campement à bâtir
+    • Envoie tes bestioles en expédition pour gagner des pièces, des matériaux et du carburant
+    • De nouvelles bestioles de saison et quatre autocollants du Nouvel An
+
+To make: a New Year feature graphic (`store/feature_newyear_1024x500.png`) and a New
+Year phone set, the Christmas ones' way with `--planet=newyear --date=2026-12-30`. Until
+they exist, go back to the all-year images on 29 December, not the snowy ones.
+
 ## Christmas listing (1–29 December)
 
 The season's dress for the default listing; the all-year text above and the

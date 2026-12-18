@@ -41,6 +41,34 @@ Set them with `tools/asc_aso.py 6819941762` on the Mac once the next version exi
 App Store Connect (`--check` first). They go to review with that version. Recheck the
 ranks about two weeks after it is live.
 
+## Next version: search update (written 18 Dec 2026)
+
+**Promotional text, New Year** (153/170). No review needed: set it on 29 December.
+
+    Happy New Year! The critters fly to a starry New Year planet: build a whole new camp, send critters on expeditions and collect Firework, Goldie and more.
+
+**Description, en-US:** the same two lines as on Play (store/aso.md, "Search update"):
+the opening line gets "cozy, relaxing", and the first critter bullet names kitties,
+puppies, bunnies and pandas. Goes to review with the next version.
+
+**Spanish and French, with the build that has the translated game text.** Today es-MX
+and fr-CA copy the English listing and only add keywords. Once the game speaks Spanish
+and French, give them their own text, and add **fr-FR** (France reads it):
+
+| Field | es-MX | fr-CA and fr-FR |
+|---|---|---|
+| Name | `Egg Escape: Puzzle de Bloques` (29/30) | `Egg Escape : Puzzle de Blocs` (28/30) |
+| Subtitle | `Rescate de animales tiernos` (27/30) | `Sauve des animaux trop mignons` (30/30) |
+| Keywords | `rompecabezas,mascotas,gatitos,perritos,conejo,kawaii,relajante,mente,lógica,3d,girar,diario,cerebro` (99/100) | `casse-tête,chaton,chiot,lapin,kawaii,zen,détente,logique,cerveau,3d,tourner,hors ligne,collection` (97/100) |
+| Description | the es-419 one in store/aso.md, without the emoji | the French one in store/aso.md, without the emoji |
+
+The trade-off: the US store reads es-MX keywords too, so the extra English words there
+today (cat, dog, bunny, hamster, penguin, sphere, spin, tile, stack, zen, calm,
+satisfying, iq...) leave US search. Mexico and Latin America gain a Spanish listing
+and Spanish searches. Check the US ranks for those English words first. If they bring
+nothing yet, switch; otherwise keep them in es-MX, give it the Spanish name, subtitle
+and description only, and do the full Spanish keywords later.
+
 ## Promotional text (170 max)
 
 Set on 16 Nov 2026 (1.0 and 1.3.4), while 1.0 is what players have:
