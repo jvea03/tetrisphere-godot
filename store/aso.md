@@ -499,9 +499,27 @@ Spanish and French, once those listings exist:
     • Envoie tes bestioles en expédition pour gagner des pièces, des matériaux et du carburant
     • De nouvelles bestioles de saison et quatre autocollants du Nouvel An
 
-To make: a New Year feature graphic (`store/feature_newyear_1024x500.png`) and a New
-Year phone set, the Christmas ones' way with `--planet=newyear --date=2026-12-30`. Until
-they exist, go back to the all-year images on 29 December, not the snowy ones.
+**Feature graphic:** `store/feature_newyear_1024x500.png`.
+
+**Phone screenshots:** `store/screenshots_newyear/01.png` to `08.png`: spin & match,
+the catch, the Big Bad Woof, the New Year camp, building it, the Midnight Sparkle
+Battle Pass, the Collection, a night level with the 2027 fireworks.
+
+**7-inch and 10-inch tablet screenshots:** the raw screens below, in the order game,
+catch, camp_out, camp, pass, collection, boss, night.
+
+On 26 January (Valentine's), go back to the all-year images.
+
+Rebuild (made 18 Dec 2026): render the raw screens into `store/screenshots_newyear_src/`
+with tools/store_shot (all with `--date=2026-12-30 --planet=newyear --size=1080x1920
+--release`): `game --level=14 --drops=3` (game), `catch --level=8 --drops=4 --wait=3.7`
+(catch), `game --level=11 --drops=2 --wait=3` (boss), `home --built --bare --zoom=0.7
+--wait=5` (camp_out), `home --built --wait=4` (camp), `battle_pass --premium --wait=2.5`
+(pass), `collection --collected=40 --wait=2.5` (collection), `game --level=37 --drops=2
+--wait=4` (night); then run `res://tools/make_newyear_store.tscn`. On a machine in a
+European time zone or region, Home opens with the analytics question over it: render
+Home with a US time zone (on Linux `TZ=America/New_York`). Captions use the game's hand
+font (Chalkboard SE, Comic Sans MS or Comic Neue, whichever the machine has).
 
 ## Christmas listing (1–29 December)
 

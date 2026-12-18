@@ -229,3 +229,15 @@ for each set). Re-rendered 4 Dec 2026 with the Play set's new order (02 the
 catch, 03 the Shell Keeper, 07 "Collect 100+"; "Clever blockers" dropped), to
 upload with the next iOS version: uploaded on 1.4.1 (build 19, 8 Dec 2026). After 29 December, put the all-year set
 (`build/store/ios_captioned/`) back with the version after that.
+
+## New Year screenshots (29 December to 25 January)
+
+The Play set's New Year dress (store/aso.md, "New Year listing") at Apple's sizes:
+`tools/make_ios_newyear_screens.tscn` renders the eight captioned shots into
+`build/store/ios_newyear/<size>/01.png`–`08.png` (iPhone 6.7" 1290x2796, 6.5"
+1284x2778, iPad 13" 2048x2732) from the raw screens in store/screenshots_newyear_src/,
+in the same layout the Christmas set went through review with. Made 18 Dec 2026.
+Screenshots go to review with a version, so they need an iOS version submitted around
+the 29th; upload with `tools/asc.py screenshots <loc-id> build/store/ios_newyear/<size>
+<APP_IPHONE_67|APP_IPHONE_65|APP_IPAD_PRO_3GEN_129>` for each set. Without a new version
+then, the Christmas shots stay up until one is.

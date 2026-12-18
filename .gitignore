@@ -34,6 +34,7 @@ addons/admob/ios/bin/
 # Raw screens for the captioned Play screenshots (tools/store_shot), rebuilt on demand.
 /store/screenshots_src/
 /store/screenshots_christmas_src/
+/store/screenshots_newyear_src/
 # Recorded UGC B-roll (tools/make_ugc.ps1): 50-130 MB each, rebuilt on demand.
 /store/ugc/clips/
 
