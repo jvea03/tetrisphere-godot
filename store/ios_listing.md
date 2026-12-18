@@ -43,6 +43,11 @@ ranks about two weeks after it is live.
 
 ## Next version: search update (written 18 Dec 2026)
 
+US ranks on 18 Dec 2026 (iTunes Search API, 1.4.2 a few days live): "egg escape" 5th
+(was 6th), "egg puzzle" 8th, "block puzzle match" 70th; still outside the top 150 for
+"cozy puzzle", "cute puzzle", "kawaii puzzle", "cute animal rescue" and "animal rescue
+game". Too soon to judge the new subtitle; recheck about 1 January.
+
 **Promotional text, New Year** (153/170). No review needed: set it on 29 December.
 
     Happy New Year! The critters fly to a starry New Year planet: build a whole new camp, send critters on expeditions and collect Firework, Goldie and more.
