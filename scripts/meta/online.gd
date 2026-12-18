@@ -268,6 +268,53 @@ func check_stickers(force := false) -> void:
 
 
 
+# -- private gifts -------------------------------------------------------------------
+
+## Gifts for one player, added by hand in the Firebase console as documents in
+## `gifts` with `to` = the player's uid (docs/inbox.md). Home asks once a run;
+## they wait in the Inbox like the file's messages, and one collected is
+## deleted here. Only the player they're for can read or delete them, and no
+## phone can write one (firestore.rules). done() once they're in TSInbox.
+var _gifts_asked := false
+
+
+func check_gifts(done: Callable) -> void:
+	if _gifts_asked or not enabled() or fake():
+		return
+	_gifts_asked = true
+	var query := {"structuredQuery": {
+		"from": [{"collectionId": "gifts"}],
+		"where": {"fieldFilter": {"field": {"fieldPath": "to"}, "op": "EQUAL", "value": {"stringValue": uid_placeholder()}}},
+		"limit": 20}}
+	_call("POST", "%s:runQuery" % DOCS, query, func(ok: bool, data: Variant) -> void:
+		if not ok or not data is Array:
+			_gifts_asked = false   # try again next time Home opens
+			return
+		TSInbox.private_gifts = gifts_from(data)
+		done.call())
+
+
+## The gifts in a runQuery reply.
+static func gifts_from(reply: Array) -> Array:
+	var out: Array = []
+	for item: Variant in reply:
+		if not item is Dictionary or not (item as Dictionary).has("document"):
+			continue
+		var doc: Dictionary = item["document"]
+		var g: Variant = TSInbox.private_gift(str(doc.get("name", "")).get_file(), from_fields(doc.get("fields", {})))
+		if g != null:
+			out.append(g)
+	return out
+
+
+## Deletes a collected gift. If this fails it stays in Firebase, but the
+## phone has it in TSProfile.inbox_done, so it isn't given twice.
+func remove_gift(doc_id: String) -> void:
+	if doc_id == "" or not enabled() or fake():
+		return
+	_call("DELETE", "%s/gifts/%s" % [DOCS, doc_id.uri_encode()], null, func(_ok: bool, _d: Variant) -> void: pass)
+
+
 # -- bots' stickers --------------------------------------------------------------
 # The leaderboard's bots (TSBots) send stickers too, now and then: one from a
 # bot on today's board at most every BOT_STICKER_GAP, and only some of the

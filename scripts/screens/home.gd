@@ -112,6 +112,11 @@ func build() -> void:
 		if TSProfile.must_name() and not tutorial.visible:
 			_start_naming()   # asked on this visit, not the next
 		_check_update())
+	# Gifts sent to this player alone (the Firebase console).
+	var gift_home := self
+	Online.check_gifts(func() -> void:
+		if Online.still_open(gift_home):
+			gift_home._refresh_inbox())
 	_check_update.call_deferred()
 	# The leaderboards: finished boards placed (prizes). Stickers wait for the
 	# player to open Ranks.
