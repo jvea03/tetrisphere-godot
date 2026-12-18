@@ -161,10 +161,11 @@ hopping beside it; when it is done, a bouncing tick to tap and collect. A
 build can be sped up with **time skips** -- each takes a minute off, one at
 a time or as many as it takes, from the Battle Pass (every 5th tier: 5 free, 10
 premium), the 7-day streaks (10 with the bombs) and the Shop's bundles and sales -- on a chest too -- or finished early for
-20 coins a minute left. Materials
-(`TSProfile.PART_MATERIALS`: 40 a level in the first wave, 80, 120 and 160 in the
-next three, 200 on the ship -- 38,000 for the whole camp and ship; coins are
-the part's price scaled by `CAMP_COIN_SCALE` and `SHIP_COIN_SCALE`, so materials
+40 coins a minute left (`build_skip_coins_per_minute`). Materials
+(`TSProfile.PART_MATERIALS`: 55 a level in the first wave, 110 in the second,
+198 and 264 in Camp Lv 3 and 4, 264 on the ship; coins are the part's price
+scaled by `CAMP_COIN_SCALE` and `SHIP_COIN_SCALE`, 20% more from Camp Lv 3 on,
+and build times grow the same way, `PART_BUILD_SECONDS`), so materials
 set the pace and a few levels a day still open the ship within a season) come from
 every level won (30, or 50 for the Daily Egg), every chest (80-120 common, 200-300
 rare, 500-700 legendary), every quest (ten for every star) and every Battle

@@ -1039,11 +1039,22 @@ static func part_stage(i: int, level: int) -> String:
 ## camp; coins are kept lighter so a few levels a day still reach the ship
 ## within a season (tools/econ_sim.gd), and spare coins go to critters.
 const CAMP_COIN_SCALE := 0.5294   # +10% twice, then +25% (was 0.35, 0.385, 0.4235)
-const SHIP_COIN_SCALE := 0.77   # +10% (was 0.7)
+const SHIP_COIN_SCALE := 0.924   # +10%, then +20% (was 0.7, 0.77)
+## Camp spots from Camp Lv 3 on (CAMP_WAVES index) cost this much more in
+## coins than CAMP_COIN_SCALE gives the first two waves.
+const LATE_CAMP_WAVE := 2
+const LATE_CAMP_COIN_PERCENT := 20
 
 static func part_next_cost(i: int) -> int:
+	return part_coin_cost(i, part_level_of(i) + 1)
+
+
+## Coins the step up to `to_level` costs.
+static func part_coin_cost(i: int, to_level: int) -> int:
 	var scale := CAMP_COIN_SCALE if is_camp(i) else SHIP_COIN_SCALE
-	return roundi(int(PARTS[i]["fix"]) * (part_level_of(i) + 1) * scale / 10.0) * 10
+	if is_camp(i) and camp_wave_of(i) >= LATE_CAMP_WAVE:
+		scale *= 1.0 + LATE_CAMP_COIN_PERCENT / 100.0
+	return roundi(int(PARTS[i]["fix"]) * to_level * scale / 10.0) * 10
 
 
 ## A camp spot, or a part of the ship.
@@ -1151,12 +1162,12 @@ static func _fill_parts() -> void:
 
 ## Materials for a step: this much times the level it builds up to, by wave
 ## (CAMP_WAVES), with the ship last.
-const PART_MATERIALS := [55, 110, 165, 220]   # +10%, then +25% (was 40, 80, 120, 160, then 44, 88, 132, 176)
-const SHIP_MATERIALS := 220   # +10% (was 200)
+const PART_MATERIALS := [55, 110, 198, 264]   # +10%, then +25%, then Camp Lv 3 and 4 +20% (was 40, 80, 120, 160, then 44, 88, 132, 176, then 55, 110, 165, 220)
+const SHIP_MATERIALS := 264   # +10%, then +20% (was 200, 220)
 ## Build time for a step, in seconds: this times the level it builds up to, by
 ## wave (Camp Lv 1 to 4), with the ship last.
-const PART_BUILD_SECONDS := [30, 120, 360, 720]   # Camp Lv 3 and 4 +20% (were 300, 600)
-const SHIP_BUILD_SECONDS := 1440   # +20% (was 1200)
+const PART_BUILD_SECONDS := [30, 120, 432, 864]   # Camp Lv 3 and 4 +20% twice (were 300, 600, then 360, 720)
+const SHIP_BUILD_SECONDS := 1728   # +20% twice (was 1200, 1440)
 ## Finishing a build early costs the remote-tunable "build_skip_coins_per_minute"
 ## (TSTunables) for each minute left, at least one minute's.
 ## Materials a win pays (the Daily Egg pays more).
