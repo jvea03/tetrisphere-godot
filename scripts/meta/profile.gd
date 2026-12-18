@@ -549,9 +549,9 @@ static func set_toggle(name: String, on: bool) -> void:
 # worth. Critter 0, Blu -- the creature from the first ball -- starts owned.
 enum Rarity { COMMON, RARE, EPIC, LEGENDARY }
 const RARITY_NAMES := ["Common", "Rare", "Epic", "Legendary"]
-const CRITTER_RARITY_COST := [5000, 15000, 40000, 100000]
+const CRITTER_RARITY_COST := [4500, 13500, 36000, 90000]   # -10% (was 5000, 15000, 40000, 100000)
 const CRITTER_RARITY_POINTS := [5, 8, 12, 20]
-const CRITTER_UNLOCK_COST := 5000
+const CRITTER_UNLOCK_COST := 4500   # a Common critter (CRITTER_RARITY_COST[0])
 
 ## {name, art: its sticker number, color, rarity, hidden}. A hidden critter is
 ## saved for a later release: it is not in the Collection (unless already
@@ -1835,8 +1835,9 @@ static func npc_critter(seed_value: int) -> int:
 	return int(shown[posmod(seed_value, shown.size())])
 
 
-## The Collection walkthrough hands over one Common critter's worth of coins.
-const COLLECTION_GIFT_COINS := CRITTER_UNLOCK_COST
+## The Collection walkthrough hands over a Common critter's worth of coins: kept
+## at 5,000 when critters got 10% cheaper, so the gift buys one with some over.
+const COLLECTION_GIFT_COINS := 5000
 
 static func claim_collection_gift() -> int:
 	if collection_gift_claimed:

@@ -11,11 +11,14 @@ extends RefCounted
 ## critters anyone can buy are in sets (none held back for a later release,
 ## none only in the Battle Pass), and each critter is in one set at most.
 ## Each has its own colour for its card. The reward is a quarter of what
-## the set's critters cost to buy, rounded to 500. A set with a "season" is
+## the set's critters cost to buy before critters got 10% cheaper (December
+## 2026), rounded to 500: the cut left set rewards as they were. A set with a "season" is
 ## featured while that Battle Pass season runs (Snow Day at Christmas, Showtime at New Year, In the Garden at Valentine's): first
 ## on the tab, dressed for it, and worth FEATURED_BONUS times its coins.
 
 const FEATURED_BONUS := 2
+## Critters' prices now, as a share of what the rewards were set from.
+const CRITTER_PRICE_SCALE := 0.9
 
 const SETS := [
 	{"id": "snacks", "color": Color(1.0, 0.72, 0.5), "name": "Snack Time", "critters": [18, 27, 36, 37, 38, 68]},     # Popcorn, Donut, Choco, Cocoa, Cinnamon, S'more
@@ -60,7 +63,7 @@ static func base_reward(s: Dictionary) -> int:
 	var cost := 0
 	for i: int in s["critters"]:
 		cost += TSProfile.critter_unlock_cost(i)
-	return maxi(500, roundi(cost * 0.25 / 500.0) * 500)
+	return maxi(500, roundi(cost / CRITTER_PRICE_SCALE * 0.25 / 500.0) * 500)
 
 
 ## The rank claimed so far: 0 none, 1..MAX_RANK.
