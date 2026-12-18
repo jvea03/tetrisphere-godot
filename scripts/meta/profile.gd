@@ -3078,16 +3078,16 @@ const BATTLE_PASS_FIRST_KEY := "BP740"
 const BATTLE_PASS_TIER_COUNT := 30
 const BATTLE_PASS_TIER_BASE := 30
 const BATTLE_PASS_TIER_STEP := 1
-## From season BATTLE_PASS_DEARER_SEASON on (Christmas, 1 Dec 2026) each tier
-## asks BATTLE_PASS_STAR_PERCENT of BASE + STEP a tier, to the nearest star:
-## 1,921 stars for all 30 tiers, up from the autumn season's 1,276 (with the
-## weekends' double stars, about 17% more play than autumn asked)
-## (battle_pass_star_percent). The save records the percent its stars were
-## banked under ("battle_pass_cost"): a build without the change records none,
-## so a player who updates partway through a dearer season keeps their tier
-## (_rescaled_pass_xp).
-const BATTLE_PASS_STAR_PERCENT := 150
-const BATTLE_PASS_DEARER_SEASON := 2
+## What each tier asks, as a percent of BASE + STEP a tier (to the nearest
+## star), from a season on: [season, percent]. Autumn (season 1) asked 100%,
+## 1,276 stars for all 30 tiers. From Christmas (season 2, 1 Dec 2026) 150%:
+## 1,921 stars (with the weekends' double stars, about 17% more play than
+## autumn asked). From New Year (season 3, 29 Dec 2026) 15% more again, 173%:
+## 2,208 stars (battle_pass_star_percent). The save records the percent its
+## stars were banked under ("battle_pass_cost"): a build without a change
+## records the old one, so a player who updates partway through a season keeps
+## their tier (_rescaled_pass_xp).
+const BATTLE_PASS_STAR_PERCENTS := [[2, 150], [3, 173]]
 const BATTLE_PASS_PRICE_LABEL := "$4.99"
 const TIER_BUY_COINS_PER_STAR := 250
 
@@ -3109,7 +3109,11 @@ const BONUS_CHEST_PREMIUM_TIMES := 2   # the premium track doubles each chest
 ## What season `n`'s tiers ask (this one's for 0), as a percent.
 static func battle_pass_star_percent(n := 0) -> int:
 	var season := n if n > 0 else battle_pass_season_number()
-	return BATTLE_PASS_STAR_PERCENT if season >= BATTLE_PASS_DEARER_SEASON else 100
+	var percent := 100
+	for step: Array in BATTLE_PASS_STAR_PERCENTS:
+		if season >= int(step[0]):
+			percent = int(step[1])
+	return percent
 
 
 ## A tier's stars at `percent` (this season's for 0).
