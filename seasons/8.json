@@ -1,0 +1,136 @@
+{
+  "id": 8,
+  "theme": "sunny_shores",
+  "name": "Sunny Shores",
+  "title": "Splash Camp",
+  "start": "2027-05-18",
+  "planet": "Splash",
+  "sky": "",
+  "icon": "shell",
+  "landmark": "",
+  "tint": [
+    0.7,
+    0.9,
+    0.95
+  ],
+  "background": {
+    "ground": [
+      0.93,
+      0.82,
+      0.5
+    ],
+    "tint": 0.55,
+    "leaves": [
+      [
+        0.15,
+        0.55,
+        0.62
+      ],
+      [
+        0.35,
+        0.75,
+        0.4
+      ],
+      [
+        0.95,
+        0.7,
+        0.35
+      ],
+      [
+        0.2,
+        0.62,
+        0.72
+      ]
+    ],
+    "fall": "bubble",
+    "scatter": [
+      "crater",
+      "pebble",
+      "shell",
+      "palm",
+      "shell",
+      "pebble"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.35,
+      0.62,
+      0.9
+    ],
+    "low": [
+      0.7,
+      0.9,
+      0.95
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Sandy",
+      "30": "Crabby"
+    },
+    "paid_critters": {
+      "1": "Lifeguard",
+      "30": "Wavey"
+    },
+    "paid_parts": {
+      "25": "Landing Legs"
+    },
+    "banner": "res://icons/battle_pass_banner.png"
+  },
+  "sites": "sunny_shores",
+  "antics": [
+    "cannonball",
+    "sandcastle",
+    "surf"
+  ],
+  "events": [
+    "splash",
+    "surf"
+  ],
+  "hazard": {
+    "kind": "ball",
+    "name": "a giant beach ball",
+    "hit": "BOING! A beach ball hit the ship!",
+    "tail": [
+      [
+        0.95,
+        0.4,
+        0.4
+      ],
+      [
+        0.98,
+        0.9,
+        0.4
+      ],
+      [
+        0.4,
+        0.7,
+        0.95
+      ]
+    ],
+    "burst": [
+      [
+        0.2,
+        0.7,
+        0.85
+      ],
+      [
+        0.98,
+        0.9,
+        0.5
+      ],
+      [
+        1,
+        1,
+        1
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "bubble"
+  ],
+  "music": "default",
+  "teams": {}
+}

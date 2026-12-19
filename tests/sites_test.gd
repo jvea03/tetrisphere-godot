@@ -32,7 +32,8 @@ func _ready() -> void:
 			names[n] = true
 			if n == str(TSProfile.PARTS[i]["name"]) or TSProfile.part_stage(i, 0) == "" or TSProfile.part_stage(i, 4) == TSProfile.part_stage(i, 3):
 				bad.append(i)
-			if (TSProfile.SITES[theme][i][1] as Array).size() != TSProfile.PART_MAX_LEVEL + 1:
+			var row: Array = TSSites.row(theme, i)
+			if row.is_empty() or (row[1] as Array).size() != TSProfile.PART_MAX_LEVEL + 1:
 				bad.append(i)
 		_check("%s: every spot has its own name and five stages %s" % [theme, bad], bad.is_empty() and names.size() == camp.size())
 		_check("%s: the ship's parts keep their names" % theme, TSProfile.part_name(TSProfile.PART_ENGINE) == "Engine")

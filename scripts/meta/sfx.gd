@@ -91,7 +91,8 @@ static func release() -> void:
 static func menu_song(theme := "") -> String:
 	if theme == "":
 		theme = TSProfile.season_theme()
-	return str(SEASON_MENU_MUSIC.get(theme, MENU_MUSIC))
+	var key := TSSeasons.music_key(theme)
+	return str(SEASON_MENU_MUSIC.get(key, SEASON_MENU_MUSIC.get(theme, MENU_MUSIC)))
 
 
 static func level_songs(theme := "") -> Array:

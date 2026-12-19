@@ -36,8 +36,21 @@ var _t := 0.0
 
 
 ## The colour behind a theme's banner: its frame is filled with it.
+static func serves(for_theme: String) -> bool:
+	# Autumn keeps its painted banner. Christmas, New Year and Valentine keep
+	# the drawn scenes. A later theme with no picture of its own is drawn too.
+	if for_theme == "autumn":
+		return false
+	if THEMES.has(for_theme):
+		return true
+	return TSSeasons.has_theme(for_theme) and not TSShipScene.THEMES.has(for_theme)
+
+
 static func sky_color(for_theme: String) -> Color:
-	return THEMES.get(for_theme, THEMES["christmas"])["top"]
+	if THEMES.has(for_theme):
+		return THEMES[for_theme]["top"]
+	var look := TSSeasons.banner_look(for_theme)
+	return look.get("top", THEMES["christmas"]["top"])
 
 
 func _process(delta: float) -> void:
@@ -53,7 +66,7 @@ func _hash(n: float) -> float:
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
-	var look: Dictionary = THEMES.get(holiday, THEMES["christmas"])
+	var look: Dictionary = _look(holiday)
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
 		PackedColorArray([look["top"], look["top"], look["low"], look["low"]]))
 	match holiday:
@@ -67,11 +80,15 @@ func _draw() -> void:
 			_hill(h * 0.68, h * 0.07, 0.9, Color(0.99, 0.76, 0.84))
 			_balloon(Vector2(w * 0.86, h * 0.36), h * 0.17)
 			_hill(h * 0.8, h * 0.05, 2.3, Color(1.0, 0.88, 0.92))
-		_:
+		"christmas":
 			_stars(26)
 			_hill(h * 0.66, h * 0.07, 0.9, SNOW_SHADE)
 			_tree(Vector2(w * 0.84, h * 0.7), h * 0.5)
 			_hill(h * 0.8, h * 0.05, 2.3, SNOW)
+		_:
+			_stars(18)
+			_hill(h * 0.68, h * 0.07, 0.9, (look["low"] as Color).darkened(0.15))
+			_hill(h * 0.8, h * 0.05, 2.3, look["low"])
 	_critters(look["critters"])
 	match holiday:
 		"newyear":
@@ -79,9 +96,18 @@ func _draw() -> void:
 			_confetti()
 		"valentine":
 			_bunting(true)
-		_:
+		"christmas":
 			_lights()
 			_snow()
+		_:
+			_bunting(false)
+			_confetti()
+
+
+func _look(for_theme: String) -> Dictionary:
+	if THEMES.has(for_theme):
+		return THEMES[for_theme]
+	return TSSeasons.banner_look(for_theme)
 
 
 # -- the parts --------------------------------------------------------------

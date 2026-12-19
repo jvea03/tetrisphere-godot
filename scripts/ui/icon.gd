@@ -289,8 +289,9 @@ func _draw_part(i: int, broken: bool) -> void:
 	if i == TSProfile.CAMP_FUEL_TANK:
 		_draw_tank_part(broken)
 		return
-	if TSProfile.is_camp(i) and TSSites.has(TSProfile.planet_theme):   # a season's work site
-		TSSites.icon(self, TSProfile.planet_theme, i, broken)
+	var camp := TSSeasons.sites_set(TSProfile.planet_theme)
+	if TSProfile.is_camp(i) and TSSites.has(camp):   # a season's work site
+		TSSites.icon(self, camp, i, broken)
 		return
 	var hull := Color(0.62, 0.6, 0.66) if broken else _col(Color(1.0, 0.74, 0.82))
 	var trim := Color(0.8, 0.78, 0.82) if broken else Color(1.0, 0.97, 0.9)
@@ -627,6 +628,10 @@ func _draw_calendar() -> void:
 ## The Battle Pass: an autumn maple leaf, orange with red-gold veins and a
 ## curling stem, for the season.
 func _draw_pass() -> void:
+	var emblem := TSSeasons.icon_for(TSProfile.season_theme())
+	if emblem != "":
+		_draw_pass_emblem(emblem)
+		return
 	match TSProfile.season_theme():
 		"christmas":
 			_draw_pass_tree()
@@ -659,6 +664,53 @@ func _draw_pass() -> void:
 	_poly(heart, Color(1.0, 0.72, 0.3), false)
 	for tip in [Vector2(0.5, 0.1), Vector2(0.88, 0.42), Vector2(0.12, 0.42), Vector2(0.76, 0.26), Vector2(0.24, 0.26), Vector2(0.66, 0.7), Vector2(0.34, 0.7)]:
 		_line([Vector2(0.5, 0.62), tip], Color(0.86, 0.3, 0.2), 0.55)
+
+
+## A 2027 pass icon, one shape per pack ("icon" in the season file). The four
+## 2026 seasons keep the drawings above.
+func _draw_pass_emblem(kind: String) -> void:
+	match kind:
+		"clover":
+			for k in 3:
+				var a := -PI * 0.5 + TAU * float(k) / 3.0
+				_circle(Vector2(0.5, 0.55) + Vector2(cos(a), sin(a)) * 0.16, 0.16, _col(Color(0.2, 0.65, 0.35)))
+			_circle(Vector2(0.5, 0.55), 0.07, _col(Color(0.55, 0.85, 0.4)))
+		"egg":
+			_ellipse(Vector2(0.5, 0.55), 0.22, 0.3, _col(Color(0.98, 0.7, 0.8)))
+			_circle(Vector2(0.42, 0.42), 0.05, _col(Color(0.55, 0.8, 0.45)))
+		"leaf":
+			_poly([Vector2(0.5, 0.12), Vector2(0.82, 0.55), Vector2(0.5, 0.88), Vector2(0.18, 0.55)], _col(Color(0.22, 0.58, 0.3)))
+		"shell":
+			_ellipse(Vector2(0.5, 0.58), 0.28, 0.2, _col(Color(0.95, 0.8, 0.6)))
+			_line([Vector2(0.28, 0.58), Vector2(0.72, 0.58)], INK, 0.6)
+		"wheel":
+			_circle(Vector2(0.5, 0.52), 0.32, _col(Color(0.86, 0.18, 0.28)))
+			_circle(Vector2(0.5, 0.52), 0.08, _col(Color(0.98, 0.82, 0.3)))
+		"bone":
+			_ellipse(Vector2(0.5, 0.52), 0.28, 0.1, _col(Color(0.95, 0.92, 0.84)))
+			_circle(Vector2(0.24, 0.52), 0.1, _col(Color(0.95, 0.92, 0.84)))
+			_circle(Vector2(0.76, 0.52), 0.1, _col(Color(0.95, 0.92, 0.84)))
+		"pencil":
+			_rrect(Rect2(0.42, 0.12, 0.16, 0.62), 0.04, _col(Color(0.95, 0.8, 0.25)))
+			_poly([Vector2(0.42, 0.7), Vector2(0.58, 0.7), Vector2(0.5, 0.92)], _col(Color(0.95, 0.85, 0.7)))
+		"chest":
+			_rrect(Rect2(0.22, 0.38, 0.56, 0.4), 0.06, _col(Color(0.62, 0.38, 0.2)))
+			_rrect(Rect2(0.22, 0.38, 0.56, 0.12), 0.04, _col(Color(0.85, 0.68, 0.28)))
+		"pumpkin":
+			_ellipse(Vector2(0.5, 0.58), 0.28, 0.24, _col(Color(0.95, 0.5, 0.15)))
+			_line([Vector2(0.5, 0.32), Vector2(0.56, 0.16)], _col(Color(0.3, 0.5, 0.25)), 1.2)
+		"pie":
+			_ellipse(Vector2(0.5, 0.58), 0.32, 0.16, _col(Color(0.85, 0.5, 0.25)))
+			_ellipse(Vector2(0.5, 0.52), 0.28, 0.1, _col(Color(0.95, 0.82, 0.45)))
+		"gift":
+			_rrect(Rect2(0.24, 0.4, 0.52, 0.38), 0.04, _col(Color(0.8, 0.2, 0.28)))
+			_rrect(Rect2(0.44, 0.4, 0.12, 0.38), 0.0, _col(Color(0.95, 0.85, 0.4)))
+		"mask":
+			_ellipse(Vector2(0.5, 0.52), 0.3, 0.2, _col(Color(0.95, 0.82, 0.35)))
+			_circle(Vector2(0.4, 0.5), 0.05, INK, false)
+			_circle(Vector2(0.6, 0.5), 0.05, INK, false)
+		_:
+			_poly(_star_pts(Vector2(0.5, 0.52), 0.34, 0.15), _col(GOLD))
 
 
 ## A time skip: a sky-blue clock with a fast-forward mark on its face.
@@ -1499,6 +1551,43 @@ func _draw_sticker(id: String) -> void:
 				_line([c + dir * 0.14, c + dir * 0.3], _col(col), 1.5)
 				_circle(c + dir * 0.36, 0.045, _col(col), false)
 			_poly(_star_pts(c, 0.17, 0.08), _col(GOLD))
+		"love":
+			_sticker_face(c, 0.32, Color(1.0, 0.62, 0.72))
+			_poly([Vector2(0.38, 0.42), Vector2(0.5, 0.28), Vector2(0.62, 0.42), Vector2(0.5, 0.7)], _col(Color(0.95, 0.3, 0.42)))
+			_circle(Vector2(0.4, 0.55), 0.03, INK, false)
+			_circle(Vector2(0.6, 0.55), 0.03, INK, false)
+		"rose":
+			for k in 5:
+				_circle(c + Vector2(cos(TAU * k / 5.0), sin(TAU * k / 5.0)) * 0.12, 0.1, _col(Color(0.9, 0.28, 0.4)))
+			_circle(c, 0.06, _col(Color(0.98, 0.8, 0.35)))
+			_line([Vector2(0.5, 0.62), Vector2(0.5, 0.9)], _col(Color(0.3, 0.6, 0.35)), 1.4)
+		"lucky":
+			for k in 3:
+				var a := -PI * 0.5 + TAU * float(k) / 3.0
+				_circle(c + Vector2(cos(a), sin(a)) * 0.12, 0.1, _col(Color(0.2, 0.65, 0.35)))
+			_circle(c, 0.05, _col(Color(0.55, 0.85, 0.4)))
+		"rainbow":
+			for i in 4:
+				draw_arc(_u(Vector2(0.5, 0.72)), (0.28 - i * 0.05) * _s, PI, TAU, 16, [Color(0.9, 0.3, 0.35), Color(0.95, 0.75, 0.3), Color(0.3, 0.7, 0.4), Color(0.35, 0.55, 0.9)][i], _w() * 1.2, true)
+		"hop":
+			_sticker_face(c + Vector2(0, 0.06), 0.28, Color(0.98, 0.86, 0.75))
+			_ellipse(Vector2(0.32, 0.28), 0.08, 0.14, _col(Color(0.98, 0.7, 0.75)))
+			_ellipse(Vector2(0.68, 0.28), 0.08, 0.14, _col(Color(0.98, 0.7, 0.75)))
+			_circle(Vector2(0.42, 0.55), 0.03, INK, false)
+			_circle(Vector2(0.58, 0.55), 0.03, INK, false)
+		"basket":
+			_poly([Vector2(0.28, 0.4), Vector2(0.72, 0.4), Vector2(0.64, 0.82), Vector2(0.36, 0.82)], _col(Color(0.72, 0.48, 0.28)))
+			_circle(Vector2(0.42, 0.36), 0.07, _col(Color(0.95, 0.55, 0.7)))
+			_circle(Vector2(0.58, 0.34), 0.07, _col(Color(0.55, 0.8, 0.95)))
+			draw_arc(_u(Vector2(0.5, 0.4)), 0.16 * _s, PI, TAU, 12, INK, _w(), true)
+		"leafy":
+			_poly([Vector2(0.5, 0.12), Vector2(0.82, 0.55), Vector2(0.5, 0.88), Vector2(0.18, 0.55)], _col(Color(0.25, 0.62, 0.32)))
+			_line([Vector2(0.5, 0.2), Vector2(0.5, 0.82)], _col(Color(0.15, 0.4, 0.2)), 1.0)
+		"mama":
+			_sticker_face(c + Vector2(0, 0.04), 0.3, Color(0.55, 0.38, 0.28))
+			_circle(Vector2(0.32, 0.32), 0.1, _col(Color(0.55, 0.38, 0.28)))
+			_circle(Vector2(0.68, 0.32), 0.1, _col(Color(0.55, 0.38, 0.28)))
+			_ellipse(Vector2(0.5, 0.62), 0.1, 0.06, _col(Color(0.95, 0.8, 0.7)))
 		_:
 			_sticker_face(c, 0.36, GOLD)
 

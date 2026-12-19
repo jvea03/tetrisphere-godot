@@ -24,6 +24,13 @@ const EVENTS := {
 	"icecream": [7.5, 1], "beachball": [7.5, 2], "sprinkler": [7.5, 1],
 	"leaves": [7.0, 1], "pumpkin": [6.5, 1], "ghost": [7.5, 2],
 	"panic": [6.5, 3], "cower": [7.0, 3], "flee": [5.5, 3],
+	# One or two beats named by a 2027 pack (TSSeasons.events_for).
+	"clover": [7.0, 1], "rainbow": [7.0, 1], "eggroll": [7.0, 1], "hop": [6.5, 1],
+	"vine": [7.0, 1], "whistle": [6.5, 1], "splash": [7.0, 1], "surf": [7.0, 1],
+	"ringtoss": [7.5, 2], "cotton": [6.5, 1], "digbone": [7.0, 1], "roar": [6.0, 1],
+	"plane": [7.0, 1], "pencil": [6.5, 1], "treasure": [7.0, 1], "parrot": [6.5, 1],
+	"boo": [6.5, 2], "pumpkin_carry": [7.0, 1], "pie": [6.5, 1], "toast": [6.5, 2],
+	"angel": [7.0, 1], "wrap": [7.0, 1], "confetti": [6.5, 1], "clink": [6.5, 2],
 }
 const GENERIC := ["parade", "chase", "ball", "dance", "tumble", "butterfly", "balloon"]
 const SEASONAL := {
@@ -90,6 +97,9 @@ static func season() -> String:
 ## Those just now: the season's, and a holiday's for a few weeks (Halloween,
 ## Christmas).
 static func seasonal_now() -> Array:
+	var themed := TSSeasons.events_for(TSProfile.planet_theme)
+	if not themed.is_empty():
+		return themed
 	var list: Array = SEASONAL[season()].duplicate()
 	var d := Time.get_datetime_dict_from_unix_time(int(TSClock.now()))
 	var m := int(d["month"])
@@ -401,6 +411,10 @@ func _pose() -> void:
 				else:
 					var run := (_t - FLEE_FREEZE - 0.5) * (560.0 + float(k) * 40.0)
 					_put(k, stroll - _dir * run, _hop(18.0, 10.0, float(k)), -_dir * 0.2, -_dir)
+		"clover", "rainbow", "eggroll", "hop", "vine", "whistle", "splash", "surf", "cotton", "digbone", "roar", "plane", "pencil", "treasure", "parrot", "pumpkin_carry", "pie", "angel", "wrap", "confetti":
+			_put(0, _across(u * 1.05), _hop(9.0, 14.0), sin(_t * 6.0) * 0.08, _dir)
+		"ringtoss", "boo", "toast", "clink":
+			_toss(false)
 		"ghost":   # one under a sheet creeps up on another -- BOO! -- and it jumps and runs
 			var mark := _side(true, 0.13)
 			var boo := _len * 0.55
@@ -416,6 +430,56 @@ func _pose() -> void:
 				var w := (_t - boo) / (_len - boo)
 				var x := lerpf(mark, SIZE.x + PX * 2.0 if _dir > 0.0 else -PX * 2.0, clampf((w - 0.12) * 1.4, 0.0, 1.0))
 				_put(1, x, sin(clampf(w / 0.15, 0.0, 1.0) * PI) * 60.0 + _hop(16.0, 8.0), 0.0, _dir if w > 0.12 else -_dir)
+
+
+func _draw_season_prop() -> void:
+	var at := _head(0) + Vector2(_dir * 36.0, -20.0 + sin(_t * 5.0) * 6.0)
+	match event:
+		"clover":
+			TSSeasonFx.draw_fall(self, at, 16.0, _t, Color(0.2, 0.65, 0.35), "clover")
+		"rainbow":
+			draw_arc(at + Vector2(0, 10), 28.0, PI, TAU, 12, Color(0.9, 0.35, 0.4), 3.0, true)
+			draw_arc(at + Vector2(0, 14), 20.0, PI, TAU, 10, Color(0.95, 0.8, 0.3), 3.0, true)
+		"eggroll":
+			draw_circle(_head(0) + Vector2(_dir * 40.0, 20.0), 14.0, Color(0.98, 0.75, 0.82), true, -1.0, true)
+		"hop":
+			_shout(_head(0) + Vector2(0, -18), "hop!", 22)
+		"vine":
+			draw_line(_hand(0), at + Vector2(0, -40), Color(0.25, 0.55, 0.3), 3.0, true)
+		"whistle":
+			_shout(_head(0) + Vector2(0, -16), "tweet!", 20)
+		"splash", "surf":
+			draw_circle(at + Vector2(0, 30), 16.0, Color(0.45, 0.75, 0.95, 0.8), true, -1.0, true)
+		"cotton":
+			draw_circle(at, 12.0 + sin(_t * 6.0) * 3.0, Color(0.98, 0.75, 0.85), true, -1.0, true)
+		"digbone", "roar":
+			draw_line(at + Vector2(-12, 4), at + Vector2(12, -4), Color(0.95, 0.92, 0.84), 5.0, true)
+			if event == "roar":
+				_shout(_head(0) + Vector2(0, -16), "roar!", 22)
+		"plane":
+			TSSeasonFx.draw_fall(self, at, 16.0, _t, Color(0.95, 0.95, 0.9), "plane")
+		"pencil":
+			draw_line(at + Vector2(0, 12), at + Vector2(0, -16), Color(0.95, 0.8, 0.25), 5.0, true)
+		"treasure":
+			draw_circle(at, 8.0, Color(0.95, 0.8, 0.25), true, -1.0, true)
+		"parrot":
+			_shout(_head(0) + Vector2(0, -16), "ahoy!", 20)
+		"pumpkin_carry":
+			draw_circle(_head(0) + Vector2(_dir * 28.0, 16.0), 16.0, Color(0.95, 0.5, 0.15), true, -1.0, true)
+		"pie":
+			draw_circle(at + Vector2(0, 16), 12.0, Color(0.85, 0.5, 0.25), true, -1.0, true)
+		"angel":
+			draw_circle(at, 8.0, SNOW, true, -1.0, true)
+		"wrap":
+			draw_rect(Rect2(at + Vector2(-10, -8), Vector2(20, 16)), Color(0.8, 0.22, 0.28))
+		"confetti":
+			TSSeasonFx.draw_fall(self, at, 12.0, _t, _tint, "confetti")
+		"ringtoss", "boo", "toast", "clink":
+			if _ball.x > -900.0:
+				var col := Color(0.95, 0.8, 0.3) if event != "boo" else Color(0.95, 0.95, 1.0)
+				draw_circle(_ball, 8.0, col, true, -1.0, true)
+				if event == "boo":
+					_shout(_head(0) + Vector2(0, -16), "boo!", 24)
 
 
 # -- drawing ----------------------------------------------------------------------
@@ -436,6 +500,7 @@ func _draw() -> void:
 		var age := (_t - float(d[1])) / 0.5
 		draw_circle(d[0] + Vector2(0.0, -age * 10.0), 4.0 + age * 6.0, Color(1.0, 0.98, 0.95, 0.75 * (1.0 - age)), true, -1.0, true)
 	var u := _t / _len
+	_draw_season_prop()
 	match event:
 		"parade":
 			var hand := _hand(0, 0.38, 0.55)
@@ -510,7 +575,8 @@ func _draw() -> void:
 			draw_line(Vector2(-18, 0), Vector2(18, 0), INK, 1.5, true)
 			for k in 3:   # the tail's bows
 				var p := Vector2(sin(_t * 4.0 + float(k)) * 8.0, 40.0 + float(k) * 16.0)
-				draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -4), p + Vector2(7, 4), p + Vector2(7, -4), p + Vector2(-7, 4)]), TINTS[(k + 1) % TINTS.size()])
+				# A bow-tie (points crossing) never triangulates. This order is a plain quad.
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -4), p + Vector2(7, -4), p + Vector2(7, 4), p + Vector2(-7, 4)]), TINTS[(k + 1) % TINTS.size()])
 			draw_set_transform(Vector2.ZERO)
 		"rain":
 			var top := _head(0) + Vector2(0.0, -18.0)

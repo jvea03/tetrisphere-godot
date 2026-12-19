@@ -1,0 +1,131 @@
+{
+  "id": 12,
+  "theme": "pirate_cove",
+  "name": "Pirate Cove",
+  "title": "Treasure Camp",
+  "start": "2027-09-07",
+  "planet": "Treasure",
+  "sky": "",
+  "icon": "chest",
+  "landmark": "galleon",
+  "tint": [
+    0.7,
+    0.86,
+    0.95
+  ],
+  "background": {
+    "ground": [
+      0.86,
+      0.74,
+      0.42
+    ],
+    "tint": 0.55,
+    "leaves": [
+      [
+        0.15,
+        0.45,
+        0.62
+      ],
+      [
+        0.35,
+        0.62,
+        0.32
+      ],
+      [
+        0.72,
+        0.16,
+        0.18
+      ],
+      [
+        0.9,
+        0.78,
+        0.4
+      ]
+    ],
+    "fall": "spray",
+    "scatter": [
+      "crater",
+      "pebble",
+      "chest",
+      "palm",
+      "chest",
+      "pebble"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.12,
+      0.28,
+      0.48
+    ],
+    "low": [
+      0.95,
+      0.78,
+      0.45
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Matey",
+      "30": "Parrot"
+    },
+    "paid_critters": {
+      "1": "Krakie",
+      "30": "Admiral"
+    },
+    "paid_parts": {
+      "25": "Fins"
+    },
+    "banner": "res://icons/battle_pass_banner.png"
+  },
+  "sites": "pirate_cove",
+  "antics": [
+    "treasure_dig",
+    "parrot_salute",
+    "plank_wobble"
+  ],
+  "events": [
+    "treasure",
+    "parrot"
+  ],
+  "hazard": {
+    "kind": "cannon",
+    "name": "a cannonball",
+    "hit": "BOOM! A cannonball hit the ship!",
+    "tail": [
+      [
+        0.25,
+        0.25,
+        0.28
+      ],
+      [
+        0.55,
+        0.5,
+        0.45
+      ]
+    ],
+    "burst": [
+      [
+        0.35,
+        0.32,
+        0.3
+      ],
+      [
+        0.9,
+        0.55,
+        0.2
+      ],
+      [
+        0.7,
+        0.7,
+        0.72
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "spray"
+  ],
+  "music": "default",
+  "teams": {}
+}

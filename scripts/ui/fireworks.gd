@@ -46,7 +46,7 @@ var _year_shown := false         # the year has been up since this opened: it go
 
 ## Whether they fly now: on a New Year planet (Home and the levels dress by it).
 static func in_season() -> bool:
-	return TSShipScene.theme_name() == "newyear"
+	return TSSeasons.wants_fireworks(TSShipScene.theme_name())
 
 
 func _init() -> void:

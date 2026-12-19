@@ -1,0 +1,131 @@
+{
+  "id": 11,
+  "theme": "school_days",
+  "name": "School Days",
+  "title": "Schoolyard Camp",
+  "start": "2027-08-10",
+  "planet": "Schoolyard",
+  "sky": "",
+  "icon": "pencil",
+  "landmark": "",
+  "tint": [
+    0.75,
+    0.85,
+    0.98
+  ],
+  "background": {
+    "ground": [
+      0.55,
+      0.75,
+      0.42
+    ],
+    "tint": 0.5,
+    "leaves": [
+      [
+        0.85,
+        0.28,
+        0.28
+      ],
+      [
+        0.28,
+        0.48,
+        0.85
+      ],
+      [
+        0.95,
+        0.78,
+        0.25
+      ],
+      [
+        0.35,
+        0.7,
+        0.4
+      ]
+    ],
+    "fall": "plane",
+    "scatter": [
+      "crater",
+      "pebble",
+      "pencil",
+      "plane",
+      "pencil",
+      "pebble"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.45,
+      0.62,
+      0.9
+    ],
+    "low": [
+      0.98,
+      0.92,
+      0.7
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Crayon",
+      "30": "Doodle"
+    },
+    "paid_critters": {
+      "1": "Teacher",
+      "30": "Professor"
+    },
+    "paid_parts": {
+      "25": "Cockpit"
+    },
+    "banner": "res://icons/battle_pass_banner.png"
+  },
+  "sites": "school_days",
+  "antics": [
+    "raise_hand",
+    "plane_throw",
+    "pencil_twirl"
+  ],
+  "events": [
+    "plane",
+    "pencil"
+  ],
+  "hazard": {
+    "kind": "pencil",
+    "name": "a giant pencil",
+    "hit": "BONK! A pencil hit the ship!",
+    "tail": [
+      [
+        0.95,
+        0.82,
+        0.28
+      ],
+      [
+        0.85,
+        0.28,
+        0.28
+      ]
+    ],
+    "burst": [
+      [
+        0.28,
+        0.48,
+        0.85
+      ],
+      [
+        0.95,
+        0.82,
+        0.28
+      ],
+      [
+        0.96,
+        0.93,
+        0.84
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "plane"
+  ],
+  "music": "default",
+  "teams": {}
+}

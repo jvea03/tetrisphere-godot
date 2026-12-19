@@ -108,7 +108,7 @@ static func _week_now() -> int:
 static func is_live() -> bool:
 	if force_live:
 		return true
-	return TSNav.features_unlocked() and TSProfile.season_theme() == "christmas" and _weekday() < LENGTH_DAYS \
+	return TSNav.features_unlocked() and TSSeasons.wants_sleigh(TSProfile.season_theme()) and _weekday() < LENGTH_DAYS \
 		and _season_lasts_to_friday(0)
 
 
@@ -116,7 +116,7 @@ static func is_live() -> bool:
 ## from this one: a fight gets all five days or doesn't start.
 static func _season_lasts_to_friday(weeks: int) -> bool:
 	var friday := TSClock.now() + (weeks * 7 + LENGTH_DAYS - 1 - _weekday()) * 86400
-	return str(TSProfile.season_rewards(TSProfile.battle_pass_season_number(int(friday))).get("theme", "")) == "christmas"
+	return TSSeasons.wants_sleigh(str(TSProfile.season_rewards(TSProfile.battle_pass_season_number(int(friday))).get("theme", "")))
 
 
 ## Whether another fight starts next Monday.
