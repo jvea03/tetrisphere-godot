@@ -22,5 +22,6 @@
   },
   "arrival": ["trees", "leaves"],
   "music": "default",
-  "teams": {}
+  "teams": {},
+  "after_last": "generic"
 }

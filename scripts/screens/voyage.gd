@@ -126,7 +126,11 @@ func _process(delta: float) -> void:
 
 
 func _captions() -> Array:
-	var land: String = PLANET_NAMES.get(_to_theme, "New")
+	var land := str(PLANET_NAMES.get(_to_theme, ""))
+	if land == "":
+		land = TSSeasons.planet_for(_to_theme)
+	if land == "":
+		land = "New"
 	if _grand:
 		return [
 			[0.2, "Smooth flying -- the ship is working perfectly!"],
@@ -339,6 +343,9 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 ## autumn, a giant snowball at Christmas, a runaway firework at New Year, a
 ## giant candy heart for Valentine's -- an asteroid otherwise.
 func _hazard() -> Dictionary:
+	var from_pack := TSSeasons.hazard_for(_to_theme)
+	if not from_pack.is_empty() and not HAZARDS.has(_to_theme):
+		return from_pack
 	return HAZARDS.get(_to_theme, HAZARDS[""])
 
 
@@ -395,6 +402,8 @@ func _draw_hazard() -> void:
 			for k in 6:
 				var a := TAU * float(k) / 6.0 + _t * 9.0
 				_star(at + back * 100.0 + Vector2(cos(a), sin(a)) * (10.0 + 14.0 * absf(sin(_t * 11.0 + float(k)))), 7.0, tail[k % tail.size()])
+		"pot", "bean", "coconut", "ball", "scoop", "egg", "pencil", "cannon", "pumpkin", "pie", "ornament", "disco":
+			_draw_hazard_kind(str(look["kind"]), at, spin, tail)
 		"heart":
 			var pts := PackedVector2Array()
 			var s := ROCK_RADIUS / 15.0 * (1.0 + 0.06 * sin(_t * 12.0))   # it throbs
@@ -413,6 +422,59 @@ func _draw_hazard() -> void:
 			_poly(pts, Color(0.6, 0.52, 0.5))
 			for c in [[Vector2(-14, -10), 11.0], [Vector2(16, 8), 8.0], [Vector2(-4, 20), 6.0]]:
 				_stage.draw_circle(at + (c[0] as Vector2).rotated(spin), c[1], Color(0.46, 0.39, 0.38), true, -1.0, true)
+
+
+func _draw_hazard_kind(kind: String, at: Vector2, spin: float, tail: Array) -> void:
+	var col: Color = tail[0] if not tail.is_empty() else Color(0.9, 0.8, 0.4)
+	var col2: Color = tail[1] if tail.size() > 1 else col.lightened(0.2)
+	_stage.draw_set_transform(at, spin * 0.4, Vector2.ONE)
+	match kind:
+		"pot":
+			_blob([Vector2(-36, 10), Vector2(36, 10), Vector2(28, -28), Vector2(-28, -28)], col)
+			_ellipse(Vector2(0, -28), 30.0, 12.0, col.darkened(0.15), true)
+			for k in 5:
+				_star(Vector2(-16.0 + k * 8.0, -8.0), 5.0, Color(1, 0.95, 0.6))
+		"bean":
+			_ellipse(Vector2(0, 0), 46.0, 28.0, col, true)
+			_ellipse(Vector2(-10, -8), 12.0, 6.0, Color(1, 1, 1, 0.7), false)
+		"coconut":
+			_ellipse(Vector2(0, 0), 40.0, 36.0, Color(0.45, 0.3, 0.18), true)
+			for k in 3:
+				_stage.draw_circle(Vector2(-8.0 + k * 8.0, 6.0), 3.0, Color(0.2, 0.12, 0.08), true, -1.0, true)
+		"ball":
+			_stage.draw_circle(Vector2.ZERO, 48.0, col, true, -1.0, true)
+			_stage.draw_circle(Vector2.ZERO, 48.0, col2, false, 8.0, true)
+			_stage.draw_line(Vector2(-40, 10), Vector2(40, -10), Color(1, 1, 1), 6.0, true)
+		"scoop":
+			_stage.draw_circle(Vector2(0, -8), 36.0, col, true, -1.0, true)
+			_blob([Vector2(-16, 20), Vector2(16, 20), Vector2(10, 48), Vector2(-10, 48)], col2)
+		"egg":
+			_ellipse(Vector2(0, 4), 34.0, 44.0, col, true)
+			for k in 4:
+				_stage.draw_line(Vector2(-20.0 + k * 12.0, -10), Vector2(-14.0 + k * 12.0, 16), col.darkened(0.3), 3.0, true)
+		"pencil":
+			_blob([Vector2(-70, -10), Vector2(40, -10), Vector2(40, 10), Vector2(-70, 10)], col)
+			_blob([Vector2(40, -14), Vector2(78, 0), Vector2(40, 14)], Color(0.95, 0.85, 0.7))
+		"cannon":
+			_stage.draw_circle(Vector2.ZERO, 36.0, Color(0.25, 0.25, 0.28), true, -1.0, true)
+			_stage.draw_circle(Vector2(-8, -8), 8.0, Color(0.45, 0.45, 0.5), true, -1.0, true)
+		"pumpkin":
+			_ellipse(Vector2(0, 4), 46.0, 36.0, Color(0.95, 0.5, 0.15), true)
+			_stage.draw_line(Vector2(0, -30), Vector2(6, -48), Color(0.3, 0.5, 0.25), 6.0, true)
+		"pie":
+			_ellipse(Vector2(0, 8), 48.0, 18.0, col.darkened(0.2), true)
+			_ellipse(Vector2(0, 0), 44.0, 16.0, col, true)
+		"ornament":
+			_stage.draw_circle(Vector2(0, 6), 36.0, col, true, -1.0, true)
+			_blob([Vector2(-8, -28), Vector2(8, -28), Vector2(6, -40), Vector2(-6, -40)], col2)
+		"disco":
+			_stage.draw_circle(Vector2.ZERO, 40.0, Color(0.9, 0.92, 0.95), true, -1.0, true)
+			for k in 8:
+				var a := spin + TAU * float(k) / 8.0
+				_stage.draw_circle(Vector2(cos(a), sin(a)) * 22.0, 6.0, tail[k % tail.size()], true, -1.0, true)
+		_:
+			_stage.draw_circle(Vector2.ZERO, 40.0, col, true, -1.0, true)
+	_stage.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## It strikes: a bang, a flash (see _process), a burst in its colours,
@@ -459,9 +521,13 @@ func _draw_bits() -> void:
 ## horizon (at `horizon`), and what drifts through its sky -- leaves, snow,
 ## confetti under fireworks, or hearts. `time` animates it.
 func _dress(season: String, time: float, horizon: float) -> void:
-	var look: Dictionary = TSShipScene.THEMES.get(season, TSShipScene.THEMES["autumn"])
+	var look: Dictionary = TSShipScene.THEMES.get(season, {})
+	if look.is_empty():
+		look = TSSeasons.look_for(season)
+	if look.is_empty():
+		look = TSShipScene.THEMES["autumn"]
 	var leaves: Array = look["leaves"]
-	if season == "newyear":
+	if TSSeasons.wants_fireworks(season):
 		for k in 3:   # fireworks bursting in turn over the hills
 			var p := fposmod(time * 0.6 + float(k) * 0.33, 1.0)
 			var c := Vector2(140.0 + 220.0 * float(k), 220.0 + 70.0 * float(k % 2))
@@ -483,14 +549,14 @@ func _dress(season: String, time: float, horizon: float) -> void:
 	for i in 30:
 		var y := fposmod(_rng_hash(i + 70.0) * 1300.0 + time * (60.0 + _rng_hash(i) * 50.0), 1300.0) - 20.0
 		var x := fposmod(_rng_hash(i + 30.0) * 720.0 + sin(time + float(i)) * 20.0, 720.0)
-		match look["fall"]:
-			"snow":
-				_stage.draw_circle(Vector2(x, y), 3.0 + _rng_hash(i + 5.0) * 3.0, Color(1, 1, 1, 0.9), true, -1.0, true)
-			_:
-				var col: Color = leaves[i % leaves.size()]
-				_stage.draw_set_transform(Vector2(x, y), time * 1.5 + float(i), Vector2.ONE)
-				_stage.draw_colored_polygon(PackedVector2Array([Vector2(0, -9), Vector2(5, -2), Vector2(4, 4), Vector2(0, 8), Vector2(-4, 4), Vector2(-5, -2)]), col)
-				_stage.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var fall := str(look.get("fall", "leaf"))
+		var col: Color = leaves[i % leaves.size()]
+		if fall == "leaf":
+			_stage.draw_set_transform(Vector2(x, y), time * 1.5 + float(i), Vector2.ONE)
+			_stage.draw_colored_polygon(PackedVector2Array([Vector2(0, -9), Vector2(5, -2), Vector2(4, 4), Vector2(0, 8), Vector2(-4, 4), Vector2(-5, -2)]), col)
+			_stage.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			TSSeasonFx.draw_fall(_stage, Vector2(x, y), 8.0 + _rng_hash(i + 5.0) * 4.0, time + float(i), col, fall)
 
 
 func _rng_hash(n: float) -> float:

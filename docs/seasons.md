@@ -17,10 +17,12 @@ hard-coded calendar and reward rows, so nothing a player sees changes:
 | 4 | 2027-01-26 | 2027-02-23 | valentine | Sweetheart |
 
 There is no end date on a pack. A season ends when the next one starts. Season
-1 is the long one (16 Oct to 1 Dec) because season 2's start says so. After
-season 4, nothing is authored yet, so seasons go back to the old rule: 28 days
-each, and the four looks repeat. 23 Feb 2027 is season 5 dressed as autumn,
-the same as before these files existed.
+1 is the long one (16 Oct to 1 Dec) because season 2's start says so. Seasons
+5 to 16 are the 2027 packs (Lucky Clover through Midnight Masquerade). Season
+13 ends when season 14 starts on 2 Nov 2027, which is the same 28-day step as
+the rest of the grid. After season 16, `default.json`'s `after_last` is
+`generic`: the next seasons are "New Horizons", with no premium critters, so
+the 2026 pass critters are not offered again.
 
 `default.json` is not a season. Any field a pack leaves out is filled from it.
 
@@ -126,11 +128,16 @@ part rewards are indexes. `TSSeasons.rewards_for` is the row `TSProfile.season_r
 returns: `theme`, `free_critters`, `paid_critters`, `paid_parts`, and the sticker
 maps when the season has them.
 
-Past the last authored pack, the look is the authored pack at `(n - 1)` wrapped
-around the number of files. With the four files shipped here, that is the old
-four-look repeat. A pack inserted in a test (`TSSeasons.add_pack`) counts for
-its own season and can stretch the season before it, but it does not change
-that cycle. `TSSeasons.reload` drops it.
+Past the last authored pack, `after_last: "generic"` (the default) starts a
+horizon season with empty critter rewards. `"cycle"` is the old wrap, only if
+that key is removed. A pack inserted in a test (`TSSeasons.add_pack`) counts
+for its own season and can stretch the season before it. `TSSeasons.reload`
+drops it.
+
+A theme id that is not autumn, christmas, newyear or valentine drives Home's
+palette, fall, scatter and landmark, the voyage's planet name and hazard, the
+banner, and whether the sleigh or the fireworks fly (`sky`). `sites` still
+names the camp drawings, so a returning holiday can point at a 2026 camp.
 
 ```
 Godot.exe --headless --path . res://tests/seasons_test.tscn

@@ -804,7 +804,7 @@ func on_back_requested() -> bool:
 ## share the picture's proportions.
 func _season_banner() -> Control:
 	var theme := TSProfile.season_theme()
-	if TSHolidayBanner.THEMES.has(theme):
+	if TSHolidayBanner.serves(theme):
 		var frame := Panel.new()
 		frame.add_theme_stylebox_override("panel", TSUI.sb(TSHolidayBanner.sky_color(theme), 30, 0))
 		frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW

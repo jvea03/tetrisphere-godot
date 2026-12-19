@@ -1,0 +1,131 @@
+{
+  "id": 10,
+  "theme": "dino_dig",
+  "name": "Dino Dig",
+  "title": "Fossil Camp",
+  "start": "2027-07-13",
+  "planet": "Fossil",
+  "sky": "",
+  "icon": "bone",
+  "landmark": "volcano",
+  "tint": [
+    0.95,
+    0.72,
+    0.48
+  ],
+  "background": {
+    "ground": [
+      0.78,
+      0.52,
+      0.28
+    ],
+    "tint": 0.62,
+    "leaves": [
+      [
+        0.35,
+        0.55,
+        0.22
+      ],
+      [
+        0.55,
+        0.32,
+        0.18
+      ],
+      [
+        0.72,
+        0.48,
+        0.22
+      ],
+      [
+        0.4,
+        0.62,
+        0.28
+      ]
+    ],
+    "fall": "ash",
+    "scatter": [
+      "crater",
+      "pebble",
+      "bone",
+      "fern",
+      "bone",
+      "pebble"
+    ]
+  },
+  "banner_sky": {
+    "top": [
+      0.45,
+      0.28,
+      0.22
+    ],
+    "low": [
+      0.95,
+      0.62,
+      0.35
+    ]
+  },
+  "rewards": {
+    "free_critters": {
+      "15": "Stego",
+      "30": "Ptero"
+    },
+    "paid_critters": {
+      "1": "Digger",
+      "30": "Rexy"
+    },
+    "paid_parts": {
+      "25": "Engine"
+    },
+    "banner": "res://icons/battle_pass_banner.png"
+  },
+  "sites": "dino_dig",
+  "antics": [
+    "bone_dig",
+    "roar",
+    "fossil_brush"
+  ],
+  "events": [
+    "digbone",
+    "roar"
+  ],
+  "hazard": {
+    "kind": "egg",
+    "name": "a giant dino egg",
+    "hit": "CRACK! A dino egg hit the ship!",
+    "tail": [
+      [
+        0.62,
+        0.78,
+        0.45
+      ],
+      [
+        0.85,
+        0.7,
+        0.4
+      ]
+    ],
+    "burst": [
+      [
+        0.55,
+        0.32,
+        0.18
+      ],
+      [
+        0.92,
+        0.62,
+        0.22
+      ],
+      [
+        0.9,
+        0.86,
+        0.7
+      ]
+    ]
+  },
+  "arrival": [
+    "trees",
+    "ash"
+  ],
+  "music": "default",
+  "teams": {}
+}

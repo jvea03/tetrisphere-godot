@@ -15,6 +15,8 @@
     "free_critters": {"15": "Rosie", "30": "Smooch"},
     "paid_critters": {"1": "Cupid", "30": "Princess"},
     "paid_parts": {"25": "Portholes"},
+    "free_stickers": {"10": "love"},
+    "paid_stickers": {"5": "rose"},
     "banner": "res://icons/battle_pass_banner_valentine.png"
   },
   "sites": "valentine",
