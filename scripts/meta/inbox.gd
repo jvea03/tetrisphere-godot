@@ -16,6 +16,9 @@ const REWARDS := {"coins": "coin", "materials": "materials", "bomb": "bomb", "sw
 	"tier_skips": "tier_skip", "pass_tickets": "ticket"}
 
 static var messages: Array = []
+## Gifts for this one player, from the Firebase console (Online.check_gifts,
+## private_gift): read when Home opens, kept for this run.
+static var private_gifts: Array = []
 static var _fetched := false
 static var _cache_read := false
 
@@ -61,6 +64,9 @@ static func active() -> Array:
 	for m: Dictionary in messages:
 		if not TSProfile.inbox_done.has(m["id"]) and applies(m, TSProfile.last_level, TSProfile.login_streak_count, TSClock.date_string()):
 			out.push_front(m)
+	for m: Dictionary in private_gifts:
+		if not TSProfile.inbox_done.has(m["id"]) and applies(m, TSProfile.last_level, TSProfile.login_streak_count, TSClock.date_string()):
+			out.push_front(m)
 	for m: Dictionary in member_gifts() + invite_gifts() + welcome_back_gifts():
 		if not TSProfile.inbox_done.has(m["id"]):
 			out.push_front(m)
@@ -102,6 +108,22 @@ static func invite_gifts() -> Array:
 	return out
 
 
+## A gift for one player from its Firestore document (gifts/{id}, written in
+## the console; docs/inbox.md): title, body, the REWARDS keys as numbers, and
+## an optional until. null without a title. Its id, "private-" + the document's,
+## is never shared with the file's messages.
+static func private_gift(doc_id: String, f: Dictionary) -> Variant:
+	if doc_id == "" or str(f.get("title", "")).strip_edges() == "":
+		return null
+	var rewards := {}
+	for key: String in REWARDS:
+		var n: Variant = f.get(key, 0)
+		if (n is float or n is int) and int(n) > 0:
+			rewards[key] = int(n)
+	return {"id": "private-" + doc_id, "doc": doc_id, "title": str(f["title"]), "body": str(f.get("body", "")).left(MAX_BODY), "rewards": rewards,
+		"from": "", "until": str(f.get("until", "")), "min_level": 0, "max_level": 0, "min_streak": 0}
+
+
 static func _gift(id: String, title: String, body: String, rewards: Dictionary) -> Dictionary:
 	return {"id": id, "title": title, "body": body, "rewards": rewards.duplicate(), "from": "", "until": "", "min_level": 0, "max_level": 0, "min_streak": 0}
 
@@ -131,6 +153,9 @@ static func claim(m: Dictionary) -> void:
 	if TSProfile.inbox_done.has(m["id"]):
 		return
 	TSProfile.inbox_done[m["id"]] = true
+	if m.has("doc"):
+		private_gifts.erase(m)
+		Online.remove_gift(str(m["doc"]))   # collected: gone from Firebase too
 	# Past days' membership gifts can't come back (only today's is made), so
 	# their "done" marks are dropped rather than kept forever.
 	var today := TSClock.date_string()

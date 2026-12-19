@@ -132,6 +132,7 @@ static func gate_soon(btn: BaseButton, open: bool, unlocked: bool, unlock_level:
 	tag.offset_left = -64.0
 	tag.offset_right = -2.0
 	tag.offset_top = -8.0
+	tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN   # a longer word in another language stays on the screen
 	tag.rotation = 0.12
 	btn.add_child(tag)
 	btn.pressed.connect(func(): TSUI.note(screen, btn, soon))

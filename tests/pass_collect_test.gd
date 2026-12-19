@@ -48,7 +48,10 @@ func _test_dearer_tiers() -> void:
 	var season_3 := TSProfile.battle_pass_season_number()
 	TSClock.preview_shift = 0.0
 	_check("and every season after", season_3 == 3 and TSProfile.battle_pass_star_percent(1) == 100
-		and range(2, 12).all(func(n: int) -> bool: return TSProfile.battle_pass_star_percent(n) == 150))
+		and TSProfile.battle_pass_star_percent(2) == 150
+		and range(3, 12).all(func(n: int) -> bool: return TSProfile.battle_pass_star_percent(n) == 173))
+	_check("from New Year all 30 tiers ask 2,208 stars, 15% more than Christmas's 1,921", TSProfile.battle_pass_stars_for_tier(TSProfile.BATTLE_PASS_TIER_COUNT, 173) == 2208
+		and TSProfile.battle_pass_stars_for_tier(TSProfile.BATTLE_PASS_TIER_COUNT, 150) == 1921)
 	var kept := true
 	var order := true
 	var last := 0

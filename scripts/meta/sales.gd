@@ -158,6 +158,16 @@ static func _start(o: Dictionary) -> void:
 	TSProfile.save()
 
 
+## After a clock set ahead (TSProfile.mend_clock): a timed sale runs no longer
+## than its hours, and the next one isn't put off.
+static func mend(now: int) -> void:
+	var o := offer(active_id)
+	if not o.is_empty() and o.has("hours"):
+		ends_at = mini(ends_at, now + int(o["hours"]) * 3600)
+	for id: String in last_started:
+		last_started[id] = mini(int(last_started[id]), now)
+
+
 static func mark_popup_shown() -> void:
 	if not popup_shown:
 		popup_shown = true

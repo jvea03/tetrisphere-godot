@@ -66,6 +66,18 @@ static func _roll_week() -> void:
 		TSProfile.expedition_done = {}
 
 
+## After a clock set ahead (TSProfile.mend_clock): no expedition is out for
+## longer than its whole trip, nor does this week's progress belong to a week to come.
+static func mend(now: int) -> void:
+	for kind: String in TSProfile.expedition_runs:
+		var r: Dictionary = TSProfile.expedition_runs[kind]
+		if int(r.get("start", 0)) > now:
+			r["end"] = now + int(r["end"]) - int(r["start"])
+			r["start"] = now
+			r["week"] = mini(int(r["week"]), week_index())
+	TSProfile.expedition_week = mini(TSProfile.expedition_week, week_index())
+
+
 ## How many of an expedition's levels have been collected this week.
 static func levels_done(kind: String) -> int:
 	_roll_week()

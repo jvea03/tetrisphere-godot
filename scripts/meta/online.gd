@@ -129,7 +129,7 @@ func fetch(board: String, force := false) -> void:
 		boards_changed.emit.call_deferred()
 		return
 	var have: Dictionary = boards.get(board, {})
-	if not force and not have.is_empty() and Time.get_unix_time_from_system() - float(have["at"]) < FETCH_EVERY:
+	if not force and not have.is_empty() and absf(Time.get_unix_time_from_system() - float(have["at"])) < FETCH_EVERY:
 		return
 	var query := {"structuredQuery": {
 		"from": [{"collectionId": "entries"}],
@@ -247,7 +247,7 @@ func check_stickers(force := false) -> void:
 				received.append({"from": "fake_%d" % k, "name": FAKE_NAMES[k], "avatar": k * 7 % TSProfile.CRITTER_COUNT, "sticker": TSStickers.ALL.keys().pick_random()})
 				stickers_arrived.emit())
 		return
-	if not enabled() or (not force and Time.get_unix_time_from_system() - _stickers_at < STICKERS_EVERY):
+	if not enabled() or (not force and absf(Time.get_unix_time_from_system() - _stickers_at) < STICKERS_EVERY):
 		return
 	_stickers_at = Time.get_unix_time_from_system()
 	_maybe_bot_sticker()
@@ -268,6 +268,53 @@ func check_stickers(force := false) -> void:
 
 
 
+# -- private gifts -------------------------------------------------------------------
+
+## Gifts for one player, added by hand in the Firebase console as documents in
+## `gifts` with `to` = the player's uid (docs/inbox.md). Home asks once a run;
+## they wait in the Inbox like the file's messages, and one collected is
+## deleted here. Only the player they're for can read or delete them, and no
+## phone can write one (firestore.rules). done() once they're in TSInbox.
+var _gifts_asked := false
+
+
+func check_gifts(done: Callable) -> void:
+	if _gifts_asked or not enabled() or fake():
+		return
+	_gifts_asked = true
+	var query := {"structuredQuery": {
+		"from": [{"collectionId": "gifts"}],
+		"where": {"fieldFilter": {"field": {"fieldPath": "to"}, "op": "EQUAL", "value": {"stringValue": uid_placeholder()}}},
+		"limit": 20}}
+	_call("POST", "%s:runQuery" % DOCS, query, func(ok: bool, data: Variant) -> void:
+		if not ok or not data is Array:
+			_gifts_asked = false   # try again next time Home opens
+			return
+		TSInbox.private_gifts = gifts_from(data)
+		done.call())
+
+
+## The gifts in a runQuery reply.
+static func gifts_from(reply: Array) -> Array:
+	var out: Array = []
+	for item: Variant in reply:
+		if not item is Dictionary or not (item as Dictionary).has("document"):
+			continue
+		var doc: Dictionary = item["document"]
+		var g: Variant = TSInbox.private_gift(str(doc.get("name", "")).get_file(), from_fields(doc.get("fields", {})))
+		if g != null:
+			out.append(g)
+	return out
+
+
+## Deletes a collected gift. If this fails it stays in Firebase, but the
+## phone has it in TSProfile.inbox_done, so it isn't given twice.
+func remove_gift(doc_id: String) -> void:
+	if doc_id == "" or not enabled() or fake():
+		return
+	_call("DELETE", "%s/gifts/%s" % [DOCS, doc_id.uri_encode()], null, func(_ok: bool, _d: Variant) -> void: pass)
+
+
 # -- bots' stickers --------------------------------------------------------------
 # The leaderboard's bots (TSBots) send stickers too, now and then: one from a
 # bot on today's board at most every BOT_STICKER_GAP, and only some of the
@@ -280,8 +327,8 @@ const BOT_REPLY_CHANCE := 0.35
 
 
 func _maybe_bot_sticker() -> void:
-	var now := int(Time.get_unix_time_from_system())
-	if now - TSProfile.bot_sticker_at < BOT_STICKER_GAP or randf() >= BOT_STICKER_CHANCE:
+	var now := int(TSClock.now())
+	if absi(now - TSProfile.bot_sticker_at) < BOT_STICKER_GAP or randf() >= BOT_STICKER_CHANCE:
 		return
 	var board := TSProfile.current_board("daily")
 	var bots := TSBots.rows(board, TSBots.fill_count(board, 1), TSBots.progress(board)).filter(
@@ -644,8 +691,13 @@ func _send(method: String, url: String, body: Variant, done: Callable) -> void:
 	var http := HTTPRequest.new()
 	http.timeout = 10.0
 	add_child(http)
-	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, bytes: PackedByteArray) -> void:
+	var asked := Time.get_unix_time_from_system()
+	http.request_completed.connect(func(result: int, code: int, h: PackedStringArray, bytes: PackedByteArray) -> void:
 		http.queue_free()
+		if result == HTTPRequest.RESULT_SUCCESS and not TSClock.synced:
+			TSClock.read_headers(h, asked)   # any reply tells the time
+		if code == 401:
+			_id_token = ""   # lapsed, though this phone's clock says not: sign in again next time
 		var text := bytes.get_string_from_utf8()
 		var ok := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
 		if not ok:

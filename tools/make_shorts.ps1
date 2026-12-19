@@ -22,6 +22,7 @@ $shorts = @(
 	@("05_prisms",  150, "Prism stones only|break one way...", "Match their color!",     "Can you solve|it faster?"),
 	@("06_fog",     200, "What's hiding|in the fog?",   "Clear it to|find out!",         "Brave the fog!"),
 	@("07_parade",  "parade", "",                 "",                              "How many can|you collect?"),
+	@("08_woof",    11,  "Uh oh... it's the|Big Bad Woof!", "Hit his|weak spots!",         "Can you beat|the Woof?"),
 	@("ep01_crash", "episode", "",                 "",                              "")
 )
 $override = Join-Path $root "override.cfg"

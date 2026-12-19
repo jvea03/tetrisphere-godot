@@ -89,7 +89,7 @@ func _arm_reminders() -> void:
 	_call("cancelAll")
 	if TSProfile.notifications_enabled and has_permission():
 		for r in reminders():
-			_call("schedule", [int(r["id"]), str(r["title"]), str(r["body"]), int(r["seconds"])])
+			_call("schedule", [int(r["id"]), TSLang.t(str(r["title"])), TSLang.t(str(r["body"])), int(r["seconds"])])
 
 
 ## What would be scheduled now: [{id, title, body, seconds}].

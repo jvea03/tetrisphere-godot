@@ -359,7 +359,9 @@ func _bonus_row(current: int) -> Control:
 	var note := "Every %d stars after Tier %d" % [TSProfile.BONUS_CHEST_STARS, count] if not done else "Every %d stars" % TSProfile.BONUS_CHEST_STARS
 	if done and ready <= 0:
 		note = "%d / %d stars" % [TSProfile.battle_pass_bonus_progress(), TSProfile.BONUS_CHEST_STARS]
-	words.add_child(TSUI.label(note, 19, TSUI.INK.lightened(0.25)))
+	var every := TSUI.label(note, 19, TSUI.INK.lightened(0.25))
+	TSLang.fit(every, 250.0)
+	words.add_child(every)
 	h.add_child(words)
 	var reward := TSProfile.battle_pass_bonus_reward(TSProfile.battle_pass_purchased)
 	h.add_child(_item("coin", 0, "x%s" % TSProfile.fmt_coins(int(reward["coins"]))))
@@ -566,6 +568,7 @@ func _item(icon: String, idx: int, caption: String, var_name := "") -> Control:
 	v.add_child(ic)
 	var l := TSUI.label(caption, 19, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	l.custom_minimum_size.x = 64
+	TSLang.fit(l, 104.0)
 	v.add_child(l)
 	return v
 

@@ -196,6 +196,15 @@ service cloud.firestore {
         && request.resource.data.t is int;
     }
 
+    // Gifts for one player, added by hand in the Firebase console (which
+    // these rules don't bind): `to` is the player's uid. Only that player
+    // reads them (a query must ask for to == their uid) and deletes one once
+    // collected. No phone can write a gift.
+    match /gifts/{gift} {
+      allow read, delete: if signedIn() && resource.data.to == request.auth.uid;
+      allow create, update: if false;
+    }
+
     // Who has each player name, so no two are the same: the id is a hash of the
     // name without capitals or spaces. First to create it holds it.
     match /names/{key} {

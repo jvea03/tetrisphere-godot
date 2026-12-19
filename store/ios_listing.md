@@ -41,6 +41,39 @@ Set them with `tools/asc_aso.py 6819941762` on the Mac once the next version exi
 App Store Connect (`--check` first). They go to review with that version. Recheck the
 ranks about two weeks after it is live.
 
+## Next version: search update (written 18 Dec 2026)
+
+US ranks on 18 Dec 2026 (iTunes Search API, 1.4.2 a few days live): "egg escape" 5th
+(was 6th), "egg puzzle" 8th, "block puzzle match" 70th; still outside the top 150 for
+"cozy puzzle", "cute puzzle", "kawaii puzzle", "cute animal rescue" and "animal rescue
+game". Too soon to judge the new subtitle; recheck about 1 January.
+
+**Promotional text, New Year** (153/170). No review needed: set it on 29 December.
+
+    Happy New Year! The critters fly to a starry New Year planet: build a whole new camp, send critters on expeditions and collect Firework, Goldie and more.
+
+**Description, en-US:** the same two lines as on Play (store/aso.md, "Search update"):
+the opening line gets "cozy, relaxing", and the first critter bullet names kitties,
+puppies, bunnies and pandas. Goes to review with the next version.
+
+**Spanish and French, with the build that has the translated game text.** Today es-MX
+and fr-CA copy the English listing and only add keywords. Once the game speaks Spanish
+and French, give them their own text, and add **fr-FR** (France reads it):
+
+| Field | es-MX | fr-CA and fr-FR |
+|---|---|---|
+| Name | `Egg Escape: Puzzle de Bloques` (29/30) | `Egg Escape : Puzzle de Blocs` (28/30) |
+| Subtitle | `Rescate de animales tiernos` (27/30) | `Sauve des animaux trop mignons` (30/30) |
+| Keywords | `rompecabezas,mascotas,gatitos,perritos,conejo,kawaii,relajante,mente,lógica,3d,girar,diario,cerebro` (99/100) | `casse-tête,chaton,chiot,lapin,kawaii,zen,détente,logique,cerveau,3d,tourner,hors ligne,collection` (97/100) |
+| Description | the es-419 one in store/aso.md, without the emoji | the French one in store/aso.md, without the emoji |
+
+The trade-off: the US store reads es-MX keywords too, so the extra English words there
+today (cat, dog, bunny, hamster, penguin, sphere, spin, tile, stack, zen, calm,
+satisfying, iq...) leave US search. Mexico and Latin America gain a Spanish listing
+and Spanish searches. Check the US ranks for those English words first. If they bring
+nothing yet, switch; otherwise keep them in es-MX, give it the Spanish name, subtitle
+and description only, and do the full Spanish keywords later.
+
 ## Promotional text (170 max)
 
 Set on 16 Nov 2026 (1.0 and 1.3.4), while 1.0 is what players have:
@@ -196,3 +229,15 @@ for each set). Re-rendered 4 Dec 2026 with the Play set's new order (02 the
 catch, 03 the Shell Keeper, 07 "Collect 100+"; "Clever blockers" dropped), to
 upload with the next iOS version: uploaded on 1.4.1 (build 19, 8 Dec 2026). After 29 December, put the all-year set
 (`build/store/ios_captioned/`) back with the version after that.
+
+## New Year screenshots (29 December to 25 January)
+
+The Play set's New Year dress (store/aso.md, "New Year listing") at Apple's sizes:
+`tools/make_ios_newyear_screens.tscn` renders the eight captioned shots into
+`build/store/ios_newyear/<size>/01.png`–`08.png` (iPhone 6.7" 1290x2796, 6.5"
+1284x2778, iPad 13" 2048x2732) from the raw screens in store/screenshots_newyear_src/,
+in the same layout the Christmas set went through review with. Made 18 Dec 2026.
+Screenshots go to review with a version, so they need an iOS version submitted around
+the 29th; upload with `tools/asc.py screenshots <loc-id> build/store/ios_newyear/<size>
+<APP_IPHONE_67|APP_IPHONE_65|APP_IPAD_PRO_3GEN_129>` for each set. Without a new version
+then, the Christmas shots stay up until one is.

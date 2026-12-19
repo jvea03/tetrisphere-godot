@@ -4389,8 +4389,8 @@ func _fill_boss_lose(box: VBoxContainer) -> void:
 			var age := fposmod(t * 0.9 + float(k) * 0.5, 1.0)
 			var side := -1.0 if k == 0 else 1.0
 			var at := Vector2(220 + side * (120.0 + age * 20.0), 110.0 - age * 70.0)
-			stage.draw_string_outline(font, at - Vector2(26, 0), "ha!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(1, 1, 1, 1.0 - age))
-			stage.draw_string(font, at - Vector2(26, 0), "ha!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(TSUI.INK, 1.0 - age)))
+			stage.draw_string_outline(font, at - Vector2(26, 0), TSLang.t("ha!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(1, 1, 1, 1.0 - age))
+			stage.draw_string(font, at - Vector2(26, 0), TSLang.t("ha!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(TSUI.INK, 1.0 - age)))
 	var spin := stage.create_tween().set_loops()
 	spin.tween_method(func(_v: float) -> void: stage.queue_redraw(), 0.0, 1.0, 1.0)
 	box.add_child(stage)
@@ -5811,7 +5811,7 @@ func _set_level_text() -> void:
 	_lbl_level.text = "DAILY EGG" if is_daily else ("BOSS FIGHT" if is_boss_fight else ("CHALLENGE" if is_challenge else "LEVEL %d" % current_level))
 	var font := _lbl_level.get_theme_font("font")
 	var px := LEVEL_TITLE_PX
-	while px > 24 and font.get_string_size(_lbl_level.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > LEVEL_LABEL_WIDTH:
+	while px > 24 and font.get_string_size(TSLang.t(_lbl_level.text), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > LEVEL_LABEL_WIDTH:
 		px -= 2
 	_lbl_level.add_theme_font_size_override("font_size", px)
 
@@ -6012,14 +6012,14 @@ func _draw_boss_bar() -> void:
 	# block with the glowing red stud the egg shows) and how many hits on them
 	# are left.
 	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 96.0, 18.0)   # to the right edge: no turn counter (the face on the egg shows it coming)
-	c.draw_string(font, Vector2(76.0, 26.0), "BIG BAD WOOF", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	c.draw_string(font, Vector2(76.0, 26.0), TSLang.t("BIG BAD WOOF"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
 	var spot := Rect2(76.0, 59.0, 24.0, 24.0)
 	c.draw_style_box(TSUI.sb(Color(0.72, 0.7, 0.78), 6, 2, 2, 0), spot)
 	var stud := Rect2(spot.position + Vector2(6.0, 5.0), Vector2(12.0, 12.0))
 	c.draw_rect(stud.grow(2.5), Color(TSBoardView.BOSS_SPOT, 0.35))   # its glow
 	c.draw_rect(stud, TSBoardView.BOSS_SPOT)
 	c.draw_rect(Rect2(stud.position + Vector2(2.0, 2.0), Vector2(5.0, 4.0)), Color(1, 1, 1, 0.85))   # a glint
-	var hits := "%d weak spot hit%s left" % [board.boss_hp, "" if board.boss_hp == 1 else "s"]
+	var hits := TSLang.t("%d weak spot hit%s left" % [board.boss_hp, "" if board.boss_hp == 1 else "s"])
 	c.draw_string(font, Vector2(spot.end.x + 8.0, 77.0), hits, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TSUI.INK)
 	var hp_text := "%d/%d" % [board.boss_hp, board.boss_max]
 	c.draw_string(font, Vector2(bar.end.x - font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 26.0), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TSUI.MUTED)

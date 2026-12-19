@@ -144,6 +144,28 @@ func _run() -> void:
 	TSInbox.take("{\"messages\": []}")
 	_check("no minimum when the file has none", TSInbox.min_version_android == "" and TSInbox.min_version_ios == "")
 
+	# A gift for this one player, from the Firebase console.
+	var reply := [{"readTime": "x"},
+		{"document": {"name": "projects/p/databases/(default)/documents/gifts/abc123", "fields": Online.to_fields(
+			{"to": "me", "title": "Sorry about that!", "body": "Your lost coins, back.", "coins": 3000, "bomb": 2, "gems": 5})}},
+		{"document": {"name": "projects/p/databases/(default)/documents/gifts/old", "fields": Online.to_fields(
+			{"to": "me", "title": "Too late", "coins": 10, "until": "2000-01-01"})}},
+		{"document": {"name": "projects/p/databases/(default)/documents/gifts/blank", "fields": Online.to_fields({"to": "me", "coins": 10})}}]
+	TSInbox.private_gifts = Online.gifts_from(reply)
+	_check("a gift without a title is left out", TSInbox.private_gifts.size() == 2)
+	var pg: Dictionary = TSInbox.private_gifts[0]
+	_check("a gift's id, text and rewards (unknown keys dropped)", pg["id"] == "private-abc123" and pg["doc"] == "abc123" and pg["body"] == "Your lost coins, back."
+		and pg["rewards"] == {"coins": 3000, "bomb": 2})
+	_check("a whole-number field that comes back as a decimal still counts", (TSInbox.private_gift("d", {"title": "t", "coins": 50.0})["rewards"] as Dictionary) == {"coins": 50})
+	_check("it waits in the Inbox; one past its date doesn't", _ids().has("private-abc123") and not _ids().has("private-old"))
+	var coins_before := TSProfile.coin_count
+	TSInbox.claim(pg)
+	_check("collected: its rewards, and it's gone", TSProfile.coin_count == coins_before + 3000 and not _ids().has("private-abc123") and TSProfile.inbox_done.has("private-abc123"))
+	TSInbox.private_gifts = Online.gifts_from(reply)
+	_check("read again (its delete failed), it isn't given twice", not _ids().has("private-abc123"))
+	TSInbox.private_gifts = []
+	_check("a throwaway profile asks Firebase for no gifts", not Online.enabled())
+
 	TSProfile.inbox_done = {}
 	TSProfile.persist = false
 	TSInbox.fetch(self, func() -> void: pass)

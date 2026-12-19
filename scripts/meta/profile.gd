@@ -239,13 +239,13 @@ static func purchase_was_first() -> bool:
 ## shows theirs); this is for analytics and the Shop label before they answer.
 const NO_ADS_PRICE_UP_DAY := 20793
 ## Tests pin the unix time (seconds) the price is read from. Negative uses the
-## device clock, Time.get_unix_time_from_system(), so the day is UTC, the same
+## game's clock, TSClock.now(), so the day is UTC, the same
 ## instant the consoles' price change is measured from.
 static var no_ads_price_unix := -1.0
 
 
 static func no_ads_price_cents() -> int:
-	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else Time.get_unix_time_from_system()
+	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else TSClock.now()
 	return 799 if int(unix / 86400.0) >= NO_ADS_PRICE_UP_DAY else 499
 
 
@@ -495,6 +495,7 @@ static var sfx_enabled: bool = true     # sfx_volume > 0
 static var music_volume: float = 1.0    # 0..1, Settings' slider: 0 is off
 static var sfx_volume: float = 1.0
 static var haptics_enabled: bool = true
+static var language := ""   # picked in Settings (TSLang): "en", "es" or "fr"; "" for none picked
 static var notifications_enabled: bool = true   # reminders (scripts/meta/notify.gd)
 static var notify_asked: bool = false   # Home's "want reminders?" ask, once
 
@@ -548,9 +549,9 @@ static func set_toggle(name: String, on: bool) -> void:
 # worth. Critter 0, Blu -- the creature from the first ball -- starts owned.
 enum Rarity { COMMON, RARE, EPIC, LEGENDARY }
 const RARITY_NAMES := ["Common", "Rare", "Epic", "Legendary"]
-const CRITTER_RARITY_COST := [5000, 15000, 40000, 100000]
+const CRITTER_RARITY_COST := [4500, 13500, 36000, 90000]   # -10% (was 5000, 15000, 40000, 100000)
 const CRITTER_RARITY_POINTS := [5, 8, 12, 20]
-const CRITTER_UNLOCK_COST := 5000
+const CRITTER_UNLOCK_COST := 4500   # a Common critter (CRITTER_RARITY_COST[0])
 
 ## {name, art: its sticker number, color, rarity, hidden}. A hidden critter is
 ## saved for a later release: it is not in the Collection (unless already
@@ -660,8 +661,81 @@ const CRITTERS := [
 	{"name": "Princess", "art": 101, "color": Color(0.99, 0.89, 0.80), "rarity": Rarity.LEGENDARY},
 	{"name": "Bunny", "art": 102, "color": Color(0.99, 0.96, 0.93), "rarity": Rarity.RARE, "hidden": true},
 	{"name": "Rainbow", "art": 103, "color": Color(0.80, 0.94, 0.99), "rarity": Rarity.LEGENDARY},
+	# Season 5, Lucky Clover (Feb 23, 2027): appended so index == art number.
+	# Not in a Battle Pass track yet; the season's pack wires them in.
+	{"name": "Clover", "art": 104, "color": Color(0.58, 0.87, 0.64), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Mossy", "art": 105, "color": Color(0.78, 0.84, 0.71), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Lucky Charm", "art": 106, "color": Color(0.99, 0.80, 0.65), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Gold Keeper", "art": 107, "color": Color(0.99, 0.93, 0.85), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Shamrock", "art": 108, "color": Color(0.72, 0.89, 0.56), "rarity": Rarity.RARE, "hidden": true},   # S5 trophy
+	# Season 6, Egg Hunt Meadow (Mar 23, 2027): appended in order, index == art number.
+	{"name": "Lambkin", "art": 109, "color": Color(0.99, 0.94, 0.88), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Jelly Bean", "art": 110, "color": Color(0.80, 0.66, 0.94), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Egg Hunter", "art": 111, "color": Color(0.99, 0.82, 0.68), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Eggbert", "art": 112, "color": Color(0.99, 0.95, 0.86), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Daffodil", "art": 113, "color": Color(0.99, 0.90, 0.50), "rarity": Rarity.RARE, "hidden": true},   # S6 trophy
+	# Season 7, Rainforest Retreat (Apr 20, 2027): appended in order, index == art number.
+	{"name": "Ribbit", "art": 114, "color": Color(0.99, 0.55, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Fern", "art": 115, "color": Color(0.36, 0.70, 0.66), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Toucan", "art": 116, "color": Color(0.22, 0.24, 0.36), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Canopy King", "art": 117, "color": Color(0.78, 0.55, 0.38), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Sprig", "art": 118, "color": Color(0.80, 0.70, 0.96), "rarity": Rarity.RARE, "hidden": true},   # S7 trophy
+	# Season 8, Sunny Shores (May 18, 2027): appended in order, index == art number.
+	{"name": "Sandy", "art": 119, "color": Color(0.95, 0.83, 0.61), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Crabby", "art": 120, "color": Color(0.97, 0.50, 0.43), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Lifeguard", "art": 121, "color": Color(0.99, 0.80, 0.67), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Wavey", "art": 122, "color": Color(0.36, 0.81, 0.88), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Shelly", "art": 123, "color": Color(0.98, 0.80, 0.84), "rarity": Rarity.RARE, "hidden": true},   # S8 trophy
+	# Season 9, Summer Fair (Jun 15, 2027): appended in order, index == art number.
+	{"name": "Popper", "art": 124, "color": Color(1.00, 0.48, 0.56), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Cotton", "art": 125, "color": Color(1.00, 0.72, 0.82), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Juggler", "art": 126, "color": Color(0.56, 0.85, 0.78), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Carnival King", "art": 127, "color": Color(0.99, 0.93, 0.85), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Ferris", "art": 128, "color": Color(1.00, 0.88, 0.55), "rarity": Rarity.RARE, "hidden": true},   # S9 trophy
+	# Season 10, Dino Dig (Jul 13, 2027): appended in order, index == art number.
+	{"name": "Stego", "art": 129, "color": Color(0.56, 0.72, 0.94), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Ptero", "art": 130, "color": Color(0.98, 0.71, 0.63), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Digger", "art": 131, "color": Color(0.70, 0.66, 0.79), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Rexy", "art": 132, "color": Color(0.93, 0.58, 0.38), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Amber", "art": 133, "color": Color(0.96, 0.69, 0.26), "rarity": Rarity.RARE, "hidden": true},   # S10 trophy
+	# Season 11, School Days (Aug 10, 2027): appended in order, index == art number.
+	{"name": "Crayon", "art": 134, "color": Color(0.80, 0.70, 0.96), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Doodle", "art": 135, "color": Color(0.97, 0.96, 0.92), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Teacher", "art": 136, "color": Color(0.99, 0.78, 0.82), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Professor", "art": 137, "color": Color(0.86, 0.70, 0.52), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Scout", "art": 138, "color": Color(0.70, 0.90, 0.84), "rarity": Rarity.RARE, "hidden": true},   # S11 trophy
+	# Season 12, Pirate Cove (Sep 7, 2027): appended in order, index == art number.
+	{"name": "Matey", "art": 139, "color": Color(0.80, 0.65, 0.48), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Parrot", "art": 140, "color": Color(0.60, 0.80, 0.97), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Krakie", "art": 141, "color": Color(0.68, 0.62, 0.92), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Admiral", "art": 142, "color": Color(0.82, 0.66, 0.58), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Deckhand", "art": 143, "color": Color(0.99, 0.72, 0.58), "rarity": Rarity.RARE, "hidden": true},   # S12 trophy
+	# Season 13, Spooky Hollow (Oct 5, 2027): appended in order, index == art number.
+	{"name": "Bat", "art": 144, "color": Color(0.80, 0.67, 0.55), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Webster", "art": 145, "color": Color(0.83, 0.72, 0.92), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Candy Corn", "art": 146, "color": Color(1.00, 0.85, 0.45), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Count Fluff", "art": 147, "color": Color(0.55, 0.50, 0.75), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Pumpkin Pal", "art": 148, "color": Color(0.99, 0.93, 0.88), "rarity": Rarity.RARE, "hidden": true},   # S13 trophy
+	# Season 14, Harvest Feast (Nov 2, 2027): appended in order, index == art number.
+	{"name": "Acorn", "art": 149, "color": Color(0.90, 0.72, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Corn Cob", "art": 150, "color": Color(1.00, 0.90, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Farmer", "art": 151, "color": Color(0.99, 0.92, 0.80), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Harvest Queen", "art": 152, "color": Color(0.80, 0.40, 0.45), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Scarecrow", "art": 153, "color": Color(0.90, 0.80, 0.60), "rarity": Rarity.RARE, "hidden": true},   # S14 trophy
+	# Season 15, North Pole Workshop (Nov 30, 2027): appended in order, index == art number.
+	{"name": "Peppermint", "art": 154, "color": Color(0.98, 0.60, 0.65), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Tinsel", "art": 155, "color": Color(0.82, 0.84, 0.97), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Toy Maker", "art": 156, "color": Color(0.95, 0.84, 0.65), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Nutcracker", "art": 157, "color": Color(0.38, 0.55, 0.88), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Mittens", "art": 158, "color": Color(0.62, 0.85, 0.78), "rarity": Rarity.RARE, "hidden": true},   # S15 trophy
+	# Season 16, New Year 2028 Midnight Masquerade (Dec 28, 2027): appended in order, index == art number.
+	{"name": "Confetti", "art": 159, "color": Color(1.00, 0.95, 0.87), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Streamer", "art": 160, "color": Color(1.00, 0.67, 0.55), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Maskie", "art": 161, "color": Color(0.98, 0.70, 0.40), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Duchess", "art": 162, "color": Color(0.97, 0.80, 0.84), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Chime", "art": 163, "color": Color(1.00, 0.82, 0.30), "rarity": Rarity.RARE, "hidden": true},   # S16 trophy
 ]
-const CRITTER_COUNT := 104
+const CRITTER_COUNT := 164
 
 ## Once bought, a critter can be levelled up to CRITTER_MAX_LEVEL.
 const CRITTER_MAX_LEVEL := 10
@@ -1038,11 +1112,22 @@ static func part_stage(i: int, level: int) -> String:
 ## camp; coins are kept lighter so a few levels a day still reach the ship
 ## within a season (tools/econ_sim.gd), and spare coins go to critters.
 const CAMP_COIN_SCALE := 0.5294   # +10% twice, then +25% (was 0.35, 0.385, 0.4235)
-const SHIP_COIN_SCALE := 0.77   # +10% (was 0.7)
+const SHIP_COIN_SCALE := 0.924   # +10%, then +20% (was 0.7, 0.77)
+## Camp spots from Camp Lv 3 on (CAMP_WAVES index) cost this much more in
+## coins than CAMP_COIN_SCALE gives the first two waves.
+const LATE_CAMP_WAVE := 2
+const LATE_CAMP_COIN_PERCENT := 20
 
 static func part_next_cost(i: int) -> int:
+	return part_coin_cost(i, part_level_of(i) + 1)
+
+
+## Coins the step up to `to_level` costs.
+static func part_coin_cost(i: int, to_level: int) -> int:
 	var scale := CAMP_COIN_SCALE if is_camp(i) else SHIP_COIN_SCALE
-	return roundi(int(PARTS[i]["fix"]) * (part_level_of(i) + 1) * scale / 10.0) * 10
+	if is_camp(i) and camp_wave_of(i) >= LATE_CAMP_WAVE:
+		scale *= 1.0 + LATE_CAMP_COIN_PERCENT / 100.0
+	return roundi(int(PARTS[i]["fix"]) * to_level * scale / 10.0) * 10
 
 
 ## A camp spot, or a part of the ship.
@@ -1150,12 +1235,12 @@ static func _fill_parts() -> void:
 
 ## Materials for a step: this much times the level it builds up to, by wave
 ## (CAMP_WAVES), with the ship last.
-const PART_MATERIALS := [55, 110, 165, 220]   # +10%, then +25% (was 40, 80, 120, 160, then 44, 88, 132, 176)
-const SHIP_MATERIALS := 220   # +10% (was 200)
+const PART_MATERIALS := [55, 110, 198, 264]   # +10%, then +25%, then Camp Lv 3 and 4 +20% (was 40, 80, 120, 160, then 44, 88, 132, 176, then 55, 110, 165, 220)
+const SHIP_MATERIALS := 264   # +10%, then +20% (was 200, 220)
 ## Build time for a step, in seconds: this times the level it builds up to, by
 ## wave (Camp Lv 1 to 4), with the ship last.
-const PART_BUILD_SECONDS := [30, 120, 360, 720]   # Camp Lv 3 and 4 +20% (were 300, 600)
-const SHIP_BUILD_SECONDS := 1440   # +20% (was 1200)
+const PART_BUILD_SECONDS := [30, 120, 432, 864]   # Camp Lv 3 and 4 +20% twice (were 300, 600, then 360, 720)
+const SHIP_BUILD_SECONDS := 1728   # +20% twice (was 1200, 1440)
 ## Finishing a build early costs the remote-tunable "build_skip_coins_per_minute"
 ## (TSTunables) for each minute left, at least one minute's.
 ## Materials a win pays (the Daily Egg pays more).
@@ -1173,6 +1258,38 @@ static var part_builds: Dictionary = {}
 
 static func _now_unix() -> int:
 	return int(TSClock.now())
+
+
+## The network has confirmed the time: anything a clock set ahead left in the
+## future comes back to now, so no timer has days more to run than it should
+## and a reward collected "tomorrow" counts as today's.
+static func mend_clock() -> void:
+	var now := _now_unix()
+	var today := TSClock.date_string()
+	TSChests.mend(now)
+	TSExpeditions.mend(now)
+	TSSales.mend(now)
+	TSSnowball.mend()
+	for i: int in part_builds:
+		part_builds[i]["end"] = mini(int(part_builds[i]["end"]), now + part_build_seconds(i))
+	mine_since = mini(mine_since, now)
+	present_paid_at = mini(present_paid_at, now)
+	bot_sticker_at = mini(bot_sticker_at, now)
+	_mend_streak_dates(today)
+
+
+## Streak dates later than today (a clock that was ahead, or a flight west over
+## midnight) count as today's: the streak goes on, and nothing pays twice.
+static func _mend_streak_dates(today: String) -> void:
+	login_streak_last_date = _not_after(login_streak_last_date, today)
+	login_reward_claimed_date = _not_after(login_reward_claimed_date, today)
+	login_reward_doubled_date = _not_after(login_reward_doubled_date, today)
+	daily_streak_last_date = _not_after(daily_streak_last_date, today)
+	daily_reward_claimed_date = _not_after(daily_reward_claimed_date, today)
+
+
+static func _not_after(date: String, today: String) -> String:
+	return today if date > today else date   # "2026-12-16": they sort as text
 
 
 ## A step's tier for its materials and time: the camp spot's wave, or 4 for the ship.
@@ -1609,7 +1726,11 @@ static func take_voyage() -> int:
 # (SEASON_CRITTERS; never given anywhere else), and a lasting bonus of
 # SEASON_TROPHY_BONUS_PERCENT more coins and materials from play, which adds up
 # with every season completed.
-const SEASON_CRITTERS := {"autumn": 95, "christmas": 29, "newyear": 58, "valentine": 72}   # Pilgrim, Elf, Wizard, Blossom
+const SEASON_CRITTERS := {"autumn": 95, "christmas": 29, "newyear": 58, "valentine": 72, "lucky_clover": 108, "egg_hunt_meadow": 113,
+	"rainforest_retreat": 118, "sunny_shores": 123, "summer_fair": 128, "dino_dig": 133, "school_days": 138,
+	"pirate_cove": 143, "spooky_hollow": 148, "harvest_feast": 153, "north_pole_workshop": 158, "new_year_2028": 163}
+	# autumn..valentine: Pilgrim, Elf, Wizard, Blossom. 2027 keys (provisional, named after the art folders), in season order:
+	# Shamrock, Daffodil, Sprig, Shelly, Ferris, Amber, Scout, Deckhand, Pumpkin Pal, Scarecrow, Mittens, Chime.
 const SEASON_TROPHY_BONUS_PERCENT := 2
 ## Coins instead, when the season's critter is already owned (its theme come round again).
 const SEASON_CRITTER_OWNED_COINS := 10000
@@ -1791,8 +1912,9 @@ static func npc_critter(seed_value: int) -> int:
 	return int(shown[posmod(seed_value, shown.size())])
 
 
-## The Collection walkthrough hands over one Common critter's worth of coins.
-const COLLECTION_GIFT_COINS := CRITTER_UNLOCK_COST
+## The Collection walkthrough hands over a Common critter's worth of coins: kept
+## at 5,000 when critters got 10% cheaper, so the gift buys one with some over.
+const COLLECTION_GIFT_COINS := 5000
 
 static func claim_collection_gift() -> int:
 	if collection_gift_claimed:
@@ -2320,10 +2442,17 @@ static func _append_streak_message(msg: String) -> void:
 ## Once per real day the app is opened (Home calls it).
 static func record_login() -> void:
 	var today := TSClock.date_string()
+	_mend_streak_dates(today)
 	if login_streak_last_date == today:
 		return
 	if login_streak_last_date != "" and login_streak_last_date == _yesterday_of(today):
 		login_streak_count += 1
+	elif login_streak_count > 0 and not TSClock.sure():
+		# Days missed, by a clock that may be wrong: the streak isn't lost on its word.
+		login_streak_last_date = today
+		record_quest_event("login")
+		save()
+		return
 	else:
 		login_streak_count = 1
 	login_streak_last_date = today
@@ -2339,10 +2468,15 @@ static func record_login() -> void:
 ## Once when the player starts the day's Daily Egg.
 static func record_daily_play() -> void:
 	var today := TSClock.date_string()
+	_mend_streak_dates(today)
 	if daily_streak_last_date == today:
 		return
 	if daily_streak_last_date != "" and daily_streak_last_date == _yesterday_of(today):
 		daily_streak_count += 1
+	elif daily_streak_count > 0 and not TSClock.sure():
+		daily_streak_last_date = today   # as in record_login
+		save()
+		return
 	else:
 		daily_streak_count = 1
 	daily_streak_last_date = today
@@ -2647,10 +2781,24 @@ static func _roll_leaderboard_day() -> void:
 	var today := TSClock.utc_date_string()   # the shared board's day: UTC, the same for everyone
 	if daily_star_date == today:
 		return
+	if daily_star_date > today:   # the clock was ahead: back to the day it really is, with its stars
+		daily_star_total += _take_back_board(Online.board_id("daily", today))
+		daily_star_date = today
+		return
 	if daily_star_date != "" and daily_star_total > 0:
 		_resolve_leaderboard_day(daily_star_date, daily_star_total)
 	daily_star_date = today
 	daily_star_total = 0
+
+
+## A board closed early by a clock set ahead, open again: its result no longer
+## waits for a prize. Returns the stars it held.
+static func _take_back_board(board: String) -> int:
+	for r: Dictionary in pending_board_results:
+		if str(r["board"]) == board:
+			pending_board_results.erase(r)
+			return int(r["stars"])
+	return 0
 
 
 static func _resolve_leaderboard_day(date_str: String, player_total: int) -> void:
@@ -2663,8 +2811,9 @@ static func _resolve_leaderboard_day(date_str: String, player_total: int) -> voi
 ## top-3 place queues its coins (Home's results card pays them). Boards it can't
 ## ask about yet wait for the next try. done() runs after each one placed.
 static func resolve_board_results(done := Callable()) -> void:
-	if pending_board_results.is_empty() or not Online.enabled():
+	if pending_board_results.is_empty() or not Online.enabled() or not TSClock.sure():
 		return
+	settle_boards()   # on the confirmed time, so a board a wrong clock closed isn't paid early
 	for r: Dictionary in pending_board_results.duplicate():
 		if not boards_joined.has(str(r["board"])):
 			pending_board_results.erase(r)   # never played online: nothing to place
@@ -2973,6 +3122,11 @@ static func _roll_period(period: String) -> void:
 		return
 	var prev_key: String = period_star_key[period]
 	var prev_total: int = period_star_total[period]
+	if prev_key.substr(0, 1) == key.substr(0, 1) and prev_key.substr(1).is_valid_int() and int(prev_key.substr(1)) > int(key.substr(1)):
+		# As in _roll_leaderboard_day: the clock was ahead.
+		period_star_total[period] = prev_total + _take_back_board(Online.board_id(period, key))
+		period_star_key[period] = key
+		return
 	if prev_key != "" and prev_total > 0:
 		_resolve_period(period, prev_key, prev_total)
 	period_star_key[period] = key
@@ -3003,16 +3157,16 @@ const BATTLE_PASS_FIRST_KEY := "BP740"
 const BATTLE_PASS_TIER_COUNT := 30
 const BATTLE_PASS_TIER_BASE := 30
 const BATTLE_PASS_TIER_STEP := 1
-## From season BATTLE_PASS_DEARER_SEASON on (Christmas, 1 Dec 2026) each tier
-## asks BATTLE_PASS_STAR_PERCENT of BASE + STEP a tier, to the nearest star:
-## 1,921 stars for all 30 tiers, up from the autumn season's 1,276 (with the
-## weekends' double stars, about 17% more play than autumn asked)
-## (battle_pass_star_percent). The save records the percent its stars were
-## banked under ("battle_pass_cost"): a build without the change records none,
-## so a player who updates partway through a dearer season keeps their tier
-## (_rescaled_pass_xp).
-const BATTLE_PASS_STAR_PERCENT := 150
-const BATTLE_PASS_DEARER_SEASON := 2
+## What each tier asks, as a percent of BASE + STEP a tier (to the nearest
+## star), from a season on: [season, percent]. Autumn (season 1) asked 100%,
+## 1,276 stars for all 30 tiers. From Christmas (season 2, 1 Dec 2026) 150%:
+## 1,921 stars (with the weekends' double stars, about 17% more play than
+## autumn asked). From New Year (season 3, 29 Dec 2026) 15% more again, 173%:
+## 2,208 stars (battle_pass_star_percent). The save records the percent its
+## stars were banked under ("battle_pass_cost"): a build without a change
+## records the old one, so a player who updates partway through a season keeps
+## their tier (_rescaled_pass_xp).
+const BATTLE_PASS_STAR_PERCENTS := [[2, 150], [3, 173]]
 const BATTLE_PASS_PRICE_LABEL := "$4.99"
 const TIER_BUY_COINS_PER_STAR := 250
 
@@ -3034,7 +3188,11 @@ const BONUS_CHEST_PREMIUM_TIMES := 2   # the premium track doubles each chest
 ## What season `n`'s tiers ask (this one's for 0), as a percent.
 static func battle_pass_star_percent(n := 0) -> int:
 	var season := n if n > 0 else battle_pass_season_number()
-	return BATTLE_PASS_STAR_PERCENT if season >= BATTLE_PASS_DEARER_SEASON else 100
+	var percent := 100
+	for step: Array in BATTLE_PASS_STAR_PERCENTS:
+		if season >= int(step[0]):
+			percent = int(step[1])
+	return percent
 
 
 ## A tier's stars at `percent` (this season's for 0).
@@ -3101,6 +3259,10 @@ static func _roll_battle_pass() -> void:
 	battle_pass_paid_claimed = _sized_claim_array(battle_pass_paid_claimed)
 	var key := _battle_pass_key()
 	if battle_pass_key == key:
+		return
+	if battle_pass_key != "" and _season_of_key(battle_pass_key) > battle_pass_season_number():
+		battle_pass_key = key   # the clock was ahead: keep the stars, the claims and a bought pass
+		save()
 		return
 	# A new season. Anything the last one owed that wasn't claimed is collected
 	# now, from that season's own rewards (the pass's tiers it reached; the
@@ -3340,9 +3502,13 @@ static func season_banner() -> Texture2D:
 
 
 ## The season running now (or `at`, in TSClock seconds), from 1. The packs'
-## start dates decide it (TSSeasons).
+## start dates decide it (TSSeasons). A new one starts only on the network's word
+## for the date: it ends a bought pass and leaves the camp behind, and a phone's
+## clock set ahead must not do that. Until then it is the last confirmed time's.
 static func battle_pass_season_number(at := -1) -> int:
 	var now := at if at >= 0 else int(TSClock.now())
+	if at < 0 and not TSClock.sure() and TSClock.floor_now() > 0.0:
+		now = int(TSClock.floor_now())
 	return TSSeasons.number_at(now)
 
 
@@ -3868,6 +4034,7 @@ static func ensure_loaded() -> void:
 		first_play_date = TSClock.date_string()
 		return
 	var g := func(key: String, default: Variant) -> Variant: return cfg.get_value("profile", key, default)
+	TSClock.restore_floor(float(g.call("clock_confirmed", 0.0)))   # first: what follows reads the date
 	player_name = str(g.call("name", DEFAULT_NAME))
 	if not TSFilter.is_clean(player_name):
 		player_name = DEFAULT_NAME
@@ -3954,6 +4121,7 @@ static func ensure_loaded() -> void:
 	music_enabled = music_volume > 0.0
 	sfx_enabled = sfx_volume > 0.0
 	haptics_enabled = bool(g.call("haptics_enabled", true))
+	language = str(g.call("language", ""))
 	notifications_enabled = bool(g.call("notifications_enabled", true))
 	notify_asked = bool(g.call("notify_asked", false))
 	var cu: Array = g.call("critter_unlocked", [])
@@ -4121,6 +4289,7 @@ static func save() -> void:
 		return
 	var cfg := ConfigFile.new()
 	var s := func(key: String, value: Variant) -> void: cfg.set_value("profile", key, value)
+	s.call("clock_confirmed", TSClock.floor_now())
 	s.call("name", player_name)
 	s.call("name_claim", name_claim)
 	s.call("name_taken", name_taken)
@@ -4188,6 +4357,7 @@ static func save() -> void:
 	s.call("music_volume", music_volume)
 	s.call("sfx_volume", sfx_volume)
 	s.call("haptics_enabled", haptics_enabled)
+	s.call("language", language)
 	s.call("notifications_enabled", notifications_enabled)
 	s.call("notify_asked", notify_asked)
 	s.call("critter_unlocked", critter_unlocked)

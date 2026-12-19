@@ -5,9 +5,18 @@ extends RefCounted
 ## that has been read (sync, at launch). Builds, the mine, chests, daily
 ## rewards, streaks, sales and seasons all read the time here, so turning the
 ## phone's clock forward or back doesn't move them while the player is online.
-## Offline, it is the device's clock as before.
+## Offline, it is the device's clock, but never earlier than a time the network
+## has already confirmed (floor_now, kept in the save).
+##
+## Nothing that can't be undone goes by a clock that may be wrong: a new season
+## (TSProfile.battle_pass_season_number), a Snowball Fight's end and the boards'
+## prizes wait for sure(). Once the time is confirmed, TSProfile.mend_clock puts
+## right any timer or date a wrong clock left in the future.
 
 const SYNC_URL := "https://www.google.com/generate_204"   # tiny, fast, and its reply carries the time
+## Asked if the first fails: a clock months out makes every https certificate
+## look expired, so only a plain request can put it right. It carries nothing.
+const SYNC_URL_PLAIN := "http://connectivitycheck.gstatic.com/generate_204"
 const TRUST := 120.0     # a device clock within two minutes of the network's is left alone
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -18,13 +27,51 @@ static var offset := 0.0     # network time minus device time, in seconds
 ## in the editor with a window -- never in a release build or a headless test.
 static var preview_shift := 0.0
 static var _preview_checked := false
-static var synced := false   # the network's time has been read this run
+static var synced := false   # the network's time has been read since launch, or since the game last came back
+static var checked := false  # a first answer has come, or failed to (the loading screen waits a moment for it)
+static var strict := false   # tests: the floor and sure() as in a real game, on a throwaway profile
+## The last time the network confirmed (0 never), and the game's own ticks then:
+## those can't be wound, though they may stop while the phone sleeps.
+static var _confirmed := 0.0
+static var _confirmed_ticks := 0
 
 
 ## Seconds since 1970, UTC.
 static func now() -> float:
 	apply_preview()
-	return Time.get_unix_time_from_system() + offset + preview_shift
+	var t := Time.get_unix_time_from_system() + offset
+	if _real():
+		t = maxf(t, floor_now())
+	return t + preview_shift
+
+
+## Not a test or a capture, which set `offset` to the day they want.
+static func _real() -> bool:
+	return strict or TSProfile.persist
+
+
+## Whether the time can be trusted for what can't be undone.
+static func sure() -> bool:
+	return synced or not _real() or preview_shift != 0.0
+
+
+## The earliest it can be now: the last confirmed time, plus what the game has
+## run since. 0 if none was ever confirmed. Kept in the save (TSProfile).
+static func floor_now() -> float:
+	return 0.0 if _confirmed <= 0.0 else _confirmed + (Time.get_ticks_msec() - _confirmed_ticks) / 1000.0
+
+
+## The save's confirmed time, at launch (unless the network has answered already).
+static func restore_floor(at: float) -> void:
+	if not synced and at > 0.0:
+		_confirmed = at
+		_confirmed_ticks = Time.get_ticks_msec()
+
+
+## The game is back from the background: the phone's clock may have been changed
+## meanwhile, so it isn't sure again until the network answers.
+static func resumed() -> void:
+	synced = false
 
 
 ## Reads the preview date once (see preview_shift). True while previewing.
@@ -65,30 +112,50 @@ static func datetime_dict() -> Dictionary:
 ## corrects the clock if the device's is off by more than TRUST. Quietly
 ## does nothing offline. `done`, if given, runs once the request has finished
 ## either way (offline too), so a caller can re-read the time afterwards.
-static func sync(host: Node, done := Callable()) -> void:
+static func sync(host: Node, done := Callable(), url := SYNC_URL) -> void:
+	var asked := Time.get_unix_time_from_system()
 	var http := HTTPRequest.new()
 	http.timeout = 6.0
 	host.add_child(http)
 	http.request_completed.connect(func(result: int, _code: int, headers: PackedStringArray, _body: PackedByteArray) -> void:
 		http.queue_free()
-		if result == HTTPRequest.RESULT_SUCCESS:
-			for h in headers:
-				if h.to_lower().begins_with("date:"):
-					var t := parse_http_date(h.substr(5).strip_edges())
-					if t > 0:
-						apply_network_time(float(t))
+		var read := result == HTTPRequest.RESULT_SUCCESS and read_headers(headers, asked)
+		if not read and url == SYNC_URL:
+			sync(host, done, SYNC_URL_PLAIN)
+			return
+		checked = true
 		if done.is_valid():
 			done.call())
-	if http.request(SYNC_URL, PackedStringArray(), HTTPClient.METHOD_HEAD) != OK:
+	if http.request(url, PackedStringArray(), HTTPClient.METHOD_HEAD) != OK:
 		http.queue_free()
+		checked = true
 		if done.is_valid():
 			done.call()
+
+
+## Takes the time from a reply's Date header, to a request sent at `asked` (the
+## device's clock). False if it has none, or the phone slept in between: the
+## reply's time is old by then.
+static func read_headers(headers: PackedStringArray, asked: float) -> bool:
+	if absf(Time.get_unix_time_from_system() - asked) > 20.0:
+		return false
+	for h in headers:
+		if h.to_lower().begins_with("date:"):
+			var t := parse_http_date(h.substr(5).strip_edges())
+			if t > 0:
+				apply_network_time(float(t))
+				return true
+	return false
 
 
 static func apply_network_time(network: float) -> void:
 	var off := network - Time.get_unix_time_from_system()
 	offset = off if absf(off) > TRUST else 0.0
+	_confirmed = network
+	_confirmed_ticks = Time.get_ticks_msec()
 	synced = true
+	if _real() and TSProfile._loaded:
+		TSProfile.mend_clock()
 
 
 ## An HTTP date ("Mon, 05 Oct 2026 10:00:00 GMT") as unix seconds; 0 if it

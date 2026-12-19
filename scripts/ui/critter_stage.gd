@@ -698,6 +698,7 @@ func _sweat(i: int, rate: float) -> void:
 
 ## A word called out over a critter: inked hand lettering, centred on `at`.
 func _shout(at: Vector2, text: String, px := 30) -> void:
+	text = TSLang.t(text)
 	var font := TSToon.hand_font()
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var p := at + Vector2(-w * 0.5, 0.0)

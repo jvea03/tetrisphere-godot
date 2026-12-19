@@ -1127,7 +1127,7 @@ func _draw_mine_node(p: Vector2) -> void:
 		var at := p + Vector2(-2.0, 4.0)
 		ci.draw_line(at - d, at + d, INK, 9.0, true)
 		ci.draw_line(at - d, at + d, Color(0.82, 0.6, 0.4), 5.0, true)
-	var text := ("Full! +%d" if full else "+%d") % TSProfile.mine_stored()
+	var text := TSLang.t(("Full! +%d" if full else "+%d") % TSProfile.mine_stored())
 	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 	var pill := Rect2(p + Vector2(-(tw + 20.0) * 0.5, r + 2.0), Vector2(tw + 20.0, 28.0))
 	_round_rect(ci, pill, 14.0, BUTTER if full else Color(1.0, 0.98, 0.93), INK)
@@ -1186,7 +1186,7 @@ func _draw_expedition_nodes(inner: Rect2) -> void:
 				ci.draw_circle(p, r, Color(1.0, 0.98, 0.93), true, -1.0, true)
 				ci.draw_arc(p + Vector2(0.0, -3.0), 7.0, PI, TAU, 12, INK, 4.0, true)
 				_round_rect(ci, Rect2(p + Vector2(-10.0, -3.0), Vector2(20.0, 15.0)), 3.0, Color(1.0, 0.78, 0.3), INK)
-				text = "Next season"
+				text = TSLang.t("Next season")
 		if text != "":
 			var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			var pill := Rect2(p + Vector2(-(tw + 18.0) * 0.5, r + 2.0), Vector2(tw + 18.0, 26.0))
@@ -1755,7 +1755,7 @@ func _draw_pad(ci: Control) -> void:
 	var colour := ACCENT
 	# The ship flies on to a new planet when the season turns.
 	var days := TSProfile.days_to_voyage()
-	lines = ["LIFT-OFF IN", "%d DAY%s" % [days, "" if days == 1 else "S"]]
+	lines = [TSLang.t("LIFT-OFF IN"), TSLang.t("%d DAY%s" % [days, "" if days == 1 else "S"])]
 	if days <= 1:
 		colour = Color(1.0, 0.45, 0.5) if fposmod(_t, 1.0) < 0.6 else BUTTER
 	_gantry_board(ci, Vector2(gx - 30.0, PAD.y - 505.0), lines, colour)
@@ -1780,6 +1780,7 @@ func _gantry_board(ci: Control, left_top: Vector2, lines: Array[String], colour:
 
 # A signboard on a post.
 func _sign(ci: Control, foot: Vector2, text: String, colour: Color) -> void:
+	text = TSLang.t(text)
 	var font := TSToon.hand_font()
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 36.0
 	ci.draw_line(foot, foot + Vector2(0, -80), WOOD, 8.0, true)
@@ -3453,7 +3454,7 @@ func _sparkle(ci: CanvasItem, p: Vector2, r: float, color: Color) -> void:
 
 
 func _text(ci: CanvasItem, p: Vector2, text: String, size_px: float, color: Color) -> void:
-	ci.draw_string(TSToon.hand_font(), p, text, HORIZONTAL_ALIGNMENT_CENTER, -1, int(size_px), color)
+	ci.draw_string(TSToon.hand_font(), p, TSLang.t(text), HORIZONTAL_ALIGNMENT_CENTER, -1, int(size_px), color)
 
 
 # A filled shape with an ink outline.
@@ -3662,6 +3663,7 @@ func _say(ci: CanvasItem, at: Vector2, text: String, size_px: int, age := 1.0) -
 	elif age < 0.3:
 		pop = 1.2 - 0.2 * (age - 0.18) / 0.12
 	ci.draw_set_transform(at, sin(_t * 6.0) * 0.04, Vector2.ONE * pop)
+	text = TSLang.t(text)
 	var font := TSToon.hand_font()
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
 	var box := Rect2(-Vector2(w * 0.5 + 11.0, size_px * 0.6 + 7.0), Vector2(w + 22.0, size_px + 12.0))
