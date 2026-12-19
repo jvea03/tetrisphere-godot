@@ -50,7 +50,7 @@ func _beta_beside_title() -> void:
 	t.add_child(beta)
 	var place := func() -> void:
 		var fs := t.get_theme_font_size("font_size")
-		var w := t.get_theme_font("font").get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var w := t.get_theme_font("font").get_string_size(TSLang.t(t.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		beta.position = Vector2(w + 14.0, (t.size.y - beta.size.y) * 0.5)
 	t.resized.connect(place)
 	beta.resized.connect(place)
@@ -381,7 +381,7 @@ func _member_row(m: Dictionary) -> Control:
 	row.add_child(TSIcon.make("critter", 52, int(m["critter"])))
 	var v := TSUI.vbox(0)
 	TSUI.expand(v)
-	v.add_child(TSUI.label("%s (You)" % m["name"] if me else str(m["name"]), 22))
+	v.add_child(TSUI.label("%s (You)" % m["name"], 22) if me else TSLang.raw(TSUI.label(str(m["name"]), 22)))
 	v.add_child(TSUI.label("%s  ·  %s in club" % [m["rank"], _dur(int(m["tenure_seconds"]))], 18, TSUI.MUTED))
 	row.add_child(v)
 	row.add_child(TSIcon.make("star", 30))

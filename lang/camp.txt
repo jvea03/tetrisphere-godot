@@ -1,0 +1,416 @@
+# Camp spots, ship parts and their stages, on every planet. English | Español | Français
+# A name said by two lists (Lantern, Chimney...) is here once.
+Autumn Camp | Campamento de otoño | Camp d'automne
+Christmas Village | Aldea navideña | Village de Noël
+New Year Party | Fiesta de Año Nuevo | Fête du Nouvel An
+Valentine's Village | Aldea de San Valentín | Village de la Saint-Valentin
+
+# -- autumn
+Campfire | Fogata | Feu de camp
+Cold Ashes | Cenizas frías | Cendres froides
+Little Fire | Fueguito | Petit feu
+Stone Ring | Círculo de piedras | Cercle de pierres
+Cooking Pot | Olla | Marmite
+Bonfire | Gran fogata | Grand feu
+Tent | Carpa | Tente
+Torn Tarp | Lona rota | Bâche déchirée
+Pitched | Armada | Montée
+Flag | Bandera | Drapeau
+String Lights | Guirnalda de luces | Guirlande lumineuse
+Cabin Tent | Carpa cabaña | Tente cabane
+Workbench | Mesa de trabajo | Établi
+Loose Planks | Tablas sueltas | Planches en vrac
+Tool Rack | Portaherramientas | Porte-outils
+Lamp | Lámpara | Lampe
+Striped Awning | Toldo a rayas | Auvent rayé
+Garden | Huerto | Jardin
+Bare Dirt | Tierra vacía | Terre nue
+Sprouts | Brotes | Jeunes pousses
+Flowers | Flores | Fleurs
+Carrots | Zanahorias | Carottes
+Pumpkins | Calabazas | Citrouilles
+Well | Pozo | Puits
+Pile of Stones | Montón de piedras | Tas de pierres
+Stone Well | Pozo de piedra | Puits en pierre
+Roof & Bucket | Techo y balde | Toit et seau
+Working Crank | Manivela | Manivelle
+Flower Boxes | Jardineras | Jardinières
+Lookout | Mirador | Tour de guet
+Pile of Logs | Montón de troncos | Tas de bûches
+Platform | Plataforma | Plateforme
+Ladder & Rail | Escalera y baranda | Échelle et rampe
+Roof | Techo | Toit
+Hammock | Hamaca | Hamac
+Tangled Rope | Cuerda enredada | Corde emmêlée
+Pillow | Almohada | Oreiller
+Sunshade | Sombrilla | Parasol
+Fairy Lights | Lucecitas | Petites lumières
+Picnic Table | Mesa de picnic | Table de pique-nique
+Fallen Log | Tronco caído | Tronc couché
+Log Seat | Asiento de tronco | Banc en rondin
+Checked Cloth | Mantel a cuadros | Nappe à carreaux
+Picnic Spread | Picnic servido | Pique-nique servi
+Clothesline | Tendedero | Corde à linge
+Loose Line | Cuerda suelta | Corde détendue
+Socks | Calcetines | Chaussettes
+Bedsheet | Sábana | Drap
+Bunting | Banderines | Fanions
+Mailbox | Buzón de correo | Boîte aux lettres
+Dented Can | Lata abollada | Boîte cabossée
+Painted | Pintado | Peinte
+Flag Up | Bandera arriba | Drapeau levé
+Parcel Pile | Montón de paquetes | Pile de colis
+Windmill | Molino | Moulin
+Broken Blades | Aspas rotas | Ailes cassées
+Spinning | Girando | En marche
+Painted Sails | Aspas pintadas | Ailes peintes
+Little Door | Puertita | Petite porte
+Dock | Muelle | Quai
+Driftwood | Madera flotante | Bois flotté
+Little Dock | Muellecito | Petit quai
+Rowboat | Bote de remos | Barque
+Lantern Post | Farol | Lampadaire
+Duck Float | Flotador de pato | Bouée canard
+Playground | Área de juegos | Aire de jeux
+Rope & Plank | Cuerda y tabla | Corde et planche
+Swing | Columpio | Balançoire
+Twin Swings | Dos columpios | Deux balançoires
+Slide | Tobogán | Toboggan
+Seesaw | Sube y baja | Bascule
+Treehouse | Casa del árbol | Cabane dans l'arbre
+Bare Tree | Árbol sin nada | Arbre nu
+Little House | Casita | Maisonnette
+Rope Ladder | Escalera de cuerda | Échelle de corde
+Tire Swing | Columpio de llanta | Balançoire pneu
+Market Stall | Puesto de mercado | Étal de marché
+Crates | Cajas | Caisses
+Stall | Puesto | Étal
+Awning | Toldo | Auvent
+Fruit Baskets | Canastas de fruta | Paniers de fruits
+Bell & Sign | Campana y letrero | Cloche et enseigne
+Greenhouse | Invernadero | Serre
+Glass Shards | Vidrios rotos | Éclats de verre
+Frame | Armazón | Armature
+Glass Panes | Vidrios | Vitres
+Potted Plants | Macetas | Plantes en pot
+Blossoms | Flores abiertas | Fleurs écloses
+Hot Spring | Aguas termales | Source chaude
+Puddle | Charco | Flaque d'eau
+Stone Pool | Pileta de piedra | Bassin en pierre
+Steam | Vapor | Vapeur
+Rubber Duck | Patito de goma | Canard en caoutchouc
+Bamboo Fence | Cerca de bambú | Clôture de bambou
+Observatory | Observatorio | Observatoire
+Rubble | Escombros | Gravats
+Round Base | Base redonda | Base ronde
+Dome | Cúpula | Dôme
+Telescope | Telescopio | Télescope
+Star Banner | Estandarte de estrellas | Bannière étoilée
+Oven | Horno | Four
+Clay Lump | Trozo de arcilla | Motte d'argile
+Clay Oven | Horno de barro | Four en argile
+Chimney | Chimenea | Cheminée
+Fresh Loaves | Pan recién hecho | Pains frais
+Pie Shelf | Estante de pasteles | Étagère à tartes
+Statue | Estatua | Statue
+Big Rock | Roca grande | Gros rocher
+Rough Carving | Talla tosca | Ébauche
+Critter Statue | Estatua de criatura | Statue de bestiole
+Pedestal | = | Piédestal
+Golden Statue | Estatua dorada | Statue dorée
+Fuel Tank | Tanque de combustible | Réservoir
+Empty Pad | Base vacía | Base vide
+
+# -- the ship
+Engine | Motor | Moteur
+Smoking Wreck | Chatarra humeante | Épave fumante
+Running | En marcha | En marche
+Chrome Nozzle | Tobera cromada | Tuyère chromée
+Twin Boosters | Propulsores dobles | Doubles propulseurs
+Rainbow Thrusters | Propulsores arcoíris | Propulseurs arc-en-ciel
+Hull | Casco | Coque
+Dented & Scorched | Abollado y quemado | Cabossée et brûlée
+Patched Up | Remendado | Rafistolée
+Racing Stripe | Franja de carreras | Bande de course
+Star Decals | Estrellas adhesivas | Étoiles collées
+Gold Trim | Borde dorado | Finition dorée
+Cockpit | Cabina | Cockpit
+Cracked Glass | Vidrio roto | Verre fêlé
+New Glass | Vidrio nuevo | Verre neuf
+Tinted Glass | Vidrio polarizado | Verre teinté
+Headlamp | Faro | Phare
+Golden Frame | Marco dorado | Cadre doré
+Antenna | Antena | Antenne
+Bent | Doblada | Tordue
+Straightened | Enderezada | Redressée
+Satellite Dish | Antena parabólica | Antenne parabolique
+Twin Antennas | Antenas dobles | Deux antennes
+Glowing Orb | Orbe brillante | Orbe lumineux
+Fins | Aletas | Ailerons
+Striped Fins | Aletas a rayas | Ailerons rayés
+Fin Lights | Luces en las aletas | Ailerons lumineux
+Golden Fins | Aletas doradas | Ailerons dorés
+Portholes | Ojos de buey | Hublots
+Smashed | Destrozado | Brisés
+Lit Windows | Ventanas iluminadas | Fenêtres éclairées
+Curtains | Cortinas | Rideaux
+Golden Rims | Bordes dorados | Contours dorés
+Nose Cone | Punta de la nave | Nez du vaisseau
+Buried | Enterrada | Enterré
+Dug Out | Desenterrada | Déterré
+Racing Tip | Punta de carreras | Pointe de course
+Nose Light | Luz de punta | Feu avant
+Golden Tip | Punta dorada | Pointe dorée
+Landing Legs | Patas de aterrizaje | Pieds d'atterrissage
+Snapped | Partidas | Cassés
+Standing | En pie | Debout
+Springs | Resortes | Ressorts
+Foot Lights | Luces en las patas | Pieds lumineux
+Golden Legs | Patas doradas | Pieds dorés
+Solar Panels | Paneles solares | Panneaux solaires
+Shattered | Hechos añicos | En miettes
+One Panel | Un panel | Un panneau
+Two Panels | Dos paneles | Deux panneaux
+Sun Tracking | Siguen el sol | Suivi du soleil
+Golden Frames | Marcos dorados | Cadres dorés
+
+# -- winter
+Yule Log Fire | Fogata navideña | Feu de Noël
+Cold Embers | Brasas frías | Braises froides
+Yule Log | Tronco navideño | Bûche de Noël
+Cocoa Pot | Olla de chocolate | Marmite de cacao
+Roaring Yule Fire | Gran fuego navideño | Grand feu de Noël
+Igloo | Iglú | Igloo
+Snow Pile | Montón de nieve | Tas de neige
+Snow Dome | Cúpula de nieve | Dôme de neige
+Ice Door | Puerta de hielo | Porte de glace
+Icicle Lights | Luces de carámbanos | Glaçons lumineux
+Snow Palace | Palacio de nieve | Palais de neige
+Toy Bench | Mesa de juguetes | Atelier de jouets
+Toy Rack | Estante de juguetes | Étagère à jouets
+Wrapping Station | Mesa de envolver | Coin emballage
+Candy Awning | Toldo de caramelo | Auvent en bonbon
+Tree Farm | Vivero de pinos | Pépinière de sapins
+Frozen Dirt | Tierra helada | Terre gelée
+Saplings | Arbolitos | Jeunes plants
+Little Pines | Pinitos | Petits sapins
+Baubles | Esferas | Boules de Noël
+Star-Topped Tree | Árbol con estrella | Sapin étoilé
+Cocoa Fountain | Fuente de chocolate | Fontaine de cacao
+Ice Chunks | Trozos de hielo | Blocs de glace
+Fountain | Fuente | Fontaine
+Cocoa Flowing | Chocolate caliente | Cacao qui coule
+Marshmallows | Malvaviscos | Guimauves
+Candy Cane Rim | Borde de bastones | Bord en sucre d'orge
+Bell Tower | Campanario | Clocher
+Bell | Campana | Cloche
+Peaked Roof | Techo en punta | Toit pointu
+Wreath | Corona navideña | Couronne
+Sled | Trineo | Luge
+Broken Runners | Patines rotos | Patins cassés
+Blanket | Manta | Couverture
+Scarf | Bufanda | Écharpe
+Sleigh Bells | Cascabeles | Grelots
+Cookie Table | Mesa de galletas | Table à biscuits
+Snowy Log | Tronco nevado | Tronc enneigé
+Log Seats | Asientos de tronco | Bancs en rondin
+Red Cloth | Mantel rojo | Nappe rouge
+Cookie Feast | Festín de galletas | Festin de biscuits
+Stocking Line | Cuerda de botas navideñas | Corde à bas de Noël
+Line | Cuerda | Corde
+Stockings | Botas navideñas | Bas de Noël
+Mittens | Guantes | Mitaines
+Garland | Guirnalda | Guirlande
+North Pole Mailbox | Buzón del Polo Norte | Boîte du pôle Nord
+Candy Stripes | Rayas de caramelo | Rayures bonbon
+Letters to Santa | Cartas a Papá Noel | Lettres au père Noël
+Snow Mill | Molino de nieve | Moulin à neige
+Striped Sails | Aspas a rayas | Ailes rayées
+Snow Puffs | Nubecitas de nieve | Bouffées de neige
+Ice Fishing Hut | Cabaña de pesca | Cabane de pêche
+Ice Hole | Agujero en el hielo | Trou dans la glace
+Little Hut | Cabañita | Petite cabane
+Lantern | Farolito | Lanterne
+Fish Flag | Bandera de pez | Drapeau poisson
+Sledding Hill | Colina de trineos | Colline à luges
+Snow Heap | Cúmulo de nieve | Gros tas de neige
+Sled Run | Pista de trineos | Piste de luge
+Two Sleds | Dos trineos | Deux luges
+Flag Run | Pista con banderas | Piste à drapeaux
+Christmas Tree | Árbol de Navidad | Sapin de Noël
+Bare Pine | Pino sin adornos | Sapin nu
+Lights | Luces | Lumières
+Golden Star | Estrella dorada | Étoile dorée
+Cocoa Stand | Puesto de chocolate | Stand de cacao
+Stand | Puestito | Stand
+Steaming Mugs | Tazas humeantes | Tasses fumantes
+Gingerbread House | Casa de jengibre | Maison en pain d'épices
+Crumbs | Migas | Miettes
+Cookie Walls | Paredes de galleta | Murs en biscuit
+Icing Roof | Techo glaseado | Toit en glaçage
+Gumdrops | Gomitas | Boules de gomme
+Candy Cane Door | Puerta de bastones | Porte en sucre d'orge
+Skating Rink | Pista de patinaje | Patinoire
+Ice Rink | Pista de hielo | Piste de glace
+Lanterns | Farolitos | Lanternes
+Twinkle Lights | Luces titilantes | Lumières scintillantes
+Sleigh Pad | Pista del trineo | Piste du traîneau
+Runway | Pista de despegue | Piste de décollage
+Sleigh | Trineo de Papá Noel | Traîneau
+Sacks of Gifts | Bolsas de regalos | Sacs de cadeaux
+Cookie Oven | Horno de galletas | Four à biscuits
+Brick Oven | Horno de ladrillo | Four en briques
+Cookie Trays | Bandejas de galletas | Plaques de biscuits
+Gingerbread Shelf | Estante de jengibre | Étagère à pain d'épices
+Ice Sculpture | Escultura de hielo | Sculpture de glace
+Ice Block | Bloque de hielo | Bloc de glace
+Critter Sculpture | Escultura de criatura | Sculpture de bestiole
+Sparkling Ice | Hielo brillante | Glace étincelante
+
+# -- New Year
+Sparkler Fire | Fuego de bengalas | Feu d'étincelles
+Fondue Pot | Olla de fondue | Pot à fondue
+Spark Fountain | Fuente de chispas | Fontaine d'étincelles
+Party Tent | Carpa de fiesta | Tente de fête
+Pennants | Gallardetes | Banderoles
+Disco Ball | Bola de disco | Boule disco
+Big Top | Gran carpa | Grand chapiteau
+Firework Bench | Mesa de cohetes | Atelier de fusées
+Bench | Mesa | Table de travail
+Rocket Rack | Estante de cohetes | Étagère à fusées
+Fuse Spools | Carretes de mecha | Bobines de mèche
+Star Awning | Toldo de estrellas | Auvent étoilé
+Starflower Garden | Jardín de estrellas | Jardin d'étoiles
+Moonflowers | Flores de luna | Fleurs de lune
+Starflowers | Flores de estrella | Fleurs d'étoile
+Glowing Lamps | Lámparas brillantes | Lampes brillantes
+Wishing Well | Pozo de los deseos | Puits à souhaits
+Starry Roof | Techo estrellado | Toit étoilé
+Coin Sparkles | Destellos de monedas | Pièces scintillantes
+Wish Ribbons | Cintas de deseos | Rubans à souhaits
+Clock Tower | Torre del reloj | Tour de l'horloge
+Pile of Bricks | Montón de ladrillos | Tas de briques
+Base | = | =
+Tower | Torre | Tour
+Clock Face | Esfera del reloj | Cadran
+Midnight Bell | Campana de medianoche | Cloche de minuit
+Stargazing Chairs | Sillas para ver estrellas | Chaises sous les étoiles
+Deck Chair | Reposera | Chaise longue
+Two Chairs | Dos sillas | Deux chaises
+Blankets | Mantas | Couvertures
+Star Lamp | Lámpara estrella | Lampe étoile
+Party Table | Mesa de fiesta | Table de fête
+Table | Mesita | Table
+Party Cloth | Mantel de fiesta | Nappe de fête
+Party Hats | Gorros de fiesta | Chapeaux de fête
+Confetti Feast | Festín con confeti | Festin aux confettis
+Banner Line | Línea de banderines | Corde à banderoles
+Happy New Year | Feliz Año Nuevo | Bonne année
+Wish Box | Caja de deseos | Boîte à souhaits
+Box | Caja | Boîte
+Starry Paint | Pintura estrellada | Peinture étoilée
+Wish Slip | Papelito de deseo | Petit souhait
+Flying Wishes | Deseos al vuelo | Souhaits envolés
+Pinwheel Tower | Torre del rehilete | Tour à moulinet
+Broken Pinwheel | Rehilete roto | Moulinet cassé
+Glitter Sails | Aspas brillantes | Ailes pailletées
+Sparkle Lights | Luces chispeantes | Lumières pétillantes
+Lantern Dock | Muelle de farolitos | Quai aux lanternes
+Paper Boat | Barquito de papel | Bateau en papier
+Floating Lanterns | Farolitos flotantes | Lanternes flottantes
+Dance Floor | Pista de baile | Piste de danse
+Loose Tiles | Baldosas sueltas | Dalles en vrac
+Floor | Piso | Sol
+Light Tiles | Baldosas de luz | Dalles lumineuses
+DJ Booth | Cabina de DJ | Cabine de DJ
+Firework Tower | Torre de cohetes | Tour à feux d'artifice
+Scaffold | Andamio | Échafaudage
+Fireworks | Fuegos artificiales | Feux d'artifice
+Big Rocket | Gran cohete | Grosse fusée
+Party Shop | Tienda de fiesta | Boutique de fête
+Balloons & Sign | Globos y letrero | Ballons et enseigne
+Lantern House | Casa de farolitos | Maison aux lanternes
+Paper Lanterns | Farolitos de papel | Lanternes en papier
+Glow | Resplandor | Lueur
+Bubbly Fountain | Fuente burbujeante | Fontaine à bulles
+Bubbles | Burbujas | Bulles
+Sparkling Jets | Chorros brillantes | Jets scintillants
+Gold Rim | Orilla dorada | Bord doré
+Countdown Stage | Escenario de la cuenta atrás | Scène du compte à rebours
+Stage | Escenario | Scène
+Spotlights | Reflectores | Projecteurs
+Countdown Clock | Reloj de cuenta atrás | Compte à rebours
+Cake Bakery | Pastelería | Pâtisserie
+Cupcakes | = | =
+Tiered Cake | Pastel de pisos | Gâteau à étages
+Golden Hourglass | Reloj de arena dorado | Sablier doré
+Hourglass | Reloj de arena | Sablier
+
+# -- Valentine's
+Heart Fire | Fuego de corazón | Feu de cœur
+Heart Stones | Piedras de corazón | Pierres en cœur
+Heart Bonfire | Gran fogata de corazón | Grand feu de cœur
+Rose Cottage | Cabaña de rosas | Chaumière aux roses
+Cottage | Cabaña | Chaumière
+Heart Door | Puerta de corazón | Porte en cœur
+Rose Vines | Rosales trepadores | Rosiers grimpants
+Heart Roof | Techo de corazones | Toit à cœurs
+Card Desk | Escritorio de tarjetas | Bureau à cartes
+Desk | Escritorio | Bureau
+Paper Rack | Estante de papel | Étagère à papier
+Lace Lamp | Lámpara de encaje | Lampe en dentelle
+Heart Awning | Toldo de corazones | Auvent à cœurs
+Rose Garden | Jardín de rosas | Roseraie
+Rosebuds | Capullos de rosa | Boutons de rose
+Roses | Rosas | Roses
+Heart Topiary | Arbusto de corazón | Buisson en cœur
+Kissing Well | Pozo de los besos | Puits aux bisous
+Bucket of Petals | Balde de pétalos | Seau de pétales
+Rose Boxes | Jardineras de rosas | Jardinières de roses
+Cupid's Tower | Torre de Cupido | Tour de Cupidon
+Bow Rack | Estante de arcos | Râtelier d'arcs
+Heart Flag | Bandera de corazón | Drapeau à cœur
+Porch Swing | Columpio de porche | Balancelle
+Swing Seat | Asiento colgante | Siège suspendu
+Heart Pillows | Cojines de corazón | Coussins en cœur
+Canopy | Dosel | Baldaquin
+Sweetheart Picnic | Picnic romántico | Pique-nique en amoureux
+Basket | Canasta | Panier
+Heart Cloth | Mantel de corazones | Nappe à cœurs
+Chocolate Spread | Banquete de chocolate | Festin de chocolat
+Heart Garland | Guirnalda de corazones | Guirlande de cœurs
+Paper Hearts | Corazones de papel | Cœurs en papier
+Ribbons | Cintas | Rubans
+Love Letter Box | Buzón de cartas de amor | Boîte à lettres d'amour
+Pink Paint | Pintura rosa | Peinture rose
+Letter Pile | Montón de cartas | Pile de lettres
+Heart Windmill | Molino de corazones | Moulin à cœurs
+Heart Sails | Aspas de corazón | Ailes en cœur
+Painted Roof | Techo pintado | Toit peint
+Swan Boat Dock | Muelle de los cisnes | Quai aux cygnes
+Swan Boat | Bote cisne | Bateau cygne
+Heart Float | Flotador de corazón | Bouée en cœur
+Carousel | Carrusel | Carrousel
+Loose Poles | Postes sueltos | Poteaux en vrac
+Ponies | Ponis | Poneys
+Heart Lights | Luces de corazón | Lumières en cœur
+Blossom Treehouse | Casa del árbol en flor | Cabane en fleurs
+Heart Ladder | Escalera de corazones | Échelle à cœurs
+Chocolate Stand | Puesto de chocolates | Stand de chocolats
+Chocolate Boxes | Cajas de chocolates | Boîtes de chocolats
+Flower Shop | Florería | Fleuriste
+Bouquets | Ramos | Bouquets
+Heart Window | Ventana de corazón | Fenêtre en cœur
+Love Fountain | Fuente del amor | Fontaine de l'amour
+Pool | Estanque | Bassin
+Heart Fountain | Fuente de corazón | Fontaine en cœur
+Swans | Cisnes | Cygnes
+Rose Rim | Borde de rosas | Bord de roses
+Wedding Gazebo | Glorieta de bodas | Kiosque de mariage
+Gazebo Roof | Techo de glorieta | Toit du kiosque
+Heart Banner | Estandarte de corazones | Bannière à cœurs
+Chocolate Kitchen | Cocina de chocolate | Cuisine au chocolat
+Heart Cookies | Galletas de corazón | Biscuits en cœur
+Cake Shelf | Estante de tartas | Étagère à gâteaux
+Cupid Statue | Estatua de Cupido | Statue de Cupidon
+Golden Cupid | Cupido dorado | Cupidon doré

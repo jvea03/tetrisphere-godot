@@ -69,6 +69,26 @@ func _run() -> void:
 	_start_level(20)
 	_check("a retry sends level_start again, with fresh counters", not _last("level_start").is_empty() and drops == 0 and play_seconds < 0.5)
 
+	# Leaving mid-level: level_quit, once per way per attempt, only while playing.
+	TSAnalytics.recent.clear()
+	play_seconds = 12.6
+	_report_left("home")
+	var q := _last("level_quit")
+	_check("leaving for Home sends level_quit with how, time, drops and hearts", q.get("how") == "home" and q.get("level") == "20" and q.get("seconds") == 13 and q.get("drops") == 0 and q.has("hearts_left"))
+	_report_left("home")
+	_report_left("background")
+	var n := 0
+	for r in TSAnalytics.recent:
+		if r[0] == "level_quit":
+			n += 1
+	_check("...once per way per attempt (2 sent, got %d)" % n, n == 2)
+	state = State.WON
+	TSAnalytics.recent.clear()
+	_left_sent = {}
+	_report_left("home")
+	_check("...and not once the level is over", _last("level_quit").is_empty())
+	state = State.PLAYING
+
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

@@ -15,31 +15,88 @@ const TABS := [
 	{"id": "clubs", "icon": "clubs", "label": "Clubs", "scene": "res://scenes/clubs.tscn"},
 ]
 const NAV_HEIGHT := 128.0
+## On a wide screen (a foldable opened, an iPad on its side) the column and the
+## nav bar stay this wide at most, centred: cards stretched further look lost.
+const MAX_COLUMN := 1000.0
 
 var content: VBoxContainer # the column screens fill
 var header_row: HBoxContainer
 var wallet: TSCoinPill
 var nav: Control
+var _margin: MarginContainer
 
 
 func _ready() -> void:
 	TSProfile.ensure_loaded()
 	TSSfx.ensure_buses()
 	add_child(TSUI.paper_rect())
-	var margin := MarginContainer.new()
-	margin.name = "Margin"
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 20 + int(TSUI.safe_top()))
-	margin.add_theme_constant_override("margin_bottom", 20 + int(TSUI.safe_bottom()) + (int(NAV_HEIGHT) if tab_id() != "" else 0))
-	add_child(margin)
+	_margin = MarginContainer.new()
+	_margin.name = "Margin"
+	_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_margin)
 	content = TSUI.vbox(16)
-	margin.add_child(content)
+	_margin.add_child(content)
 	if tab_id() != "":
 		_build_nav()
+	_fit_safe()
 	build()
 	TSUI.juice(self)
+	get_viewport().size_changed.connect(_on_screen_changed)
+	_enter()
+
+
+## Lays the column and the nav bar out inside the safe area, each side on its
+## own, no wider than max_column().
+func _fit_safe() -> void:
+	var left := TSUI.safe_left()
+	var right := TSUI.safe_right()
+	var wide := get_viewport_rect().size.x - left - right
+	var side := maxf(24.0, (wide - max_column()) * 0.5)
+	_margin.add_theme_constant_override("margin_left", int(left + side))
+	_margin.add_theme_constant_override("margin_right", int(right + side))
+	_margin.add_theme_constant_override("margin_top", 20 + int(TSUI.safe_top()))
+	_margin.add_theme_constant_override("margin_bottom", 20 + int(TSUI.safe_bottom()) + (int(NAV_HEIGHT) if tab_id() != "" else 0))
+	if nav != null:
+		var nav_side := maxf(12.0, (wide - MAX_COLUMN) * 0.5 - 12.0)
+		nav.offset_left = left + nav_side
+		nav.offset_right = -right - nav_side
+		nav.offset_top = -NAV_HEIGHT - 8 - TSUI.safe_bottom()
+		nav.offset_bottom = -8 - TSUI.safe_bottom()
+
+
+## A foldable opened, closed or turned: at once, and again in a moment, as the
+## phone can report the new safe area a little after the new size.
+func _on_screen_changed() -> void:
+	if not is_inside_tree():
+		return
+	_fit_safe()
+	await get_tree().create_timer(0.4).timeout
+	if is_inside_tree():
+		_fit_safe()
+
+
+## The widest the content column gets (Home's reaches both edges).
+func max_column() -> float:
+	return MAX_COLUMN
+
+
+## The screen's cards come in one after another: each fades in and grows
+## from a touch small (the header first, straight away).
+func _enter() -> void:
+	var k := 0
+	for c in content.get_children():
+		if not (c is Control) or not (c as Control).visible:
+			continue
+		var ctl := c as Control
+		ctl.modulate.a = 0.0
+		var tw := ctl.create_tween()
+		tw.tween_interval(0.04 * k)
+		tw.tween_callback(func() -> void:
+			ctl.pivot_offset = ctl.size * 0.5
+			ctl.scale = Vector2.ONE * 0.96)
+		tw.tween_property(ctl, "modulate:a", 1.0, 0.18)
+		tw.parallel().tween_property(ctl, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		k = mini(k + 1, 8)
 
 
 ## Which nav tab this screen is ("" for a screen without the nav bar).
@@ -83,7 +140,7 @@ func _fit_title(t: Label) -> void:
 	var font := t.get_theme_font("font")
 	var outline := t.get_theme_constant("outline_size")
 	var fs := 44
-	while fs > 26 and font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline > t.size.x:
+	while fs > 26 and font.get_string_size(TSLang.t(t.text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + outline > t.size.x:
 		fs -= 2
 	if t.get_theme_font_size("font_size") != fs:
 		t.add_theme_font_size_override("font_size", fs)
@@ -97,10 +154,6 @@ func _build_nav() -> void:
 	nav = PanelContainer.new()
 	nav.name = "NavBar"
 	nav.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	nav.offset_left = 12
-	nav.offset_right = -12
-	nav.offset_top = -NAV_HEIGHT - 8 - TSUI.safe_bottom()
-	nav.offset_bottom = -8 - TSUI.safe_bottom()
 	nav.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 34, 3, 5, 8))
 	add_child(nav)
 	var row := TSUI.hbox(4)
@@ -123,6 +176,11 @@ func _build_nav() -> void:
 		b.add_child(v)
 		var ic := TSIcon.make(tab["icon"], 58 if active else 50)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		if active:   # the tab just landed on gives a little pop
+			ic.ready.connect(func() -> void:
+				ic.pivot_offset = ic.custom_minimum_size * 0.5
+				ic.scale = Vector2.ONE * 0.6
+				ic.create_tween().tween_property(ic, "scale", Vector2.ONE, 0.35).set_delay(0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT), CONNECT_ONE_SHOT)
 		v.add_child(ic)
 		v.add_child(TSUI.label(tab["label"], 19 if active else 17, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 		row.add_child(b)
@@ -134,6 +192,14 @@ func _build_nav() -> void:
 			beta.offset_top = -8.0
 			beta.rotation = 0.12
 			b.add_child(beta)
+		if tab["id"] == "shop" and not active:
+			# Today's free coins or materials still waiting there.
+			var dot := TSUI.dot(b)
+			dot.offset_left -= 26.0   # in from the button's edge, by the bag
+			dot.offset_right -= 26.0
+			dot.offset_top += 8.0
+			dot.offset_bottom += 8.0
+			dot.visible = TSProfile.shop_free_waiting()
 		if active:
 			continue
 		var dir := signi(i - mine)

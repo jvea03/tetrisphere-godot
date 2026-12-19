@@ -129,7 +129,7 @@ func fetch(board: String, force := false) -> void:
 		boards_changed.emit.call_deferred()
 		return
 	var have: Dictionary = boards.get(board, {})
-	if not force and not have.is_empty() and Time.get_unix_time_from_system() - float(have["at"]) < FETCH_EVERY:
+	if not force and not have.is_empty() and absf(Time.get_unix_time_from_system() - float(have["at"])) < FETCH_EVERY:
 		return
 	var query := {"structuredQuery": {
 		"from": [{"collectionId": "entries"}],
@@ -227,6 +227,7 @@ func send_sticker(to_uid: String, sticker: String, done: Callable) -> void:
 		return
 	if TSBots.is_bot(to_uid):
 		get_tree().create_timer(0.4).timeout.connect(func() -> void: done.call(true))   # nobody to deliver to
+		_bot_reply(to_uid)
 		return
 	var fields := {"name": TSProfile.player_name, "avatar": TSProfile.avatar(), "sticker": sticker, "t": int(Time.get_unix_time_from_system())}
 	_call("PATCH", "%s/stickers/%s/got/%s" % [DOCS, to_uid, uid_placeholder()], {"fields": to_fields(fields)}, func(ok: bool, _data: Variant) -> void:
@@ -246,9 +247,10 @@ func check_stickers(force := false) -> void:
 				received.append({"from": "fake_%d" % k, "name": FAKE_NAMES[k], "avatar": k * 7 % TSProfile.CRITTER_COUNT, "sticker": TSStickers.ALL.keys().pick_random()})
 				stickers_arrived.emit())
 		return
-	if not enabled() or (not force and Time.get_unix_time_from_system() - _stickers_at < STICKERS_EVERY):
+	if not enabled() or (not force and absf(Time.get_unix_time_from_system() - _stickers_at) < STICKERS_EVERY):
 		return
 	_stickers_at = Time.get_unix_time_from_system()
+	_maybe_bot_sticker()
 	_call("GET", "%s/stickers/%s/got?pageSize=50" % [DOCS, uid_placeholder()], null, func(ok: bool, data: Variant) -> void:
 		if not ok or not data is Dictionary:
 			return
@@ -264,6 +266,106 @@ func check_stickers(force := false) -> void:
 		if fresh:
 			stickers_arrived.emit())
 
+
+
+# -- private gifts -------------------------------------------------------------------
+
+## Gifts for one player, added by hand in the Firebase console as documents in
+## `gifts` with `to` = the player's uid (docs/inbox.md). Home asks once a run;
+## they wait in the Inbox like the file's messages, and one collected is
+## deleted here. Only the player they're for can read or delete them, and no
+## phone can write one (firestore.rules). done() once they're in TSInbox.
+var _gifts_asked := false
+
+
+func check_gifts(done: Callable) -> void:
+	if _gifts_asked or not enabled() or fake():
+		return
+	_gifts_asked = true
+	var query := {"structuredQuery": {
+		"from": [{"collectionId": "gifts"}],
+		"where": {"fieldFilter": {"field": {"fieldPath": "to"}, "op": "EQUAL", "value": {"stringValue": uid_placeholder()}}},
+		"limit": 20}}
+	_call("POST", "%s:runQuery" % DOCS, query, func(ok: bool, data: Variant) -> void:
+		if not ok or not data is Array:
+			_gifts_asked = false   # try again next time Home opens
+			return
+		TSInbox.private_gifts = gifts_from(data)
+		done.call())
+
+
+## The gifts in a runQuery reply.
+static func gifts_from(reply: Array) -> Array:
+	var out: Array = []
+	for item: Variant in reply:
+		if not item is Dictionary or not (item as Dictionary).has("document"):
+			continue
+		var doc: Dictionary = item["document"]
+		var g: Variant = TSInbox.private_gift(str(doc.get("name", "")).get_file(), from_fields(doc.get("fields", {})))
+		if g != null:
+			out.append(g)
+	return out
+
+
+## Deletes a collected gift. If this fails it stays in Firebase, but the
+## phone has it in TSProfile.inbox_done, so it isn't given twice.
+func remove_gift(doc_id: String) -> void:
+	if doc_id == "" or not enabled() or fake():
+		return
+	_call("DELETE", "%s/gifts/%s" % [DOCS, doc_id.uri_encode()], null, func(_ok: bool, _d: Variant) -> void: pass)
+
+
+# -- bots' stickers --------------------------------------------------------------
+# The leaderboard's bots (TSBots) send stickers too, now and then: one from a
+# bot on today's board at most every BOT_STICKER_GAP, and only some of the
+# times the player looks; and a bot sent one sometimes answers with its own.
+# Bots send the basic three, and in the Christmas season the festive ones too.
+
+const BOT_STICKER_GAP := 6 * 3600
+const BOT_STICKER_CHANCE := 0.4
+const BOT_REPLY_CHANCE := 0.35
+
+
+func _maybe_bot_sticker() -> void:
+	var now := int(TSClock.now())
+	if absi(now - TSProfile.bot_sticker_at) < BOT_STICKER_GAP or randf() >= BOT_STICKER_CHANCE:
+		return
+	var board := TSProfile.current_board("daily")
+	var bots := TSBots.rows(board, TSBots.fill_count(board, 1), TSBots.progress(board)).filter(
+		func(e: Dictionary) -> bool: return not TSProfile.blocked_players.has(str(e["uid"])))
+	if bots.is_empty():
+		return
+	TSProfile.bot_sticker_at = now
+	TSProfile.save()
+	var bot: Dictionary = bots.pick_random()
+	get_tree().create_timer(randf_range(2.0, 6.0)).timeout.connect(func() -> void:
+		_bot_sends(bot, _bot_sticker_pick()))
+
+
+## A bot the player sent a sticker to answers, sometimes, a few seconds later.
+func _bot_reply(to_uid: String) -> void:
+	if randf() >= BOT_REPLY_CHANCE or TSProfile.blocked_players.has(to_uid):
+		return
+	var board := TSProfile.current_board("daily")
+	for e: Dictionary in TSBots.rows(board, TSBots.NAMES.size(), TSBots.progress(board)):
+		if str(e["uid"]) == to_uid:
+			get_tree().create_timer(randf_range(3.0, 8.0)).timeout.connect(func() -> void:
+				_bot_sends(e, _bot_sticker_pick()))
+			return
+
+
+func _bot_sends(bot: Dictionary, sticker: String) -> void:
+	received.append({"from": str(bot["uid"]), "name": str(bot["name"]), "avatar": int(bot["avatar"]), "sticker": sticker})
+	stickers_arrived.emit()
+
+
+static func _bot_sticker_pick() -> String:
+	var pool: Array = ["congrats", "congrats", "congrats", "sad", "angry"]
+	if TSProfile.season_theme() == "christmas":
+		pool.append_array(["jolly", "snowman", "gift", "cocoa"])
+	elif TSProfile.season_theme() == "newyear":
+		pool.append_array(["party", "midnight", "cheers", "boom"])
+	return pool.pick_random()
 
 ## Takes the waiting stickers (to show them).
 func take_received() -> Array:
@@ -446,6 +548,16 @@ func push_invite_level() -> void:
 			TSProfile.save())
 
 
+## A screen an HTTP reply might return to. False once it has been freed or has
+## left the tree. Callers must capture the screen in the lambda (`var here := self`)
+## and ask this, not `is_inside_tree()`: that call on a freed node is a SIGSEGV
+## in a release export. Godot 4.7.1's validated call does not check the pointer
+## (Play: Node::is_inside_tree inside GodotLib_step, BuildId 5a324c51…). A freed
+## capture arrives here as null, which this rejects without touching it.
+static func still_open(node: Variant) -> bool:
+	return is_instance_valid(node) and node is Node and (node as Node).is_inside_tree()
+
+
 ## The friends this player invited, with their levels, into
 ## TSProfile.invite_friends; then done(true), or done(false) if it couldn't ask.
 func fetch_invited_friends(done: Callable) -> void:
@@ -579,8 +691,13 @@ func _send(method: String, url: String, body: Variant, done: Callable) -> void:
 	var http := HTTPRequest.new()
 	http.timeout = 10.0
 	add_child(http)
-	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, bytes: PackedByteArray) -> void:
+	var asked := Time.get_unix_time_from_system()
+	http.request_completed.connect(func(result: int, code: int, h: PackedStringArray, bytes: PackedByteArray) -> void:
 		http.queue_free()
+		if result == HTTPRequest.RESULT_SUCCESS and not TSClock.synced:
+			TSClock.read_headers(h, asked)   # any reply tells the time
+		if code == 401:
+			_id_token = ""   # lapsed, though this phone's clock says not: sign in again next time
 		var text := bytes.get_string_from_utf8()
 		var ok := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
 		if not ok:

@@ -1,0 +1,802 @@
+# Menus, shop, pop-ups. English | Español | Français (see scripts/meta/lang.gd).
+# Spanish is for Latin America (tú). French is for Canada and France (tu).
+# Kept the same everywhere: Egg Escape, Milky.
+# coins = monedas / pièces; puzzle pieces = piezas / blocs; Any Piece = Comodín / Joker;
+# critters = criaturas / bestioles; materials = materiales / matériaux; tier = etapa / palier;
+# Level = Nivel / Niveau; streak = racha / série; chest = cofre / coffre; boss = jefe / boss.
+
+# -- everywhere
+Play | Jugar | Jouer
+PLAY | JUGAR | JOUER
+CONTINUE | CONTINUAR | CONTINUER
+Continue | Continuar | Continuer
+Next | Siguiente | Suivant
+Skip | Saltar | Passer
+Done | Listo | Terminé
+Done! | ¡Listo! | Terminé!
+OK | = | =
+Got it | Entendido | Compris
+Got it! | ¡Entendido! | Compris!
+Great! | ¡Genial! | Super!
+Nice! | ¡Qué bien! | Super!
+Awesome! | ¡Increíble! | Génial!
+Hooray! | ¡Hurra! | Hourra!
+Let's go! | ¡Vamos! | C'est parti!
+Close | Cerrar | Fermer
+Cancel | Cancelar | Annuler
+Save | Guardar | Enregistrer
+Edit | Editar | Modifier
+Send | Enviar | Envoyer
+Sending... | Enviando... | Envoi...
+Open | Abrir | Ouvrir
+OPEN! | ¡ABRIR! | OUVRIR!
+OPENING | ABRIENDO | EN COURS
+Collect | Recoger | Récupérer
+COLLECT | RECOGER | RÉCUPÉRER
+Collected | Recogido | Récupéré
+Claim | Reclamar | Récupérer
+Claimed | Reclamado | Récupéré
+Collect All | Recoger todo | Tout récupérer
+Wait | Esperar | Attendre
+Enter | Ingresar | Entrer
+Allow | Permitir | Autoriser
+Not now | Ahora no | Pas maintenant
+Maybe later | Quizás después | Plus tard
+No thanks | No, gracias | Non merci
+FREE | GRATIS | GRATUIT
+Free | Gratis | Gratuit
+NEW | NUEVO | NOUVEAU
+New | Nuevo | Nouveau
+SOON | PRONTO | BIENTÔT
+BETA | = | BÊTA
+EMPTY | VACÍO | VIDE
+On | Sí | Oui
+Off | No | Non
+Level | Nivel | Niveau
+Level %d | Nivel %d | Niveau %d
+LEVEL %d | NIVEL %d | NIVEAU %d
+Level %d/%d | Nivel %d/%d | Niveau %d/%d
+Lv | Nv. | Niv.
+Lv%d | Nv. %d | Niv. %d
+Lv %d | Nv. %d | Niv. %d
+Lv %d/%d | Nv. %d/%d | Niv. %d/%d
+Lv %d → %d | Nv. %d → %d | Niv. %d → %d
+Max Level | Nivel máximo | Niveau max
+Unlocks at level %d | Se desbloquea en el nivel %d | Se débloque au niveau %d
+Coming soon | Próximamente | Bientôt disponible
+Clubs are coming soon! | ¡Los clubes llegarán pronto! | Les clubs arrivent bientôt!
+Leaderboards open November 11! | ¡Las clasificaciones abren el 11 de noviembre! | Les classements ouvrent le 11 novembre!
+NOV 11 | 11 NOV | 11 NOV
+Loading | Cargando | Chargement
+Loading... | Cargando... | Chargement...
+
+# -- numbers, times
+%dd %dh | = | %d j %d h
+%dh %dm | = | %d h %d min
+%dh %02dm | = | %d h %d min
+%dm %ds | = | %d min %d s
+%dm %02ds | = | %d min %d s
+%dd | = | %d j
+%dh | = | %d h
+%dm | = | %d min
+%ds | = | %d s
+%d min | = | =
+1 day | 1 día | 1 jour
+%d days | %d días | %d jours
+1 hour | 1 hora | 1 heure
+%d hours | %d horas | %d heures
+%s left | Quedan %s | Reste %s
+1 coin | 1 moneda | 1 pièce
+%s coins | %s monedas | %s pièces
+%s coins! | ¡%s monedas! | %s pièces!
+1 bomb | 1 bomba | 1 bombe
+%d bombs | %d bombas | %d bombes
+%s materials | %s materiales | %s matériaux
+%s materials! | ¡%s materiales! | %s matériaux!
+%s materials collected! | ¡%s materiales recogidos! | %s matériaux récupérés!
+%s building materials | %s materiales de construcción | %s matériaux de construction
+%s time skips | %s saltos de tiempo | %s sauts de temps
+%d skips | %d saltos | %d sauts
+%d stars | %d estrellas | %d étoiles
+1 stars | 1 estrella | 1 étoile
+%s fuel | %s de combustible | %s de carburant
+%s and %s | %s y %s | %s et %s
+%d%% OFF | -%d%% | -%d %%
+%d%% more | %d%% más | %d %% en plus
++%d%% more | +%d%% extra | +%d %% en plus
++%d%% coins | +%d%% monedas | +%d %% de pièces
++%d%% materials | +%d%% materiales | +%d %% de matériaux
+
+# -- home
+Home | Inicio | Accueil
+Shop | Tienda | Boutique
+Collection | Colección | Collection
+Pass | Pase | Passe
+Ranks | Ranking | Scores
+Clubs | Clubes | Clubs
+Battle | Batalla | Bataille
+Boss Fight | Pelea con el jefe | Combat de boss
+Boss Level | Nivel de jefe | Niveau de boss
+FIGHT! | ¡A PELEAR! | COMBAT!
+Challenge | Desafío | Défi
+Daily Egg | Huevo diario | Œuf du jour
+Daily Eggs | Huevos diarios | Œufs du jour
+BEGINNER | PRINCIPIANTE | DÉBUTANT
+INTERMEDIATE | INTERMEDIO | INTERMÉDIAIRE
+HARD | DIFÍCIL | DIFFICILE
+EXPERT | EXPERTO | EXPERT
+EXTREME | EXTREMO | EXTRÊME
+SALE | OFERTA | PROMO
+Ends in %s | Termina en %s | Fin dans %s
+Resets in %s | Se reinicia en %s | Remise à zéro dans %s
+Opens in %s | Abre en %s | Ouvre dans %s
+Building materials: win levels, open chests, climb the Battle Pass and empty the mine for more | Materiales de construcción: gana niveles, abre cofres, sube en el Pase de batalla y vacía la mina para conseguir más | Matériaux de construction : gagne des niveaux, ouvre des coffres, grimpe dans le Passe de combat et vide la mine pour en avoir plus
+Camp Lv %d | Camp. nv. %d | Camp niv. %d
+Your Camp | Tu campamento | Ton camp
+Time til launch: %s | Despegue en: %s | Décollage dans : %s
+Your camp is finished! Your ship is open -- fix it up to fly to the next planet. | ¡Tu campamento está listo! Ya puedes entrar a la nave: repárala para volar al próximo planeta. | Ton camp est terminé! Ton vaisseau est ouvert : répare-le pour t'envoler vers la prochaine planète.
+To reach Camp Lv %d: | Para llegar al nivel %d del campamento: | Pour atteindre le niveau %d du camp :
+Opens your ship! | ¡Abre tu nave! | Ouvre ton vaisseau!
++%d%% coins on every win | +%d%% monedas en cada victoria | +%d %% de pièces à chaque victoire
+Reward: %s (now +%d%%) | Recompensa: %s (ahora +%d%%) | Récompense : %s (maintenant +%d %%)
+Building... | Construyendo... | Construction...
+Not built yet | Sin construir | Pas encore construit
+Your critters set up camp where they crash-landed. Spend coins and materials to build each spot -- a critter gets to work on it. | Tus criaturas acamparon donde se estrellaron. Gasta monedas y materiales para construir cada lugar y una criatura se pondrá a trabajar. | Tes bestioles ont installé leur camp là où elles se sont écrasées. Dépense des pièces et des matériaux pour construire chaque endroit : une bestiole se met au travail.
+Finish every spot in a wave to raise your Camp level. Each spot builds up in stages. | Termina todos los lugares de un grupo para subir el nivel del campamento. Cada lugar se construye por etapas. | Termine tous les endroits d'un groupe pour augmenter le niveau du camp. Chaque endroit se construit par étapes.
+Every Camp level adds +%d%% to the coins you win. Yours: +%d%%. | Cada nivel del campamento suma +%d%% a las monedas que ganas. Tienes: +%d%%. | Chaque niveau du camp ajoute +%d %% aux pièces que tu gagnes. Tu as : +%d %%.
+Materials come from winning levels and from your mine -- tap the cart to collect. | Los materiales se consiguen ganando niveles y en tu mina: toca el carrito para recogerlos. | Les matériaux viennent des niveaux gagnés et de ta mine : touche le wagonnet pour les récupérer.
+At Camp Lv %d the camp is done and your ship opens to fix up. Each new season it flies you to a new planet -- and a new camp! | En el nivel %d el campamento está completo y puedes reparar la nave. ¡Cada temporada te lleva a un planeta nuevo, con un campamento nuevo! | Au niveau %d, le camp est terminé et tu peux réparer le vaisseau. À chaque nouvelle saison, il t'emmène vers une nouvelle planète et un nouveau camp!
+Next Build | Siguiente obra | Prochain chantier
+New Friends | Nuevos amigos | Nouveaux amis
+Everyone is here! Finish building the camp and the ship%s for the season's trophy. | ¡Ya están todos! Termina el campamento y la nave%s para ganar el trofeo de la temporada. | Tout le monde est là! Termine le camp et le vaisseau%s pour gagner le trophée de la saison.
+Everyone is here! Finish building the camp and the ship for the season's trophy. | ¡Ya están todos! Termina el campamento y la nave para ganar el trofeo de la temporada. | Tout le monde est là! Termine le camp et le vaisseau pour gagner le trophée de la saison.
+, and fill the fuel tank, | , y llena el tanque de combustible, | , et remplis le réservoir,
+Unlock %d of this season's new critters to finish the camp. Each one takes a place on the platform. | Desbloquea %d de las criaturas nuevas de esta temporada para terminar el campamento. Cada una ocupa un lugar en la plataforma. | Débloque %d des nouvelles bestioles de la saison pour terminer le camp. Chacune prend place sur la plateforme.
+Find them in the Battle Pass, or buy the season's set with coins in the Collection. | Encuéntralas en el Pase de batalla o compra el conjunto de la temporada con monedas en la Colección. | Trouve-les dans le Passe de combat, ou achète l'ensemble de la saison avec des pièces dans la Collection.
+Double it (+%s) | Duplicar (+%s) | Doubler (+%s)
+UNBUILT | SIN CONSTRUIR | À CONSTRUIRE
+BROKEN | ROTO | CASSÉ
+Fully upgraded! | ¡Mejorado al máximo! | Entièrement amélioré!
+%s is building: %s | %s construye: %s | %s construit : %s
+Each time skip takes a minute off. Earn them from chests, streaks, the Battle Pass and bundles. | Cada salto de tiempo quita un minuto. Consíguelos en cofres, rachas, el Pase de batalla y paquetes. | Chaque saut de temps enlève une minute. Gagne-les avec les coffres, les séries, le Passe de combat et les lots.
+Skip 1 min | Saltar 1 min | Passer 1 min
+Use %d to finish | Usar %d y terminar | Finir avec %d
+Use all %d | Usar los %d | Utiliser les %d
+Finish Now | Terminar ya | Finir maintenant
+Upgrade | Mejorar | Améliorer
+Build | Construir | Construire
+Fix | Reparar | Réparer
+Next: %s | Sigue: %s | Ensuite : %s
+Build it to store fuel from expeditions -- the ship needs a full tank this season. | Constrúyelo para guardar el combustible de las expediciones: esta temporada la nave necesita el tanque lleno. | Construis-le pour stocker le carburant des expéditions : le vaisseau a besoin d'un réservoir plein cette saison.
+Build it to make camp more homely. | Constrúyelo para que el campamento sea más acogedor. | Construis-le pour rendre le camp plus accueillant.
+Fix it to get your ship flying again. | Repárala para que tu nave vuelva a volar. | Répare-le pour que ton vaisseau vole à nouveau.
+%d of %d critters free to build | %d de %d criaturas libres para construir | %d bestioles sur %d libres pour construire
+Get Coins | Conseguir monedas | Obtenir des pièces
+need %s | faltan %s | il manque %s
+Need %d more materials | Faltan %d materiales | Il manque %d matériaux
+Earn building materials by winning levels, opening chests and climbing the Battle Pass. | Consigue materiales ganando niveles, abriendo cofres y subiendo en el Pase de batalla. | Gagne des matériaux en remportant des niveaux, en ouvrant des coffres et en grimpant dans le Passe de combat.
+Opens next season | Abre la próxima temporada | Ouvre la saison prochaine
+Opens next season! | ¡Abre la próxima temporada! | Ouvre la saison prochaine!
+Next season | Próxima temporada | Saison prochaine
+The Fuel Tank and expeditions open next season, in %s. | El tanque de combustible y las expediciones abren la próxima temporada, en %s. | Le réservoir et les expéditions ouvrent la saison prochaine, dans %s.
+Every critter is busy | Todas las criaturas están ocupadas | Toutes les bestioles sont occupées
+Each critter builds one thing at a time. Wait for a build to finish, or get more critters in the Collection. | Cada criatura construye una cosa a la vez. Espera a que termine una obra o consigue más criaturas en la Colección. | Chaque bestiole construit une chose à la fois. Attends la fin d'un chantier, ou obtiens d'autres bestioles dans la Collection.
+%s started on the %s! | ¡%s empezó una obra: %s! | %s commence un chantier : %s!
+Camp Level Up! | ¡El campamento subió de nivel! | Le camp monte de niveau!
+Camp complete -- your ship is open! | ¡Campamento completo: tu nave está abierta! | Camp terminé : ton vaisseau est ouvert!
+%d new spots to build | %d lugares nuevos para construir | %d nouveaux endroits à construire
+PASS SLOT | PASE | PASSE
+%d/%d WINS | %d/%d NIV. | %d/%d NIV.
+UNLOCK | ABRIR | OUVRIR
+Battle Pass: a 4th slot + 2 unlocks at once | Pase de batalla: 4.º espacio y 2 cofres a la vez | Passe de combat : 4e place + 2 coffres à la fois
+Win 1 more level for a chest | Gana 1 nivel más para un cofre | Encore 1 niveau à gagner pour un coffre
+Win %d more levels for a chest | Gana %d niveles más para un cofre | Encore %d niveaux à gagner pour un coffre
+Unlocking -- %s | Desbloqueando: %s | Déverrouillage : %s
+One chest at a time | Un cofre a la vez | Un coffre à la fois
+Only %d chests at a time | Solo %d cofres a la vez | Seulement %d coffres à la fois
+Common Chest | Cofre común | Coffre commun
+Rare Chest | Cofre raro | Coffre rare
+Epic Chest | Cofre épico | Coffre épique
+Legendary Chest | Cofre legendario | Coffre légendaire
+Common | Común | Commun
+Rare | Raro | Rare
+Epic | Épico | Épique
+Legendary | Legendario | Légendaire
+Chest | Cofre | Coffre
+Chests | Cofres | Coffres
+Opens in %s. Open it now? | Se abre en %s. ¿Abrirlo ahora? | S'ouvre dans %s. L'ouvrir maintenant?
+Open for %s coins | Abrir por %s monedas | Ouvrir pour %s pièces
+-30 min  (%d left today) | -30 min  (quedan %d) | -30 min  (encore %d)
+Enjoying Egg Escape? | ¿Te gusta Egg Escape? | Tu aimes Egg Escape?
+A quick rating on Google Play helps other puzzle fans find us. Thank you for playing! | Una calificación rápida en Google Play ayuda a otros fans de los puzles a encontrarnos. ¡Gracias por jugar! | Une petite note sur Google Play aide d'autres fans de casse-têtes à nous trouver. Merci de jouer!
+Rate Egg Escape | Calificar Egg Escape | Noter Egg Escape
+Stay in the loop? | ¿Te avisamos? | On te tient au courant?
+We can let you know when a chest is ready, %s or a new Daily Egg hatches. | Podemos avisarte cuando un cofre esté listo, %s o salga un nuevo huevo diario. | On peut te prévenir quand un coffre est prêt, quand %s ou quand un nouvel œuf du jour arrive.
+an expedition is back | vuelva una expedición | une expédition revient
+a build is done | termine una obra | un chantier est terminé
+Yes, remind me | Sí, avísame | Oui, préviens-moi
+Help us improve the game? | ¿Nos ayudas a mejorar el juego? | Tu nous aides à améliorer le jeu?
+May we send anonymous usage statistics (like which levels are too hard) to our analytics provider, GameAnalytics? They use a random ID stored on your phone, never your name or anything you type. The game plays the same either way, and you can change your mind any time in Settings. | ¿Podemos enviar estadísticas de uso anónimas (por ejemplo, qué niveles son demasiado difíciles) a nuestro proveedor de análisis, GameAnalytics? Usan un identificador aleatorio guardado en tu teléfono, nunca tu nombre ni lo que escribes. El juego funciona igual en ambos casos, y puedes cambiar de opinión en cualquier momento en Ajustes. | Pouvons-nous envoyer des statistiques d'utilisation anonymes (par exemple, quels niveaux sont trop difficiles) à notre fournisseur d'analyse, GameAnalytics? Elles utilisent un identifiant aléatoire enregistré sur ton téléphone, jamais ton nom ni ce que tu écris. Le jeu reste le même dans les deux cas, et tu peux changer d'avis à tout moment dans les Réglages.
+Mine | Mina | Mine
+Full! +%s | ¡Llena! +%s | Plein! +%s
+Back! | ¡Volvieron! | De retour!
+LAUNCH PREP | PREPARATIVOS | PRÉPARATIFS
+LIFT-OFF IN | DESPEGUE EN | DÉCOLLAGE DANS
+1 DAY | 1 DÍA | 1 JOUR
+%d DAYS | %d DÍAS | %d JOURS
+MARKET | MERCADO | MARCHÉ
+COCOA | CACAO | CACAO
+PARTY | FIESTA | FÊTE
+SWEETS | DULCES | BONBONS
+HAPPY NEW YEAR | FELIZ AÑO NUEVO | BONNE ANNÉE
+ACHOO! | ¡ACHÍS! | ATCHOUM!
+oof! | ¡uf! | ouf!
+hi! | ¡hola! | coucou!
+hic! | ¡hip! | hic!
+Ad break | Pausa publicitaria | Pause pub
+Your level starts in a moment... | Tu nivel empieza en un momento... | Ton niveau commence dans un instant...
+
+# -- inbox, friends
+Inbox | Buzón | Boîte de réception
+No messages right now. News and gifts from us show up here! | No hay mensajes por ahora. ¡Aquí verás nuestras noticias y regalos! | Aucun message pour l'instant. Nos nouvelles et nos cadeaux apparaissent ici!
+A gift tomorrow! | ¡Mañana, un regalo! | Un cadeau demain!
+Come back tomorrow to open a welcome-back gift: 1,000 coins, 2 Bombs and 2 Any Pieces. See you then! | Vuelve mañana para abrir un regalo de bienvenida: 1,000 monedas, 2 bombas y 2 comodines. ¡Nos vemos! | Reviens demain pour ouvrir un cadeau : 1,000 pièces, 2 bombes et 2 jokers. À demain!
+Welcome back! | ¡Qué bueno verte de nuevo! | Content de te revoir!
+You came back! Here's your gift to help free more critters. | ¡Volviste! Aquí tienes tu regalo para liberar más criaturas. | Te revoilà! Voici ton cadeau pour libérer d'autres bestioles.
+Welcome, friend! | ¡Te damos la bienvenida! | Bienvenue!
+Thanks for joining your friend in Egg Escape. Here's a gift to start you off! | Gracias por unirte a tu amigo en Egg Escape. ¡Aquí tienes un regalo para empezar! | Merci d'avoir rejoint ton ami dans Egg Escape. Voici un cadeau pour bien commencer!
+Friend reward %d of %d | Recompensa por amigos %d de %d | Récompense d'ami %d sur %d
+1 friend reached level %d. Thanks for sharing Egg Escape! | 1 amigo llegó al nivel %d. ¡Gracias por compartir Egg Escape! | 1 ami a atteint le niveau %d. Merci de partager Egg Escape!
+%d friends reached level %d. Thanks for sharing Egg Escape! | %d amigos llegaron al nivel %d. ¡Gracias por compartir Egg Escape! | %d amis ont atteint le niveau %d. Merci de partager Egg Escape!
+%s: your daily gift | %s: tu regalo diario | %s : ton cadeau du jour
+Thanks for being a member! Here are today's %s. | ¡Gracias por ser miembro! Esto es lo de hoy: %s. | Merci d'être membre! Voici pour aujourd'hui : %s.
+That code wasn't found | No encontramos ese código | Code introuvable
+Invite Friends | Invitar amigos | Inviter des amis
+%d of %d rewards | %d de %d recompensas | %d récompenses sur %d
+Rewards when friends reach level %d | Recompensas cuando tus amigos lleguen al nivel %d | Récompenses quand tes amis atteignent le niveau %d
+Got a friend's code? Enter it here! | ¿Tienes el código de un amigo? ¡Ingrésalo aquí! | Tu as le code d'un ami? Entre-le ici!
+Share your code. Each friend who enters it and reaches level %d brings you a reward! | Comparte tu código. ¡Cada amigo que lo ingrese y llegue al nivel %d te da una recompensa! | Partage ton code. Chaque ami qui l'entre et atteint le niveau %d te rapporte une récompense!
+Your friend code | Tu código de amigo | Ton code ami
+Copy Invite | Copiar invitación | Copier l'invitation
+Copied! Paste it to a friend | ¡Copiado! Pégaselo a un amigo | Copié! Colle-le à un ami
+Getting your code... | Obteniendo tu código... | Récupération de ton code...
+Go online to get your code. | Conéctate a internet para obtener tu código. | Connecte-toi à Internet pour obtenir ton code.
+Friends at level %d:  %d / %d | Amigos en el nivel %d:  %d / %d | Amis au niveau %d :  %d / %d
+No friends yet. Your friends show up here once they enter your code. | Aún no hay amigos. Aparecerán aquí cuando ingresen tu código. | Pas encore d'amis. Ils apparaîtront ici quand ils auront entré ton code.
+and %d more | y %d más | et %d de plus
+...and %d more | ...y %d más | ...et %d de plus
+Got a friend's code? | ¿Tienes el código de un amigo? | Tu as le code d'un ami?
+ABC 234 | = | =
+Enter it for a gift: %s coins and a bomb! | Ingrésalo y recibe un regalo: ¡%s monedas y una bomba! | Entre-le pour un cadeau : %s pièces et une bombe!
+A friend code is 6 letters and numbers. | El código de amigo tiene 6 letras y números. | Un code ami comporte 6 lettres et chiffres.
+That's your own code! | ¡Ese es tu propio código! | C'est ton propre code!
+That code wasn't found. Check it and try again. | No encontramos ese código. Revísalo e inténtalo de nuevo. | Code introuvable. Vérifie-le et réessaie.
+You've already entered a friend's code. | Ya ingresaste el código de un amigo. | Tu as déjà entré le code d'un ami.
+Friend codes are for new players, in their first week. | Los códigos de amigo son para jugadores nuevos, en su primera semana. | Les codes amis sont réservés aux nouveaux joueurs, pendant leur première semaine.
+A friend's code was already entered on this phone. | Ya se ingresó el código de un amigo en este teléfono. | Le code d'un ami a déjà été entré sur ce téléphone.
+Couldn't connect. Try again when you're online. | No se pudo conectar. Inténtalo cuando tengas internet. | Connexion impossible. Réessaie quand tu seras en ligne.
+In Inbox! | ¡En el buzón! | Dans la boîte!
+Counted! | ¡Cuenta! | Compté!
+Play Egg Escape with me! Enter my friend code %s in the game's Inbox for a free gift: %s | ¡Juega a Egg Escape conmigo! Ingresa mi código de amigo %r en el buzón del juego y recibe un regalo: %r | Joue à Egg Escape avec moi! Entre mon code ami %r dans la boîte de réception du jeu pour recevoir un cadeau : %r
+
+# -- season end
+Battle Pass Rewards | Recompensas del pase | Récompenses du passe
+Last season ended with rewards you hadn't claimed, so we collected them for you! | La temporada pasada terminó con recompensas sin reclamar, ¡así que las recogimos por ti! | La dernière saison s'est terminée avec des récompenses non récupérées : on les a ramassées pour toi!
+Season Complete! | ¡Temporada completa! | Saison terminée!
+You built the %s all the way up -- every site and the whole ship -- and filled the fuel tank, and found %d of its new critters! | ¡Construiste todo en %s, con cada lugar y la nave entera, llenaste el tanque y encontraste %d de sus criaturas nuevas! | Tu as tout construit (%s), chaque endroit et le vaisseau entier, rempli le réservoir et trouvé %d de ses nouvelles bestioles!
+You built the %s all the way up -- every site and the whole ship, and found %d of its new critters! | ¡Construiste todo en %s, con cada lugar y la nave entera, y encontraste %d de sus criaturas nuevas! | Tu as tout construit (%s), chaque endroit et le vaisseau entier, et trouvé %d de ses nouvelles bestioles!
+You built the %s all the way up -- every site and the whole ship -- and filled the fuel tank! | ¡Construiste todo en %s, con cada lugar y la nave entera, y llenaste el tanque! | Tu as tout construit (%s), chaque endroit et le vaisseau entier, et rempli le réservoir!
+You built the %s all the way up -- every site and the whole ship! | ¡Construiste todo en %s, con cada lugar y la nave entera! | Tu as tout construit (%s), chaque endroit et le vaisseau entier!
+%s joins you! | ¡%s se une a ti! | %s te rejoint!
++%d%% coins and materials, for good! | ¡+%d%% monedas y materiales, para siempre! | +%d %% de pièces et de matériaux, pour toujours!
++%d%% coins and materials, for good! (now +%d%% in all) | ¡+%d%% monedas y materiales, para siempre! (ahora +%d%% en total) | +%d %% de pièces et de matériaux, pour toujours! (+%d %% en tout)
+Unlock %d more of this season's new critters for its trophy (%d/%d). | Desbloquea %d criaturas nuevas más de esta temporada para su trofeo (%d/%d). | Débloque encore %d nouvelles bestioles de la saison pour son trophée (%d/%d).
+This season's trophy: build every site and the whole ship, fill the fuel tank, and unlock %d of the season's new critters (%d/%d). | El trofeo de esta temporada: construye todos los lugares y la nave entera, llena el tanque y desbloquea %d de las criaturas nuevas (%d/%d). | Trophée de la saison : construis tous les endroits et le vaisseau entier, remplis le réservoir et débloque %d des nouvelles bestioles (%d/%d).
+This season's trophy: build every site and the whole ship, and unlock %d of the season's new critters (%d/%d). | El trofeo de esta temporada: construye todos los lugares y la nave entera y desbloquea %d de las criaturas nuevas (%d/%d). | Trophée de la saison : construis tous les endroits et le vaisseau entier, et débloque %d des nouvelles bestioles (%d/%d).
+Build every site and the whole ship on a season's planet, and fill its fuel tank, to win its trophy, a critter, and +%d%% coins and materials for good. | Construye todos los lugares y la nave entera en el planeta de una temporada y llena su tanque para ganar su trofeo, una criatura y +%d%% monedas y materiales para siempre. | Construis tous les endroits et le vaisseau entier sur la planète d'une saison, et remplis son réservoir, pour gagner son trophée, une bestiole et +%d %% de pièces et de matériaux pour toujours.
+Build every site and the whole ship on a season's planet, to win its trophy, a critter, and +%d%% coins and materials for good. | Construye todos los lugares y la nave entera en el planeta de una temporada para ganar su trofeo, una criatura y +%d%% monedas y materiales para siempre. | Construis tous les endroits et le vaisseau entier sur la planète d'une saison pour gagner son trophée, une bestiole et +%d %% de pièces et de matériaux pour toujours.
+Leaderboard Results | Resultados | Résultats
+The board has reset. Here is where you finished: | La clasificación se reinició. Este fue tu puesto: | Le classement a été remis à zéro. Voici ta place :
+Finished #%d · %s | Puesto n.º %d · %s | Place no %d · %s
+Collect %s coins | Recoger %s monedas | Récupérer %s pièces
+
+# -- settings, profile
+Settings | Ajustes | Réglages
+Language | Idioma | Langue
+Replay Tips | Repetir consejos | Revoir les conseils
+How to Play | Cómo jugar | Comment jouer
+Music | Música | Musique
+Sound Effects | Efectos de sonido | Effets sonores
+Haptics | Vibración | Vibrations
+Reminders | Recordatorios | Rappels
+Share usage data | Compartir datos de uso | Partager les données d'usage
+Restore Purchases | Restaurar compras | Restaurer les achats
+Restoring... | Restaurando... | Restauration...
+Restored: No Ads Pass | Restaurado: pase sin anuncios | Restauré : passe sans pub
+No Ads Pass already active | El pase sin anuncios ya está activo | Passe sans pub déjà actif
+Nothing to restore | Nada que restaurar | Rien à restaurer
+Privacy Policy | Política de privacidad | Confidentialité
+Ad Privacy Choices | Opciones de privacidad de anuncios | Choix de confidentialité des pubs
+Version %s | Versión %s | Version %s
+Profile | Perfil | Profil
+Pick a critter in the Collection | Elige una criatura en la Colección | Choisis une bestiole dans la Collection
+Reach level %d to pick your critter in the Collection | Llega al nivel %d para elegir tu criatura en la Colección | Atteins le niveau %d pour choisir ta bestiole dans la Collection
+STATS | ESTADÍSTICAS | STATISTIQUES
+SEASON TROPHIES | TROFEOS DE TEMPORADA | TROPHÉES DE SAISON
+NAME | NOMBRE | NOM
+RING COLOUR | COLOR DEL ARO | COULEUR DE L'ANNEAU
+Flawless | Perfectos | Sans faute
+Best streak | Mejor racha | Meilleure série
+Stars | Estrellas | Étoiles
+Pieces popped | Piezas reventadas | Blocs éclatés
+Time played | Tiempo de juego | Temps de jeu
+Levels | Niveles | Niveaux
+Wins | Victorias | Victoires
+Choose your name | Elige tu nombre | Choisis ton nom
+This is how other players see you on the leaderboards. No two players share a name. | Así te ven otros jugadores en las clasificaciones. No hay dos jugadores con el mismo nombre. | C'est ainsi que les autres joueurs te voient dans les classements. Chaque nom est unique.
+Somebody else already has "%s". Choose another name for the leaderboards. | Alguien ya usa "%r". Elige otro nombre para las clasificaciones. | Quelqu'un utilise déjà "%r". Choisis un autre nom pour les classements.
+"%s" can't be used on the leaderboards. Choose another name. | "%r" no se puede usar en las clasificaciones. Elige otro nombre. | "%r" ne peut pas être utilisé dans les classements. Choisis un autre nom.
+Your name | Tu nombre | Ton nom
+Checking... | Comprobando... | Vérification...
+That name is taken -- try another | Ese nombre ya está en uso: prueba otro | Ce nom est déjà pris : essaies-en un autre
+Connect to the internet to check that name | Conéctate a internet para comprobar ese nombre | Connecte-toi à Internet pour vérifier ce nom
+Type a name of at least %d letters | Escribe un nombre de al menos %d letras | Écris un nom d'au moins %d lettres
+Pick a name of your own | Elige un nombre propio | Choisis un nom bien à toi
+That name isn't allowed -- please choose another | Ese nombre no está permitido: elige otro | Ce nom n'est pas autorisé : choisis-en un autre
+That name isn't allowed -- please choose another. | Ese nombre no está permitido: elige otro. | Ce nom n'est pas autorisé : choisis-en un autre.
+Update Required | Actualización necesaria | Mise à jour requise
+A new version of Egg Escape is out! Please update to keep playing -- your progress is safe. | ¡Hay una nueva versión de Egg Escape! Actualiza para seguir jugando: tu progreso está a salvo. | Une nouvelle version d'Egg Escape est sortie! Mets le jeu à jour pour continuer : ta progression est conservée.
+Update Now | Actualizar | Mettre à jour
+
+# -- home's lessons
+Here's a free chest to get you started! | ¡Aquí tienes un cofre gratis para empezar! | Voici un coffre gratuit pour commencer!
+Tap it to start unlocking. | Tócalo para empezar a desbloquearlo. | Touche-le pour commencer à le déverrouiller.
+It opens in %s. Tap it again then to collect coins, or open it sooner with coins. One chest unlocks at a time. | Se abre en %s. Entonces tócalo otra vez para recoger monedas, o ábrelo antes con monedas. Se desbloquea un cofre a la vez. | Il s'ouvre dans %s. Touche-le alors pour récupérer des pièces, ou ouvre-le plus tôt avec des pièces. Un seul coffre se déverrouille à la fois.
+Win 3 levels to earn another chest. | Gana 3 niveles para conseguir otro cofre. | Gagne 3 niveaux pour obtenir un autre coffre.
+The Battle Pass is open! Hearts left on a win become stars, and stars climb the tiers for coins, critters and more. | ¡El Pase de batalla está abierto! Los corazones que te quedan al ganar se vuelven estrellas, y las estrellas te suben de etapa para conseguir monedas, criaturas y más. | Le Passe de combat est ouvert! Les cœurs restants à la victoire deviennent des étoiles, et les étoiles te font grimper les paliers pour gagner des pièces, des bestioles et plus encore.
+And the 7-Day Eggsperience: three quests a day for a week, with coins for every day you finish. | Y la Huevoaventura de 7 días: tres misiones al día durante una semana, con monedas por cada día que completes. | Et l'Œufpérience de 7 jours : trois quêtes par jour pendant une semaine, avec des pièces pour chaque journée terminée.
+Our ship crash-landed on this planet! To get off it, we have to rebuild the camp and fix up the ship. | ¡Nuestra nave se estrelló en este planeta! Para salir de aquí tenemos que levantar el campamento y reparar la nave. | Notre vaisseau s'est écrasé sur cette planète! Pour repartir, il faut bâtir le camp et réparer le vaisseau.
+Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly! | Rescata a las criaturas de sus huevos, gana monedas y materiales, y el campamento crecerá. ¡Y luego, a volar! | Libère les bestioles de leurs œufs, gagne des pièces et des matériaux, et le camp grandira. Ensuite, on s'envole!
+The Daily Egg is here! A new egg every day -- crack it for coins and a streak. | ¡Llegó el huevo diario! Un huevo nuevo cada día: ábrelo para ganar monedas y sumar a tu racha. | L'œuf du jour est là! Un nouvel œuf chaque jour : ouvre-le pour gagner des pièces et prolonger ta série.
+Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship. | ¡Construye tu campamento! Toca un signo más para construir o mejorar. Cada grupo de lugares terminado sube el nivel del campamento: en el nivel 5 se abre tu nave. | Construis ton camp! Touche un plus pour construire ou améliorer. Chaque groupe d'endroits terminé augmente le niveau du camp : au niveau 5, ton vaisseau s'ouvre.
+
+# -- reminders
+Your chest is ready! 🎁 | ¡Tu cofre está listo! 🎁 | Ton coffre est prêt! 🎁
+Come open it and grab your coins. | Ven a abrirlo y toma tus monedas. | Viens l'ouvrir et prendre tes pièces.
+Your build is finished! 🏕️ | ¡Tu obra está terminada! 🏕️ | Ton chantier est terminé! 🏕️
+The critters are done building. Come see your camp! | Las criaturas terminaron de construir. ¡Ven a ver tu campamento! | Les bestioles ont fini de construire. Viens voir ton camp!
+Your expedition is back! 🧭 | ¡Volvió tu expedición! 🧭 | Ton expédition est de retour! 🧭
+Your critters are home with their haul. Come collect it! | Tus criaturas volvieron con su botín. ¡Ven a recogerlo! | Tes bestioles sont rentrées avec leur butin. Viens le récupérer!
+Your welcome-back gift is ready! 🎁 | ¡Tu regalo está listo! 🎁 | Ton cadeau est prêt! 🎁
+Coins, Bombs and Any Pieces are waiting in your Inbox. | Monedas, bombas y comodines te esperan en el buzón. | Des pièces, des bombes et des jokers t'attendent dans ta boîte de réception.
+Keep your %d-day streak going! 🔥 | ¡Mantén tu racha de %d días! 🔥 | Continue ta série de %d jours! 🔥
+A new Daily Egg is waiting to be cracked. | Un nuevo huevo diario te espera. | Un nouvel œuf du jour t'attend.
+A new Daily Egg is here! 🥚 | ¡Llegó un nuevo huevo diario! 🥚 | Un nouvel œuf du jour est là! 🥚
+Crack today's egg for coins and a streak. | Abre el huevo de hoy para ganar monedas y sumar a tu racha. | Ouvre l'œuf d'aujourd'hui pour gagner des pièces et prolonger ta série.
+A critter is still stuck in its egg! 🥚 | ¡Una criatura sigue atrapada en su huevo! 🥚 | Une bestiole est encore coincée dans son œuf! 🥚
+Come back and rescue the next one. | Vuelve y rescata a la siguiente. | Reviens libérer la prochaine.
+The critters miss you! 💛 | ¡Las criaturas te extrañan! 💛 | Tu manques aux bestioles! 💛
+Your camp is waiting -- come rescue the next critter. | Tu campamento te espera: ven a rescatar a la próxima criatura. | Ton camp t'attend : viens libérer la prochaine bestiole.
+
+# -- the 7-Day Eggsperience
+7-Day Eggsperience | Huevoaventura de 7 días | Œufpérience de 7 jours
+Holiday Edition | Edición festiva | Édition des fêtes
+A new day of quests unlocks every day. Finish a day's three quests for coins, and all seven days for the grand prize! | Cada día se desbloquean misiones nuevas. ¡Completa las tres del día para ganar monedas y los siete días para el gran premio! | De nouvelles quêtes se débloquent chaque jour. Termine les trois quêtes du jour pour des pièces, et les sept jours pour le grand prix!
+Day %d | Día %d | Jour %d
+Day %d -- Grand Prize | Día %d: gran premio | Jour %d : grand prix
+Every day claimed -- well done! | Reclamaste todos los días: ¡bien hecho! | Tous les jours récupérés : bravo!
+%d of %d days claimed | %d de %d días reclamados | %d jours récupérés sur %d
+TODAY | HOY | AUJ.
+Grand Prize | Gran premio | Grand prix
+%s on Day %d | %s el día %d | %s le jour %d
+%s all week | %s en la semana | %s toute la semaine
+Reach level %d | Llega al nivel %d | Atteins le niveau %d
+Reach level | Llega al nivel | Atteins le niveau
+Clear %d pieces | Revienta %d piezas | Fais éclater %d blocs
+Use 1 booster | Usa 1 potenciador | Utilise 1 bonus
+Use %d boosters | Usa %d potenciadores | Utilise %d bonus
+Reach Collection level %d | Llega al nivel %d de Colección | Atteins le niveau %d de Collection
+Send a sticker | Envía un sticker | Envoie un autocollant
+Send %d stickers | Envía %d stickers | Envoie %d autocollants
+Win 1 level | Gana 1 nivel | Gagne 1 niveau
+Win %d levels | Gana %d niveles | Gagne %d niveaux
+Win 1 level flawless | Gana 1 nivel perfecto | Gagne 1 niveau sans faute
+Win %d levels flawless | Gana %d niveles perfectos | Gagne %d niveaux sans faute
+Complete a Daily Egg | Completa un huevo diario | Termine un œuf du jour
+Open %d chests | Abre %d cofres | Ouvre %d coffres
+Play a challenge level | Juega un nivel de desafío | Joue un niveau de défi
+Win a challenge level | Gana un nivel de desafío | Gagne un niveau de défi
+Log in | Inicia sesión | Connecte-toi
+Log in %d days | Entra al juego %d días | Connecte-toi %d jours
+Go up a Collection level | Sube un nivel de Colección | Monte d'un niveau de Collection
+Buy or upgrade %d critters | Compra o mejora %d criaturas | Achète ou améliore %d bestioles
+Win %d levels without losing a life | Gana %d niveles sin perder una vida | Gagne %d niveaux sans perdre de vie
+
+# -- battle pass
+Battle Pass | Pase de batalla | Passe de combat
+Harvest Feast | Fiesta de la cosecha | Festin des récoltes
+Winter Wonderland | Maravilla invernal | Féerie d'hiver
+Midnight Sparkle | Brillo de medianoche | Éclats de minuit
+Love in Bloom | Amor en flor | L'amour en fleurs
+Tier Skips | Saltos de etapa | Sauts de palier
+Tier Skip | Salto de etapa | Saut de palier
+%dx Stars Weekend! | ¡Fin de semana de estrellas x%d! | Week-end étoiles x%d!
+Stars Weekend! | ¡Finde de estrellas! | Week-end étoiles!
+Pass Tickets | Boletos de pase | Tickets de passe
+Season %d | Temporada %d | Saison %d
+Season | Temporada | Saison
+Quests | Misiones | Quêtes
+PREMIUM | = | =
+Daily | Diario | Jour
+Weekly | Semanal | Semaine
+Buy next tier | Comprar etapa | Acheter un palier
+Unlock Premium | Obtener Premium | Obtenir Premium
+Premium unlocked for this season | Premium desbloqueado esta temporada | Premium débloqué pour cette saison
+%s / %s stars to a Bonus Chest | %s / %s estrellas para un cofre extra | %s / %s étoiles pour un coffre bonus
+%s / %s stars to Tier %d | %s / %s estrellas para la etapa %d | %s / %s étoiles pour le palier %d
+Buy Tier %d | Comprar etapa %d | Acheter le palier %d
+Each one moves your pass up a whole tier. Look out for them in gifts in your inbox. | Cada uno sube tu pase una etapa completa. Búscalos en los regalos del buzón. | Chacun fait monter ton passe d'un palier entier. Surveille les cadeaux de ta boîte de réception.
+Use one to move up to Tier %d right now? | ¿Usar uno para subir a la etapa %d ahora? | En utiliser un pour passer au palier %d tout de suite?
+You're at the top tier! Your Tier Skips keep for next season. | ¡Estás en la última etapa! Tus saltos se guardan para la próxima temporada. | Tu es au dernier palier! Tes sauts de palier sont gardés pour la saison prochaine.
+Use 1 | Usar 1 | En utiliser 1
+Use %d | Usar %d | En utiliser %d
+Collect %d to unlock the Premium Pass for free. Find them on the pass's tiers, and in gifts in your inbox. They keep from season to season. | Junta %d para desbloquear gratis el Pase Premium. Están en las etapas del pase y en los regalos del buzón. Se guardan de una temporada a otra. | Réunis-en %d pour débloquer gratuitement le Passe Premium. On les trouve sur les paliers du passe et dans les cadeaux de ta boîte de réception. Ils se gardent d'une saison à l'autre.
+Premium is already on this season. Your tickets keep for the next one. | Ya tienes Premium esta temporada. Tus boletos se guardan para la próxima. | Premium est déjà actif cette saison. Tes tickets sont gardés pour la prochaine.
+Use %d to unlock this season's Premium Pass? | ¿Usar %d para desbloquear el Pase Premium de esta temporada? | En utiliser %d pour débloquer le Passe Premium de cette saison?
+Bonus Chest | Cofre extra | Coffre bonus
+Bonus Chest x%d | Cofre extra x%d | Coffre bonus x%d
+Every %d stars after Tier %d | Cada %d estrellas tras la etapa %d | Toutes les %d étoiles après le palier %d
+Every %d stars | Cada %d estrellas | Toutes les %d étoiles
+%d / %d stars | %d / %d estrellas | %d / %d étoiles
+%d Bonus Chests | %d cofres extra | %d coffres bonus
+%d more to open | %d más por abrir | encore %d à ouvrir
+Sticker | = | =
+Ticket | Boleto | Ticket
+This week | Esta semana | Cette semaine
+Last week | La semana pasada | La semaine dernière
+%d weeks ago | Hace %d semanas | Il y a %d semaines
+How the Battle Pass Works | Cómo funciona el Pase de batalla | Comment fonctionne le Passe de combat
+1. Win levels to earn stars -- one for every heart you have left, and 2 more when you ace a level (win it on your first try). Quests give more.\n2. Stars climb the tiers.\n3. Tap a reached tier's reward to collect it.\n4. Past the last tier, every %d stars fills a Bonus Chest. | 1. Gana niveles para conseguir estrellas: una por cada corazón que te quede y 2 más si ganas al primer intento. Las misiones dan más.\n2. Las estrellas te suben de etapa.\n3. Toca la recompensa de una etapa alcanzada para recogerla.\n4. Después de la última etapa, cada %d estrellas llenan un cofre extra. | 1. Gagne des niveaux pour obtenir des étoiles : une par cœur restant, et 2 de plus si tu réussis du premier coup. Les quêtes en donnent aussi.\n2. Les étoiles font grimper les paliers.\n3. Touche la récompense d'un palier atteint pour la récupérer.\n4. Après le dernier palier, chaque tranche de %d étoiles remplit un coffre bonus.
+Premium Pass | Pase Premium | Passe Premium
+Yours! | ¡Es tuyo! | À toi!
+A bigger reward on every tier: more coins or building materials, bombs, and more time skips every 5th tier. | Una recompensa mayor en cada etapa: más monedas o materiales, bombas y más saltos de tiempo cada 5 etapas. | Une plus grosse récompense à chaque palier : plus de pièces ou de matériaux, des bombes, et plus de sauts de temps tous les 5 paliers.
+%s at tier %d. | %s en la etapa %d. | %s au palier %d.
+%s at tier %d -- only here. | %s en la etapa %d: solo aquí. | %s au palier %d, uniquement ici.
+A free %s fix or upgrade at tier %d. | Una reparación o mejora gratis en la etapa {2}: {1}. | Une réparation ou amélioration gratuite au palier {2} : {1}.
+%s (tier %d) | %s (etapa %d) | %s (palier %d)
+Stickers to send on the leaderboards: %s. | Stickers para enviar en las clasificaciones: %s. | Des autocollants à envoyer dans les classements : %s.
+A 4th chest slot, with two chests unlocking at once. | Un 4.º espacio para cofres, con dos cofres desbloqueándose a la vez. | Une 4e place de coffre, avec deux coffres déverrouillés à la fois.
+Chests unlock %d%% faster. | Los cofres se desbloquean un %d%% más rápido. | Les coffres s'ouvrent %d %% plus vite.
++%d%% on every coin you earn, all season. | +%d%% en cada moneda que ganes, toda la temporada. | +%d %% sur chaque pièce gagnée, toute la saison.
+Bonus Chests after the last tier hold %dx the coins and materials. | Los cofres extra tras la última etapa traen x%d monedas y materiales. | Les coffres bonus après le dernier palier contiennent %d fois plus de pièces et de matériaux.
+You are on tier %d, so buying now unlocks right away: %s coins, %d bombs, %d building materials and %d time skips. | Estás en la etapa %d; si compras ahora recibes al instante: %s monedas, %d bombas, %d materiales y %d saltos de tiempo. | Tu es au palier %d : en achetant maintenant, tu reçois tout de suite %s pièces, %d bombes, %d matériaux et %d sauts de temps.
+Buy Pass | Comprar pase | Acheter le passe
+The store isn't available yet -- check back soon! | La tienda aún no está disponible: ¡vuelve pronto! | La boutique n'est pas encore disponible : reviens bientôt!
+
+# -- clubs
+Join | Unirse | Rejoindre
+Search | Buscar | Chercher
+Create | Crear | Créer
+Search clubs by name | Buscar clubes por nombre | Chercher un club par nom
+Type a club name to search. | Escribe el nombre de un club para buscar. | Écris le nom d'un club pour chercher.
+No clubs match "%s". | No hay clubes que coincidan con "%r". | Aucun club ne correspond à "%r".
+No clubs found. | No se encontraron clubes. | Aucun club trouvé.
+%d/%d members | %d/%d miembros | %d/%d membres
+View | Ver | Voir
+Club name | Nombre del club | Nom du club
+Name your club | Ponle nombre a tu club | Nomme ton club
+Badge | Insignia | Badge
+Create Club | Crear club | Créer un club
+Club names are %d-%d letters, numbers or spaces. | Los nombres de club tienen de %d a %d letras, números o espacios. | Un nom de club comporte de %d à %d lettres, chiffres ou espaces.
+You'll lead your own club -- others can find and join it. | Liderarás tu propio club: otros podrán encontrarlo y unirse. | Tu dirigeras ton propre club : les autres pourront le trouver et le rejoindre.
+Tap Edit to leave a note for your club. | Toca Editar para dejar una nota a tu club. | Touche Modifier pour laisser un mot à ton club.
+No note yet. | Aún no hay nota. | Pas encore de mot.
+Club | = | =
+Leaderboard | Clasificación | Classement
+Leave Club | Salir del club | Quitter le club
+Leave %s? | ¿Salir de %r? | Quitter %r?
+%s ago | hace %s | il y a %s
+Founded | Fundado | Fondé
+Joined | Te uniste | Rejoint
+Say something nice | Di algo amable | Écris un mot gentil
+No messages yet -- say hello! | Aún no hay mensajes: ¡saluda! | Pas encore de messages : dis bonjour!
+just now | justo ahora | à l'instant
+%s (You) | %r (tú) | %r (toi)
+%s in club | %s en el club | %s dans le club
+%s (Your Club) | %r (tu club) | %r (ton club)
+Leave? | ¿Salir? | Quitter?
+You can join another club, or come back, any time. | Puedes unirte a otro club, o volver, cuando quieras. | Tu peux rejoindre un autre club, ou revenir, à tout moment.
+Stay | Quedarse | Rester
+Join a Club! | ¡Únete a un club! | Rejoins un club!
+Team up with other hatchers. | Haz equipo con otros jugadores. | Fais équipe avec d'autres joueurs.
+Every star you earn counts for your club. | Cada estrella que ganas cuenta para tu club. | Chaque étoile gagnée compte pour ton club.
+Top clubs each week win coins -- and you can chat! | Los mejores clubes de la semana ganan monedas, ¡y pueden chatear! | Les meilleurs clubs de la semaine gagnent des pièces, et on peut discuter!
+Club is full | El club está lleno | Club complet
+Join Club | Unirse al club | Rejoindre le club
+Club Note | Nota del club | Mot du club
+Club Badge | Insignia del club | Badge du club
+Leader | Líder | Chef
+Officer | Oficial | Officier
+Member | Miembro | Membre
+Club Leaderboard | Clasificación de clubes | Classement des clubs
+
+# -- collection
+Critters | Criaturas | Bestioles
+Sets | Conjuntos | Ensembles
+Your Collection | Tu colección | Ta collection
+Collection Level %d | Nivel de Colección %d | Niveau de Collection %d
+Collection Level %d! | ¡Nivel de Colección %d! | Niveau de Collection %d!
+1 of %d critters collected | 1 de %d criaturas | 1 bestiole sur %d
+%d of %d critters collected | %d de %d criaturas | %d bestioles sur %d
+Sets complete  %d/%d | Conjuntos completos  %d/%d | Ensembles terminés  %d/%d
+Collect every critter in a set to win its coins, then level them all up to rank the set up for more! | Reúne todas las criaturas de un conjunto para ganar sus monedas. ¡Luego súbelas de nivel para subir de rango y ganar más! | Réunis toutes les bestioles d'un ensemble pour gagner ses pièces, puis fais-les monter de niveau pour augmenter son rang et gagner plus!
+Rank %d/%d | Rango %d/%d | Rang %d/%d
+Complete! | ¡Completo! | Terminé!
+Rank %d ready! | ¡Rango %d listo! | Rang %d prêt!
+Christmas Special | Especial de Navidad | Spécial Noël
+New Year Special | Especial de Año Nuevo | Spécial Nouvel An
+Valentine's Special | Especial de San Valentín | Spécial Saint-Valentin
+Season Special | Especial de temporada | Spécial saison
+This season's set: %dx coins! | Conjunto de la temporada: ¡monedas x%d! | Ensemble de la saison : pièces x%d!
+%d/%d at Lv %d | %d/%d en nv. %d | %d/%d au niv. %d
+MAX RANK | RANGO MÁXIMO | RANG MAX
+Claim Rank %d | Reclamar rango %d | Récupérer le rang %d
+Level them all to Lv %d | Súbelas todas al nv. %d | Monte-les toutes au niv. %d
+Christmas | Navidad | Noël
+New Year | Año Nuevo | Nouvel An
+Valentine's | San Valentín | Saint-Valentin
+Not yet yours | Aún no es tuya | Pas encore à toi
+Your profile critter | Tu criatura de perfil | Ta bestiole de profil
+Tap its tile to make it your profile critter | Toca su ficha para usarla en tu perfil | Touche sa case pour en faire ta bestiole de profil
+Only in the Battle Pass | Solo en el Pase de batalla | Uniquement dans le Passe de combat
+Battle Pass reward | Recompensa del Pase de batalla | Récompense du Passe de combat
+Buy | Comprar | Acheter
++%d%% materials on every win | +%d%% materiales en cada victoria | +%d %% de matériaux à chaque victoire
+Your critters  %d | Tus criaturas  %d | Tes bestioles  %d
+Still to collect  %d | Por conseguir  %d | À obtenir  %d
+Here's %s coins! Tap Buy to adopt %s. | ¡Aquí tienes %s monedas! Toca Comprar para adoptar a %s. | Voici %s pièces! Touche Acheter pour adopter %s.
+Here's %s coins! | ¡Aquí tienes %s monedas! | Voici %s pièces!
+%s is yours! Each Collection level adds +1%% building materials on every win. | ¡Ya tienes a %s! Cada nivel de Colección suma +1%% de materiales en cada victoria. | %s est à toi! Chaque niveau de Collection ajoute +1 %% de matériaux à chaque victoire.
+Each Collection level adds +1% building materials on every win. Tap a critter you own to make it your profile critter. | Cada nivel de Colección suma +1% de materiales en cada victoria. Toca una criatura que tengas para usarla en tu perfil. | Chaque niveau de Collection ajoute +1 % de matériaux à chaque victoire. Touche une bestiole que tu as pour en faire ta bestiole de profil.
+Snack Time | Hora de merendar | L'heure du goûter
+Pet Pals | Mascotas amigas | Copains à poils
+In the Garden | En el jardín | Au jardin
+Family Tree | Árbol familiar | Arbre généalogique
+Camp Crew | Equipo del campamento | Équipe du camp
+Doctor's Office | Consultorio | Cabinet du docteur
+Out & About | De paseo | En balade
+Splash Zone | Zona acuática | Zone aquatique
+Snow Day | Día de nieve | Jour de neige
+Showtime | A escena | En scène
+Royal Court | Corte real | Cour royale
+Magic & Myth | Magia y mitos | Magie et mythes
+
+# -- leaderboards
+Daily Leaderboard | Clasificación diaria | Classement du jour
+Weekly Leaderboard | Clasificación semanal | Classement de la semaine
+Season Leaderboard | Clasificación de temporada | Classement de la saison
+Win levels to earn stars -- one for every heart you had left. Top 3 each day win coins. | Gana niveles para conseguir estrellas: una por cada corazón que te quede. Los 3 mejores del día ganan monedas. | Gagne des niveaux pour obtenir des étoiles : une par cœur restant. Les 3 premiers du jour gagnent des pièces.
+Stars add up across the week. Top 3 each week win coins. | Las estrellas se suman durante la semana. Los 3 mejores ganan monedas. | Les étoiles s'additionnent toute la semaine. Les 3 premiers gagnent des pièces.
+Stars add up all season -- it ends with the Battle Pass season. Top 3 win coins. | Las estrellas se suman toda la temporada, hasta que termine el Pase de batalla. Los 3 mejores ganan monedas. | Les étoiles s'additionnent toute la saison, jusqu'à la fin du Passe de combat. Les 3 premiers gagnent des pièces.
+Climb the Leaderboards | Sube en las clasificaciones | Grimpe dans les classements
+Win levels to earn stars. | Gana niveles para conseguir estrellas. | Gagne des niveaux pour obtenir des étoiles.
+Climb the daily, weekly and season boards. | Sube en las clasificaciones diaria, semanal y de temporada. | Grimpe dans les classements du jour, de la semaine et de la saison.
+Finish top 3 on a board of 10 or more players to win coins -- collect them on Home when it resets. | Termina entre los 3 primeros de una clasificación de 10 jugadores o más para ganar monedas: recógelas en Inicio cuando se reinicie. | Termine dans les 3 premiers d'un classement de 10 joueurs ou plus pour gagner des pièces : récupère-les à l'Accueil après la remise à zéro.
+Tap a player to send them a sticker. | Toca a un jugador para enviarle un sticker. | Touche un joueur pour lui envoyer un autocollant.
+Only you so far -- win levels to stay on top! | Solo estás tú por ahora: ¡gana niveles para seguir en la cima! | Tu es seul pour l'instant : gagne des niveaux pour rester en tête!
+Can't reach the leaderboard right now. Check your connection. | No se puede cargar la clasificación. Revisa tu conexión. | Classement inaccessible pour l'instant. Vérifie ta connexion.
+Loading the leaderboard... | Cargando la clasificación... | Chargement du classement...
+Send %s a sticker | Envía un sticker a %r | Envoyer un autocollant à %r
+You can send another in %s | Puedes enviar otro en %s | Tu pourras en renvoyer un dans %s
+Block | Bloquear | Bloquer
+Blocked | Bloqueado | Bloqué
+Report Name | Reportar nombre | Signaler le nom
+Reported | Reportado | Signalé
+Thanks -- we'll take a look. | Gracias, lo revisaremos. | Merci, on va regarder ça.
+Couldn't send that to %s. Try again in a bit. | No se pudo enviar a %r. Inténtalo en un rato. | Impossible de l'envoyer à %r. Réessaie dans un moment.
+%s sent to %s! | ¡%s enviado a %r! | %s envoyé à %r!
+You got a sticker! | ¡Recibiste un sticker! | Tu as reçu un autocollant!
+You got stickers! | ¡Recibiste stickers! | Tu as reçu des autocollants!
+sent you "%s" | te envió "%s" | t'a envoyé "%s"
+Tap one to send it. | Toca uno para enviarlo. | Touches-en un pour l'envoyer.
+Sent "%s" to %s! | ¡Enviaste "%s" a %r! | "%s" envoyé à %r!
+Couldn't send it. Check your connection. | No se pudo enviar. Revisa tu conexión. | Envoi impossible. Vérifie ta connexion.
+More stickers come from the Battle Pass. | Consigue más stickers en el Pase de batalla. | D'autres autocollants t'attendent dans le Passe de combat.
+Aww... | Ohhh... | Oooh...
+Congrats! | ¡Felicidades! | Bravo!
+Ho Ho Ho! | ¡Jo jo jo! | Ho ho ho!
+Brrr! | ¡Brrr! | Brrr!
+For You! | ¡Para ti! | Pour toi!
+Cozy! | ¡Qué calentito! | Bien au chaud!
+Party! | ¡Fiesta! | La fête!
+Countdown! | ¡Cuenta atrás! | Compte à rebours!
+Cheers! | ¡Salud! | Santé!
+Boom! | ¡Bum! | Boum!
+
+# -- shop
+Hatcher's Hoard | Tesoro del criador | Trésor d'éleveur
+Starter | Inicial | Débutant
+Value | Ahorro | Éco
+Mega | = | Méga
+%s Bundle | Paquete %s | Lot %s
+Featured Sale | Oferta destacada | Offre vedette
+Remove Ads | Quitar anuncios | Enlever les pubs
+Memberships | Membresías | Abonnements
+Bundles | Paquetes | Lots
+Coins | Monedas | Pièces
+Materials | Materiales | Matériaux
+Boosters | Potenciadores | Bonus
+Deals | Ofertas | Offres
+Exclusive this season | Exclusivo de esta temporada | Exclusif cette saison
+Plus coins, boosters, and more on every tier! | ¡Y monedas, potenciadores y más en cada etapa! | Des pièces, des bonus et plus à chaque palier!
+Pass-only critters | Criaturas solo del pase | Bestioles exclusives
+A 4th chest slot | 4.º espacio para cofres | Une 4e place de coffre
+Chests %d%% faster | Cofres %d%% más rápidos | Coffres %d %% plus rapides
++%d%% coins all season | +%d%% monedas toda la temporada | +%d %% de pièces toute la saison
+Unlocks tier 1's rewards right away! | ¡Desbloquea al instante la etapa 1! | Débloque tout de suite le palier 1!
+Unlocks your %d tiers' rewards right away! | ¡Desbloquea al instante tus %d etapas! | Débloque tout de suite tes %d paliers!
+See the Pass | Ver el pase | Voir le passe
+Premium active | Premium activo | Premium actif
+Unlock | Desbloquear | Débloquer
+No Ads Pass | Pase sin anuncios | Passe sans pub
+Never watch an ad again | No vuelvas a ver un anuncio | Plus jamais de pub
++%d%% on every coin you earn | +%d%% en cada moneda que ganes | +%d %% sur chaque pièce gagnée
+Chests unlock %d%% faster | Cofres un %d%% más rápidos | Coffres %d %% plus rapides
+Active | Activo | Actif
+LIFETIME | DE POR VIDA | À VIE
+%s now | %s ahora | %s maintenant
+%s every day, by mail | %s al día, en el buzón | %s par jour, par courrier
++%d%% coins on level wins | +%d%% monedas al ganar niveles | +%d %% de pièces par victoire
++%d%% materials on level wins | +%d%% materiales al ganar niveles | +%d %% de matériaux par victoire
+Builds and chests %d%% faster | Obras y cofres un %d%% más rápidos | Chantiers et coffres %d %% plus rapides
+BEST VALUE | MEJOR OFERTA | MEILLEURE OFFRE
+MOST POPULAR | MÁS POPULAR | LE PLUS POPULAIRE
+You have %s | Tienes %s | Tu en as %s
+Back tomorrow | Vuelve mañana | Reviens demain
+Free now, %d more later | Gratis ahora, %d más después | Gratuit maintenant, %d de plus après
+%d more today | %d más hoy | encore %d aujourd'hui
+1 ad left today | Queda 1 anuncio hoy | Encore 1 pub aujourd'hui
+%d ads left today | Quedan %d anuncios hoy | Encore %d pubs aujourd'hui
+Free Materials | Materiales gratis | Matériaux gratuits
+Free Coins | Monedas gratis | Pièces gratuites
+Watch a short ad to earn %s. | Mira un anuncio corto para ganar %s. | Regarde une courte pub pour gagner %s.
+The ad didn't finish -- nothing this time. | El anuncio no terminó: esta vez no hay premio. | La pub n'est pas allée jusqu'au bout : rien cette fois.
+You earned %s! | ¡Ganaste %s! | Tu as gagné %s!
+Watch Ad | Ver anuncio | Voir une pub
+Watch | Ver | Voir
+Ad playing... | Reproduciendo anuncio... | Pub en cours...
+Loading ad... | Cargando anuncio... | Chargement de la pub...
+Hatchling | Polluelo | Poussin
+Coin Club | Club de monedas | Club des pièces
+Material Club | Club de materiales | Club des matériaux
+Time Saver | Ahorratiempo | Gain de temps
+Hatch Day Feast | Festín del cascarón | Festin d'éclosion
+Christmas Feast | Festín navideño | Festin de Noël
+Starter Sprinkle | Lluvia inicial | Pluie de départ
+Flash Sale | Oferta relámpago | Vente éclair
+
+# -- snowball fight
+Snowball Fight | Guerra de nieve | Bataille de neige
+Top Throwers | Mejores lanzadores | Meilleurs lanceurs
+Team Gingerbread | Equipo Jengibre | Équipe Pain d'épices
+Team Snowman | Equipo Muñeco de nieve | Équipe Bonhomme de neige
+Gingerbread | Jengibre | Pain d'épices
+your team | tu equipo | ton équipe
+The next Snowball Fight starts on Monday. Pop pieces Monday to Friday to throw snowballs for your team! | La próxima guerra de nieve empieza el lunes. ¡Revienta piezas de lunes a viernes para lanzar bolas de nieve por tu equipo! | La prochaine bataille de neige commence lundi. Fais éclater des blocs du lundi au vendredi pour lancer des boules de neige pour ton équipe!
+That was the last Snowball Fight of the season. Thanks for playing! | Esa fue la última guerra de nieve de la temporada. ¡Gracias por jugar! | C'était la dernière bataille de neige de la saison. Merci d'avoir joué!
+MASH! | ¡DALE! | TAPE!
+You're on %s! | ¡Estás en el %s! | Tu es dans l'%s!
+How to earn snowballs | Cómo conseguir bolas de nieve | Comment gagner des boules de neige
+Play any level: every piece you pop throws 1 snowball for your team. | Juega cualquier nivel: cada pieza que revientas lanza 1 bola de nieve por tu equipo. | Joue n'importe quel niveau : chaque bloc éclaté lance 1 boule de neige pour ton équipe.
+Giant Snowball: mash the Giant Snowball button for %d-%d snowballs, once every %d hours. | Bola gigante: toca el botón sin parar para lanzar de %d a %d bolas de nieve, una vez cada %d horas. | Boule géante : tape sur le bouton sans t'arrêter pour lancer de %d à %d boules, une fois toutes les %d heures.
+Throw enough for the prizes below, and %d by Friday night to share the team prize. | Lanza suficientes para los premios de abajo, y %d antes del viernes por la noche para compartir el premio del equipo. | Lances-en assez pour les prix ci-dessous, et %d avant vendredi soir pour partager le prix d'équipe.
+Giant Snowball | Bola gigante | Boule géante
+Giant Snowball! +%d snowballs for %s | ¡Bola gigante! +%d bolas de nieve para el %s | Boule géante! +%d boules de neige pour l'%s
+THROW IT! | ¡LÁNZALA! | LANCE!
+Tap, then mash as fast as you can for %d seconds: %d-%d snowballs. | Toca y sigue tocando lo más rápido que puedas durante %d segundos: de %d a %d bolas de nieve. | Touche, puis tape le plus vite possible pendant %d secondes : de %d à %d boules de neige.
+Ready in %s | Lista en %s | Prête dans %s
+Rolling a new one. You can throw a Giant Snowball every %d hours. | Formando otra. Puedes lanzar una bola gigante cada %d horas. | On en roule une autre. Tu peux lancer une boule géante toutes les %d heures.
+Who's thrown the most snowballs for each team this week. Each team's top 3 win coins when it ends! | Quién lanzó más bolas de nieve por cada equipo esta semana. ¡Los 3 mejores de cada equipo ganan monedas al terminar! | Qui a lancé le plus de boules de neige pour chaque équipe cette semaine. Les 3 premiers de chaque équipe gagnent des pièces à la fin!
+The Top Throwers board isn't available right now. | La lista de mejores lanzadores no está disponible ahora. | Le classement des lanceurs n'est pas disponible pour l'instant.
+Only you so far -- pop pieces to stay on top! | Solo estás tú por ahora: ¡revienta piezas para seguir en la cima! | Tu es seul pour l'instant : fais éclater des blocs pour rester en tête!
+Nobody on %s has thrown yet. | Nadie del %s ha lanzado todavía. | Personne dans l'%s n'a encore lancé.
+Loading the top throwers... | Cargando los mejores lanzadores... | Chargement des meilleurs lanceurs...
+VS | = | =
+Your snowballs | Tus bolas de nieve | Tes boules de neige
+Every piece you pop throws one for your team. | Cada pieza que revientas lanza una por tu equipo. | Chaque bloc éclaté en lance une pour ton équipe.
+Throw %s | Lanza %s | Lances-en %s
+Team Prize | Premio del equipo | Prix d'équipe
+Winning team: %s coins | Equipo ganador: %s monedas | Équipe gagnante : %s pièces
+The other team: %s coins | El otro equipo: %s monedas | L'autre équipe : %s pièces
+Throw %d snowballs by Friday night to join in. | Lanza %d bolas de nieve antes del viernes por la noche para participar. | Lance %d boules de neige avant vendredi soir pour participer.
+%s won the Snowball Fight! | ¡El %s ganó la guerra de nieve! | L'%s a gagné la bataille de neige!
+%s won this time... | Esta vez ganó el %s... | L'%s a gagné cette fois...
+%d to %d | %d a %d | %d à %d
+you threw %s | lanzaste %s | tu en as lancé %s
+Throw %d next time to share the prize! | ¡Lanza %d la próxima vez para compartir el premio! | Lances-en %d la prochaine fois pour partager le prix!
+Your team is winning -- keep it up! | Tu equipo va ganando: ¡sigue así! | Ton équipe est en tête : continue!
+Your team is behind -- throw more snowballs! | Tu equipo va perdiendo: ¡lanza más bolas de nieve! | Ton équipe est derrière : lance plus de boules de neige!
+Snowball Fight Top Throwers | Mejores lanzadores de la guerra de nieve | Meilleurs lanceurs de la bataille de neige
+%s snowballs | %s bolas de nieve | %s boules de neige
+
+# -- streaks
+Daily Streaks | Rachas diarias | Séries quotidiennes
+LOGIN STREAK | RACHA DE VISITAS | SÉRIE DE CONNEXION
+DAILY EGG STREAK | RACHA DEL HUEVO DIARIO | SÉRIE DE L'ŒUF DU JOUR
+EVERY 7TH DAY IN A ROW | CADA 7 DÍAS SEGUIDOS | TOUS LES 7 JOURS DE SUITE
+%d bombs + %d time skips | %d bombas + %d saltos | %d bombes + %d sauts
+Plus coins every day you collect | Y monedas cada día que las recojas | Et des pièces chaque jour où tu passes
+Reward day! | ¡Día de premio! | Jour de récompense!
+1 day to the prize | Falta 1 día para el premio | Plus que 1 jour avant le prix
+%d days to the prize | Faltan %d días para el premio | Encore %d jours avant le prix
+Tap to collect %s coins! | ¡Toca para recoger %s monedas! | Touche pour récupérer %s pièces!
+Collected today | Recogido hoy | Récupéré aujourd'hui
+Come back tomorrow | Vuelve mañana | Reviens demain
+Crack today's Daily Egg to keep it going | Abre el huevo de hoy para mantenerla | Ouvre l'œuf du jour pour la continuer
+
+# -- intro and voyage
+Far, far away, a little ship full of eggs was sailing home... | Muy, muy lejos, una navecita llena de huevos volvía a casa... | Très, très loin, un petit vaisseau rempli d'œufs rentrait à la maison...
+Uh-oh! Engine trouble! | ¡Oh, no! ¡Falla el motor! | Oh non! Panne de moteur!
+CRASH! The eggs flew everywhere! | ¡CRASH! ¡Los huevos volaron por todas partes! | CRAC! Les œufs se sont éparpillés partout!
+Crack the eggs open to free the critters inside! | ¡Rompe los huevos para liberar a las criaturas! | Casse les œufs pour libérer les bestioles!
+Tap to start! | ¡Toca para empezar! | Touche pour commencer!
+Tap to explore! | ¡Toca para explorar! | Touche pour explorer!
+Tap to skip | Toca para saltar | Touche pour passer
+a giant acorn | una bellota gigante | un gland géant
+BONK! A giant acorn hit the ship! | ¡PUM! ¡Una bellota gigante golpeó la nave! | BONG! Un gland géant a frappé le vaisseau!
+a giant snowball | una bola de nieve gigante | une boule de neige géante
+WHUMP! A giant snowball hit the ship! | ¡PAF! ¡Una bola de nieve gigante golpeó la nave! | POUF! Une boule de neige géante a frappé le vaisseau!
+a runaway firework | un fuego artificial descontrolado | un feu d'artifice fou
+BANG! A firework hit the ship! | ¡BANG! ¡Un fuego artificial golpeó la nave! | BANG! Un feu d'artifice a frappé le vaisseau!
+a giant candy heart | un corazón de caramelo gigante | un cœur en sucre géant
+BOINK! A candy heart hit the ship! | ¡BOING! ¡Un corazón de caramelo golpeó la nave! | BOING! Un cœur en sucre a frappé le vaisseau!
+an asteroid | un asteroide | un astéroïde
+BONK! An asteroid hit the ship! | ¡PUM! ¡Un asteroide golpeó la nave! | BONG! Un astéroïde a frappé le vaisseau!
+Yay, we did it! The ship is fully fixed -- blast off! | ¡Lo logramos! La nave está reparada: ¡a despegar! | Youpi, on a réussi! Le vaisseau est réparé : décollage!
+Time to go! The patched-up ship will have to do... | ¡Hora de irse! Tendremos que ir con la nave remendada... | C'est l'heure! Le vaisseau rafistolé devra faire l'affaire...
+Smooth flying -- the ship is working perfectly! | Un vuelo tranquilo: ¡la nave funciona de maravilla! | Vol tranquille : le vaisseau marche à merveille!
+Look out! It's %s! | ¡Cuidado! ¡Es %s! | Attention! C'est %s!
+CRASH! Welcome to the Autumn Planet! | ¡CRASH! ¡Llegamos al planeta del otoño! | CRAC! Bienvenue sur la planète d'automne!
+CRASH! Welcome to the Snowy Planet! | ¡CRASH! ¡Llegamos al planeta nevado! | CRAC! Bienvenue sur la planète enneigée!
+CRASH! Welcome to the Starry Planet! | ¡CRASH! ¡Llegamos al planeta estrellado! | CRAC! Bienvenue sur la planète étoilée!
+CRASH! Welcome to the Sweetheart Planet! | ¡CRASH! ¡Llegamos al planeta del amor! | CRAC! Bienvenue sur la planète des amoureux!
+CRASH! Welcome to the New Planet! | ¡CRASH! ¡Llegamos a un planeta nuevo! | CRAC! Bienvenue sur la nouvelle planète!
++%s coins for fixing the ship! A new camp to build and a new ship to fix. | ¡+%s monedas por reparar la nave! Hay un campamento nuevo que construir y una nave nueva que reparar. | +%s pièces pour avoir réparé le vaisseau! Un nouveau camp à construire et un nouveau vaisseau à réparer.
+Rattle, clank, wobble... it's barely holding together! | Traca, clanc, tiembla... ¡apenas se sostiene! | Cling, clang, ça tremble... il tient à peine!
+Uh-oh! Bits are falling off! | ¡Oh, no! ¡Se le caen pedazos! | Oh non! Il perd des morceaux!
++%s coins! A new camp to build and a new ship to fix. | ¡+%s monedas! Hay un campamento nuevo que construir y una nave nueva que reparar. | +%s pièces! Un nouveau camp à construire et un nouveau vaisseau à réparer.
+
+# -- expeditions
+Fuel | Combustible | Carburant
+Expeditions | Expediciones | Expéditions
+Expedition | Expedición | Expédition
+Treasure Hunt | Búsqueda del tesoro | Chasse au trésor
+Supply Run | Viaje de suministros | Ravitaillement
+Fuel Dig | Excavación de combustible | Forage de carburant
+Back in %s | Vuelven en %s | Retour dans %s
+This week's team: the %s set. New expeditions in %s. | El equipo de la semana: %s. Nuevas expediciones en %s. | L'équipe de la semaine : %s. Nouvelles expéditions dans %s.
+All done! | ¡Todo listo! | Tout est fait!
+Build the Fuel Tank by the ship first -- it's one of your camp's first spots. Then dig for the fuel your ship needs this season. | Primero construye el tanque de combustible junto a la nave: es uno de los primeros lugares del campamento. Luego busca el combustible que la nave necesita esta temporada. | Construis d'abord le réservoir près du vaisseau : c'est l'un des premiers endroits du camp. Ensuite, va chercher le carburant dont ton vaisseau a besoin cette saison.
+All %d levels done this week! New expeditions in %s. | ¡Completaste los %d niveles de la semana! Nuevas expediciones en %s. | Les %d niveaux de la semaine sont terminés! Nouvelles expéditions dans %s.
+Brings back | Traen | Rapporte
+Send your critters off on expeditions to bring back coins, building materials and fuel for your ship -- and build the Fuel Tank to store it. | Envía a tus criaturas de expedición para traer monedas, materiales y combustible para tu nave, y construye el tanque para guardarlo. | Envoie tes bestioles en expédition pour rapporter des pièces, des matériaux et du carburant pour ton vaisseau, et construis le réservoir pour le stocker.
+Fuel tank | Tanque de combustible | Réservoir
+Full! The ship is fuelled for this season. | ¡Lleno! La nave tiene combustible para esta temporada. | Plein! Le vaisseau est prêt pour cette saison.
+Fill it before lift-off in 1 day to win this season's trophy. Fuel doesn't carry over to the next planet. | Llénalo antes del despegue, en 1 día, para ganar el trofeo de la temporada. El combustible no pasa al próximo planeta. | Remplis-le avant le décollage, dans 1 jour, pour gagner le trophée de la saison. Le carburant ne suit pas sur la prochaine planète.
+Fill it before lift-off in %d days to win this season's trophy. Fuel doesn't carry over to the next planet. | Llénalo antes del despegue, en %d días, para ganar el trofeo de la temporada. El combustible no pasa al próximo planeta. | Remplis-le avant le décollage, dans %d jours, pour gagner le trophée de la saison. Le carburant ne suit pas sur la prochaine planète.
+They're back! | ¡Volvieron! | Elles sont de retour!
+Send up to %d %s critters at Lv %d or higher. More critters, and higher levels, get back sooner. | Envía hasta %d criaturas del conjunto %s de nv. %d o más. Con más criaturas y niveles más altos vuelven antes. | Envoie jusqu'à %d bestioles de l'ensemble %s de niv. %d ou plus. Plus elles sont nombreuses et de haut niveau, plus vite elles reviennent.
+Not owned | No la tienes | Pas à toi
+Away | De viaje | En route
+Building | En obra | Au travail
+Pick who goes | Elige quién va | Choisis qui part
+No %s critters at Lv %d free this week | No hay criaturas libres del conjunto %s en nv. %d esta semana | Aucune bestiole libre de l'ensemble %s au niv. %d cette semaine
+Takes %s | Tarda %s | Durée : %s
+
+# -- the Collection's (i) and odds and ends
+Buy and upgrade critters with coins. Every critter level counts toward your Collection level, and each Collection level adds +1% to the building materials every win pays (and fills the mine under the ship faster). Your Camp level adds +1% coins per level. | Compra y mejora criaturas con monedas. Cada nivel de criatura cuenta para tu nivel de Colección, y cada nivel de Colección suma +1% a los materiales de cada victoria (y llena más rápido la mina bajo la nave). Cada nivel del campamento suma +1% de monedas. | Achète et améliore des bestioles avec des pièces. Chaque niveau de bestiole compte pour ton niveau de Collection, et chaque niveau de Collection ajoute +1 % aux matériaux de chaque victoire (et remplit plus vite la mine sous le vaisseau). Chaque niveau du camp ajoute +1 % de pièces.
+Tap a critter you own to make it your profile critter: it shows on Home, your Profile and the leaderboards. Finish a set (the Sets tab) to win its coins. | Toca una criatura que tengas para usarla en tu perfil: aparece en Inicio, en tu perfil y en las clasificaciones. Completa un conjunto (pestaña Conjuntos) para ganar sus monedas. | Touche une bestiole que tu as pour en faire ta bestiole de profil : elle apparaît à l'Accueil, sur ton profil et dans les classements. Termine un ensemble (onglet Ensembles) pour gagner ses pièces.
+Your camp and ship are built on Home -- tap the plus signs at the crash site. | Tu campamento y tu nave se construyen en Inicio: toca los signos más en el lugar del choque. | Ton camp et ton vaisseau se construisent à l'Accueil : touche les plus sur le lieu de l'écrasement.
+Bomb x%d | Bomba x%d | Bombe x%d
+Any Piece x%d | Comodín x%d | Joker x%d
+Rocks x%d | Rocas x%d | Rochers x%d

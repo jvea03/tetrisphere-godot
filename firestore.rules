@@ -192,8 +192,17 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'avatar', 'sticker', 't'])
         && okName(request.resource.data.name)
         && request.resource.data.avatar is int
-        && request.resource.data.sticker in ['angry', 'sad', 'congrats', 'jolly', 'snowman', 'gift', 'cocoa']
+        && request.resource.data.sticker in ['angry', 'sad', 'congrats', 'jolly', 'snowman', 'gift', 'cocoa', 'party', 'midnight', 'cheers', 'boom']
         && request.resource.data.t is int;
+    }
+
+    // Gifts for one player, added by hand in the Firebase console (which
+    // these rules don't bind): `to` is the player's uid. Only that player
+    // reads them (a query must ask for to == their uid) and deletes one once
+    // collected. No phone can write a gift.
+    match /gifts/{gift} {
+      allow read, delete: if signedIn() && resource.data.to == request.auth.uid;
+      allow create, update: if false;
     }
 
     // Who has each player name, so no two are the same: the id is a hash of the

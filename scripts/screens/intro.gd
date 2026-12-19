@@ -122,19 +122,28 @@ func _ready() -> void:
 	_caption_label.custom_minimum_size.x = 560.0
 	_caption.add_child(_caption_label)
 
-	var skip := TSUI.button(tr("TUT_SKIP"), TSUI.CARD, 24, Vector2(200, 60), 4)
+	var skip_label := tr("TUT_SKIP")
+	if skip_label == "" or skip_label == "TUT_SKIP":
+		skip_label = "Skip"
+	var skip := TSUI.button(skip_label, TSUI.CARD, 24, Vector2(200, 60), 4)
 	skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	skip.offset_left = -224.0
-	skip.offset_right = -24.0
+	var place_skip := func() -> void:   # in from a camera down the side (a foldable); wide enough for the translated Skip
+		skip.offset_left = -224.0 - TSUI.safe_right()
+		skip.offset_right = -24.0 - TSUI.safe_right()
+	place_skip.call()
+	get_viewport().size_changed.connect(place_skip)
 	skip.offset_top = top
 	skip.offset_bottom = top + 60.0
 	skip.pressed.connect(_finish.bind("skip"))
 	add_child(skip)
 
-	_tap_hint = TSUI.outlined(TSUI.label(tr("CUT_TAP_SKIP"), 44, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 12)
+	var tap_label := tr("CUT_TAP_SKIP")
+	if tap_label == "" or tap_label == "CUT_TAP_SKIP":
+		tap_label = "Tap to skip"
+	_tap_hint = TSUI.outlined(TSUI.label(tap_label, 44, TSUI.PINK, HORIZONTAL_ALIGNMENT_CENTER), TSUI.INK, 12)
 	_tap_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_tap_hint.offset_top = -170.0 - TSUI.safe_bottom()
-	_tap_hint.offset_bottom = -110.0 - TSUI.safe_bottom()
+	_tap_hint.offset_top = -78.0 - TSUI.safe_bottom()
+	_tap_hint.offset_bottom = -18.0 - TSUI.safe_bottom()   # under the eggs on the ground
 	_tap_hint.visible = false
 	add_child(_tap_hint)
 	_start_ahead()

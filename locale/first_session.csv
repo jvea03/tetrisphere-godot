@@ -21,6 +21,8 @@ CONSENT_BODY,"May we send anonymous usage statistics (like which levels are too 
 CONSENT_NO,"No thanks","No, gracias","Não, obrigado",Huwag na,"Tidak, terima kasih","नहीं, धन्यवाद"
 CONSENT_YES,Allow,Permitir,Permitir,Payagan,Izinkan,अनुमति दें
 NOTIFY_TITLE,Stay in the loop?,¿Te avisamos?,Quer receber avisos?,Gusto mo ng paalala?,Mau kami ingatkan?,याद दिलाएँ?
-NOTIFY_BODY,"We can let you know when a chest is ready, a build is done or a new Daily Egg hatches.","Podemos avisarte cuando un cofre esté listo, una construcción termine o salga un Huevo diario nuevo.","Podemos avisar quando um baú ficar pronto, uma construção terminar ou um Ovo diário novo aparecer.","Maaari naming ipaalam kapag handa na ang chest, tapos na ang build, o may bagong Daily Egg.","Kami bisa memberi tahu saat peti siap, bangunan selesai, atau Daily Egg baru menetas.","हम बता सकते हैं जब संदूक तैयार हो, निर्माण पूरा हो, या नया दैनिक अंडा आए।"
+NOTIFY_BODY,"We can let you know when a chest is ready, %s or a new Daily Egg hatches.","Podemos avisarte cuando un cofre esté listo, %s o salga un nuevo huevo diario.","Podemos avisar quando um baú ficar pronto, %s ou um Ovo diário novo aparecer.","Maaari naming ipaalam kapag handa na ang chest, %s, o may bagong Daily Egg.","Kami bisa memberi tahu saat peti siap, %s, atau Daily Egg baru menetas.","हम बता सकते हैं जब संदूक तैयार हो, %s, या नया दैनिक अंडा आए।"
+NOTIFY_WHEN_BUILD,a build is done,termine una obra,uma construção terminar,tapos na ang build,bangunan selesai,निर्माण पूरा हो
+NOTIFY_WHEN_EXPEDITION,an expedition is back,vuelva una expedición,uma expedição voltar,bumalik na ang ekspedisyon,ekspedisi sudah kembali,अभियान वापस आए
 NOTIFY_YES,"Yes, remind me","Sí, avísame","Sim, me avise",Oo ipaalala mo,Ya ingatkan saya,हाँ याद दिलाएँ
 NOTIFY_NO,Not now,Ahora no,Agora não,Hindi muna,Jangan sekarang,अभी नहीं

@@ -30,6 +30,8 @@ var _quests: VBoxContainer
 var _ends: Label
 var _prize_sub: Label
 var _prize_pips: HBoxContainer
+var _play: Button
+var _collect: Button   # in PLAY's place when the selected day's coins wait
 var _selected := 1
 var _xmas := false
 
@@ -49,15 +51,6 @@ func build() -> void:
 	var list := TSUI.vbox(14)
 	content.add_child(TSUI.scroll(list))
 	list.add_child(_banner())
-	if TSHunt.reward_message != "":
-		var toast := TSUI.card(TSUI.BUTTER, 20, 12, 3)
-		var row := TSUI.hbox(8)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		toast.add_child(row)
-		row.add_child(TSIcon.make("coin", 34))
-		row.add_child(TSUI.label(TSHunt.reward_message, 24, TSUI.INK))
-		list.add_child(toast)
-		TSHunt.reward_message = ""
 	_days = TSUI.hbox(6)
 	list.add_child(_days)
 	list.add_child(_day_panel())
@@ -68,6 +61,9 @@ func build() -> void:
 
 
 func _default_day() -> int:
+	for day in range(1, TSHunt.DAYS + 1):   # coins waiting first
+		if TSHunt.claimable(day):
+			return day
 	for day in range(1, TSHunt.DAYS + 1):
 		if TSHunt.day_unlocked(day) and not TSHunt.day_claimed(day):
 			return day
@@ -124,7 +120,12 @@ func _day_panel() -> Control:
 	pv.add_child(head)
 	_quests = TSUI.vbox(8)
 	pv.add_child(_quests)
+	_collect = TSUI.button("", TSUI.GREEN, 34, Vector2(0, 80))
+	_collect.pressed.connect(_on_collect)
+	pv.add_child(_collect)
+	TSUI.breathe(_collect)
 	var play := TSUI.button("PLAY", TSUI.PINK, 34, Vector2(0, 80))
+	_play = play
 	play.add_theme_color_override("font_color", Color.WHITE)
 	play.add_theme_color_override("font_hover_color", Color.WHITE)
 	play.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -159,6 +160,10 @@ func _refresh() -> void:
 	# The selected day's head: its reward still to earn, or claimed.
 	_day_title.text = "Day %d" % _selected + (" -- Grand Prize" if _selected == TSHunt.DAYS else "")
 	var claimed := TSHunt.day_claimed(_selected)
+	var ready := TSHunt.claimable(_selected)
+	_collect.visible = ready
+	_play.visible = not ready
+	_collect.text = "Collect %s coins" % TSProfile.fmt_coins(TSProfile.boost_earned_coins(int(TSHunt.DAY_REWARDS[_selected - 1])))
 	_day_status.add_theme_stylebox_override("panel", TSUI.sb(TSUI.MINT if claimed else TSUI.BUTTER, 99, 2, 0, 12))
 	var sr: HBoxContainer = _day_status.get_meta("row")
 	for c in sr.get_children():
@@ -185,12 +190,28 @@ func _refresh() -> void:
 	TSUI.juice(self)
 
 
+
+## Collect: the day's coins paid, with a ding and a burst of sparkles.
+func _on_collect() -> void:
+	var coins := TSHunt.claim(_selected)
+	if coins <= 0:
+		return
+	TSSfx.play("coin")
+	TSHaptics.light()
+	TSFX.sparkle_burst(self, _collect)
+	if wallet != null:
+		wallet.sync()
+	_selected = _default_day()
+	_refresh()
+
+
 ## A day's card: its number, a picture of where it stands (a tick, today's
 ## egg, a lock, or for Day 7 the grand chest) and what it pays.
 func _day_card(day: int) -> Control:
 	var unlocked := TSHunt.day_unlocked(day)
 	var done := TSHunt.day_claimed(day)
 	var today := day == TSHunt.today_day()
+	var ready := TSHunt.claimable(day)
 	var grand := day == TSHunt.DAYS
 	var selected := day == _selected
 	var bg := DONE if done else (TODAY if today and unlocked else (TSUI.CARD if unlocked else LOCKED))
@@ -220,13 +241,16 @@ func _day_card(day: int) -> Control:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	v.add_child(TSUI.label("TODAY" if today and unlocked and not done else "Day %d" % day, 15, TSUI.CORAL if today and unlocked and not done else TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var head := "COLLECT" if ready else ("TODAY" if today and unlocked and not done else "Day %d" % day)
+	v.add_child(TSUI.label(head, 15, TSFX.COL_GAIN if ready else (TSUI.CORAL if today and unlocked and not done else TSUI.INK), HORIZONTAL_ALIGNMENT_CENTER))
 	var icon := "check"
 	var variant := ""
 	if not done:
 		if grand:
 			icon = "chest"
 			variant = "legendary" if unlocked else "locked"
+		elif ready:
+			icon = "coin"
 		elif not unlocked:
 			icon = "lock"
 		else:
@@ -239,7 +263,16 @@ func _day_card(day: int) -> Control:
 		ic.modulate.a = 0.6
 	v.add_child(ic)
 	var reward := int(TSHunt.DAY_REWARDS[day - 1])
-	v.add_child(TSUI.label("%dk" % (reward / 1000) if reward % 1000 == 0 else TSProfile.fmt_coins(reward), 16, TSUI.INK if unlocked else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	# What it pays, with a coin so it reads as coins.
+	var pay := TSUI.hbox(2)
+	pay.alignment = BoxContainer.ALIGNMENT_CENTER
+	pay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var coin := TSIcon.make("coin", 18)
+	if not unlocked:
+		coin.modulate.a = 0.6
+	pay.add_child(coin)
+	pay.add_child(TSUI.label("%dk" % (reward / 1000) if reward % 1000 == 0 else TSProfile.fmt_coins(reward), 19, TSUI.INK if unlocked else TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(pay)
 	return b
 
 

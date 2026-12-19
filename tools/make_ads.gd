@@ -29,6 +29,16 @@ const IDEAS := [
 	{"name": "07_boss", "headline": "Beat the\nShell Keeper!", "hero": "phone", "shot": "boss.png", "critters": [8, 20]},
 	# Seasonal (December): the Christmas camp, Rudy and Santa.
 	{"name": "08_christmas", "headline": "Christmas is\nhere!", "hero": "phone", "shot": "christmas_camp.png", "critters": [88, 91]},
+	# More of the winning Collect idea (Dec 2026): the same crowd of critters, a
+	# different first thing to see -- winter critters in the snow, a bigger crowd
+	# asking how many, the pets by name, and (13, 14) the puzzle itself on a phone.
+	{"name": "09_collect_winter", "headline": "Collect cozy\nwinter critters!", "hero": "crowd", "snow": true, "critters": [88, 66, 56, 37, 69, 68, 36, 38, 27]},
+	{"name": "10_collect_count", "headline": "How many can\nyou collect?", "hero": "crowd", "critters": [1, 25, 4, 34, 8, 64, 30, 15, 33, 28, 11, 73]},
+	{"name": "11_collect_pets", "headline": "Collect puppies,\nkitties & more!", "hero": "crowd", "critters": [25, 34, 33, 35, 94, 41, 26, 15, 2]},
+	# The puzzle itself with the critters round it, so the ad promises the game
+	# people will play (installs who stay, not just critter fans).
+	{"name": "13_collect_play", "headline": "Crack eggs.\nCollect critters!", "hero": "phone", "shot": "game.png", "critters": [8, 1, 33, 4]},
+	{"name": "14_collect_puzzle", "headline": "A cozy puzzle with\n100+ cute critters", "hero": "phone", "shot": "game_prism.png", "critters": [25, 34, 15, 30]},
 ]
 
 const FEATHER := """
@@ -98,6 +108,8 @@ func _render(idea: Dictionary, shape: String) -> void:
 
 func _compose(root: Control, idea: Dictionary, shape: String, s: Vector2) -> void:
 	_sky(root, s)
+	if idea.get("snow", false):
+		_snow(root, s)
 	var landscape := shape == "landscape"
 	var hero := str(idea["hero"])
 	# Where things go: text on the left and the hero on the right when wide;
@@ -259,7 +271,7 @@ func _phone_hero(root: Control, idea: Dictionary, box: Rect2, landscape: bool) -
 		var c := TSIcon.make("critter", cs, int(crit[k]))
 		c.size = Vector2(cs, cs)
 		var x := frame.position.x - cs * 0.62 if left else frame.position.x + w - cs * 0.38
-		var y := box.position.y + h * (0.62 if left else 0.3)
+		var y: float = box.position.y + h * ([0.62, 0.3, 0.12, 0.74][mini(k, 3)])   # two each side: low and high left, high and low right
 		c.position = Vector2(x, y)
 		c.pivot_offset = c.size / 2.0
 		c.rotation = deg_to_rad(-12.0 if left else 12.0)
@@ -269,9 +281,11 @@ func _phone_hero(root: Control, idea: Dictionary, box: Rect2, landscape: bool) -
 ## A happy crowd of critters, big to small, filling the hero spot.
 func _crowd(root: Control, crit: Array, box: Rect2) -> void:
 	var n := crit.size()
-	var cols := 5 if box.size.x > box.size.y * 1.6 else 3
+	var cols := 5 if box.size.x > box.size.y * 1.6 else (4 if n > 9 else 3)
 	if cols == 3 and n > 9:
 		n = 9
+	if cols == 5 and n > 10:
+		n = 10
 	var rows := ceili(float(n) / cols)
 	var cell := minf(box.size.x / cols, box.size.y / rows)
 	var origin := box.position + (box.size - Vector2(cell * cols, cell * rows)) / 2.0
@@ -287,3 +301,24 @@ func _crowd(root: Control, crit: Array, box: Rect2) -> void:
 		c.pivot_offset = c.size / 2.0
 		c.rotation = deg_to_rad([-8.0, 6.0, -4.0, 9.0, -6.0][k % 5])
 		root.add_child(c)
+
+
+## Snow falling over the sky, and a drift along the bottom.
+func _snow(root: Control, s: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var flakes := Control.new()
+	flakes.size = s
+	flakes.draw.connect(func():
+		for i in int(s.x * s.y / 7000.0):
+			var at := Vector2(rng.randf() * s.x, rng.randf() * s.y)
+			var r := rng.randf_range(3.0, 9.0)
+			flakes.draw_circle(at, r * 1.8, Color(1, 1, 1, 0.12))
+			flakes.draw_circle(at, r, Color(1, 1, 1, 0.85))
+		var drift := PackedVector2Array([Vector2(0, s.y)])
+		for k in 25:
+			var x := s.x * float(k) / 24.0
+			drift.append(Vector2(x, s.y - 70.0 - sin(float(k) * 0.9) * 22.0 - sin(float(k) * 0.37) * 18.0))
+		drift.append(Vector2(s.x, s.y))
+		flakes.draw_colored_polygon(drift, Color(0.94, 0.97, 1.0)))
+	root.add_child(flakes)

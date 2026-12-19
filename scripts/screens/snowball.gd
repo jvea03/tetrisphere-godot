@@ -325,6 +325,8 @@ func _top_row(rank: int, entry: Dictionary) -> Control:
 	h.add_child(TSFX.medal_plate(rank, rank_lbl))
 	h.add_child(TSIcon.make("critter", 52, TSProfile.avatar() if me else int(entry.get("avatar", 0))))
 	var name_lbl := TSUI.label("%s (You)" % entry["name"] if me else str(entry["name"]), 24)
+	if not me:
+		TSLang.raw(name_lbl)
 	name_lbl.clip_text = true
 	TSUI.expand(name_lbl)
 	h.add_child(name_lbl)

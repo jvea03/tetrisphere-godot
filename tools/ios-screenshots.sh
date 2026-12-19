@@ -3,7 +3,8 @@
 #
 #   tools/ios-screenshots.sh [output-dir]      default: build/store/ios
 #
-# Sizes: iPhone 6.7" (1290x2796), iPhone 6.5" (1284x2778), iPad 12.9"
+# Sizes: iPhone 6.7" (1290x2796), iPhone 6.5" (1284x2778), iPhone Duo closed
+# (1398x2034; Apple wants them from April 2027 for iOS 27.1 SDK builds), iPad 12.9"
 # (2048x2732). Each shot is tools/store_shot.tscn rendering one screen into an
 # off-screen SubViewport of that size, with a throwaway profile (never saved).
 set -u
@@ -25,7 +26,7 @@ shoot() { # $1=size $2=scene $3=name $4=seconds to settle (default 1.5) $5=drops
 }
 
 
-for size in 1290x2796 1284x2778 2048x2732; do
+for size in 1290x2796 1284x2778 1398x2034 2048x2732; do
 	shoot "$size" home         1_home
 	shoot "$size" game         2_board 5 3
 	shoot "$size" win          3_win 5 1

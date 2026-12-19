@@ -17,7 +17,7 @@ general/ios/app_id="ca-app-pub-6257234803503517~5835361087"
 
 config/name="Egg Escape"
 config/description="Egg Escape: Block Puzzle Match: a Tetrisphere-style egg-digging puzzle for phones in portrait. Original code and geometry only."
-config/version="1.4.1"
+config/version="1.4.2"
 run/main_scene="res://scenes/opening.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
@@ -62,6 +62,7 @@ anti_aliasing/quality/msaa_3d.mobile=0
 [tetrisphere]
 
 preview_date=""
+follow_phone_language=false
 test_ads=false
 meta_app_id="1108143348953147"
 meta_client_token="63e6681f78dea9516ade591666ab7790"

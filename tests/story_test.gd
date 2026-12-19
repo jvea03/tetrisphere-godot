@@ -8,6 +8,7 @@ extends "res://scripts/screens/home.gd"
 
 var _frames := 0
 var _failures := 0
+var _moved_on := 0
 
 
 func _ready() -> void:
@@ -17,6 +18,11 @@ func _ready() -> void:
 	TSProfile.daily_callout_seen = false
 	TSProfile.camp_callout_seen = false
 	super()
+
+
+# Counted instead of leaving Home.
+func _on_to_collection() -> void:
+	_moved_on += 1
 
 
 func _process(_delta: float) -> void:
@@ -54,6 +60,27 @@ func _run() -> void:
 	tutorial._advance()
 	await get_tree().create_timer(0.5).timeout
 	_check("it finishes and is remembered", not tutorial.visible and TSProfile.ship_story_seen)
+	# After level 4: the story, the camp, then on to the Collection.
+	TSProfile.last_level = TSNav.COLLECTION_UNLOCK_LEVEL
+	TSProfile.collection_tutorial_seen = false
+	TSProfile.collection_gift_claimed = false
+	TSProfile.ship_story_seen = false
+	TSProfile.camp_callout_seen = false
+	_world.nodes_enabled = true
+	_start_walkthrough()
+	await get_tree().create_timer(0.6).timeout
+	_check("after level 4, the story first", tutorial.visible and str(tutorial.steps[0]["text"]).contains("crash-landed"))
+	tutorial._advance()
+	await get_tree().create_timer(0.4).timeout
+	_check("its last card leads on", tutorial._next.text == "Next")
+	tutorial._advance()
+	await get_tree().create_timer(4.0).timeout
+	_check("then camp building", tutorial.visible and str(tutorial.steps[0]["text"]).begins_with("Build your camp!"))
+	_moved_on = 0
+	tutorial._advance()
+	await get_tree().create_timer(0.5).timeout
+	_check("then the Collection", _moved_on == 1 and TSProfile.camp_callout_seen)
+	TSProfile.collection_gift_claimed = true
 	# Most new players first see Home at level 7 (Next Level runs on from
 	# level 1): the story still comes first, then straight on to the chest lesson.
 	TSProfile.last_level = TSNav.FEATURES_UNLOCK_LEVEL

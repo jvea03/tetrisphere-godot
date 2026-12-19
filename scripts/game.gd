@@ -10,16 +10,22 @@ const CAM_DIST_MIN := 17.0
 const CAM_DIST_MAX := 28.0
 const CAM_LAG := 5.0
 const BOARD_ZOOM := 0.93   # camera distance scale: under 1 draws the egg bigger
-const NEXT_TRAY_H := 86.0        # the next piece's tray: room for any piece at NEXT_PX
+const NEXT_TRAY_H := 80.0        # the following piece's tray, small: room for any piece at NEXT_PX
+const NEXT_TRAY_W := 92.0
 # Bombs aren't earned in play: chains only score. (Any chain of 2 or a clear of
 # 5 used to earn one -- some four a level; a test device sat on 172.)
 const HOLD_PX := 24.0      # cell size of the held-piece preview
-const NEXT_PX := 18.0
+const NEXT_PX := 16.0
 const PIECE_COLUMN_X := 20.0   # the next piece and the holding tray, down the left
 const TRAY_SIZE := 124.0       # the holding tray: room for any piece at HOLD_PX
+const GOAL_PILL_COLOR := Color(1.0, 0.94, 0.78)     # the goal pill: a butter cream, under its gold GOAL tag
+const PIECES_PILL_COLOR := Color(0.84, 0.95, 0.87)   # the piece counter: a soft mint
+const PIECES_WARN_COLOR := Color(1.0, 0.78, 0.78)   # the piece counter under PIECES_WARN left: a warning coral
+const PIECES_WARN := 5
+const PAUSE_COLOR := Color(0.87, 0.80, 1.0)          # the pause button: a soft lilac, clear on the sky
 const CAMERA_MARGIN := 48.0    # the least room left at the top for a phone's camera
-const NEXT_MID_Y := 192.0       # below the top margin: the next piece, centred here over the tray
-const TRAY_TOP := 256.0         # below the top margin: the holding tray
+const NEXT_MID_Y := 112.0       # below the top margin: the next piece, centred here over the tray
+const TRAY_TOP := 184.0         # below the top margin: the holding tray
 const BOOSTER_SPACING := 150.0  # the Any Piece and Rocks buttons, either side of the bomb
 const ROCKS_PER_SHOT := 2       # rocks fired per use of the Rocks booster
 const FREE_BOOSTERS := 99      # what a booster counts as on its lesson level (_free_booster): never runs out
@@ -73,7 +79,7 @@ var bomb_armed := false     # bombs themselves are kept in TSProfile.bomb_count
 var _streak_lost := 0       # the run a loss just ended, given back if a continue saves the level
 var _ball_seq := 0          # bumped for each ball started or resumed: a late timer can tell it is stale
 var _streak_rocks_due := false   # the win streak's rocks still to fly this ball (kept if it is parked first)
-var _streak_pill: PanelContainer   # under the hearts: the win streak so far
+var _streak_pill: PanelContainer   # hidden: the win streak's count (the rocks and +pieces still fly from the HUD)
 var _streak_label: Label
 var lives := LIVES
 var lose_reason := ""
@@ -88,21 +94,23 @@ var _boss_lesson := false   # this boss fight is the player's first Keeper: leve
 var is_boss_fight := false   # a boss fight (TSLevels.BOSS_FIGHT_*): between two levels, to be won before the next -- a kind of challenge (is_challenge too: no level number), with no clock
 var _timer_pill: PanelContainer   # under the hearts on a challenge: its clock
 var _timer_label: Label
-var _pieces_pill: PanelContainer   # the piece counter, under the tray
+var _pieces_pill: PanelContainer   # the piece counter, over the hearts on the right
 var _pieces_label: Label
 var _pieces_word: Label   # "pieces left", or "piece left" on the last one
+var _pieces_inf: Control   # an infinity sign in the counter's place on a level with no piece limit
 var _pieces_pending := 0   # the streak's bonus pieces, counted but not yet flown in (_fly_streak_pieces)
 var is_first_attempt := true # won without a lost ball or a paid rescue: +2 stars
 var lose_ad_used := false   # the lose card's ad life, once per ball
 var continues_bought := 0   # hearts refills bought for this ball: the first is at FIRST_CONTINUE_COST
 var _win_ad_due := false    # this win falls on an interstitial
+var _left_sent := {}       # this attempt's level_quit already sent, by how ("home", "background")
+var _time_marks := 0       # this attempt's play-time marks already sent (TIME_MARKS)
 var _win_stars := 0
 var _win_coins := 0
 var _win_count: Tween   # the win card's coins counting up (a doubling takes over from it)
 var _win_materials := 0       # building materials the win paid
 var _win_chest := ""
 var _win_features := false  # stars and chests were open as this win was paid (level 6's win opens them: its card shows neither)
-var _win_bonus := ""
 var _win_first := false   # a level won on the first try (no loss, no restart): its own card
 var _win_prize := 0       # a challenge's bonus coins, shown on the challenge card's trophy plate
 var _win_time_left := 0   # a challenge: whole seconds still on the clock at the win
@@ -127,10 +135,14 @@ var _key_light: DirectionalLight3D
 var _sky_mat: ShaderMaterial   # the background: a sky for the time of day (TSToon.SKIES)
 var _sleigh: TSSleigh          # at Christmas: Santa's sleigh, now and then, across the sky behind the egg
 var _sleigh_quad: MeshInstance3D
+var _fireworks: TSFireworks    # at New Year: fireworks now and then in the sky behind the egg
+var _fireworks_quad: MeshInstance3D
 var _stage: TSCritterStage     # now and then, critters up to something on the ground behind the egg
 var _stage_quad: MeshInstance3D
 const STAGE_DEPTH := 84.0      # behind the egg, in front of the paper (90)
 const STAGE_FEET := 0.86       # their ground, down the screen at most: on the snow or grass between the egg and the booster buttons
+const CAMERA_FOV := 48.0      # across the width, on a portrait phone
+const WIDE_ASPECT := 0.75     # wider than this (width / height), the camera fits the height
 const SLEIGH_DEPTH := 80.0     # in front of the paper (90), well behind the egg
 const LOSE_CARD_DELAY := 0.9   # the loss sinks in before its card shows...
 const LOSE_CARD_LOCK := 0.6    # ...and the card's buttons wait a moment more
@@ -175,6 +187,9 @@ var _hold_box: Control
 var _next_box: Control
 var _hold_tray: Panel      # the tray the held piece sits in
 var _top := 0.0             # the top margin, clear of a phone camera (see the HUD)
+var _inset_left := 0.0        # the trays and the right column, in from a camera at the side (_fit_insets)
+var _inset_right := 0.0
+var _right_pins: Array = []   # the pause button, hearts and piece counter
 var _next_mid_y := 0.0      # NEXT_MID_Y and TRAY_TOP below that margin
 var _tray_top := 0.0
 var _drawn_hold := -1       # the piece kinds last drawn in the tray and the next slot
@@ -189,8 +204,24 @@ var _lesson_glow: Array = []   # the pieces that glow for it
 var _popped := false   # level 1 has made a match
 var _free_misses := 0   # misses left on this egg that cost no heart (FREE_MISSES)
 var _point_next := false   # a miss on level 1 or 2: the arrow points the next piece at a match
-var _tie_pill: PanelContainer   # tie-downs left, beside the hearts, on levels with them
+var _tie_pill: PanelContainer   # tie-downs left, in the goal pill, on levels with them
 var _tie_label: Label
+var _goal_pill: PanelContainer   # the goal under the level: the hole to make, filling in as it opens
+var _goal_box: VBoxContainer   # the GOAL tag on top of the goal pill
+var _goal_row_box: PanelContainer   # the hole's row (icon and words), struck out when done
+var _goal_icon_box: CenterContainer   # the icon column: as wide as the widest icon
+var _tie_icon_box: CenterContainer
+var _goal_grid: Control
+var _goal_rows: VBoxContainer   # the goal's rows (hidden while the streak has the pill)
+var _under_hearts: VBoxContainer   # the goal pill (and a challenge's clock) under LEVEL N
+var _tray_nodes: Array = []   # the piece trays and their arrow: slid away for a win
+var _top_nodes: Array = []   # the hearts, LEVEL N, the pause button and the piece counter: flown off the top for a win
+var _hud_slid := {}   # node -> its position before _slide_hud_away
+var _hud_slide: Tween
+var _goal_streak: HBoxContainer   # the win streak's face in the goal pill
+var _goal_tag: PanelContainer   # GOAL (STREAK while the streak has the pill)
+var _goal_label: Label
+var _goal_open := -1   # cells open in the best spot for the hole, as last shown (-1: a fresh egg)
 var _boss_bar: Control           # the Shell Keeper's health and its next turn, on a boss level
 var _ties_seen := -1            # tie-downs standing at the last HUD refresh (-1: a new ball)
 var _level_ties := 0            # how many this ball started with
@@ -207,6 +238,7 @@ var _lesson_line := TSBoard.HOLE   # the sliding lesson's line (a piece id), whi
 var _shimmer_clock := 0     # when the last big clear's shimmer played (msec)
 const POP_SCALE := [0, 2, 4, 7, 9, 12, 14, 16]   # semitones up for chain waves 1, 2, 3...: major pentatonic
 const SHIMMER_CLEAR := 12   # blocks in one clear for the sparkle on top of the pops
+const GOAL_CARD_AFTER := 0.9   # level 1's goal card waits this long after the first pop, for the pieces to clear
 const COUNT_TICKS := 8    # coin ticks while the win card's coins count up
 var _shake := 0.0           # how hard the camera shakes, in world units, fading out
 var _egg_wobble: Tween      # the egg rocking after the critter bonks into its shell
@@ -275,11 +307,10 @@ func _build_environment() -> void:
 	add_child(key)
 
 	_camera = Camera3D.new()
-	_camera.fov = 48.0
-	# Portrait: fix the field of view across the narrow width, so the ball fills
-	# the screen side to side whatever the phone's height.
-	_camera.keep_aspect = Camera3D.KEEP_WIDTH
 	add_child(_camera)
+	_fit_camera()
+	get_viewport().size_changed.connect(_fit_camera)   # a foldable opened or closed mid-level
+	get_viewport().size_changed.connect(_on_screen_changed)
 	# The paper: a quad far behind the ball that rides with the camera and is
 	# big enough to fill the tallest phone screen.
 	var paper := MeshInstance3D.new()
@@ -293,6 +324,8 @@ func _build_environment() -> void:
 	_camera.add_child(paper)
 	if TSSleigh.in_season():
 		_make_sleigh()
+	if TSFireworks.in_season():
+		_make_fireworks()
 	_make_stage()
 
 	# The prize buried under the shell: a wide-eyed creature sealed inside, with
@@ -322,17 +355,26 @@ func _build_hud() -> void:
 	# --- top ---
 	# Everything up here sits below _top: the phone's safe area, and never
 	# less than CAMERA_MARGIN, so a notch or punch-hole camera never covers
-	# it. The level in the top-left corner, the hearts in the middle, and the
-	# pause button (with the settings) top right.
+	# it. LEVEL N and the goal in the middle, the piece trays top left, and the
+	# pause button top right with the hearts and piece counter under it.
 	_top = maxf(TSUI.safe_top(), CAMERA_MARGIN)
 	_next_mid_y = _top + NEXT_MID_Y
 	_tray_top = _top + TRAY_TOP
-	_lbl_level = _make_label(root, Vector2(24.0, _top - 6.0), 42)
+	_lbl_level = _make_label(root, Vector2(24.0, _top - 6.0), LEVEL_TITLE_PX)
 	_lbl_level.add_theme_color_override("font_color", TITLE_PINK)
 	_lbl_level.add_theme_color_override("font_outline_color", TSToon.INK)
-	_lbl_level.add_theme_constant_override("outline_size", 12)
-	# Three hearts 46 px apart, centred on the screen's middle.
-	var hearts_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-70.0, _top + 30.0))
+	_lbl_level.add_theme_constant_override("outline_size", 10)
+	# LEVEL N centred at the top.
+	_lbl_level.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_level.offset_left = -LEVEL_LABEL_WIDTH * 0.5 - 20.0
+	_lbl_level.offset_right = LEVEL_LABEL_WIDTH * 0.5 + 20.0
+	_lbl_level.offset_top = _top - 6.0
+	# Three hearts 46 px apart, down the right under the piece counter,
+	# itself right under the pause button: what this egg has left, all in one place.
+	# (The hearts' middle is 70 px in; centred over the counter.)
+	var hearts_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE * 0.5 - 70.0, _top + 188.0))
+	_top_nodes = [hearts_at, _lbl_level]
 	for i in LIVES:
 		# The filled heart, then its ink rim on top as a smooth (antialiased) line.
 		var heart := Polygon2D.new()
@@ -360,21 +402,29 @@ func _build_hud() -> void:
 		glint.antialiased = true
 		heart.add_child(glint)
 		_hearts.append(heart)
-	# Tie-downs left, a pill to the right of the hearts, on levels that have them.
-	var ties_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(92.0, _top + 8.0))
+	# Tie-downs left, inside the goal pill (below), on levels that have them.
 	_tie_pill = PanelContainer.new()
-	_tie_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
+	_tie_pill.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_tie_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tie_pill.visible = false
-	var tie_row := TSUI.hbox(6)
+	var tie_row := TSUI.hbox(10)
 	tie_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tie_pill.add_child(tie_row)
-	tie_row.add_child(TSIcon.make("tie", 36))
-	_tie_label = TSUI.label("", 28, TSUI.INK)
+	_tie_icon_box = CenterContainer.new()
+	_tie_icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tie_icon_box.add_child(TSIcon.make("tie", 34))
+	tie_row.add_child(_tie_icon_box)
+	_tie_label = TSUI.label("", 26, TSUI.INK)
 	tie_row.add_child(_tie_label)
-	ties_at.add_child(_tie_pill)
-	# The win streak, a pill under the hearts once it has started.
-	var streak_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-30.0, _top + 56.0))
+	# Under LEVEL N, centred: the goal, then a challenge's clock.
+	var under_hearts := TSUI.vbox(6)
+	_under_hearts = under_hearts
+	under_hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	under_hearts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
+	under_hearts.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	under_hearts.offset_top = _top + 48.0
+	root.add_child(under_hearts)
+	var streak_at := under_hearts
 	_streak_pill = PanelContainer.new()
 	_streak_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
 	_streak_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -385,6 +435,7 @@ func _build_hud() -> void:
 	streak_row.add_child(TSIcon.make("flame", 32))
 	_streak_label = TSUI.label("", 24, TSUI.INK)
 	streak_row.add_child(_streak_label)
+	_streak_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	streak_at.add_child(_streak_pill)
 	# A challenge's clock, in the same spot (a challenge has no streak).
 	_timer_pill = PanelContainer.new()
@@ -397,7 +448,61 @@ func _build_hud() -> void:
 	timer_row.add_child(TSIcon.make("clock", 32))
 	_timer_label = TSUI.label("", 24, TSUI.INK)
 	timer_row.add_child(_timer_label)
+	_timer_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	streak_at.add_child(_timer_pill)
+	# The goal, under the hearts: a GOAL tag, the hole the critter needs as a
+	# little grid that fills in as the best spot for it opens up, and in words.
+	_goal_pill = PanelContainer.new()
+	_goal_pill.add_theme_stylebox_override("panel", TSUI.sb(GOAL_PILL_COLOR, 20, 3, 4, 9))   # the HUD buttons' deeper lip
+	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 18.0
+	(_goal_pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 16.0
+	_goal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_goal_pill.visible = false
+	# Two rows: the hole, then (on levels with them) the tie-downs left.
+	var goal_rows := TSUI.vbox(2)
+	goal_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_pill.add_child(goal_rows)
+	_goal_rows = goal_rows
+	# The win streak's face, shown in the pill for a moment at a level's start
+	# (_streak_in_goal): a flame, the run, and what it brings.
+	_goal_streak = TSUI.hbox(10)
+	_goal_streak.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_streak.visible = false
+	_goal_pill.add_child(_goal_streak)
+	# Each row: its icon centred in a column as wide as the widest icon, then
+	# its words, so the words of both rows line up. A row sits in an empty
+	# PanelContainer, which lays the pencil's strike over it (_strike_goal).
+	_goal_row_box = PanelContainer.new()
+	_goal_row_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_goal_row_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_rows.add_child(_goal_row_box)
+	var goal_row := TSUI.hbox(10)
+	goal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_row_box.add_child(goal_row)
+	_goal_icon_box = CenterContainer.new()
+	_goal_icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_row.add_child(_goal_icon_box)
+	_goal_grid = Control.new()
+	_goal_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_grid.draw.connect(_draw_goal_grid)
+	_goal_icon_box.add_child(_goal_grid)
+	_goal_label = TSUI.label("", 26, TSUI.INK)
+	goal_row.add_child(_goal_label)
+	goal_rows.add_child(_tie_pill)
+	# The gold GOAL tag sits on the pill's top edge.
+	_goal_box = TSUI.vbox(-12)
+	_goal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_goal_box.visible = false
+	var goal_tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
+	_goal_tag = goal_tag
+	goal_tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	goal_tag.z_index = 1
+	_goal_box.add_child(goal_tag)
+	_goal_box.add_child(_goal_pill)
+	under_hearts.add_child(_goal_box)
+	under_hearts.move_child(_goal_box, 0)
 	# The Shell Keeper's bar on a boss level: its face, its health, its next turn.
 	var boss_at := _pin(root, Control.PRESET_CENTER_TOP, Vector2(-BOSS_BAR.x * 0.5, _top + 104.0))
 	_boss_bar = Control.new()
@@ -407,29 +512,50 @@ func _build_hud() -> void:
 	_boss_bar.visible = false
 	_boss_bar.draw.connect(_draw_boss_bar)
 	boss_at.add_child(_boss_bar)
+	# The same gold GOAL tag as the goal pill, on the bar's top edge: on a
+	# Keeper fight, beating it is the goal.
+	var boss_tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
+	boss_tag.z_index = 1
+	_boss_bar.add_child(boss_tag)
+	boss_tag.size = boss_tag.get_combined_minimum_size()
+	boss_tag.position = Vector2((BOSS_BAR.x - boss_tag.size.x) * 0.5, 4.0 - boss_tag.size.y)   # on the bar's top edge, clear of the name
 	var pause_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-96.0, _top - 4.0))
-	_pause_btn = TSUI.icon_button("pause", 76, TSUI.CARD)
+	_top_nodes.append(pause_at)
+	_pause_btn = TSUI.icon_button("pause", 76, PAUSE_COLOR)
 	_pause_btn.pressed.connect(_open_pause)
 	pause_at.add_child(_pause_btn)
 
 	# Held and next pieces drawn flat, as in the footage, stacked down the left:
 	# the next piece on top, and the piece you hold below it, sitting in its
 	# tray. Pieces never rotate, so what you see is exactly what drops.
-	# The next piece waits on a slimmer tray of its own above, so the two read
-	# as a pair: what you hold, and what comes after.
+	# The piece after waits on a small tray of its own above, an arrow pointing
+	# down into the big tray, whose NEXT tag marks the piece that drops next.
 	var next_tray := Panel.new()
-	next_tray.position = Vector2(PIECE_COLUMN_X + 14.0, _next_mid_y - NEXT_TRAY_H * 0.5)
-	next_tray.size = Vector2(TRAY_SIZE - 28.0, NEXT_TRAY_H)
+	next_tray.position = Vector2(PIECE_COLUMN_X + (TRAY_SIZE - NEXT_TRAY_W) * 0.5, _next_mid_y - NEXT_TRAY_H * 0.5)
+	next_tray.size = Vector2(NEXT_TRAY_W, NEXT_TRAY_H)
 	var next_style := _tray_style()
-	next_style.bg_color = next_style.bg_color.lightened(0.35)
+	# Softer than the big tray, so the piece that drops now stands out: a pale,
+	# see-through fill, a faded rim, a shallower lip and no shadow.
+	next_style.bg_color = Color(1.0, 0.97, 0.93, 0.7)
+	next_style.border_color = Color(TSToon.INK, 0.4)
+	next_style.set_border_width_all(3)
+	next_style.border_width_top = 6
+	next_style.shadow_size = 0
 	next_tray.add_theme_stylebox_override("panel", next_style)
 	next_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(next_tray)
-	# A little tag on its corner, so it reads as what comes after the piece in hand.
-	var next_tag := TSUI.pill("NEXT", TSUI.BUTTER, 14)
-	next_tag.position = Vector2(-10.0, -14.0)
-	next_tag.rotation = -0.12
-	next_tray.add_child(next_tag)
+	_tray_nodes = [next_tray]
+	# The arrow: the small tray's piece slides down into the big one.
+	var arrow := Control.new()
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrow.position = Vector2(PIECE_COLUMN_X + TRAY_SIZE * 0.5, (_next_mid_y + NEXT_TRAY_H * 0.5 + _tray_top) * 0.5)
+	arrow.draw.connect(func():
+		var pts := PackedVector2Array([Vector2(-14, -8), Vector2(14, -8), Vector2(0, 8)])
+		arrow.draw_colored_polygon(pts, TSUI.BUTTER)
+		pts.append(pts[0])
+		arrow.draw_polyline(pts, TSToon.INK, 3.0, true))
+	root.add_child(arrow)
+	_tray_nodes.append(arrow)
 	_next_box = Control.new()
 	_next_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_next_box)
@@ -442,11 +568,17 @@ func _build_hud() -> void:
 	_hold_box = Control.new()
 	_hold_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hold_tray.add_child(_hold_box)
-	# The piece counter under the tray: pieces left, the one in hand included.
+	# NEXT on the big tray's corner: the piece that drops next.
+	var next_tag := TSUI.pill("NEXT", TSUI.BUTTER, 14)
+	next_tag.position = Vector2(-16.0, -14.0)
+	next_tag.rotation = -0.12
+	_hold_tray.add_child(next_tag)
+	# The piece counter on the right, over the hearts: pieces left, the one in
+	# hand included. It balances the trays down the left.
+	var pieces_at := _pin(root, Control.PRESET_TOP_RIGHT, Vector2(-20.0 - TRAY_SIZE, _top + 84.0))
 	_pieces_pill = PanelContainer.new()
-	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 6))
+	_pieces_pill.add_theme_stylebox_override("panel", TSUI.sb(PIECES_PILL_COLOR, 20, 3, 2, 6))
 	_pieces_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pieces_pill.position = Vector2(PIECE_COLUMN_X, _tray_top + TRAY_SIZE + 10.0)
 	_pieces_pill.custom_minimum_size = Vector2(TRAY_SIZE, 0.0)
 	_pieces_pill.visible = false
 	var pieces_col := TSUI.vbox(-8)
@@ -454,9 +586,19 @@ func _build_hud() -> void:
 	_pieces_pill.add_child(pieces_col)
 	_pieces_label = TSUI.label("", 34, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	pieces_col.add_child(_pieces_label)
-	_pieces_word = TSUI.label("pieces left", 18, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_pieces_inf = Control.new()
+	_pieces_inf.custom_minimum_size = Vector2(0.0, 46.0)
+	_pieces_inf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pieces_inf.visible = false
+	_pieces_inf.draw.connect(_draw_infinity)
+	pieces_col.add_child(_pieces_inf)
+	_pieces_word = TSUI.label("pieces left", 19, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pieces_col.add_child(_pieces_word)
-	root.add_child(_pieces_pill)
+	pieces_at.add_child(_pieces_pill)
+	_tray_nodes.append_array([_next_box, _hold_tray])
+	_top_nodes.append(pieces_at)   # flies off the top with the pause button for a win
+	_right_pins = [pause_at, hearts_at, pieces_at]
+	_fit_insets()
 
 	var boosters_at := _pin(root, Control.PRESET_CENTER_BOTTOM, Vector2(0.0, 0.0))
 	_build_bomb_button(boosters_at)
@@ -483,6 +625,36 @@ func _make_label(parent: Node, pos: Vector2, font_size: int) -> Label:
 	l.add_theme_constant_override("outline_size", 8)
 	parent.add_child(l)
 	return l
+
+
+## Keeps the trays and the right column clear of a camera or status bar down
+## the side (the iPhone Duo). Read again when the phone folds or turns.
+func _fit_insets() -> void:
+	var left := TSUI.safe_left() - _inset_left
+	var right := TSUI.safe_right() - _inset_right
+	_inset_left += left
+	_inset_right += right
+	var moves := {}
+	for n: Control in _tray_nodes:
+		moves[n] = left
+	moves[_next_box] = left
+	for n: Control in _right_pins:
+		moves[n] = -right
+	for n: Control in moves:
+		if is_zero_approx(moves[n]):
+			continue
+		n.position.x += moves[n]
+		if _hud_slid.has(n):   # away for the win card: where it comes back to
+			_hud_slid[n] = (_hud_slid[n] as Vector2) + Vector2(moves[n], 0.0)
+
+
+func _on_screen_changed() -> void:
+	if not is_inside_tree():
+		return
+	_fit_insets()
+	await get_tree().create_timer(0.4).timeout   # the new safe area can come a little after the new size
+	if is_inside_tree():
+		_fit_insets()
 
 
 # A zero-size anchor point pinned to a screen edge or corner, so children can
@@ -721,6 +893,9 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	view.hidden_plates.clear()   # no rubble left in the air from the last egg
 	_set_level_text()
 	_ties_seen = -1
+	_goal_open = -1
+	_goal_face(false)
+	_slide_hud_back()
 	_apply_sky()
 	state = State.PLAYING
 	if _escape_tween != null:
@@ -746,6 +921,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	_stop_deal_animation()
 	lives = LIVES
 	lose_reason = ""
+	_clear_free_miss()
 	_free_misses = 0 if is_daily or is_challenge else int(FREE_MISSES.get(current_level, 0))
 	_point_next = false
 	_popped = false
@@ -757,6 +933,8 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	pieces_left = _piece_budget()
 	drops = 0
 	play_seconds = 0.0
+	_left_sent = {}
+	_time_marks = 0
 	TSAnalytics.level_start(current_level, _analytics_kind())
 	_pieces_pending = 0
 	if _has_piece_limit() and _streak_level():
@@ -832,6 +1010,9 @@ func _resume() -> void:
 	_stop_deal_animation()
 	_set_level_text()
 	_ties_seen = -1
+	_goal_open = -1
+	_goal_face(false)
+	_slide_hud_back()
 	_apply_sky()
 	_face(_piece_centre())
 	view.rebuild()
@@ -865,6 +1046,8 @@ func _snapshot() -> Dictionary:
 ## Sent to the background mid-ball: put the ball on disk, so it can be
 ## continued even if Android ends the app (unless another ball is parked).
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		_report_left("background")
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		if state == State.PLAYING and not _escaping and not TSSession.has_saved_game:
 			TSSession.write(_snapshot())
@@ -1196,6 +1379,7 @@ func _drop() -> void:
 			# land on one not drawn yet.
 			view.hidden_plates.clear()
 			view.rebuild()
+		var spots := board.footprint_cells(offsets, landing).map(_screen_of_cell)   # before the drop changes the surface
 		res = board.place_and_resolve(offsets, landing, cur_type, _current_depth())
 		_trace("drop kind %d at %s depth %d: chain %d, pieces %d, geodes cracked %s" % [cur_type, landing, was_depth, int(res["chain"]), int(res["pieces"]), str(res.get("geode_shots", []))])
 		drops += 1
@@ -1213,7 +1397,10 @@ func _drop() -> void:
 			_fx.ring(landing_at, Color.WHITE, 16.0, 150.0, 0.35)
 			TSSfx.play("rainbow")
 		if int(res["chain"]) == 0:
+			var had := lives
 			_missed()
+			if lives == had:
+				_show_free_miss(spots)
 		else:
 			# The clear speaks for itself: blocks fly off the ball, and a
 			# chain is called out as it floats up.
@@ -1250,6 +1437,7 @@ func _missed() -> void:
 	_creature.react(TSCreature.Mood.SCARED)
 	TSHaptics.medium()
 	_heart_wobble()
+	_break_heart(lives)
 	if lives <= 0:
 		lose_reason = "OUT OF LIVES"
 
@@ -1487,6 +1675,7 @@ func _buy_piece_with_heart() -> void:
 	_creature.react(TSCreature.Mood.SCARED)
 	TSHaptics.medium()
 	_heart_wobble()
+	_break_heart(lives)
 	if lives <= 0:
 		lose_reason = "OUT OF PIECES"
 		_lose()
@@ -1499,15 +1688,46 @@ func _buy_piece_with_heart() -> void:
 		_start_pieces_intro.call_deferred()
 
 
-## The piece counter, "12 pieces left": the one in hand included, coral near the end.
+## The piece counter, "12 pieces left": the one in hand included, coral under PIECES_WARN.
+## With no piece limit it shows an infinity sign over "pieces".
 func _refresh_pieces() -> void:
 	if _pieces_pill == null:
 		return
-	_pieces_pill.visible = _has_piece_limit() and state == State.PLAYING
+	_pieces_pill.visible = state == State.PLAYING
+	var limited := _has_piece_limit()
+	_pieces_label.visible = limited
+	_pieces_inf.visible = not limited
+	if not limited:
+		_pieces_word.text = "pieces"
+		(_pieces_pill.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = PIECES_PILL_COLOR
+		_pieces_word.add_theme_color_override("font_color", TSUI.MUTED)
+		return
 	var shown := maxi(pieces_left - _pieces_pending, 0)
 	_pieces_label.text = str(shown)
 	_pieces_word.text = "piece left" if shown == 1 else "pieces left"
-	_pieces_label.add_theme_color_override("font_color", TSUI.CORAL if shown <= 3 else TSUI.INK)
+	# Under PIECES_WARN left, the counter turns coral to warn (with a pop as it turns).
+	var warn := shown < PIECES_WARN
+	var pill_sb := _pieces_pill.get_theme_stylebox("panel") as StyleBoxFlat
+	var was_warn := pill_sb.bg_color == PIECES_WARN_COLOR
+	pill_sb.bg_color = PIECES_WARN_COLOR if warn else PIECES_PILL_COLOR
+	_pieces_label.add_theme_color_override("font_color", Color(0.75, 0.16, 0.24) if warn else TSUI.INK)
+	_pieces_word.add_theme_color_override("font_color", Color(0.6, 0.25, 0.3) if warn else TSUI.MUTED)
+	if warn and not was_warn and _pieces_pill.visible:
+		_pieces_pill.pivot_offset = _pieces_pill.size * 0.5
+		var pop := _pieces_pill.create_tween()
+		pop.tween_property(_pieces_pill, "scale", Vector2.ONE * 1.2, 0.1)
+		pop.tween_property(_pieces_pill, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## The counter's infinity sign: a lemniscate, thick ink, centred in its box.
+func _draw_infinity() -> void:
+	var c := _pieces_inf.size * 0.5
+	var pts := PackedVector2Array()
+	for i in 65:
+		var t := TAU * i / 64.0
+		var d := 1.0 + sin(t) * sin(t)
+		pts.append(c + Vector2(cos(t) / d * 26.0, sin(t) * cos(t) / d * 30.0))
+	_pieces_inf.draw_polyline(pts, TSUI.INK, 6.0, true)
 
 
 func _refresh_piece() -> void:
@@ -1554,7 +1774,7 @@ func _hold_rest() -> Vector2:
 
 
 func _next_rest() -> Vector2:
-	return Vector2(PIECE_COLUMN_X + (TRAY_SIZE - _next_box.size.x) * 0.5, _next_mid_y - _next_box.size.y * 0.5)
+	return Vector2(_inset_left + PIECE_COLUMN_X + (TRAY_SIZE - _next_box.size.x) * 0.5, _next_mid_y - _next_box.size.y * 0.5)
 
 
 func _dealing() -> bool:
@@ -1583,7 +1803,7 @@ func _stop_deal_animation() -> void:
 func _animate_deal() -> void:
 	_stop_deal_animation()
 	_draw_piece_boxes()
-	var slot_centre := Vector2(PIECE_COLUMN_X + TRAY_SIZE * 0.5, _next_mid_y) - _hold_tray.position
+	var slot_centre := Vector2(_inset_left + PIECE_COLUMN_X + TRAY_SIZE * 0.5, _next_mid_y) - _hold_tray.position
 	var rest := _hold_rest()
 	_hold_box.scale = Vector2.ONE * (NEXT_PX / HOLD_PX)
 	_hold_box.position = slot_centre - _hold_box.size * 0.5
@@ -1684,8 +1904,8 @@ func _show_aim() -> void:
 		# A miss: the footprint goes grey, an X across it.
 		_ghost_root.add_child(view.make_plate(shown, cols, depths, 0.45, 0.0, MISS_GREY))
 		_show_miss_x(cols)
-		if _aim_help():
-			_show_aim_bubble(cols, "free" if _unlimited_lives() else "miss")
+		if _aim_help() and not _miss_is_free():   # the X says enough when it costs nothing
+			_show_aim_bubble(cols, "miss")
 	# Level 1's lesson keeps the target glowing until the first pop, even while
 	# the piece is aimed somewhere else.
 	if _in_first_lesson() and not _lesson_glow.is_empty():
@@ -1753,11 +1973,12 @@ func _place_miss_x() -> void:
 # -- the aim bubble -------------------------------------------------------------------
 # Over where the piece would land (on the first AIM_HELP_THROUGH levels), a
 # bubble says what the drop will do: a green tick on a match, a red cross and
-# a heart on a miss -- "Free miss" on the levels where misses cost nothing. Hidden under fog (it would give the colours away) and while
-# a bomb is armed.
+# a heart on a miss that would cost one. Hidden under fog (it would give the
+# colours away) and while a bomb is armed. A miss that costs nothing has only its
+# X while aiming; "Free miss" pops up once the piece has landed (_show_free_miss).
 var _aim_bubble: PanelContainer
 var _aim_bubble_icon: TSIcon
-var _aim_bubble_text: Label
+var _free_miss: PanelContainer   # "Free miss", over a piece that just landed without a match
 var _aim_bubble_heart: TSIcon
 var _aim_bubble_kind := ""
 var _aim_bubble_cols: Array = []
@@ -1787,9 +2008,8 @@ func _show_aim_bubble(cols: Array, kind: String) -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_aim_bubble.add_child(row)
 		_aim_bubble_icon = TSIcon.make("check", 46)
-		_aim_bubble_text = TSUI.label("", 36)
 		_aim_bubble_heart = TSIcon.make("heart", 40)
-		for c in [_aim_bubble_icon, _aim_bubble_text, _aim_bubble_heart]:
+		for c in [_aim_bubble_icon, _aim_bubble_heart]:
 			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 			(c as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(c)
@@ -1809,17 +2029,63 @@ func _show_aim_bubble(cols: Array, kind: String) -> void:
 		_aim_bubble.add_theme_stylebox_override("panel", TSUI.sb(AIM_BUBBLE_COLOURS[kind], 99, 3, 3, 10))
 		_aim_tail.queue_redraw()
 		_aim_bubble_icon.set_icon("check" if kind == "match" else "close")
-		_aim_bubble_icon.visible = kind != "free"
 		_aim_bubble_heart.visible = kind != "match"
 		# A pop as it changes.
 		_aim_bubble.pivot_offset = _aim_bubble.size * 0.5
 		_aim_bubble.scale = Vector2.ONE * 0.6
 		_aim_bubble.create_tween().tween_property(_aim_bubble, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_aim_bubble_text.text = "Free miss" if kind == "free" else ""
-	_aim_bubble_text.visible = kind == "free"
 	_aim_bubble.reset_size()
 	_aim_bubble_on = true
 	_place_aim_bubble()
+
+
+## Whether a miss now would cost no heart.
+func _miss_is_free() -> bool:
+	return _unlimited_lives() or _free_misses > 0
+
+
+func _clear_free_miss() -> void:
+	if is_instance_valid(_free_miss):
+		_free_miss.free()
+
+
+const FREE_MISS_SECONDS := 1.1   # how long it stays before it fades
+
+
+## A piece landed without a match and cost nothing: "Free miss" pops up where
+## it landed, then floats off. The next aim's bubble waits for it.
+func _show_free_miss(spots: Array) -> void:
+	_clear_free_miss()
+	var mid := 0.0
+	var top := INF
+	for p: Vector2 in spots:
+		mid += p.x / float(spots.size())
+		top = minf(top, p.y)
+	var note := PanelContainer.new()
+	_free_miss = note
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill := TSUI.sb(AIM_BUBBLE_COLOURS["free"], 99, 3, 3, 10)
+	pill.content_margin_left = 22.0
+	pill.content_margin_right = 18.0
+	note.add_theme_stylebox_override("panel", pill)
+	var row := TSUI.hbox(6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.add_child(row)
+	for c: Control in [TSUI.label("Free miss", 36), TSIcon.make("heart", 40)]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(c)
+	_hud.add_child(note)
+	note.reset_size()
+	note.pivot_offset = note.size * 0.5
+	note.position = Vector2(mid - note.size.x * 0.5, top - AIM_BUBBLE_LIFT - note.size.y)
+	note.scale = Vector2.ONE * 0.6
+	var t := note.create_tween()
+	t.tween_property(note, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(FREE_MISS_SECONDS)
+	t.tween_property(note, "position:y", note.position.y - 40.0, 0.25)
+	t.parallel().tween_property(note, "modulate:a", 0.0, 0.25)
+	t.tween_callback(note.queue_free)
 
 
 func _hide_aim_bubble() -> void:
@@ -1834,7 +2100,7 @@ func _place_aim_bubble() -> void:
 	if _aim_bubble == null:
 		return
 	# Shown while there is an aim to judge, but not over a card or a walkthrough.
-	_aim_bubble.visible = _aim_bubble_on and not _aim_bubble_cols.is_empty() and state == State.PLAYING and not bomb_armed and not _any_card_open() and not _tutorial.visible
+	_aim_bubble.visible = _aim_bubble_on and not is_instance_valid(_free_miss) and not _aim_bubble_cols.is_empty() and state == State.PLAYING and not bomb_armed and not _any_card_open() and not _tutorial.visible
 	_aim_tail.visible = _aim_bubble.visible
 	if not _aim_bubble.visible:
 		return
@@ -1963,6 +2229,7 @@ func _draw_piece(box: Control, kind: int, offsets: Array, px: float) -> Vector2:
 
 func _refresh_hud() -> void:
 	_note_ties()
+	_refresh_goal()
 	_refresh_boss()
 	_refresh_bomb_button()
 	for i in _hearts.size():
@@ -2037,8 +2304,7 @@ func _streak_level() -> bool:
 func _refresh_streak_pill() -> void:
 	if _streak_pill == null:
 		return
-	_streak_pill.visible = state == State.PLAYING and not is_daily and not is_challenge and TSProfile.win_streak > 0 \
-		and TSProfile.win_streak_counts(current_level)
+	_streak_pill.visible = false   # no streak pill on the HUD any more: the level-start banner says the run
 	_streak_label.text = str(TSProfile.win_streak)
 
 
@@ -2056,17 +2322,233 @@ func _streak_rocks() -> void:
 	var rocks := TSProfile.win_streak_rocks()
 	if rocks <= 0 or state != State.PLAYING:
 		return
-	_streak_banner(rocks)
+	var in_pill := _goal_pill != null and _goal_pill.visible
+	if in_pill:
+		_goal_face(true, rocks)
+	else:
+		_streak_banner(rocks)
 	_fly_streak_pieces()
-	await get_tree().create_timer(STREAK_ROCK_DELAY).timeout
+	await get_tree().create_timer(STREAK_ROCK_DELAY - SLING_PULL_SECONDS).timeout
 	if not await _streak_clear(ball) or state != State.PLAYING or _rocks_flying:
+		if ball == _ball_seq:
+			_goal_face(false)
 		return
+	# A slingshot springs up beside the egg and pulls back, then lets fly.
+	var sling: Control = null
+	if not board.rock_targets(rocks, cursor).is_empty():
+		sling = _sling_make(rocks)
+		await get_tree().create_timer(SLING_PULL_SECONDS).timeout
+		if ball != _ball_seq or state != State.PLAYING or _rocks_flying or not is_inside_tree():
+			if is_instance_valid(sling):
+				sling.queue_free()
+			if ball == _ball_seq:
+				_goal_face(false)
+			return
 	_streak_rocks_due = false
 	var targets := board.rock_targets(rocks, cursor)
-	if targets.is_empty():
+	if not targets.is_empty():
+		_throw_rocks(_sling_release(sling) if is_instance_valid(sling) else _streak_from(), targets)
+		TSSfx.play("rock_launch")
+	elif is_instance_valid(sling):
+		sling.queue_free()
+	# Its work done, the pill turns back to the goal.
+	await get_tree().create_timer(STREAK_GOAL_HOLD).timeout
+	if ball == _ball_seq and is_inside_tree():
+		_goal_face(false, 0, true)
+
+
+
+
+const HUD_SLIDE_AFTER := 0.55   # into a win: the pencil has struck the last goal
+const HUD_SLIDE_SECONDS := 0.35
+
+## A win clears the stage for the escape: once the pencil has struck the last
+## goal, the goal pill, the hearts, LEVEL N, the pause button and the piece
+## counter fly up off the top and the piece trays (with their arrow) off the
+## left. They come back for the next egg
+## (_slide_hud_back).
+func _slide_hud_away() -> void:
+	if _hud_slide != null and _hud_slide.is_valid():
+		_hud_slide.kill()
+	_hud_slide = create_tween()
+	_hud_slide.tween_interval(HUD_SLIDE_AFTER)
+	_hud_slide.tween_callback(func() -> void:
+		if state != State.WON:
+			return
+		var off := _inset_left + PIECE_COLUMN_X + TRAY_SIZE + 60.0
+		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		for n: Control in _tray_nodes + _top_nodes + [_under_hearts]:
+			if not _hud_slid.has(n):
+				_hud_slid[n] = n.position
+		for n: Control in _tray_nodes:
+			tw.tween_property(n, "position:x", (_hud_slid[n] as Vector2).x - off, HUD_SLIDE_SECONDS)
+		tw.tween_property(_under_hearts, "position:y", -_under_hearts.size.y - 40.0, HUD_SLIDE_SECONDS)
+		for n: Control in _top_nodes:
+			tw.tween_property(n, "position:y", (_hud_slid[n] as Vector2).y - _top - 260.0, HUD_SLIDE_SECONDS)
+		_hud_slide = tw)
+
+
+func _slide_hud_back() -> void:
+	if _hud_slide != null and _hud_slide.is_valid():
+		_hud_slide.kill()
+	# Each piece is back in its own spot at once (lessons may point at it), and
+	# pops in there: fading up and springing to size, one after another.
+	var k := 0
+	for n: Control in _hud_slid:
+		if is_instance_valid(n):
+			n.position = _hud_slid[n]
+			var full := n.scale
+			n.pivot_offset = n.size * 0.5
+			n.scale = full * 0.8
+			n.modulate.a = 0.0
+			var tw := n.create_tween().set_parallel(true)
+			tw.tween_property(n, "modulate:a", 1.0, 0.18).set_delay(0.05 * k)
+			tw.tween_property(n, "scale", full, 0.32).set_delay(0.05 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			k += 1
+	_hud_slid.clear()
+
+const STREAK_GOAL_HOLD := 1.1   # the streak's face stays this long after its rocks fly
+
+## The goal pill's face: the goal (the GOAL tag over its rows), or for a
+## moment at a level's start the win streak (a coral STREAK tag, a flame,
+## "Win streak 3!" and what it brings). `flip` turns it over like a card.
+func _goal_face(streak: bool, rocks := 0, flip := false) -> void:
+	if _goal_streak == null or _goal_streak.visible == streak:
 		return
-	_throw_rocks(_streak_pill.get_global_rect().get_center(), targets)
-	TSSfx.play("rock_launch")
+	var swap := func() -> void:
+		if streak:
+			for c in _goal_streak.get_children():
+				c.queue_free()
+			var flame := TSIcon.make("flame", 44)
+			flame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_goal_streak.add_child(flame)
+			var words := TSUI.vbox(0)
+			words.add_child(TSUI.label("Win streak %d!" % TSProfile.win_streak, 26, TSUI.CORAL))
+			var gift := "Here comes a rock!" if rocks == 1 else "Here come %d rocks!" % rocks
+			if TSProfile.win_streak_pieces() > 0 and _has_piece_limit():
+				gift += "  +%d pieces" % TSProfile.win_streak_pieces()
+			words.add_child(TSUI.label(gift, 20, TSUI.INK))
+			_goal_streak.add_child(words)
+		_goal_streak.visible = streak
+		_goal_rows.visible = not streak
+		var tag_label: Label = _goal_tag.get_meta("label")
+		tag_label.text = "STREAK" if streak else "GOAL"
+		_goal_tag.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CORAL if streak else TSUI.BUTTER, 99, 2, 0, 12))
+		tag_label.add_theme_color_override("font_color", Color.WHITE if streak else TSUI.INK)
+	if not flip and not streak:
+		swap.call()
+		return
+	# Turned over: squashed flat, the other face, and back with a bounce.
+	_goal_box.pivot_offset = _goal_box.size * 0.5
+	var tw := _goal_box.create_tween()
+	tw.tween_property(_goal_box, "scale:y", 0.0, 0.12).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		swap.call()
+		_goal_box.reset_size()
+		_goal_box.pivot_offset = _goal_box.size * 0.5
+		TSSfx.play("shimmer" if streak else "tap"))
+	tw.tween_property(_goal_box, "scale:y", 1.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## Where a win streak's rocks and bonus pieces fly from: the goal pill under
+## the hearts, or the middle heart when it is hidden.
+## The win streak's slingshot: a wooden Y with a red band springs up at the
+## screen's right, aimed at the egg, and over SLING_PULL_SECONDS draws its
+## band back with the rocks in its pouch. _sling_release lets fly.
+const SLING_PULL_SECONDS := 0.6
+const SLING_SCALE := 0.9
+const SLING_WOOD := Color(0.76, 0.5, 0.28)
+const SLING_BAND := Color(0.88, 0.3, 0.34)
+func _sling_make(rocks: int) -> Control:
+	var sling := Control.new()
+	sling.name = "Slingshot"
+	sling.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sling.size = Vector2(160.0, 230.0)
+	sling.pivot_offset = Vector2(80.0, 130.0)   # the fork's joint
+	sling.set_meta("pull", 0.0)
+	var egg := _camera.unproject_position(view.global_position)
+	var joint := Vector2(_hud.size.x - 140.0, egg.y - 380.0)   # up in the open sky, right of the egg
+	sling.position = joint - sling.pivot_offset
+	sling.rotation = 0.0   # standing upright
+	# the band draws back straight away from the egg, so it aims at it
+	sling.set_meta("back", (joint - egg).normalized())
+	var stone := TSIcon.make("rocks", 76.0 if rocks <= 1 else 86.0)
+	stone.size = stone.custom_minimum_size
+	stone.name = "Stone"
+	sling.add_child(stone)
+	sling.draw.connect(func() -> void: _sling_draw(sling))
+	_fx.add_sibling(sling)
+	_sling_pull(sling, 0.0)
+	sling.scale = Vector2.ZERO
+	var tw := sling.create_tween()
+	tw.tween_property(sling, "scale", Vector2.ONE * SLING_SCALE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void: _sling_pull(sling, v), 0.0, 1.0, SLING_PULL_SECONDS - 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	return sling
+
+
+## Where the pouch sits (local): between the fork's tips at rest, drawn back
+## straight away from the egg at full pull, so the band aims at it (negative
+## overshoots toward the egg on the release).
+func _sling_pouch(sling: Control, v: float) -> Vector2:
+	return Vector2(80.0, 56.0) + (sling.get_meta("back", Vector2.DOWN) as Vector2) * v * 110.0
+
+
+func _sling_pull(sling: Control, v: float) -> void:
+	sling.set_meta("pull", v)
+	var stone := sling.get_node_or_null("Stone") as Control
+	if stone != null:
+		stone.position = _sling_pouch(sling, v) - stone.size * 0.5
+	sling.queue_redraw()
+
+
+func _sling_draw(sling: Control) -> void:
+	var tip_l := Vector2(34.0, 50.0)
+	var tip_r := Vector2(126.0, 50.0)
+	var joint := Vector2(80.0, 130.0)
+	var foot := Vector2(80.0, 222.0)
+	var pouch := _sling_pouch(sling, float(sling.get_meta("pull", 0.0)))
+	# the frame: an outlined wooden Y
+	for pass_ in 2:
+		var w := 26.0 if pass_ == 0 else 16.0
+		var col := TSUI.INK if pass_ == 0 else SLING_WOOD
+		for seg in [[joint, foot], [joint, tip_l], [joint, tip_r]]:
+			sling.draw_line(seg[0], seg[1], col, w, true)
+		for p in [joint, foot, tip_l, tip_r]:
+			sling.draw_circle(p, w * 0.5, col)
+	# a grip wrapped round the handle
+	for k in 3:
+		var y := 168.0 + k * 14.0
+		sling.draw_line(Vector2(70.0, y), Vector2(90.0, y + 5.0), Color(TSUI.INK, 0.55), 3.0, true)
+	# the band, from each tip to the pouch
+	for tip in [tip_l, tip_r]:
+		sling.draw_line(tip, pouch, TSUI.INK, 9.0, true)
+		sling.draw_line(tip, pouch, SLING_BAND, 5.0, true)
+	sling.draw_style_box(TSUI.sb(Color(0.5, 0.3, 0.18), 8, 2, 0, 0), Rect2(pouch - Vector2(22.0, 10.0), Vector2(44.0, 20.0)))
+
+
+## Lets fly: the band snaps forward past the fork and wobbles still, the stone
+## leaves the pouch, and the slingshot shrinks away. Returns the screen point
+## the rocks fly from (the fork's mouth).
+func _sling_release(sling: Control) -> Vector2:
+	var stone := sling.get_node_or_null("Stone") as Control
+	if stone != null:
+		stone.hide()
+	var from := sling.get_global_transform() * _sling_pouch(sling, 0.0)
+	var tw := sling.create_tween()
+	tw.tween_method(func(v: float) -> void: _sling_pull(sling, v), 1.0, -0.3, 0.07)
+	tw.tween_method(func(v: float) -> void: _sling_pull(sling, v), -0.3, 0.0, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(sling, "rotation", sling.rotation - 0.12, 0.08)
+	tw.tween_property(sling, "rotation", sling.rotation, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.25)
+	tw.tween_property(sling, "scale", Vector2.ZERO, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(sling.queue_free)
+	_fx.burst(from, [SLING_BAND, Color.WHITE, ROCK_DUST], 8, 300.0, 0.3, 6.0, 0.0)
+	return from
+
+
+func _streak_from() -> Vector2:
+	if _goal_pill != null and _goal_pill.visible:
+		return _goal_pill.get_global_rect().get_center()
+	return (_hearts[1] as Node2D).global_position
 
 
 ## The win streak's bonus pieces fly in as its banner shows: a "+2" pops out
@@ -2074,7 +2556,7 @@ func _streak_rocks() -> void:
 ## as it counts them in.
 func _fly_streak_pieces() -> void:
 	var bonus := _pieces_pending
-	if bonus <= 0 or not _pieces_pill.visible:
+	if bonus <= 0 or not _pieces_pill.visible or not _has_piece_limit():
 		_pieces_pending = 0
 		_refresh_pieces()
 		return
@@ -2086,17 +2568,30 @@ func _fly_streak_pieces() -> void:
 	_hud.add_child(tag)
 	tag.size = tag.get_combined_minimum_size()
 	tag.pivot_offset = tag.size * 0.5
-	var from := _streak_pill.get_global_rect().get_center() - tag.size * 0.5
-	var to := _pieces_pill.get_global_rect().get_center() - tag.size * 0.5
-	var lift := Vector2((from.x + to.x) * 0.5, minf(from.y, to.y) - 90.0)   # the arc's high point
-	tag.position = from
+	# Out of the streak's "+2 pieces" words at the goal pill's right end (once
+	# the pill has turned to the streak), else the middle of the pill.
+	var path := {}
+	var aim := func() -> void:
+		var from := _streak_from() - tag.size * 0.5
+		if _goal_streak != null and _goal_streak.visible:
+			var r := _goal_pill.get_global_rect()
+			from = Vector2(r.end.x - 70.0, r.end.y - 22.0) - tag.size * 0.5
+		var to := _pieces_pill.get_global_rect().get_center() - tag.size * 0.5
+		path["from"] = from
+		path["to"] = to
+		path["lift"] = Vector2((from.x + to.x) * 0.5, minf(from.y, to.y) - 90.0)   # the arc's high point
+		tag.position = from
+	aim.call()
 	tag.scale = Vector2.ZERO
 	var tw := tag.create_tween()
 	tw.tween_interval(0.5)
+	tw.tween_callback(aim)
 	tw.tween_property(tag, "scale", Vector2.ONE * 1.25, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(tag, "scale", Vector2.ONE, 0.1)
 	tw.tween_method(func(t: float) -> void:
-		tag.position = from.lerp(lift, t).lerp(lift.lerp(to, t), t), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var from: Vector2 = path["from"]
+		var lift: Vector2 = path["lift"]
+		tag.position = from.lerp(lift, t).lerp(lift.lerp(path["to"], t), t), 0.0, 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.parallel().tween_property(tag, "scale", Vector2.ONE * 0.6, 0.6).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		tag.queue_free()
@@ -2198,6 +2693,97 @@ func _on_creature_bumped(dir: Vector3) -> void:
 
 ## A heart lost: the egg jolts, knocked from one side of the view or the
 ## other (a heart has no spot on the egg to hit from).
+## A heart lost: it punches up and shivers, cracks down the middle along a
+## jagged line, and its two halves tumble away and fade in a spray of pink
+## bits, while the empty grey heart pops in behind them and the hearts left
+## flinch. The last heart breaks bigger.
+func _break_heart(i: int) -> void:
+	if i < 0 or i >= _hearts.size():
+		return
+	var heart := _hearts[i]
+	var holder := heart.get_parent()
+	if heart.has_meta("break"):
+		(heart.get_meta("break") as Tween).kill()
+	var last := i == 0
+	var s := 1.12
+	var pts := _heart_shape(s)
+	# The crack: a zigzag from the bottom point up to the dip, shared by both halves.
+	var crack := PackedVector2Array()
+	for k in 6:
+		var t := float(k) / 5.0
+		crack.append(Vector2(0.0 if k == 0 or k == 5 else (3.5 if k % 2 == 1 else -3.5) * s, lerpf(17.0, -5.0, t) * s))
+	# Each half: the heart cut by the crack run on up and out to a big box on its side.
+	var halves: Array[Node2D] = []
+	for dir: float in [-1.0, 1.0]:
+		var cutter := crack.duplicate()
+		cutter.append_array([Vector2(0.0, -60.0), Vector2(dir * 60.0, -60.0), Vector2(dir * 60.0, 60.0), Vector2(0.0, 60.0)])
+		var cut := Geometry2D.intersect_polygons(pts, cutter)
+		if cut.is_empty():
+			continue
+		var poly: PackedVector2Array = cut[0]
+		var half := Polygon2D.new()
+		half.polygon = poly
+		half.color = HEART_ALIVE
+		half.antialiased = true
+		var rim := Line2D.new()
+		rim.points = poly
+		rim.closed = true
+		rim.width = 4.5
+		rim.default_color = TSToon.INK
+		rim.joint_mode = Line2D.LINE_JOINT_ROUND
+		rim.antialiased = true
+		half.add_child(rim)
+		half.position = heart.position
+		half.z_index = 3   # over the piece counter as they fall
+		holder.add_child(half)
+		halves.append(half)
+	if halves.size() < 2:
+		for h in halves:
+			h.queue_free()
+		return
+	# The grey heart waits, shrunk away, to pop in once the halves part.
+	heart.scale = Vector2.ZERO
+	var tw := create_tween()
+	heart.set_meta("break", tw)
+	# Punch up and shiver as one heart.
+	for h in halves:
+		tw.parallel().tween_property(h, "scale", Vector2.ONE * (1.5 if last else 1.35), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for k in 4:
+		var r := (0.22 if k % 2 == 0 else -0.22) * (1.0 - k * 0.2)
+		tw.tween_property(halves[0], "rotation", r, 0.035)
+		tw.parallel().tween_property(halves[1], "rotation", r, 0.035)
+	# Crack: the halves fly apart, tumbling, falling and fading.
+	tw.tween_callback(func() -> void:
+		TSHaptics.light()
+		var at := heart.get_global_transform_with_canvas().origin
+		_fx.burst(at, [HEART_ALIVE, HEART_ALIVE.lightened(0.3), Color.WHITE], 22 if last else 12, 300.0 if last else 220.0, 0.55, 7.0, 500.0)
+		if last:
+			_fx.burst(at, [HEART_ALIVE, Color.WHITE], 8, 160.0, 0.5, 10.0, 0.0, true))
+	var spread := 34.0 if last else 24.0
+	for side in 2:
+		var h := halves[side]
+		var dir := -1.0 if side == 0 else 1.0
+		var to := heart.position + Vector2(dir * spread, 0.0)
+		tw.parallel().tween_property(h, "position:x", to.x, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(h, "position:y", heart.position.y + 70.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(h, "rotation", dir * 0.9, 0.5)
+		tw.parallel().tween_property(h, "scale", Vector2.ONE * 0.8, 0.5)
+		tw.parallel().tween_property(h, "modulate:a", 0.0, 0.3).set_delay(0.2)
+	# The empty heart pops in where it was.
+	tw.parallel().tween_property(heart, "scale", Vector2.ONE, 0.35).set_delay(0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		for h in halves:
+			h.queue_free()
+		heart.scale = Vector2.ONE
+		heart.remove_meta("break"))
+	# The hearts left flinch.
+	for j in i:
+		var other := _hearts[j]
+		var fl := other.create_tween()
+		fl.tween_property(other, "scale", Vector2.ONE * 0.8, 0.08)
+		fl.tween_property(other, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
 func _heart_wobble() -> void:
 	var to_cam := _camera.position.normalized()
 	var side := to_cam.cross(Vector3.UP)
@@ -2288,6 +2874,7 @@ func _process(delta: float) -> void:
 	_place_aim_bubble()
 	_place_miss_x()
 	_fly_sleigh()
+	_fly_fireworks(delta)
 	_place_stage()
 	_tick_challenge(delta)
 	_storm(delta)
@@ -2295,6 +2882,7 @@ func _process(delta: float) -> void:
 	if state == State.PLAYING and not _any_card_open():
 		play_seconds += delta
 		TSProfile.lifetime_seconds += delta
+		_send_time_marks()
 	# A touch held still long enough becomes a hold.
 	if _gesture == Gesture.PENDING and Time.get_ticks_msec() - _touch_ms >= int(HOLD_TIME * 1000.0):
 		_begin_hold()
@@ -2684,6 +3272,7 @@ func _win() -> void:
 	_egg_gone = false
 	_escape_from = Time.get_ticks_msec()
 	get_tree().create_timer(SKIP_HINT_AFTER).timeout.connect(_show_skip_hint)
+	_slide_hud_away()
 	_pay_win()
 	# A slide can open the hole; let go of the held piece.
 	_gesture = Gesture.NONE
@@ -2713,6 +3302,7 @@ func _win() -> void:
 			if not is_inside_tree() or _escape_skipped:
 				return
 			view.open_jaws(BOSS_JAWS_SECONDS)
+			_clear_sky()   # the storm lifts with it
 			var fx := board.shatter()
 			view.rebuild()
 			view.spawn_clear_fx(fx)
@@ -2801,10 +3391,6 @@ func _pay_win() -> void:
 		Online.push_invite_level()   # an invited friend's climb, up to level 10
 		if lives >= LIVES:
 			TSProfile.record_quest_event("flawless")
-	var lines := PackedStringArray()
-	for n in TSProfile.coin_notices:
-		lines.append("%s  +%s coins" % [n["label"], TSProfile.fmt_coins(int(n["coins"]))])
-	_win_bonus = "\n".join(lines)
 	TSProfile.save()
 
 
@@ -2863,6 +3449,30 @@ func _restart() -> void:
 
 
 ## What TSAnalytics calls this egg.
+## Leaving a level mid-play, for Analytics (level_quit): "home" from the pause
+## menu, "background" when the app is put away. Once per way per attempt;
+## either can still be followed by a win or loss if the player comes back.
+func _report_left(how: String) -> void:
+	if state != State.PLAYING or _escaping or _left_sent.has(how):
+		return
+	_left_sent[how] = true
+	TSAnalytics.level_quit(current_level, _analytics_kind(), how, play_seconds, drops, lives)
+
+
+## Play-time marks on the early levels (GameAnalytics only), sent while playing,
+## so a player who leaves and never opens the game again still shows how far
+## into the level they got.
+const TIME_MARKS := [10, 30, 60, 120]
+const TIME_MARK_LEVELS := 15
+
+func _send_time_marks() -> void:
+	if _time_marks >= TIME_MARKS.size() or current_level > TIME_MARK_LEVELS or _analytics_kind() != "level":
+		return
+	if play_seconds >= float(TIME_MARKS[_time_marks]):
+		TSAnalytics.level_time_mark(current_level, int(TIME_MARKS[_time_marks]))
+		_time_marks += 1
+
+
 func _analytics_kind() -> String:
 	if is_boss_fight:
 		return "boss"
@@ -3013,6 +3623,7 @@ func _close_cards() -> void:
 
 ## Home from the pause menu: the ball is parked for CONTINUE.
 func _go_home() -> void:
+	_report_left("home")
 	_park()
 	SceneFlow.go(SceneFlow.HOME)
 
@@ -3020,32 +3631,32 @@ func _go_home() -> void:
 func _show_win_card() -> void:
 	if not is_inside_tree() or state != State.WON:
 		return
+	for n in get_tree().get_nodes_in_group("star_badge"):
+		n.queue_free()
 	var box: VBoxContainer = _win_card["box"]
 	for c in box.get_children():
 		c.queue_free()
 	var top := TSUI.hbox(8)
 	box.add_child(top)
 	top.add_child(TSUI.spacer(60))
-	var banner_text := "Rescued!"
+	var banner_text := "Rescued!" if is_daily else "Level %d Complete!" % current_level
 	var banner_color := TSUI.PINK
 	if board.boss_max > 0:
 		banner_text = "Boss Defeated!"
 		banner_color = TSUI.CORAL
 	elif _win_first:
-		banner_text = "First Try!"
-		banner_color = TSUI.GOLD
+		banner_color = TSUI.GOLD   # still "Level N Complete!", in gold
 	elif is_challenge:
 		banner_text = "Challenge Beaten!"
 		banner_color = TSUI.CORAL
-	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge or board.boss_max > 0 else (44 if _win_first else 48), 420.0)
+	var banner := TSUI.ribbon(banner_text, banner_color, 40 if is_challenge or board.boss_max > 0 or not is_daily else 48, 420.0)
 	banner.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	top.add_child(banner)
 	var close := TSUI.close_button()
 	close.pressed.connect(_on_win_close)
 	top.add_child(close)
-	# The first few levels' card has one way on, Next Level: no detour Home, no
-	# ad. (The pause menu in the next egg still goes Home.) Hidden, not
-	# removed, so the banner stays centred.
+	# The early levels' card has no X and no ad: Next Level, and from level 5 a
+	# Home button under it. Hidden, not removed, so the banner stays centred.
 	var early := _early_win()
 	close.modulate.a = 0.0 if early else 1.0
 	close.disabled = early
@@ -3067,8 +3678,19 @@ func _show_win_card() -> void:
 	row.add_child(_reward_stack("coin", coin_amount))
 	row.add_child(_reward_stack("materials", TSUI.label("+%d" % _win_materials, 34)))
 	if _win_features:
-		var star_amount := TSUI.label("+%d" % _win_stars, 34)
-		row.add_child(_reward_stack("star", star_amount))
+		# The stars show the plain count first; the first-try bonus and a Stars
+		# Weekend's multiplier then land on it one after the other
+		# (_animate_star_bonuses).
+		var mult := maxi(TSProfile.star_multiplier(), 1)
+		var bonus := FIRST_ATTEMPT_STAR_BONUS if is_first_attempt else 0
+		var base := maxi(_win_stars / mult - bonus, 0)
+		var star_amount := TSUI.label("+%d" % base, 34)
+		var star_stack := _reward_stack("star", star_amount)
+		row.add_child(star_stack)
+		if bonus > 0 or mult > 1:
+			var later := star_amount.create_tween()
+			later.tween_interval(STAR_BONUS_DELAY)
+			later.tween_callback(func(): _animate_star_bonuses(star_stack.get_child(0) as Control, star_amount, base, bonus, mult))
 	if not is_daily and _win_features:
 		var chest := TSIcon.make("chest", 64, 0, _win_chest if _win_chest != "" else "common")
 		var chest_text := TSUI.label("+1" if _win_chest != "" else "%d/%d" % [TSChests.WINS_PER_CHEST - TSChests.wins_to_next(), TSChests.WINS_PER_CHEST], 30)
@@ -3080,15 +3702,10 @@ func _show_win_card() -> void:
 		chest_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(chest_text)
 		row.add_child(v)
-	box.add_child(rewards)
-	if is_first_attempt and _win_features:
-		box.add_child(TSUI.label(("+%d first-try bonus stars" if _win_first else "First try! +%d bonus stars") % FIRST_ATTEMPT_STAR_BONUS, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
-	if _win_features and TSProfile.star_multiplier() > 1:
-		box.add_child(TSUI.label("%dx Stars Weekend!" % TSProfile.star_multiplier(), 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
-	if _win_bonus != "":
-		box.add_child(TSUI.label(_win_bonus, 22, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
+	# The win streak, just above what was earned.
 	if _streak_level() and TSProfile.win_streak > 0:
 		box.add_child(_streak_line())
+	box.add_child(rewards)
 	if _win_coins + _win_prize > 0 and not early and TSProfile.ad_rewards_left("win_coins") > 0:
 		var double := TSUI.button(TSAdReward.text("Double Coins (+%s)" % TSProfile.fmt_coins(_win_coins + _win_prize)), TSUI.SKY, 28, Vector2(0, 76))
 		TSUI.ad_icon(double)
@@ -3102,6 +3719,10 @@ func _show_win_card() -> void:
 	var next := TSUI.button(next_text, TSUI.GREEN, 34, Vector2(0, 90))
 	next.pressed.connect(_on_next_pressed)
 	box.add_child(next)
+	if not is_daily and current_level >= TSNav.COLLECTION_UNLOCK_LEVEL:   # back to the camp, once there is one
+		var home := TSUI.button("Home", TSUI.GREY, 24, Vector2(0, 60))
+		home.pressed.connect(_on_win_close)
+		box.add_child(home)
 	TSUI.juice(box)
 	TSUI.reveal(_win_card["root"], _win_card["panel"])
 	TSFX.confetti(_hud)
@@ -3130,6 +3751,96 @@ func _show_win_card() -> void:
 			count.tween_callback(func(): TSSfx.play("ding")))
 
 
+
+const STAR_BONUS_DELAY := 1.4   # after the coins have counted up
+
+## The win card's star bonuses, played onto the star reward: a gold "+2" pops
+## up over the star and drops into its count (the first-try bonus), then a
+## coral "x2" stamps onto the star's corner and the count doubles (a Stars
+## Weekend). Each lands with a bump, a sparkle and a ding.
+func _animate_star_bonuses(star: Control, amount: Label, base: int, bonus: int, mult: int) -> void:
+	if not is_instance_valid(amount) or not amount.is_visible_in_tree():
+		return
+	var shown := base
+	var tw := amount.create_tween()
+	if bonus > 0:
+		var plus := _star_badge("+%d" % bonus, TSUI.BUTTER, amount)
+		var over := star.get_global_rect().get_center() - Vector2(0.0, 70.0)
+		var root_at := (_win_card["root"] as Control).global_position
+		plus.position = over - root_at - plus.size * 0.5
+		plus.scale = Vector2.ZERO
+		_star_caption("Aced it!", over - Vector2(0.0, 48.0))
+		tw.tween_property(plus, "scale", Vector2(1.25, 1.25), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(plus, "scale", Vector2.ONE, 0.1)
+		tw.tween_interval(0.35)
+		tw.tween_property(plus, "position", amount.get_global_rect().get_center() - root_at - plus.size * 0.5, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(plus, "scale", Vector2(0.5, 0.5), 0.28)
+		shown += bonus
+		var after_bonus := shown
+		tw.tween_callback(func():
+			plus.queue_free()
+			amount.text = "+%d" % after_bonus
+			_bump_star_count(amount))
+		tw.tween_interval(0.35)
+	if mult > 1:
+		var times := _star_badge("x%d" % mult, TSUI.CORAL, amount, Color.WHITE)
+		var corner := star.get_global_rect().position + Vector2(star.size.x - 6.0, -4.0)
+		times.position = corner - (_win_card["root"] as Control).global_position - times.size * 0.5
+		times.scale = Vector2(2.6, 2.6)
+		times.rotation = -0.5
+		times.modulate.a = 0.0
+		tw.tween_callback(func(): _star_caption("Stars Weekend!", corner - Vector2(0.0, 52.0)))
+		tw.tween_property(times, "modulate:a", 1.0, 0.08)
+		tw.parallel().tween_property(times, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(times, "rotation", -0.18, 0.22)
+		var total := shown * mult
+		tw.tween_callback(func():
+			TSHaptics.light()
+			TSSfx.play("popper"))
+		tw.tween_method(func(v: float): amount.text = "+%d" % int(v), float(shown), float(total), 0.35)
+		tw.tween_callback(func(): _bump_star_count(amount))
+
+
+## A little pill floating over the win card (on its root, outside its layout), for the
+## star bonuses.
+func _star_badge(text: String, bg: Color, _near: Control, fg := TSUI.INK) -> Control:
+	var p := TSUI.pill(text, bg, 26, fg)
+	p.add_to_group("star_badge")
+	p.z_index = 5
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(_win_card["root"] as Control).add_child(p)   # over the card, outside its layout; freed with the card's next fill or the bonus
+	p.size = p.get_combined_minimum_size()
+	p.pivot_offset = p.size * 0.5
+	return p
+
+
+## Why a bonus came: a quick word ("Aced it!": won on the first try) over the star, rising a
+## little and fading away.
+func _star_caption(text: String, center: Vector2) -> void:
+	var l := TSUI.pill(text, Color.WHITE, 22, TSUI.CORAL.darkened(0.2))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.z_index = 6
+	l.add_to_group("star_badge")
+	(_win_card["root"] as Control).add_child(l)
+	l.size = l.get_combined_minimum_size()
+	var root_at := (_win_card["root"] as Control).global_position
+	l.position = center - root_at - l.size * 0.5
+	l.modulate.a = 0.0
+	var tw := l.create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(l, "position:y", l.position.y - 18.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(l.queue_free)
+
+
+func _bump_star_count(amount: Label) -> void:
+	TSSfx.play("ding")
+	TSFX.sparkle_burst(_hud, amount)
+	amount.pivot_offset = amount.size * 0.5
+	var b := amount.create_tween()
+	b.tween_property(amount, "scale", Vector2(1.35, 1.35), 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	b.tween_property(amount, "scale", Vector2.ONE, 0.18)
+
 ## A level won on the first try: the critter bigger, in a gold halo with
 ## stars twinkling round it.
 func _fill_first_win_top(box: VBoxContainer) -> void:
@@ -3137,8 +3848,84 @@ func _fill_first_win_top(box: VBoxContainer) -> void:
 	_stage_center(hero, TSUI.halo(TSIcon.make("milky", 230, _creature.kind + 1, "rescued"), 320.0, TSUI.GOLD))
 	for s in [[Vector2(58, 70), 34.0, 0.0], [Vector2(352, 230), 28.0, 0.6], [Vector2(78, 236), 24.0, 1.1]]:
 		_twinkle_star(hero, s[0], s[1], s[2])
+	_ace_stamp(hero, Vector2(388, 150))
 	box.add_child(hero)
 
+
+
+const ACE_STAMP_DELAY := 0.55   # once the card has popped up
+
+## An ace (won on the first try): a rubber stamp swings in over the space
+## beside the critter, lifts, slams down (a knock, a buzz, a shake of the
+## stage, sparkles) and lifts away, leaving "Ace!" inked in red.
+func _ace_stamp(stage: Control, center: Vector2) -> void:
+	var stamp := PanelContainer.new()
+	var face := StyleBoxFlat.new()
+	face.bg_color = Color(1.0, 1.0, 1.0, 0.55)
+	face.border_color = TSUI.CORAL.darkened(0.15)
+	face.set_border_width_all(5)
+	face.set_corner_radius_all(16)
+	face.content_margin_left = 16.0
+	face.content_margin_right = 16.0
+	face.content_margin_top = 2.0
+	face.content_margin_bottom = 2.0
+	stamp.add_theme_stylebox_override("panel", face)
+	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var word := TSUI.label("Ace!", 48, TSUI.CORAL.darkened(0.15), HORIZONTAL_ALIGNMENT_CENTER)
+	stamp.add_child(word)
+	stamp.modulate.a = 0.0
+	stage.add_child(stamp)
+	# Measured once the card has laid it out (its font settles then).
+	await get_tree().process_frame
+	if not is_instance_valid(stamp) or not stamp.is_inside_tree():
+		return
+	stamp.size = stamp.get_combined_minimum_size()
+	stamp.position = center - stamp.size * 0.5
+	stamp.pivot_offset = stamp.size * 0.5
+	stamp.rotation = -0.22
+	# The rubber stamp itself: its pad (the icon's x 0.1-0.9, y 0.76-0.92) as
+	# wide as the mark, its face on the mark's bottom edge so the stamp covers
+	# the mark as it presses; both tilt alike about that point.
+	var tool_px := stamp.size.x / 0.8
+	var pad_mid := Vector2(0.5, 0.92) * tool_px
+	center += Vector2(0.0, stamp.size.y * 0.5).rotated(-0.22)
+	var tool := TSIcon.make("stamp", tool_px)
+	stage.add_child(tool)
+	tool.size = Vector2(tool_px, tool_px)
+	var down := center - pad_mid
+	var up := down - Vector2(0.0, 70.0)
+	tool.position = up + Vector2(90.0, -60.0)
+	tool.pivot_offset = pad_mid
+	tool.rotation = 0.5
+	tool.modulate.a = 0.0
+	var tw := stamp.create_tween()
+	tw.tween_interval(ACE_STAMP_DELAY)
+	# In, over the spot, tilting upright.
+	tw.tween_property(tool, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(tool, "position", up, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(tool, "rotation", -0.22, 0.3)
+	# A wind-up, then down hard.
+	tw.tween_property(tool, "position", up - Vector2(0.0, 16.0), 0.12).set_ease(Tween.EASE_OUT)
+	tw.tween_property(tool, "position", down, 0.09).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		stamp.modulate.a = 1.0
+		stamp.scale = Vector2(1.06, 1.06)
+		tool.scale = Vector2(1.08, 0.9)   # squashed against the card
+		TSSfx.play("knock")
+		TSHaptics.medium()
+		TSFX.sparkle_burst(_hud, stamp)
+		var shake := stage.create_tween()
+		for k in 4:
+			shake.tween_property(stage, "position:x", stage.position.x + (6.0 if k % 2 == 0 else -6.0) * (1.0 - k * 0.25), 0.035)
+		shake.tween_property(stage, "position:x", stage.position.x, 0.04))
+	tw.tween_property(stamp, "scale", Vector2.ONE, 0.12)
+	tw.parallel().tween_property(tool, "scale", Vector2.ONE, 0.12)
+	tw.tween_interval(0.12)
+	# And away, up and off.
+	tw.tween_property(tool, "position", up + Vector2(60.0, -90.0), 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(tool, "rotation", 0.4, 0.3)
+	tw.parallel().tween_property(tool, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(tool.queue_free)
 
 ## A challenge's time left on the clock, on the win card.
 func _fill_clock_left(box: VBoxContainer) -> void:
@@ -3256,7 +4043,8 @@ func _pop_in(c: Control, delay: float) -> void:
 		TSFX.sparkle_burst(_hud, c))
 
 
-## Before the Collection opens, the win card only goes on (Next Level). A save
+## On the early levels, the win card has no X and no ad: only Next Level, and
+## from level 5 Home. A save
 ## that already had the Collection keeps the full card from the old level.
 ## In 1.3.1 two in three new players who won level 1 never won level 5.
 func _early_win() -> bool:
@@ -3264,7 +4052,7 @@ func _early_win() -> bool:
 		return false
 	if TSProfile.unlock_floor >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL:
 		return current_level < TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
-	return current_level < TSNav.COLLECTION_UNLOCK_LEVEL
+	return current_level < TSNav.FULL_WIN_CARD_LEVEL
 
 
 ## The win card's rewarded ad: the win's coins again (ad_win_coins_per_day a
@@ -3351,9 +4139,8 @@ func _on_next_pressed() -> void:
 	elif TSProfile.challenge_due() == current_level or TSProfile.boss_due() >= 0:
 		# A challenge or a boss fight waiting here comes before a feature detour.
 		_play_after(current_level)
-	elif next == TSNav.COLLECTION_UNLOCK_LEVEL and not TSProfile.collection_tutorial_seen:
-		SceneFlow.go("res://scenes/collection.tscn")
-	elif (next == TSNav.FEATURES_UNLOCK_LEVEL and not TSProfile.home_tutorial_seen) \
+	elif TSNav.first_visit_due() \
+			or (next == TSNav.FEATURES_UNLOCK_LEVEL and not TSProfile.home_tutorial_seen) \
 			or (next == TSNav.DAILY_UNLOCK_LEVEL and not TSProfile.daily_callout_seen):
 		SceneFlow.go(SceneFlow.HOME)
 	else:
@@ -3419,9 +4206,7 @@ func _refresh_lose_card() -> void:
 		var pct := clampi(roundi(100.0 * float(open) / float(k * k)), 0, 99)
 		box.add_child(_sad_stage())
 		box.add_child(TSUI.wrap(TSUI.label("The Milky is %d%% of the way out!" % pct, 28, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
-		var progress := TSUI.bar(TSUI.MINT, 24)
-		progress.value = pct
-		box.add_child(progress)
+		box.add_child(_goal_checklist())
 		if _streak_lost > 0:
 			var keep := TSUI.hbox(6)
 			keep.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3610,7 +4395,7 @@ func _fill_challenge_lose(box: VBoxContainer) -> void:
 ## so there is no way past it.
 func _fill_boss_lose(box: VBoxContainer) -> void:
 	var overload := lose_reason == "SHELL OVERLOADED"
-	box.add_child(TSUI.ribbon("The Keeper won!", TSUI.LILAC, 40, 500.0))
+	box.add_child(TSUI.ribbon("The Big Bad Woof won!", TSUI.LILAC, 40, 500.0))
 	var stage := Control.new()
 	stage.custom_minimum_size = Vector2(440, 230)
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3625,8 +4410,8 @@ func _fill_boss_lose(box: VBoxContainer) -> void:
 			var age := fposmod(t * 0.9 + float(k) * 0.5, 1.0)
 			var side := -1.0 if k == 0 else 1.0
 			var at := Vector2(220 + side * (120.0 + age * 20.0), 110.0 - age * 70.0)
-			stage.draw_string_outline(font, at - Vector2(26, 0), "ha!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(1, 1, 1, 1.0 - age))
-			stage.draw_string(font, at - Vector2(26, 0), "ha!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(TSUI.INK, 1.0 - age)))
+			stage.draw_string_outline(font, at - Vector2(26, 0), TSLang.t("ha!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(1, 1, 1, 1.0 - age))
+			stage.draw_string(font, at - Vector2(26, 0), TSLang.t("ha!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(TSUI.INK, 1.0 - age)))
 	var spin := stage.create_tween().set_loops()
 	spin.tween_method(func(_v: float) -> void: stage.queue_redraw(), 0.0, 1.0, 1.0)
 	box.add_child(stage)
@@ -3642,7 +4427,7 @@ func _fill_boss_lose(box: VBoxContainer) -> void:
 		meter.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 12, 2, 0, 0), r)
 		if frac > 0.0:
 			meter.draw_style_box(TSUI.sb(TSBoardView.BOSS_SPOT, 12, 2, 0, 0), Rect2(r.position, Vector2(maxf(r.size.x * frac, 24.0), r.size.y))))
-	hp_row.add_child(TSUI.label("Keeper's health", 22, TSUI.MUTED))
+	hp_row.add_child(TSUI.label("Big Bad Woof's health", 22, TSUI.MUTED))
 	hp_row.add_child(meter)
 	hp_row.add_child(TSUI.label("%d/%d" % [board.boss_hp, board.boss_max], 22, TSUI.CORAL.darkened(0.2)))
 	box.add_child(hp_row)
@@ -3682,7 +4467,7 @@ func _fill_boss_lose(box: VBoxContainer) -> void:
 	if _streak_lost > 0:
 		box.add_child(TSUI.label("Your %d-win streak ended" % _streak_lost, 22, TSUI.CORAL, HORIZONTAL_ALIGNMENT_CENTER))
 	if is_boss_fight:
-		box.add_child(TSUI.wrap(TSUI.label("Beat the Keeper to go on to Level %d." % TSProfile.last_level, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+		box.add_child(TSUI.wrap(TSUI.label("Beat the Big Bad Woof to go on to Level %d." % TSProfile.last_level, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
 	var again := TSUI.button("Try Again", TSUI.GREY if not overload else TSUI.GREEN, 26 if not overload else 30, Vector2(0, 70 if not overload else 84))
 	again.pressed.connect(func():
 		TSUI.conceal(_lose_card["root"])
@@ -3725,7 +4510,7 @@ func _fill_boss_win_top(box: VBoxContainer) -> void:
 	hop.tween_property(critter, "position:y", 84.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).set_delay(0.6)
 	hop.tween_property(critter, "position:y", 104.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	box.add_child(stage)
-	box.add_child(TSUI.label("You beat the Shell Keeper!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	box.add_child(TSUI.label("You beat the Big Bad Woof!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	if drops > 0:
 		box.add_child(TSUI.label("in %d drops" % drops, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	if not is_boss_fight or _win_prize <= 0:
@@ -3795,7 +4580,7 @@ func _start_boss_tutorial() -> void:
 	var steps: Array = [
 		{"rect": func() -> Rect2: return _piece_rect(spot),
 			"text": "A boss! Match right next to a glowing weak spot to hit it. Bombs and rocks hit twice as hard!"},
-		{"rect": _boss_bar.get_global_rect().grow(8.0),
+		{"rect": _boss_bar_rect,
 			"text": ("Knock its health to zero to win -- you must beat it to go on. It fights back every few drops!" if is_boss_fight
 				else "Knock its health to zero to free the Milky. It fights back every few drops!")},
 	]
@@ -3812,8 +4597,8 @@ func _start_boss_fight_intro() -> void:
 		TSProfile.boss_fight_intro_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"rect": _boss_bar.get_global_rect().grow(8.0),
-			"text": "A boss fight! The Shell Keeper is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus!"},
+		{"rect": _boss_bar_rect,
+			"text": "A boss fight! The Big Bad Woof is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus!"},
 	])
 
 
@@ -3828,9 +4613,9 @@ func _start_challenge_intro() -> void:
 		TSProfile.challenge_intro_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"rect": _timer_pill.get_global_rect().grow(8.0),
+		{"rect": _timer_pill.get_global_rect,
 			"text": "A challenge level! Free the Milky before the clock runs out -- you have %d minutes and %d pieces." % [TSLevels.challenge_seconds(current_level) / 60, pieces_left]},
-		{"rect": _ball_rect(),
+		{"rect": _ball_rect,
 			"text": "Win for a big coin bonus. Out of time? You can buy a minute more. A challenge is played once -- win or lose, the next level follows."},
 	])
 
@@ -3846,25 +4631,8 @@ func _start_pieces_intro() -> void:
 		TSProfile.pieces_intro_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"rect": _pieces_pill.get_global_rect().grow(8.0),
+		{"rect": _pieces_pill.get_global_rect,
 			"text": "Your pieces for this egg! Run out and each extra piece costs a heart -- and comes at random. Free the Milky before then!"},
-	])
-
-
-## The win streak, once: as its pill first shows (the first level after a
-## counted win, from November 4), what each run of wins brings.
-func _start_streak_intro() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not is_inside_tree() or TSProfile.streak_intro_seen or _tutorial.visible or state != State.PLAYING or not _streak_pill.visible:
-		return
-	_tutorial.finished.connect(func():
-		TSProfile.streak_intro_seen = true
-		TSProfile.save(), CONNECT_ONE_SHOT)
-	var tiers: Array = TSProfile.WIN_STREAK_TIERS
-	_tutorial.start([
-		{"rect": _streak_pill.get_global_rect().grow(8.0),
-			"text": "Win streak! Win levels in a row: from %d wins each egg starts with a free rock, from %d you also get +%d pieces, and from %d a second rock. Lose a level and it starts over." % [tiers[0], tiers[1], TSProfile.WIN_STREAK_PIECES, tiers[2]]},
 	])
 
 
@@ -4126,11 +4894,9 @@ func _maybe_start_tutorials() -> void:
 	elif not board.fog.is_empty() and not TSProfile.fog_tutorial_seen:
 		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud.")
 	elif TSProfile.swaps_unlocked and not TSProfile.swap_tutorial_seen:
-		_start_booster_tutorial(_btn_swap, "swap", "The Any Piece! Tap it to turn your piece into a wild block that becomes whatever it touches -- drop it by any pair to make a match. Free on this level, and %d to keep." % TSProfile.SWAP_UNLOCK_GRANT)
+		_start_booster_tutorial(_btn_swap, "swap", "The Any Piece! Tap it to turn your piece into a wild block that becomes whatever it touches -- drop it by any pair to make a match. " + _booster_offer("swap", "%d to keep" % TSProfile.SWAP_UNLOCK_GRANT))
 	elif TSProfile.rocks_unlocked and not TSProfile.rocks_tutorial_seen:
-		_start_booster_tutorial(_btn_rocks, "rocks", "Rocks! Tap to fire two rocks: each one lands on a pair and finishes the match. Free on this level, and %d shots to keep." % TSProfile.ROCKS_UNLOCK_GRANT)
-	elif not TSProfile.streak_intro_seen and _streak_level() and TSProfile.win_streak > 0:
-		_start_streak_intro()
+		_start_rocks_tutorial()
 	elif not TSProfile.pieces_intro_seen and _has_piece_limit():
 		# Last in line: the first counted level with no other lesson.
 		_start_pieces_intro()
@@ -4151,9 +4917,9 @@ func _start_tie_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": func() -> Rect2: return _piece_rect(id),
-			"text": "A tie-down! These stakes hold the critter in. Break pieces right next to one -- a match, a bomb or a rock -- to knock off a layer. The dots show how many hits it needs."},
-		{"rect": _tie_pill.get_global_rect(),
-			"text": "This counts the tie-downs left. Break every one AND dig the hole to free the critter!"},
+			"text": "A tie-down! These stakes hold the Milky in. Break pieces right next to one -- a match, a bomb or a rock -- to knock off a layer. The dots show how many hits it needs."},
+		{"rect": func() -> Rect2: return _tie_pill.get_global_rect().grow_individual(0.0, -9.0, 0.0, -4.0),   # its own line, not the goal's over it
+			"text": "This counts the tie-downs left. Break every one AND dig the hole to free the Milky!"},
 	])
 
 
@@ -4169,7 +4935,10 @@ func _start_geode_tutorial() -> void:
 	_snap_camera()
 	_tutorial.finished.connect(func():
 		TSProfile.geode_tutorial_seen = true
-		TSProfile.save(), CONNECT_ONE_SHOT)
+		TSProfile.save()
+		# Level 13 brings the Rocks too, free there only: their card right after.
+		if _free_booster("rocks") and not TSProfile.rocks_tutorial_seen:
+			_start_rocks_tutorial.call_deferred(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": func() -> Rect2: return _piece_rect(id),
 			"text": "A geode! It takes three hits -- break pieces right next to it (the dots count down). On the last one it cracks open and fires a rock that finishes a match for you."},
@@ -4284,8 +5053,8 @@ func _start_tutorial() -> void:
 	# player has to tap it, then double-tap. A cheer follows the pop and does
 	# not hold the egg.
 	_tutorial.start([
-		{"id": "aim", "gate": true, "rect": _ball_rect(), "icon": "tap", "text": "TUT_AIM"},
-		{"id": "drop", "gate": true, "rect": _ball_rect(), "icon": "double", "text": "TUT_DROP"},
+		{"id": "aim", "gate": true, "rect": _ball_rect, "icon": "tap", "key": "TUT_AIM", "text": "Tap"},
+		{"id": "drop", "gate": true, "rect": _ball_rect, "icon": "double", "key": "TUT_DROP", "text": "2× tap"},
 	])
 	_refresh_piece()
 	# _snap_camera runs _process, which hides the arrow while the lesson is not
@@ -4352,6 +5121,26 @@ func _on_first_pop(chain: int) -> void:
 		_tutorial.gate_passed()
 		if _in_first_lesson():
 			_tutorial.gate_passed()
+	if not TSProfile.goal_tutorial_seen:
+		_start_goal_card()
+
+
+## Level 1, once the first pop has played out: what all this is for. The goal's
+## squares have just begun to fill, so the card points at them; the arrow is
+## back on the next match after it. With a card open it waits for the next pop.
+func _start_goal_card() -> void:
+	var at_drop := drops
+	await get_tree().create_timer(GOAL_CARD_AFTER).timeout
+	if not is_inside_tree() or TSProfile.goal_tutorial_seen or not _forgiving() or state != State.PLAYING or drops < at_drop or _any_card_open() or _tutorial.visible:
+		return
+	var n := _escape_size()
+	_tutorial.finished.connect(func():
+		TSProfile.goal_tutorial_seen = true
+		TSProfile.save()
+		if state == State.PLAYING:
+			_point_to_match(), CONNECT_ONE_SHOT)
+	_tutorial.start([{"id": "goal", "rect": _goal_box.get_global_rect,
+		"text": "Nice pop! Now dig a %dx%d hole to free the Milky inside. These squares fill in as your hole grows." % [n, n]}])
 
 
 func _on_tutorial_step(index: int, id: String) -> void:
@@ -4392,7 +5181,7 @@ func _start_slide_tutorial() -> void:
 	_tutorial.start([
 		{"id": "slide", "gate": true, "rect": func() -> Rect2: return _piece_rect(id),
 			"text": "Sliding! Press this line and drag it. You can slide any piece like the one you're holding."},
-		{"rect": _ball_rect(), "text": "A slide smashes grey blocks in its way, but never makes a match by itself -- slide pieces together, then drop one on them. Slides never cost a heart."},
+		{"rect": _ball_rect, "text": "A slide smashes grey blocks in its way, but never makes a match by itself -- slide pieces together, then drop one on them. Slides never cost a heart."},
 	])
 
 
@@ -4488,9 +5277,34 @@ func _piece_rect(id: int) -> Rect2:
 	return rect.grow(34.0)
 
 
+## Portrait: the field of view is fixed across the narrow width, so the egg
+## fills the screen side to side whatever the phone's height. On a screen
+## wider than WIDE_ASPECT (a foldable opened up, an iPad) it is fixed by the
+## height instead, so the egg looks as it does on the widest portrait screen
+## rather than spilling off the top and bottom.
+func _fit_camera() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x <= vp.y * WIDE_ASPECT:
+		_camera.keep_aspect = Camera3D.KEEP_WIDTH
+		_camera.fov = CAMERA_FOV
+	else:
+		_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+		_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(CAMERA_FOV * 0.5)) / WIDE_ASPECT))
+
+
+## Half the width and height the camera sees at this depth.
+func _view_half(depth: float) -> Vector2:
+	var vp := get_viewport().get_visible_rect().size
+	var t := depth * tan(deg_to_rad(_camera.fov * 0.5))
+	if _camera.keep_aspect == Camera3D.KEEP_WIDTH:
+		return Vector2(t, t * vp.y / vp.x)
+	return Vector2(t * vp.x / vp.y, t)
+
+
 func _ball_rect() -> Rect2:
 	var vp := get_viewport().get_visible_rect().size
-	return Rect2(Vector2(60.0, vp.y * 0.28), Vector2(vp.x - 120.0, vp.y * 0.42))
+	var wide := minf(vp.x - 120.0, vp.y * 0.55)   # on an opened foldable the egg is far narrower than the screen
+	return Rect2(Vector2((vp.x - wide) * 0.5, vp.y * 0.28), Vector2(wide, vp.y * 0.42))
 
 
 # Put the camera where it is heading at once, so the walkthrough can point at
@@ -4513,12 +5327,17 @@ func _start_bomb_tutorial() -> void:
 		TSProfile.bomb_tutorial_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"id": "arm_bomb", "gate": true, "rect": _btn_bomb.get_global_rect(),
-			"text": "Bombs! They're free on this level -- use as many as you like, and keep %d for later. Tap the bomb to arm one." % TSProfile.BOMB_UNLOCK_GRANT},
-		{"id": "blast", "gate": true, "rect": _ball_rect(),
+		{"id": "arm_bomb", "gate": true, "rect": _btn_bomb.get_global_rect,
+			"text": ("Bombs! They're free on this level -- use as many as you like, and keep %d for later. Tap the bomb to arm one." % TSProfile.BOMB_UNLOCK_GRANT) if _free_booster("bomb") else "Bombs! Each one blasts a hole in the egg. Tap the bomb to arm one."},
+		{"id": "blast", "gate": true, "rect": _ball_rect,
 			"text": "Armed! Now double-tap the egg: the bomb blasts every piece around the spot."},
-		{"rect": _btn_bomb.get_global_rect(), "text": "Boom! Bombs never cost a heart. After this level, when you run out, the empty button offers more."},
+		{"rect": _btn_bomb.get_global_rect, "text": "Boom! Bombs never cost a heart. After this level, when you run out, the empty button offers more."},
 	])
+
+
+## The boss's health bar with the GOAL tag on its top edge.
+func _boss_bar_rect() -> Rect2:
+	return _boss_bar.get_global_rect().grow_individual(8.0, 18.0, 8.0, 8.0)
 
 
 func _hearts_rect() -> Rect2:
@@ -4561,6 +5380,16 @@ func _on_booster_button(at: Vector2) -> bool:
 	return false
 
 
+func _start_rocks_tutorial() -> void:
+	_start_booster_tutorial(_btn_rocks, "rocks", "Rocks! Tap to fire two rocks: each one lands on a pair and finishes the match. " + _booster_offer("rocks", "%d shots to keep" % TSProfile.ROCKS_UNLOCK_GRANT))
+
+
+## A booster's card ends with what the player gets: free on its lesson level,
+## else (the lesson came late) how many they hold.
+func _booster_offer(id: String, keep: String) -> String:
+	return "Free on this level, and %s." % keep if _free_booster(id) else "You have %d -- save them for a tricky egg!" % TSProfile.booster_count(id)
+
+
 ## The Any Piece's or Rocks' walkthrough, once, the first level it is there.
 func _start_booster_tutorial(btn: Button, id: String, text: String) -> void:
 	await get_tree().process_frame
@@ -4573,7 +5402,7 @@ func _start_booster_tutorial(btn: Button, id: String, text: String) -> void:
 		else:
 			TSProfile.rocks_tutorial_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
-	_tutorial.start([{"rect": btn.get_global_rect(), "text": text}])
+	_tutorial.start([{"rect": btn.get_global_rect, "text": text}])
 
 
 ## Tie-downs (TSBoard.TIE): keeps the counter by the hearts up to date (each
@@ -4585,7 +5414,151 @@ func _note_ties() -> void:
 		_level_ties = left
 	_ties_seen = left
 	_tie_pill.visible = _level_ties > 0
-	_tie_label.text = str(left)
+	_tie_label.text = "%d tie-down%s left" % [left, "" if left == 1 else "s"]
+	_strike_goal(_tie_pill, _level_ties > 0 and left == 0)
+
+
+## A done goal row struck out: a pencil slides along it drawing a wobbly ink
+## line through its icon and words, then lifts away. The line goes again when the row
+## is not done (a new egg).
+const STRIKE_PENCIL := 40.0
+const GOAL_TIE_ICON := 34.0
+
+func _strike_goal(row: Control, done: bool, animate := true) -> void:
+	var old := row.get_node_or_null("Strike")
+	if not done:
+		if old != null:
+			row.remove_child(old)
+			old.queue_free()
+		return
+	if old != null:
+		return
+	var strike := Control.new()
+	strike.name = "Strike"
+	strike.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strike.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strike.set_meta("t", 0.0)
+	row.add_child(strike)
+	var at := func(f: float) -> Vector2:
+		return Vector2(-4.0 + (strike.size.x + 8.0) * f, strike.size.y * 0.56 + sin(f * 9.0) * 1.6 - f * 3.0)
+	strike.draw.connect(func():
+		var t: float = strike.get_meta("t")
+		if t <= 0.0:
+			return
+		var pts := PackedVector2Array()
+		for i in 17:
+			pts.append(at.call(t * i / 16.0))
+		strike.draw_polyline(pts, TSToon.INK, 4.0, true))
+	if not animate:
+		strike.set_meta("t", 1.0)
+		return
+	var pencil := TSIcon.make("pencil", STRIKE_PENCIL)
+	pencil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pencil.position = at.call(0.0) - Vector2(0.12, 0.88) * STRIKE_PENCIL
+	strike.add_child(pencil)
+	var tw := strike.create_tween()
+	tw.tween_method(func(t: float):
+		strike.set_meta("t", t)
+		strike.queue_redraw()
+		pencil.position = at.call(t) - Vector2(0.12, 0.88) * STRIKE_PENCIL, 0.0, 1.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(pencil, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(pencil.queue_free)
+
+
+const GOAL_CELL := 16.0
+const GOAL_GAP := 3.0
+
+## The goal pill: "Make a 3x3 hole", and a 3x3 grid with one square filled per
+## cell already open in the best spot for it -- the level's progress. Not on a
+## Keeper fight (its bar is the goal). A square more lights up with a pop.
+func _refresh_goal() -> void:
+	if _goal_pill == null:
+		return
+	# Kept up through the win, so the last goal can be struck out as the critter escapes.
+	var show := (state == State.PLAYING or state == State.WON) and board.boss_max <= 0
+	_goal_pill.visible = show
+	_goal_box.visible = show
+	if not show:
+		return
+	var k := _escape_size()
+	var open := mini(int(board.best_escape_patch(k)["open"]), k * k)
+	# The hole dug but tie-downs still holding the critter: say what is left.
+	_goal_label.text = "Make a %dx%d hole" % [k, k]
+	_strike_goal(_goal_row_box, open >= k * k)
+	var side := k * (GOAL_CELL + GOAL_GAP) - GOAL_GAP
+	_goal_grid.custom_minimum_size = Vector2(side, side)
+	var icon_col := maxf(side, GOAL_TIE_ICON)
+	_goal_icon_box.custom_minimum_size.x = icon_col
+	_tie_icon_box.custom_minimum_size.x = icon_col
+	if _goal_open >= 0 and open > _goal_open:
+		_goal_pill.pivot_offset = _goal_pill.size * 0.5
+		var pop := _goal_pill.create_tween()
+		pop.tween_property(_goal_pill, "scale", Vector2.ONE * 1.12, 0.08)
+		pop.tween_property(_goal_pill, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_goal_open = open
+	_goal_grid.queue_redraw()
+
+
+func _draw_goal_grid() -> void:
+	_draw_hole_grid(_goal_grid, _escape_size(), _goal_open)
+
+
+## A k x k grid of squares on c, the first `open` of them filled in.
+static func _draw_hole_grid(c: Control, k: int, open: int) -> void:
+	for i in k * k:
+		var r := Rect2(Vector2(i % k, i / k) * (GOAL_CELL + GOAL_GAP), Vector2(GOAL_CELL, GOAL_CELL))
+		c.draw_rect(r, TSUI.MINT if i < open else Color(TSToon.INK, 0.12))
+		c.draw_rect(r, TSToon.INK, false, 2.0)
+
+
+## The out-of-hearts card's goal list: the same GOAL tag and rows as the goal
+## pill -- the hole (its grid showing how much is dug) and, on levels with
+## them, the tie-downs left -- with what is already done struck out and faded,
+## so what is still to do stands out.
+func _goal_checklist() -> Control:
+	var k := _escape_size()
+	var open := mini(int(board.best_escape_patch(k)["open"]), k * k)
+	var ties := board.ties_left()
+	var side := k * (GOAL_CELL + GOAL_GAP) - GOAL_GAP
+	var icon_col := maxf(side, GOAL_TIE_ICON)
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.CARD, 20, 3, 2, 9))
+	(pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 16.0
+	(pill.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 18.0
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var rows := TSUI.vbox(2)
+	pill.add_child(rows)
+	var grid := Control.new()
+	grid.custom_minimum_size = Vector2(side, side)
+	grid.draw.connect(func(): _draw_hole_grid(grid, k, open))
+	rows.add_child(_checklist_row(grid, icon_col, "Make a %dx%d hole" % [k, k], open >= k * k))
+	if _level_ties > 0:
+		rows.add_child(_checklist_row(TSIcon.make("tie", GOAL_TIE_ICON), icon_col,
+			"%d tie-down%s left" % [ties, "" if ties == 1 else "s"], ties == 0))
+	var out := TSUI.vbox(-12)
+	out.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var tag := TSUI.pill("GOAL", TSUI.BUTTER, 16)
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tag.z_index = 1
+	out.add_child(tag)
+	out.add_child(pill)
+	return out
+
+
+func _checklist_row(icon: Control, icon_col: float, text: String, done: bool) -> Control:
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var h := TSUI.hbox(10)
+	row.add_child(h)
+	var cell := CenterContainer.new()
+	cell.custom_minimum_size.x = icon_col
+	cell.add_child(icon)
+	h.add_child(cell)
+	h.add_child(TSUI.label(text, 26, TSUI.INK))
+	if done:
+		h.modulate.a = 0.45
+		_strike_goal(row, true, false)
+	return row
 
 
 ## The sky for this level's time of day -- every five levels the day moves on,
@@ -4627,17 +5600,70 @@ func _fly_sleigh() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _sleigh.flying else SubViewport.UPDATE_DISABLED
 	if not _sleigh.flying:
 		return
-	# The camera keeps its width: at SLEIGH_DEPTH the view is this wide and tall.
-	var view := get_viewport().get_visible_rect().size
-	var half_w := SLEIGH_DEPTH * tan(deg_to_rad(_camera.fov * 0.5))
-	var half_h := half_w * view.y / view.x
-	var w := half_w * 2.0 * 0.42
+	var half := _view_half(SLEIGH_DEPTH)
+	var half_w := half.x
+	var half_h := half.y
+	var w := minf(half_w, half_h * WIDE_ASPECT) * 2.0 * 0.42
 	var h := w * TSSleigh.SIZE.y / TSSleigh.SIZE.x
 	var u := 1.0 - _sleigh.progress if _sleigh.flip else _sleigh.progress
 	var x := lerpf(-half_w - w * 0.6, half_w + w * 0.6, u)
 	var y := half_h * (0.62 + 0.12 * _sleigh.progress) + sin(_sleigh.progress * TAU * 1.5) * h * 0.08
 	_sleigh_quad.position = Vector3(x, y, -SLEIGH_DEPTH)
 	_sleigh_quad.scale = Vector3(-w if _sleigh.flip else w, h, 1.0)
+
+
+## New Year's fireworks behind the egg (TSFireworks), drawn like the sleigh: in
+## a see-through texture on a quad between the paper and the egg. They climb
+## from the far hill and burst in the clear sky between the goal and the egg.
+func _make_fireworks() -> void:
+	var vp := SubViewport.new()
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.size_2d_override_stretch = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(vp)
+	_fireworks = TSFireworks.new()
+	_fireworks.gap = Vector2(4.5, 8.0)   # rarer than on Home: the egg is what matters here
+	_fireworks.area = func() -> Rect2:
+		var view := get_viewport().get_visible_rect().size
+		return Rect2(view.x * 0.18, view.y * 0.17, view.x * 0.78, view.y * 0.18)
+	_fireworks.ground = func(_x: float) -> float: return get_viewport().get_visible_rect().size.y * 0.71
+	vp.add_child(_fireworks)
+	_fireworks_quad = MeshInstance3D.new()
+	_fireworks_quad.mesh = QuadMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA   # as the texture comes out
+	mat.albedo_texture = vp.get_texture()
+	_fireworks_quad.material_override = mat
+	_fireworks_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fireworks_quad.visible = false
+	_camera.add_child(_fireworks_quad)
+
+
+## Moves the fireworks on, the texture filling the screen and redrawn only
+## while something is in the air. None over a boss's storm.
+func _fly_fireworks(delta: float) -> void:
+	if _fireworks == null:
+		return
+	var vp := _fireworks.get_parent() as SubViewport
+	if board == null or board.boss_max <= 0 or _fireworks.busy():
+		_fireworks.step(minf(delta, 0.1))
+	var busy := _fireworks.busy()
+	_fireworks_quad.visible = busy
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if busy else SubViewport.UPDATE_DISABLED
+	if not busy:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var shown := Vector2i(view)
+	if vp.size_2d_override != shown:
+		vp.size_2d_override = shown
+		vp.size = shown
+	_fireworks.queue_redraw()
+	var half := _view_half(SLEIGH_DEPTH)
+	_fireworks_quad.position = Vector3(0.0, 0.0, -SLEIGH_DEPTH)
+	_fireworks_quad.scale = Vector3(half.x * 2.0, half.y * 2.0, 1.0)
 
 
 ## A boss egg's sky flickers with lightning now and then while it's played:
@@ -4681,8 +5707,25 @@ func _apply_sky() -> void:
 	elif is_challenge:
 		sky = TSToon.CHALLENGE_SKY   # a violet arena dusk, gold sparks
 	TSToon.apply_sky(_sky_mat, sky)
+	if _fireworks != null:
+		_fireworks.night = float(sky["stars"]) > 0.5
 	_key_light.light_color = sky["light"]
 	_env.ambient_light_color = sky["ambient"]
+
+
+## The Keeper beaten: its stormy red sky fades back to the one the level had
+## before it (the time of day of the level just won, or level 11's own).
+const SKY_CLEAR_SECONDS := 1.6
+func _clear_sky() -> void:
+	if _storm_tween != null:
+		_storm_tween.kill()
+	var calm := TSToon.sky_for_level(current_level)
+	_storm_tween = create_tween()
+	_storm_tween.tween_method(func(t: float) -> void:
+		var sky := TSToon.mix_sky(TSToon.BOSS_SKY, calm, t)
+		TSToon.apply_sky(_sky_mat, sky)
+		_key_light.light_color = sky["light"]
+		_env.ambient_light_color = sky["ambient"], 0.0, 1.0, SKY_CLEAR_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## A block cracking on the ball (TSBoardView.tile_popped): sparks in its
@@ -4805,14 +5848,15 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 			_fx.burst(p, [Color.WHITE, Color(1.0, 0.9, 0.5)], 2, 200.0, 0.5, 9.0, 0.0, true)
 
 
-## The level readout in the top-left corner, its font shrunk as the number
+## The level readout at the top, its font shrunk as the number
 ## grows so it never runs into the hearts (LEVEL 10000 and on).
 const LEVEL_LABEL_WIDTH := 250.0
+const LEVEL_TITLE_PX := 34   # LEVEL N: big enough to read, small enough that the goal leads
 func _set_level_text() -> void:
 	_lbl_level.text = "DAILY EGG" if is_daily else ("BOSS FIGHT" if is_boss_fight else ("CHALLENGE" if is_challenge else "LEVEL %d" % current_level))
 	var font := _lbl_level.get_theme_font("font")
-	var px := 42
-	while px > 24 and font.get_string_size(_lbl_level.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > LEVEL_LABEL_WIDTH:
+	var px := LEVEL_TITLE_PX
+	while px > 24 and font.get_string_size(TSLang.t(_lbl_level.text), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > LEVEL_LABEL_WIDTH:
 		px -= 2
 	_lbl_level.add_theme_font_size_override("font_size", px)
 
@@ -4847,7 +5891,7 @@ func _near_fog(cols: Array) -> bool:
 
 # -- the Shell Keeper (TSLevels.is_boss) ----------------------------------------
 
-const BOSS_BAR := Vector2(380.0, 64.0)
+const BOSS_BAR := Vector2(380.0, 92.0)
 const BOSS_SHELL := Color(0.93, 0.47, 0.4)
 const BOSS_KO_SECONDS := 0.6    # knocked out, X eyes and a "!", before the jaws open and it poofs
 const BOSS_JAWS_SECONDS := 0.4   # the beaten Keeper's jaws swinging open, under its poof
@@ -4861,6 +5905,8 @@ func _refresh_boss() -> void:
 	_boss_bar.queue_redraw()
 	if board.boss_max > 0 and board.boss_hp > 0:
 		view.set_boss_angry(board.boss_raging())
+	# Its power coming: the face on the egg acts out the drops left (set_boss_charge).
+	view.set_boss_charge(board.boss_due() if board.boss_max > 0 and board.boss_hp > 0 and state == State.PLAYING else 0)
 
 
 ## A weak spot hit: the spot flashes and throws coral sparks and a ring, the
@@ -4945,6 +5991,8 @@ func _boss_acted(act: Dictionary) -> void:
 const RUBBLE_GAP := 0.13   # between one rock and the next
 func _boss_rubble_attack(act: Dictionary, rubble: Array) -> void:
 	view.boss_roar()
+	if _stage != null and _stage.allowed and not _stage.playing:
+		_stage.start("panic")   # the roar sends critters running
 	_boss_shout(["RAAWR!", "GRRAAH!", "ROAR!"][randi() % 3])
 	TSSfx.play("clang")
 	TSHaptics.heavy()
@@ -5005,9 +6053,19 @@ func _draw_boss_bar() -> void:
 	c.draw_style_box(TSUI.sb(TSUI.CARD, 20, 3, 2, 6), Rect2(Vector2.ZERO, BOSS_BAR))
 	# The face: a wolf's grey head, pointed ears, yellow eyes (red when angry).
 	_draw_keeper_face(c, Vector2(40.0, BOSS_BAR.y * 0.5 + 4.0), 1.0, "angry" if board.boss_raging() else "calm")
-	# The name and its health.
-	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 170.0, 18.0)
-	c.draw_string(font, Vector2(bar.position.x, 26.0), "SHELL KEEPER", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	# The name and its health bar; under it a weak spot pictured (a grey stone
+	# block with the glowing red stud the egg shows) and how many hits on them
+	# are left.
+	var bar := Rect2(76.0, 34.0, BOSS_BAR.x - 96.0, 18.0)   # to the right edge: no turn counter (the face on the egg shows it coming)
+	c.draw_string(font, Vector2(76.0, 26.0), TSLang.t("BIG BAD WOOF"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TSUI.INK)
+	var spot := Rect2(76.0, 59.0, 24.0, 24.0)
+	c.draw_style_box(TSUI.sb(Color(0.72, 0.7, 0.78), 6, 2, 2, 0), spot)
+	var stud := Rect2(spot.position + Vector2(6.0, 5.0), Vector2(12.0, 12.0))
+	c.draw_rect(stud.grow(2.5), Color(TSBoardView.BOSS_SPOT, 0.35))   # its glow
+	c.draw_rect(stud, TSBoardView.BOSS_SPOT)
+	c.draw_rect(Rect2(stud.position + Vector2(2.0, 2.0), Vector2(5.0, 4.0)), Color(1, 1, 1, 0.85))   # a glint
+	var hits := TSLang.t("%d weak spot hit%s left" % [board.boss_hp, "" if board.boss_hp == 1 else "s"])
+	c.draw_string(font, Vector2(spot.end.x + 8.0, 77.0), hits, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TSUI.INK)
 	var hp_text := "%d/%d" % [board.boss_hp, board.boss_max]
 	c.draw_string(font, Vector2(bar.end.x - font.get_string_size(hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 26.0), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TSUI.MUTED)
 	c.draw_style_box(TSUI.sb(Color(0.9, 0.87, 0.84), 9, 2, 0, 0), bar)
@@ -5020,12 +6078,6 @@ func _draw_boss_bar() -> void:
 	for n in range(1, board.boss_max):
 		var x := bar.position.x + bar.size.x * float(n) / float(board.boss_max)
 		c.draw_line(Vector2(x, bar.position.y + 3.0), Vector2(x, bar.end.y - 3.0), Color(TSUI.INK, 0.28), 2.0, true)
-	# Its next turn: the drops to go, over "drops".
-	var due := str(board.boss_due())
-	var right := BOSS_BAR.x - 46.0
-	c.draw_string(font, Vector2(right - font.get_string_size(due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x * 0.5, 36.0), due, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, TSUI.CORAL if board.boss_due() == 1 else TSUI.INK)
-	var word := "turn in"
-	c.draw_string(font, Vector2(right - font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5, 54.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TSUI.MUTED)
 
 
 ## The beaten Keeper goes in a poof: its caps and face shrink away under a
@@ -5071,19 +6123,24 @@ func _boss_exclaim() -> void:
 
 # -- the catch escape --------------------------------------------------------------
 
-## "Tap to skip" near the top of the screen, as soon as a tap would skip: it
+## "Tap to skip" where the goal pill sat (it has slid off by then), as soon as a tap would skip: it
 ## fades in and breathes till the win card comes up (or the tap).
 func _show_skip_hint() -> void:
 	if not is_inside_tree() or state != State.WON or not _escaping or _escape_skipped or _skip_hint != null:
 		return
-	var hint := TSUI.label("Tap to skip", 26, TSUI.INK)
+	var hint := TSUI.label("Tap to skip", 34, TSUI.INK)
 	hint.add_theme_color_override("font_outline_color", TSToon.PAPER)
 	hint.add_theme_constant_override("outline_size", 10)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var area := _hud.size
-	hint.size = Vector2(area.x, 40.0)
-	hint.position = Vector2(0.0, area.y * 0.17)
+	hint.size = Vector2(area.x, 52.0)
+	var mid_y := area.y * 0.14
+	if _goal_pill != null and _under_hearts != null:
+		# the pill's own spot, undoing the slide up that took it off screen
+		var shift := _under_hearts.position.y - (_hud_slid.get(_under_hearts, _under_hearts.position) as Vector2).y
+		mid_y = _goal_pill.get_global_rect().get_center().y - shift
+	hint.position = Vector2(0.0, mid_y - hint.size.y * 0.5)
 	hint.modulate.a = 0.0
 	_fx.add_sibling(hint)   # over the HUD, under the cards, as the catch is
 	_skip_hint = hint
@@ -5402,16 +6459,17 @@ func _make_stage() -> void:
 func _place_stage() -> void:
 	if _stage == null:
 		return
-	_stage.allowed = state == State.PLAYING and not _escaping and not _any_card_open() and not _tutorial.visible and board.boss_max == 0   # none on a boss egg
+	_stage.allowed = state == State.PLAYING and not _escaping and not _any_card_open() and not _tutorial.visible
+	_stage.boss = board.boss_max > 0   # a boss egg: only scared critters
 	var vp := _stage.get_parent() as SubViewport
 	_stage_quad.visible = _stage.playing
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _stage.playing else SubViewport.UPDATE_DISABLED
 	if not _stage.playing:
 		return
 	var view := get_viewport().get_visible_rect().size
-	var half_w := STAGE_DEPTH * tan(deg_to_rad(_camera.fov * 0.5))
-	var half_h := half_w * view.y / view.x
-	var w := half_w * 2.0
+	var half := _view_half(STAGE_DEPTH)
+	var half_h := half.y
+	var w := minf(half.x, half_h * WIDE_ASPECT) * 2.0
 	var h := w * TSCritterStage.SIZE.y / TSCritterStage.SIZE.x
 	var feet_at := minf(STAGE_FEET, (_btn_bomb.get_global_rect().position.y + 4.0) / view.y) if _btn_bomb != null else STAGE_FEET
 	var feet := half_h - 2.0 * half_h * feet_at

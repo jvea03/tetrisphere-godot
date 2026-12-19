@@ -1,0 +1,173 @@
+# In a level: the board, win and lose cards, lessons. English | Español | Français
+GOAL | META | BUT
+NEXT | SIGUE | SUIVANT
+pieces left | piezas | blocs
+piece left | pieza | bloc
+pieces | piezas | blocs
+CHAIN x%d | CADENA x%d | CHAÎNE x%d
+STREAK | RACHA | SÉRIE
+SHELL OVERLOADED | CASCARÓN LLENO | COQUILLE PLEINE
+OUT OF LIVES | SIN VIDAS | PLUS DE VIES
+OUT OF PIECES | SIN PIEZAS | PLUS DE BLOCS
+TIME'S UP | SE ACABÓ EL TIEMPO | TEMPS ÉCOULÉ
+Time's up! | ¡Se acabó el tiempo! | Temps écoulé!
+DAILY EGG | HUEVO DIARIO | ŒUF DU JOUR
+BOSS FIGHT | PELEA CON EL JEFE | COMBAT DE BOSS
+CHALLENGE | DESAFÍO | DÉFI
+RESCUE 1:1 | RESCATE 1:1 | SAUVETAGE 1:1
+Make a %dx%d hole | Haz un hueco de %dx%d | Fais un trou de %dx%d
+Strike | Golpe | Coup
+Free miss | Fallo gratis | Raté gratuit
+Win streak %d! | ¡Racha de %d victorias! | Série de %d victoires!
+Win streak: %d | Victorias seguidas: %d | Victoires de suite : %d
+Here comes a rock! | ¡Ahí va una roca! | Voilà un rocher!
+Here come %d rocks! | ¡Ahí van %d rocas! | Voilà %d rochers!
++%d pieces | +%d piezas | +%d blocs
++%d pieces on the counter! | ¡+%d piezas en el contador! | +%d blocs au compteur!
+Slingshot | Resortera | Lance-pierre
+Stone | Piedra | Pierre
+Shield | Escudo | Bouclier
+a free rock | una roca gratis | un rocher gratuit
+a 2nd rock | una 2.ª roca | un 2e rocher
+Win %d more for %s! | ¡Gana %d más y recibe %s! | Encore %d victoires pour %s!
+Win 1 more for %s! | ¡Gana 1 más y recibe %s! | Encore 1 victoire pour %s!
+Paused | Pausa | Pause
+Resume | Seguir | Reprendre
+Restart Level | Reiniciar nivel | Recommencer
+Restart (ends your streak) | Reiniciar (pierdes tu racha) | Recommencer (fin de la série)
+Restart Boss Fight | Reiniciar la pelea | Recommencer le combat
+Walkthrough | Guía | Guide
+Quit | Salir | Quitter
+Give Up | Rendirse | Abandonner
+Control | = | Contrôle
+
+# -- the win card
+Rescued! | ¡Rescatada! | Sauvée!
+Level %d Complete! | ¡Nivel %d completado! | Niveau %d réussi!
+Boss Defeated! | ¡Jefe derrotado! | Boss vaincu!
+Challenge Beaten! | ¡Desafío superado! | Défi réussi!
+You saved a Milky! | ¡Salvaste a un Milky! | Tu as sauvé un Milky!
+Double Coins (+%s) | Duplicar monedas (+%s) | Doubler les pièces (+%s)
+Next Level | Siguiente nivel | Niveau suivant
+Back to Home | Volver al inicio | Retour à l'accueil
+Aced it! | ¡Perfecto! | Parfait!
+Ace! | ¡Perfecto! | Parfait!
+You beat the clock! | ¡Le ganaste al reloj! | Tu as battu la montre!
+to spare | de sobra | d'avance
+BOSS BONUS | BONO DE JEFE | BONUS DE BOSS
+CHALLENGE BONUS | BONO DE DESAFÍO | BONUS DE DÉFI
+Coins doubled! | ¡Monedas duplicadas! | Pièces doublées!
+You beat the Big Bad Woof! | ¡Le ganaste al Guau Feroz! | Tu as battu le Grand Méchant Ouaf!
+in %d drops | en %d jugadas | en %d coups
+
+# -- the lose card
+Egg overloaded! | ¡Huevo desbordado! | Œuf trop plein!
+Out of pieces! | ¡Sin piezas! | Plus de blocs!
+Out of hearts! | ¡Sin corazones! | Plus de cœurs!
+Out of Bombs | Sin bombas | Plus de bombes
+Out of Any Pieces | Sin comodines | Plus de jokers
+Out of Rock Shots | Sin rocas | Plus de rochers
+A stack grew too tall. Try the level again! | Una pila creció demasiado. ¡Intenta el nivel otra vez! | Une pile est devenue trop haute. Réessaie le niveau!
+Your %d-win streak ended | Terminó tu racha de %d victorias | Ta série de %d victoires est finie
+Try Again | Reintentar | Réessayer
+The Milky is %d%% of the way out! | ¡Milky ya está %d%% afuera! | Le Milky est sorti à %d %%!
+Continue to keep your %d-win streak! | ¡Continúa y conserva tu racha de %d victorias! | Continue pour garder ta série de %d victoires!
+(was %s) | (antes %s) | (avant %s)
+(was %s | (antes %s | (avant %s
+was %s) | antes %s) | avant %s)
+Get %s | Obtener %s | Obtenir %s
+Get %s coins | Obtener %s monedas | Obtenir %s pièces
+Challenge over! | ¡Fin del desafío! | Défi terminé!
++1 min | = | =
++1 heart | +1 corazón | +1 cœur
+%s hearts | %s corazones | %s cœurs
+Keep going | Seguir | Continuer
+Keep going  %s | Seguir  %s | Continuer  %s
+Keep fighting | Seguir peleando | Continuer le combat
+So close! A challenge is played once -- on to the next level. | ¡Casi! Un desafío se juega una sola vez: vamos al siguiente nivel. | Presque! Un défi ne se joue qu'une fois : passe au niveau suivant.
+On to Level %d | Ir al nivel %d | Vers le niveau %d
+The Big Bad Woof won! | ¡Ganó el Guau Feroz! | Le Grand Méchant Ouaf a gagné!
+ha! | ¡ja! | ha!
+Big Bad Woof's health | Vida del Guau Feroz | Vie du Grand Méchant Ouaf
+So close -- it's nearly beaten! | ¡Casi! Está a punto de caer. | Presque : il est à bout!
+Beat the Big Bad Woof to go on to Level %d. | Vence al Guau Feroz para pasar al nivel %d. | Bats le Grand Méchant Ouaf pour passer au niveau %d.
+One More Heart | Un corazón más | Un cœur de plus
+Watch a short ad for 1 %s, or buy %d. | Mira un anuncio corto para recibir 1 %s, o compra %d. | Regarde une courte pub pour 1 %s, ou achètes-en %d.
+Buy %d more %s to keep going. | Compra %d %s más para seguir. | Achète encore %d %s pour continuer.
+Buy x%d | Comprar x%d | Acheter x%d
+Watch a short ad to get 1 heart back and keep going. | Mira un anuncio corto para recuperar 1 corazón y seguir. | Regarde une courte pub pour récupérer 1 cœur et continuer.
+Watch a short ad to continue to Level %d. | Mira un anuncio corto para seguir al nivel %d. | Regarde une courte pub pour passer au niveau %d.
+The ad didn't finish -- no reward this time. | El anuncio no terminó: esta vez no hay premio. | La pub n'est pas allée jusqu'au bout : pas de récompense cette fois.
+You earned 1 %s! | ¡Ganaste 1 %s! | Tu as gagné 1 %s!
+Bomb | Bomba | Bombe
+bombs | bombas | bombes
+Bombs | Bombas | Bombes
+Any Piece | Comodín | Joker
+Any Pieces | Comodines | Jokers
+Rocks | Rocas | Rochers
+rock shot | roca | rocher
+rock shots | rocas | rochers
+Tie-down | Amarre | Attache
+Geode | Geoda | Géode
+Blocker | Bloque gris | Pierre grise
+
+# -- the board's count lines
+1 tie-down left | Queda 1 amarre | Encore 1 attache
+%d tie-downs left | Quedan %d amarres | Encore %d attaches
+1 weak spot hit left | Falta 1 golpe | Encore 1 coup
+%d weak spot hits left | Faltan %d golpes | Encore %d coups
+
+# -- lessons
+Tap the egg to aim your piece, double-tap to drop it. Drop a piece onto two or more of its own kind and the whole group pops. New pieces join as you go: the square, then the plus. Grey stones break when a piece beside them pops, or when you slide a piece into them (hold, then drag). A drop that matches nothing costs a heart. Dig a hole big enough and the little critter inside escapes! | Toca el huevo para apuntar tu pieza y toca dos veces para soltarla. Si la sueltas sobre dos o más de su mismo tipo, todo el grupo revienta. Irán apareciendo piezas nuevas: el cuadrado y luego la cruz. Las piedras grises se rompen cuando revienta una pieza a su lado o cuando deslizas una pieza contra ellas (mantén presionado y arrastra). Si no combinas nada, pierdes un corazón. ¡Haz un hueco lo bastante grande y la criatura escapará! | Touche l'œuf pour viser, touche deux fois pour lâcher ton bloc. Lâche-le sur au moins deux blocs du même type et tout le groupe éclate. De nouveaux blocs arrivent en route : le carré, puis la croix. Les pierres grises se cassent quand un bloc voisin éclate, ou quand tu fais glisser un bloc contre elles (appuie, puis fais glisser). Un coup qui n'associe rien coûte un cœur. Creuse un trou assez grand et la petite bestiole s'échappe!
+Tap the egg where it glows. | Toca el huevo donde brilla. | Touche l'œuf là où ça brille.
+Double-tap to drop it there. | Toca dos veces para soltarla ahí. | Touche deux fois pour le lâcher là.
+Nice pop! Now dig a %dx%d hole to free the Milky inside. These squares fill in as your hole grows. | ¡Bien hecho! Ahora haz un hueco de %dx%d para liberar al Milky. Estos cuadros se llenan a medida que crece el hueco. | Bien joué! Creuse maintenant un trou de %dx%d pour libérer le Milky. Ces carrés se remplissent à mesure que le trou grandit.
+Sliding! Press this line and drag it. You can slide any piece like the one you're holding. | ¡A deslizar! Presiona esta línea y arrástrala. Puedes deslizar cualquier pieza igual a la que tienes. | Glissade! Appuie sur cette ligne et fais-la glisser. Tu peux déplacer tous les blocs pareils à celui que tu tiens.
+A slide smashes grey blocks in its way, but never makes a match by itself -- slide pieces together, then drop one on them. Slides never cost a heart. | Al deslizar rompes los bloques grises del camino, pero no haces combinaciones: junta piezas y luego suelta una encima. Deslizar nunca cuesta un corazón. | Une glissade casse les pierres grises sur son passage, mais ne fait jamais éclater de groupe : rapproche les blocs, puis lâches-en un dessus. Glisser ne coûte jamais de cœur.
+Bombs! They're free on this level -- use as many as you like, and keep %d for later. Tap the bomb to arm one. | ¡Bombas! En este nivel son gratis: usa las que quieras y guarda %d para después. Toca la bomba para activar una. | Des bombes! Elles sont gratuites dans ce niveau : utilises-en autant que tu veux, et gardes-en %d pour plus tard. Touche la bombe pour l'armer.
+Bombs! Each one blasts a hole in the egg. Tap the bomb to arm one. | ¡Bombas! Cada una abre un hueco en el huevo. Toca la bomba para activar una. | Des bombes! Chacune fait un trou dans l'œuf. Touche la bombe pour l'armer.
+Armed! Now double-tap the egg: the bomb blasts every piece around the spot. | ¡Activada! Ahora toca dos veces el huevo: la bomba revienta todas las piezas alrededor. | Armée! Touche deux fois l'œuf : la bombe fait sauter tous les blocs autour.
+Boom! Bombs never cost a heart. After this level, when you run out, the empty button offers more. | ¡Bum! Las bombas nunca cuestan un corazón. Después de este nivel, cuando se acaben, el botón vacío te ofrece más. | Boum! Les bombes ne coûtent jamais de cœur. Après ce niveau, quand tu n'en as plus, le bouton vide t'en propose d'autres.
+The Any Piece! Tap it to turn your piece into a wild block that becomes whatever it touches -- drop it by any pair to make a match. | ¡El comodín! Tócalo para convertir tu pieza en una que se vuelve lo que toca: suéltala junto a cualquier par para combinar. | Le joker! Touche-le pour changer ton bloc en bloc magique qui devient ce qu'il touche : lâche-le près d'une paire pour faire un groupe.
+Rocks! Tap to fire two rocks: each one lands on a pair and finishes the match. | ¡Rocas! Toca para lanzar dos rocas: cada una cae sobre un par y completa la combinación. | Des rochers! Touche pour en lancer deux : chacun tombe sur une paire et complète le groupe.
+%d shots to keep | guarda %d tiros | garde %d tirs
+%d to keep | guarda %d | gardes-en %d
+Free on this level, and %s. | Gratis en este nivel, y además %s. | Gratuit dans ce niveau, et en plus %s.
+You have %d -- save them for a tricky egg! | Tienes %d: ¡guárdalos para un huevo difícil! | Tu en as %d : garde-les pour un œuf coriace!
+Prism stones! Only a match of the prism's own colour, popped right next to it, breaks it -- bombs and rocks just bounce off. The Any Piece counts as every colour. | ¡Prismas! Solo los rompe una combinación de su mismo color justo al lado: las bombas y las rocas rebotan. El comodín cuenta como todos los colores. | Des prismes! Seul un groupe de la même couleur, éclaté juste à côté, peut les casser : les bombes et les rochers rebondissent. Le joker compte pour toutes les couleurs.
+Bombs! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain! | ¡Bombas! Las piezas con una bombita explotan al reventar y destruyen todo a su alrededor, incluso la capa de abajo. ¡Detona una para empezar una gran cadena! | Des bombes! Les blocs marqués d'une petite bombe explosent en éclatant et détruisent tout autour d'eux, même la couche du dessous. Fais-en sauter un pour lancer une grande chaîne!
+Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud. | ¡Niebla! No puedes ver los colores bajo una nube. Revienta una pieza justo al lado para despejar esa parte: una bomba o una roca despeja toda la nube. | Du brouillard! On ne voit pas les couleurs sous un nuage. Fais éclater un bloc juste à côté pour dégager cette partie : une bombe ou un rocher dissipe tout le nuage.
+A tie-down! These stakes hold the Milky in. Break pieces right next to one -- a match, a bomb or a rock -- to knock off a layer. The dots show how many hits it needs. | ¡Un amarre! Estas estacas retienen al Milky. Rompe piezas justo al lado, con una combinación, una bomba o una roca, para quitarle una capa. Los puntos muestran cuántos golpes necesita. | Une attache! Ces piquets retiennent le Milky. Casse des blocs juste à côté, avec un groupe, une bombe ou un rocher, pour enlever une couche. Les points indiquent combien de coups il faut.
+This counts the tie-downs left. Break every one AND dig the hole to free the Milky! | Aquí ves cuántos amarres quedan. ¡Rómpelos todos Y haz el hueco para liberar al Milky! | Voici les attaches restantes. Casse-les toutes ET creuse le trou pour libérer le Milky!
+A geode! It takes three hits -- break pieces right next to it (the dots count down). On the last one it cracks open and fires a rock that finishes a match for you. | ¡Una geoda! Necesita tres golpes: rompe piezas justo al lado (los puntos llevan la cuenta). Con el último se abre y lanza una roca que completa una combinación por ti. | Une géode! Il faut trois coups : casse des blocs juste à côté (les points font le décompte). Au dernier, elle s'ouvre et lance un rocher qui complète un groupe pour toi.
+Creeping vines! A wrapped piece can't slide, but it still counts in a match of its colour, and pops with it. Pop a piece right next to it to cut the vine -- but leave it for %d drops and it spreads to the next piece! | ¡Enredaderas! Una pieza enredada no se desliza, pero cuenta en una combinación de su color y revienta con ella. Revienta una pieza justo al lado para cortar la enredadera: ¡si la dejas %d jugadas, se extiende a otra pieza! | Des lianes! Un bloc enroulé ne glisse plus, mais il compte dans un groupe de sa couleur et éclate avec lui. Fais éclater un bloc juste à côté pour couper la liane : si tu la laisses %d coups, elle gagne le bloc suivant!
+Padlocks! Nothing can break a locked stone -- not a match, a bomb or a rock. | ¡Candados! Nada puede romper una piedra cerrada: ni una combinación, ni una bomba, ni una roca. | Des cadenas! Rien ne peut casser une pierre verrouillée : ni un groupe, ni une bombe, ni un rocher.
+The key is buried under the gold glint. Dig down to it and pop it, and every padlock on the egg snaps open! | La llave está enterrada bajo el brillo dorado. ¡Excava hasta ella, reviéntala y se abrirán todos los candados del huevo! | La clé est enterrée sous l'éclat doré. Creuse jusqu'à elle, fais-la éclater, et tous les cadenas de l'œuf s'ouvrent!
+Your pieces for this egg! Run out and each extra piece costs a heart -- and comes at random. Free the Milky before then! | ¡Tus piezas para este huevo! Si se acaban, cada pieza extra cuesta un corazón y sale al azar. ¡Libera al Milky antes! | Tes blocs pour cet œuf! S'il n'en reste plus, chaque bloc en plus coûte un cœur et arrive au hasard. Libère le Milky avant!
+A boss! Match right next to a glowing weak spot to hit it. Bombs and rocks hit twice as hard! | ¡Un jefe! Combina justo al lado de un punto débil brillante para golpearlo. ¡Las bombas y las rocas pegan el doble! | Un boss! Fais un groupe juste à côté d'un point faible brillant pour le frapper. Les bombes et les rochers frappent deux fois plus fort!
+Knock its health to zero to win -- you must beat it to go on. It fights back every few drops! | Baja su vida a cero para ganar: debes vencerlo para seguir. ¡Contraataca cada pocas jugadas! | Fais tomber sa vie à zéro pour gagner : il faut le battre pour continuer. Il riposte régulièrement!
+Knock its health to zero to free the Milky. It fights back every few drops! | Baja su vida a cero para liberar al Milky. ¡Contraataca cada pocas jugadas! | Fais tomber sa vie à zéro pour libérer le Milky. Il riposte régulièrement!
+A boss fight! The Big Bad Woof is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus! | ¡Pelea con el jefe! El Guau Feroz volvió, más fuerte. Véncelo para pasar al siguiente nivel, con todos los intentos que quieras. ¡Gana y llévate un gran bono de monedas! | Combat de boss! Le Grand Méchant Ouaf est de retour, plus coriace. Bats-le pour passer au niveau suivant, avec autant d'essais que tu veux. Gagne pour un gros bonus de pièces!
+A challenge level! Free the Milky before the clock runs out -- you have %d minutes and %d pieces. | ¡Un nivel de desafío! Libera al Milky antes de que se acabe el tiempo: tienes %d minutos y %d piezas. | Un niveau de défi! Libère le Milky avant la fin du temps : tu as %d minutes et %d blocs.
+Win for a big coin bonus. Out of time? You can buy a minute more. A challenge is played once -- win or lose, the next level follows. | Gana y llévate un gran bono de monedas. ¿Sin tiempo? Puedes comprar un minuto más. El desafío se juega una sola vez: ganes o pierdas, sigue el próximo nivel. | Gagne pour un gros bonus de pièces. Plus de temps? Tu peux acheter une minute. Un défi ne se joue qu'une fois : gagné ou perdu, le niveau suivant arrive.
+
+# -- shouts
+BIG BAD WOOF | GUAU FEROZ | GRAND MÉCHANT OUAF
+Big Bad Woof | Guau Feroz | Grand Méchant Ouaf
+Ow! | ¡Ay! | Aïe!
+Ouch! | ¡Auch! | Ouille!
+Yowl! | ¡Auuu! | Kaï!
+Grr! | ¡Grr! | Grr!
+RAAWR! | ¡RAAWR! | RAAWR!
+GRRAAH! | ¡GRRAAH! | GRRAAH!
+ROAR! | ¡ROAR! | ROAR!
+Wheee! | ¡Yujuuu! | Youhou!
+wheee! | ¡yujuuu! | youhou!
+BOO! | ¡BU! | BOUH!
+Boing! | ¡Boing! | Boing!
+Oops! | ¡Ups! | Oups!
+Whoops! | ¡Upa! | Houp!
+Uh-oh! | ¡Oh, no! | Oh oh!
+Yay! | ¡Yupi! | Youpi!
+I'm free! | ¡Soy libre! | Libre!
+Thanks! | ¡Gracias! | Merci!

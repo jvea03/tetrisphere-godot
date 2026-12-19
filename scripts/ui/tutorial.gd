@@ -12,6 +12,11 @@ extends Control
 ## when that button is pressed (with no Skip beside it). A gated step offers
 ## Skip after GATE_SKIP_SECONDS, so a lesson the player cannot complete never
 ## traps them behind the dark panels.
+##
+## "text" is the English sentence TSLang translates. A step may also pass
+## "key" (TUT_AIM and the rest in locale/first_session.csv): that wins for a
+## device language the table covers, and the English sentence is what shows
+## when it does not, so Spanish and French from lang/ still apply.
 
 signal finished
 signal step_shown(index: int, id: String)
@@ -24,9 +29,12 @@ const PAD := 12.0
 const GAP := 18.0
 const CAPTION_WIDTH := 460.0
 const GATE_SKIP_SECONDS := 8.0    # a gated step with no buttons offers Skip after this long
+const TAP_AFTER_MS := 500        # a tap on the dark counts only once a card has been up this long: the player may still be tapping the egg
+const FOLLOW_MS := 1000         # this long after a card shows, its spotlight follows its target: after Next Level the HUD is still springing back into place
 
 var steps: Array = []
 var step_index := 0
+var _shown_ms := 0
 var _masks: Array[ColorRect] = []
 var _caption: PanelContainer
 var _text: Label
@@ -61,20 +69,30 @@ func _init() -> void:
 	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_glyph_row.add_child(_glyph)
 	_glyph_row.visible = false
-	_text = TSUI.wrap(TSUI.label("", 26), CAPTION_WIDTH - 48.0)
+	_text = TSUI.wrap(TSUI.label("", 26), CAPTION_WIDTH - 40.0)   # the card less its padding: the height is worked out for this width
 	v.add_child(_text)
 	var row := TSUI.hbox(12)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(row)
-	_skip = TSUI.button("", TSUI.GREY, 22, Vector2(200, 56), 4)
-	_next = TSUI.button("", TSUI.PINK, 22, Vector2(200, 56), 4)
+	# Wide enough for the translated Skip / Next / Got it (the English words are shorter).
+	_skip = TSUI.button("Skip", TSUI.GREY, 22, Vector2(200, 56), 4)
+	_next = TSUI.button("Next", TSUI.PINK, 22, Vector2(200, 56), 4)
 	row.add_child(_skip)
 	row.add_child(_next)
 	_skip.pressed.connect(func() -> void: _finish(true))
 	_next.pressed.connect(_on_next)
+	resized.connect(_on_resized)
 	gui_input.connect(func(e: InputEvent):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
-			_advance())
+			if Time.get_ticks_msec() - _shown_ms >= TAP_AFTER_MS:
+				_advance())
+
+
+func _process(_delta: float) -> void:
+	if not visible or step_index >= steps.size() or Time.get_ticks_msec() - _shown_ms > FOLLOW_MS:
+		return
+	if steps[step_index]["rect"] is Callable and _hole_for(steps[step_index]) != _hole:
+		_place()
 
 
 func start(p_steps: Array) -> void:
@@ -123,37 +141,56 @@ func _finish(by_skip := false) -> void:
 	finished.emit()
 
 
+## The hole's corners are rounded off (a round button reads as round, not
+## cut out by a square), with a butter ring round it to draw the eye.
+var _hole := Rect2()
+func _draw() -> void:
+	if _hole.size == Vector2.ZERO:
+		return
+	var short := minf(_hole.size.x, _hole.size.y)
+	var r := short * 0.5 if short < 220.0 else 36.0
+	var dark := Color(TSUI.INK, 0.72)
+	for k in 4:
+		var corner := [_hole.position, Vector2(_hole.end.x, _hole.position.y), _hole.end, Vector2(_hole.position.x, _hole.end.y)][k] as Vector2
+		var centre := corner + Vector2(r if k == 0 or k == 3 else -r, r if k < 2 else -r)
+		var start := PI + PI * 0.5 * k   # the arc's quarter facing this corner
+		var pts := PackedVector2Array([corner])
+		for s in 13:
+			pts.append(centre + Vector2.from_angle(start + PI * 0.5 * float(s) / 12.0) * r)
+		draw_colored_polygon(pts, dark)
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.border_color = TSUI.BUTTER
+	ring.set_border_width_all(5)
+	ring.set_corner_radius_all(int(r))
+	ring.anti_aliasing = true
+	draw_style_box(ring, _hole.grow(2.0))
+
+
 func _show_step() -> void:
 	var step: Dictionary = steps[step_index]
-	var target: Rect2 = step["rect"].call() if step["rect"] is Callable else step["rect"]
-	var hole := target.grow(PAD)
-	# Whole pixels, so the four dark panels meet without a hairline gap.
-	hole = Rect2(hole.position.floor(), (hole.end.ceil() - hole.position.floor()))
-	var vp := size
-	_masks[0].position = Vector2.ZERO
-	_masks[0].size = Vector2(vp.x, maxf(hole.position.y, 0.0))
-	_masks[1].position = Vector2(0.0, hole.end.y)
-	_masks[1].size = Vector2(vp.x, maxf(vp.y - hole.end.y, 0.0))
-	_masks[2].position = Vector2(0.0, hole.position.y)
-	_masks[2].size = Vector2(maxf(hole.position.x, 0.0), hole.size.y)
-	_masks[3].position = Vector2(hole.end.x, hole.position.y)
-	_masks[3].size = Vector2(maxf(vp.x - hole.end.x, 0.0), hole.size.y)
-	# "text" and "next" are translation keys (tr returns the key when a lesson
-	# still passes an English sentence that is not in the CSV). "icon" draws
-	# a finger prompt above a short caption: "tap" or "double".
-	_text.text = tr(str(step["text"]))
+	var key := str(step.get("key", ""))
+	var english := str(step["text"])
+	_text.text = _spoken(key if key != "" else english, english)
 	_glyph.kind = str(step.get("icon", ""))
 	_glyph_row.visible = _glyph.kind != ""
 	if _glyph.kind != "":
 		_glyph.queue_redraw()
-	var next_key := str(step.get("next", ""))
-	if next_key == "":
-		next_key = "TUT_GOT_IT" if step_index == steps.size() - 1 else "TUT_NEXT"
-	_next.text = tr(next_key)
-	_skip.text = tr("TUT_SKIP")
+	var next_raw := str(step.get("next", ""))
+	var next_key := next_raw
+	var next_en := next_raw
+	if next_raw == "":
+		if step_index == steps.size() - 1:
+			next_key = "TUT_GOT_IT"
+			next_en = "Got it!"
+		else:
+			next_key = "TUT_NEXT"
+			next_en = "Next"
+	_next.text = _spoken(next_key, next_en)
+	_skip.text = _spoken("TUT_SKIP", "Skip")
 	var gated: bool = step.get("gate", false)
 	_next.visible = not gated
-	_skip.visible = not gated and not step.has("action")
+	_skip.visible = not gated and not step.has("action") and step_index < steps.size() - 1   # on the last card "Got it!" is all there is
 	if gated:
 		var shown := step_index
 		get_tree().create_timer(GATE_SKIP_SECONDS).timeout.connect(func():
@@ -163,12 +200,61 @@ func _show_step() -> void:
 	for m in _masks:
 		m.mouse_filter = Control.MOUSE_FILTER_STOP if gated else Control.MOUSE_FILTER_IGNORE
 	_caption.mouse_filter = Control.MOUSE_FILTER_STOP if gated else Control.MOUSE_FILTER_PASS
+	_place()
+	_shown_ms = Time.get_ticks_msec()
+	step_shown.emit(step_index, str(step.get("id", "")))
+
+
+## A first-session key when that table has this locale, otherwise the English
+## sentence (tr returns the key itself when nothing has that line).
+func _spoken(key: String, english: String) -> String:
+	if key == "":
+		return english
+	var shown := tr(key)
+	if shown == "" or shown == key:
+		return english
+	return shown
+
+
+## The spotlight for a step: its target with room round it, in whole pixels, so
+## the four dark panels meet without a hairline gap.
+func _hole_for(step: Dictionary) -> Rect2:
+	var target: Rect2 = step["rect"].call() if step["rect"] is Callable else step["rect"]
+	var hole := target.grow(PAD)
+	return Rect2(hole.position.floor(), (hole.end.ceil() - hole.position.floor()))
+
+
+## The dark, the spotlight and the card, laid out for the screen as it is now.
+func _place() -> void:
+	var hole := _hole_for(steps[step_index])
+	var vp := size
+	_masks[0].position = Vector2.ZERO
+	_masks[0].size = Vector2(vp.x, maxf(hole.position.y, 0.0))
+	_masks[1].position = Vector2(0.0, hole.end.y)
+	_masks[1].size = Vector2(vp.x, maxf(vp.y - hole.end.y, 0.0))
+	_masks[2].position = Vector2(0.0, hole.position.y)
+	_masks[2].size = Vector2(maxf(hole.position.x, 0.0), hole.size.y)
+	_masks[3].position = Vector2(hole.end.x, hole.position.y)
+	_masks[3].size = Vector2(maxf(vp.x - hole.end.x, 0.0), hole.size.y)
 	_caption.reset_size()
-	var x := clampf(hole.get_center().x - _caption.size.x * 0.5, 16.0, vp.x - _caption.size.x - 16.0)
+	var x := clampf(hole.get_center().x - _caption.size.x * 0.5, 16.0 + TSUI.safe_left(), vp.x - _caption.size.x - 16.0 - TSUI.safe_right())
 	var below := hole.end.y + GAP
 	var above := hole.position.y - GAP - _caption.size.y
 	_caption.position = Vector2(x, below if below + _caption.size.y <= vp.y - 16.0 else maxf(above, 16.0))
-	step_shown.emit(step_index, str(step.get("id", "")))
+	_hole = hole
+	queue_redraw()
+
+
+## The phone folded, opened or turned mid-lesson: the spotlight follows its
+## target (a "rect" that is a Callable is read again), once the screen has
+## settled into its new shape.
+func _on_resized() -> void:
+	for wait: float in [0.05, 0.5]:
+		if not is_inside_tree():
+			return
+		await get_tree().create_timer(wait).timeout
+		if visible and step_index < steps.size():
+			_place()
 
 
 ## A fingertip and one ring ("tap") or two ("double"), drawn in the caption.

@@ -4,7 +4,8 @@ extends RefCounted
 ## The 7-Day Eggsperience (Duckdoku's Voyage, re-themed): a rolling event with
 ## three quests for each of seven days. Day N unlocks N-1 days after the hunt
 ## began; a day's quests only count once it is unlocked, and finishing all
-## three pays that day's coins on the spot. Earlier days stay open for
+## three readies that day's coins, which the player collects on the event's
+## screen (claim). Earlier days stay open for
 ## catching up. HUNT_LENGTH_DAYS after it began a fresh hunt starts.
 ##
 ## Opens with the level-7 features. Progress is fed by
@@ -33,7 +34,6 @@ static var best_level: int = 0
 static var progress: Array = []
 static var claimed: Array = []
 static var last_seen_day: int = 0
-static var reward_message: String = ""
 
 
 static func _static_init() -> void:
@@ -83,6 +83,9 @@ static func roll() -> void:
 		_blank()
 	var today := _today()
 	if start_day == 0 or today >= start_day + HUNT_LENGTH_DAYS:
+		if start_day > 0:
+			for day in range(1, DAYS + 1):
+				claim(day)   # a finished day never collected: its coins aren't lost
 		start_day = today
 		start_level = TSProfile.last_level
 		best_level = start_level
@@ -153,8 +156,6 @@ static func record_event(stat: String, amount: int) -> void:
 			continue
 		var p: Dictionary = progress[day - 1]
 		p[stat] = int(p.get(stat, 0)) + amount
-		if day_done(day):
-			_pay_day(day)
 
 
 ## The game reports each level won, so "Reach level" quests advance.
@@ -165,21 +166,34 @@ static func note_level_reached(level: int) -> void:
 	if start_day == 0 or level <= best_level:
 		return
 	best_level = level
+
+
+## A day whose quests are all done and whose coins wait to be collected.
+static func claimable(day: int) -> bool:
+	return day_unlocked(day) and not day_claimed(day) and day_done(day)
+
+
+static func any_claimable() -> bool:
 	for day in range(1, DAYS + 1):
-		if day_unlocked(day) and not day_claimed(day) and day_done(day):
-			_pay_day(day)
+		if claimable(day):
+			return true
+	return false
 
 
-static func _pay_day(day: int) -> void:
+## Collects a finished day's coins: what was paid (0 if it wasn't ready).
+static func claim(day: int) -> int:
+	if not claimable(day):
+		return 0
 	claimed[day - 1] = true
 	var coins := TSProfile.boost_earned_coins(int(DAY_REWARDS[day - 1]))
 	TSProfile.coin_count += coins
-	TSProfile.note_coins("Eggsperience Day %d" % day, coins)
-	reward_message = "Day %d complete! +%s coins" % [day, TSProfile.fmt_coins(coins)]
+	TSAnalytics.earned("Event", "Eggsperience", coins)
+	TSProfile.save()
+	return coins
 
 
 static func has_alert() -> bool:
-	return is_open() and today_day() > last_seen_day
+	return is_open() and (today_day() > last_seen_day or any_claimable())
 
 
 static func mark_seen() -> void:

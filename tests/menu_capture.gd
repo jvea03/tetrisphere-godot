@@ -25,6 +25,10 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			t0.root.get_texture().get_image().save_png(OS.get_environment("OUT").path_join(OS.get_environment("SHOT") if OS.get_environment("SHOT") != "" else "shot.png"))
 			t0.quit())
+	if OS.get_environment("RESIZE") != "":
+		# RESIZE=1413x1000: the window changes to that size after 1.5 s, like a foldable opened mid-session.
+		var wh := OS.get_environment("RESIZE").split("x")
+		get_tree().create_timer(1.5).timeout.connect(func(): DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1]))))
 	TSProfile.use_test_profile(30)
 	if args_has("double"):
 		TSTunables.apply({"weekend_star_multiplier": 2})   # `double`: on a Saturday or Sunday, the 2x stars badges
@@ -34,6 +38,10 @@ func _ready() -> void:
 		TSProfile.last_level = 3   # `newbie`: a level-3 player, before the level-7 features
 	if args_has("xmas"):
 		TSProfile.planet_theme = "christmas"   # `xmas`: Home dressed for Christmas (snow on PLAY)
+	if args_has("newyear"):
+		TSProfile.planet_theme = "newyear"   # `newyear`: Home dressed for New Year (fireworks in the sky)
+	if args_has("night"):
+		TSProfile.last_level = 18   # `night`: a night-sky level next, Home at night (wolf eyes)
 	if args_has("extreme"):
 		TSProfile.last_level = 150   # `extreme`: an Extreme level next, PLAY's EXTREME tag
 	TSProfile.home_tutorial_seen = true
@@ -66,6 +74,32 @@ func _ready() -> void:
 		# `-- home building camp`: a build counting down, and one done to collect.
 		var now := int(Time.get_unix_time_from_system())
 		TSProfile.part_builds = {TSProfile.CAMP_TENT: {"end": now + 95, "critter": 8}, TSProfile.CAMP_GARDEN: {"end": now - 5, "critter": 2}}
+	if args_all.has("stage"):
+		# `-- game 11 stage panic`: that critter-stage event at once (after 2 s).
+		var ev := str(args_all[args_all.find("stage") + 1])
+		var t2 := get_tree()
+		t2.create_timer(2.0).timeout.connect(func(): t2.current_scene._stage.start(ev))
+	# `-- home exp`: this week's set owned at Lv 1-4 and some fuel; `exp KIND`
+	# opens the Expeditions pop-up on that tab (`out` with one out, `back` with
+	# one back, `fullfuel` with the tank full).
+	TSProfile.fuel = TSExpeditions.FUEL_GOAL if args_has("fullfuel") else 180
+	TSProfile.part_level[TSProfile.CAMP_FUEL_TANK] = 0 if args_has("notank") else 1   # `notank`: the Fuel Tank not built yet
+	if args_has("tankcard"):
+		var tt := get_tree()   # `tankcard`: the Fuel Tank's build card
+		tt.create_timer(1.0).timeout.connect(func(): tt.current_scene._open_part(TSProfile.CAMP_FUEL_TANK))
+	if args_all.has("exp"):
+		var crew: Array = TSExpeditions.week_set()["critters"]
+		for k in crew.size():
+			TSProfile.critter_unlocked[crew[k]] = k < crew.size() - 1
+			TSProfile.critter_level[crew[k]] = 1 + k % 4 if k < crew.size() - 1 else 0
+		var now := int(Time.get_unix_time_from_system())
+		if args_has("out") or args_has("back"):
+			TSProfile.expedition_runs = {"coins": {"level": 2, "critters": crew.slice(1, 3), "start": now - 1000, "end": now + (2600 if args_has("out") else -5), "week": TSExpeditions.week_index()}}
+			TSProfile.expedition_done = {"coins": 1, "fuel": 2}
+		var ek := str(args_all[args_all.find("exp") + 1]) if args_all.find("exp") + 1 < args_all.size() else ""
+		if ek in ["coins", "materials", "fuel", "flag"]:
+			var te := get_tree()
+			te.create_timer(1.0).timeout.connect(func(): te.current_scene._expeditions.open("" if ek == "flag" else ek))
 	if args_all.has("at"):
 		var spot := int(args_all[args_all.find("at") + 1])
 		var t := get_tree()
@@ -94,6 +128,20 @@ func _ready() -> void:
 			tree.current_scene._world.glide_to_part(part)
 			if args_has("card"):
 				tree.current_scene._open_part(part))
+	if args_has("levelup"):
+		# `-- home levelup`: the Camp Lv 1 -> 2 celebration.
+		for i: int in TSProfile.CAMP_WAVES[0]:
+			TSProfile.part_level[i] = TSProfile.part_max_level(i)
+		var t3 := get_tree()
+		t3.create_timer(0.8).timeout.connect(func(): t3.current_scene._camp_level_up(1, 2))
+	if args_has("checklist"):
+		# `-- home checklist`: the Camp badge's checklist, a few spots along.
+		TSProfile.part_level[TSProfile.CAMP_FIRE] = TSProfile.PART_MAX_LEVEL
+		TSProfile.part_level[TSProfile.CAMP_FUEL_TANK] = TSProfile.part_max_level(TSProfile.CAMP_FUEL_TANK)
+		TSProfile.part_level[TSProfile.CAMP_TENT] = 2
+		TSProfile.part_level[TSProfile.CAMP_BENCH] = 1
+		var t2 := get_tree()
+		t2.create_timer(0.8).timeout.connect(func(): t2.current_scene._on_camp_badge_pressed())
 	TSProfile.record_login()
 	TSProfile.battle_pass_xp = 140
 	TSProfile.add_stars(3, 2, 1)
@@ -109,6 +157,12 @@ func _ready() -> void:
 		TSHunt.start_day -= 2
 		TSHunt.claimed[0] = true
 		TSHunt.claimed[1] = true
+	if args_has("ready") or args_has("collect"):
+		# `-- hunt ready`: Day 1's quests done, its coins waiting to be collected.
+		TSHunt.roll()
+		TSHunt.note_level_reached(TSHunt.goal_level(1, 0))
+		TSHunt.progress[0]["clear"] = 60
+		TSHunt.progress[0]["booster"] = 1
 	if args_has("claimed"):
 		# `-- shop claimed`: today's free coins taken, so the pack offers its ads.
 		TSProfile.roll_starter_claims()

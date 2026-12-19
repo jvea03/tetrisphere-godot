@@ -21,6 +21,17 @@ const SEASON_CHECK_SECONDS := 60.0
 const QUIET_SCREENS := ["res://scenes/opening.tscn", "res://scenes/loading.tscn"]
 
 
+## `-- --lang=es` (the editor's build only): any scene or tool in that language;
+## the text it has no translation for is listed as it quits.
+func _enter_tree() -> void:
+	if not OS.has_feature("editor"):
+		return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lang="):
+			TSLang.logging = true
+			TSLang.apply(a.substr(7))
+
+
 ## The menu song plays on every menu screen and the level songs in a level
 ## (the game screen is the only 3D one), and over the crash cutscene. The
 ## screens on the way in -- the studio splash and the loading screen -- are
@@ -61,7 +72,10 @@ func _notification(what: int) -> void:
 	# network's time -- the phone may have been offline at launch -- then fly
 	# on if a new season has begun.
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
-		TSClock.sync(self, _check_new_season)
+		# Deferred: the tree takes no new child while it is handing out this
+		# notification, so the request could not be added and was never sent.
+		TSClock.resumed()
+		TSClock.sync.call_deferred(self, _check_new_season)
 
 
 ## A new season while the game sat in the background: on Home, the ship flies
@@ -107,13 +121,22 @@ func _leave_app() -> void:
 
 
 func _exit_tree() -> void:
+	for text: String in TSLang.missing:
+		print("UNTRANSLATED: ", text.c_escape())
 	TSSfx.release()   # the app is quitting: let go of the music and sounds
 
 
 func _ready() -> void:
 	layer = 128
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	TSClock.sync(self)   # read the network's time once, so the device clock can't be wound on
+	TSClock.sync(self)   # read the network's time, so the device clock can't be wound on
+	var again := Timer.new()   # and while it hasn't answered, ask again each minute
+	again.wait_time = 60.0
+	again.autostart = true
+	again.timeout.connect(func() -> void:
+		if not TSClock.synced:
+			TSClock.sync(self, _check_new_season))
+	add_child(again)
 	TSAnalytics.start()   # Firebase, on Android: its first_open counts this install
 	fade_rect = ColorRect.new()
 	fade_rect.color = TSToon.PAPER

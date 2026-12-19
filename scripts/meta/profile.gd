@@ -59,6 +59,7 @@ static func use_test_profile(level := 1) -> void:
 	blast_tutorial_seen = true
 	bomb_tutorial_seen = true
 	slide_tutorial_seen = true
+	goal_tutorial_seen = true
 	bombs_unlocked = true
 	bomb_count = 5
 	swap_tutorial_seen = true
@@ -72,6 +73,7 @@ static func use_test_profile(level := 1) -> void:
 	unlock_floor = level if level >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL else 0
 	piece_counter_legacy = false
 	last_level = level
+	collection_gift_claimed = true   # no first visit due (TSNav.first_visit_due)
 	TSTunables.apply({"weekend_star_multiplier": 1})   # so a test's stars don't depend on the day it runs
 
 ## Preset avatar ring colours to choose from on the Profile card.
@@ -98,6 +100,13 @@ static var starter_coin_claims_date: String = ""
 ## And the Shop's daily materials pack, claimed the same way, on its own count.
 static var starter_material_claims: int = 0
 static var starter_material_claims_date: String = ""
+
+
+## Whether today's free coins or free materials in the Shop wait to be
+## claimed (the Shop tab's red dot).
+static func shop_free_waiting() -> bool:
+	roll_starter_claims()
+	return starter_coin_claims == 0 or starter_material_claims == 0
 
 
 ## Zeroes the daily packs' claims on the first look each day.
@@ -230,13 +239,13 @@ static func purchase_was_first() -> bool:
 ## shows theirs); this is for analytics and the Shop label before they answer.
 const NO_ADS_PRICE_UP_DAY := 20793
 ## Tests pin the unix time (seconds) the price is read from. Negative uses the
-## device clock, Time.get_unix_time_from_system(), so the day is UTC, the same
+## game's clock, TSClock.now(), so the day is UTC, the same
 ## instant the consoles' price change is measured from.
 static var no_ads_price_unix := -1.0
 
 
 static func no_ads_price_cents() -> int:
-	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else Time.get_unix_time_from_system()
+	var unix := no_ads_price_unix if no_ads_price_unix >= 0.0 else TSClock.now()
 	return 799 if int(unix / 86400.0) >= NO_ADS_PRICE_UP_DAY else 499
 
 
@@ -435,6 +444,7 @@ static var intro_seen: bool = false # the crash cutscene, once, after the first 
 static var cutscene_after_win: bool = false
 static var first_open_noted: bool = false # GameAnalytics FirstRun:Open, once
 static var first_session_ended: bool = false # first_session_end, once
+static var goal_tutorial_seen: bool = false # level 1's goal card, once, after the first pop
 
 
 ## The crash cutscene is due: this install was told to play it after Level 1,
@@ -502,6 +512,7 @@ static var sfx_enabled: bool = true     # sfx_volume > 0
 static var music_volume: float = 1.0    # 0..1, Settings' slider: 0 is off
 static var sfx_volume: float = 1.0
 static var haptics_enabled: bool = true
+static var language := ""   # picked in Settings (TSLang): "en", "es" or "fr"; "" for none picked
 static var notifications_enabled: bool = true   # reminders (scripts/meta/notify.gd)
 static var notify_asked: bool = false   # Home's "want reminders?" ask, once
 
@@ -555,9 +566,9 @@ static func set_toggle(name: String, on: bool) -> void:
 # worth. Critter 0, Blu -- the creature from the first ball -- starts owned.
 enum Rarity { COMMON, RARE, EPIC, LEGENDARY }
 const RARITY_NAMES := ["Common", "Rare", "Epic", "Legendary"]
-const CRITTER_RARITY_COST := [5000, 15000, 40000, 100000]
+const CRITTER_RARITY_COST := [4500, 13500, 36000, 90000]   # -10% (was 5000, 15000, 40000, 100000)
 const CRITTER_RARITY_POINTS := [5, 8, 12, 20]
-const CRITTER_UNLOCK_COST := 5000
+const CRITTER_UNLOCK_COST := 4500   # a Common critter (CRITTER_RARITY_COST[0])
 
 ## {name, art: its sticker number, color, rarity, hidden}. A hidden critter is
 ## saved for a later release: it is not in the Collection (unless already
@@ -667,8 +678,81 @@ const CRITTERS := [
 	{"name": "Princess", "art": 101, "color": Color(0.99, 0.89, 0.80), "rarity": Rarity.LEGENDARY},
 	{"name": "Bunny", "art": 102, "color": Color(0.99, 0.96, 0.93), "rarity": Rarity.RARE, "hidden": true},
 	{"name": "Rainbow", "art": 103, "color": Color(0.80, 0.94, 0.99), "rarity": Rarity.LEGENDARY},
+	# Season 5, Lucky Clover (Feb 23, 2027): appended so index == art number.
+	# Not in a Battle Pass track yet; the season's pack wires them in.
+	{"name": "Clover", "art": 104, "color": Color(0.58, 0.87, 0.64), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Mossy", "art": 105, "color": Color(0.78, 0.84, 0.71), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Lucky Charm", "art": 106, "color": Color(0.99, 0.80, 0.65), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Gold Keeper", "art": 107, "color": Color(0.99, 0.93, 0.85), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Shamrock", "art": 108, "color": Color(0.72, 0.89, 0.56), "rarity": Rarity.RARE, "hidden": true},   # S5 trophy
+	# Season 6, Egg Hunt Meadow (Mar 23, 2027): appended in order, index == art number.
+	{"name": "Lambkin", "art": 109, "color": Color(0.99, 0.94, 0.88), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Jelly Bean", "art": 110, "color": Color(0.80, 0.66, 0.94), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Egg Hunter", "art": 111, "color": Color(0.99, 0.82, 0.68), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Eggbert", "art": 112, "color": Color(0.99, 0.95, 0.86), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Daffodil", "art": 113, "color": Color(0.99, 0.90, 0.50), "rarity": Rarity.RARE, "hidden": true},   # S6 trophy
+	# Season 7, Rainforest Retreat (Apr 20, 2027): appended in order, index == art number.
+	{"name": "Ribbit", "art": 114, "color": Color(0.99, 0.55, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Fern", "art": 115, "color": Color(0.36, 0.70, 0.66), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Toucan", "art": 116, "color": Color(0.22, 0.24, 0.36), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Canopy King", "art": 117, "color": Color(0.78, 0.55, 0.38), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Sprig", "art": 118, "color": Color(0.80, 0.70, 0.96), "rarity": Rarity.RARE, "hidden": true},   # S7 trophy
+	# Season 8, Sunny Shores (May 18, 2027): appended in order, index == art number.
+	{"name": "Sandy", "art": 119, "color": Color(0.95, 0.83, 0.61), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Crabby", "art": 120, "color": Color(0.97, 0.50, 0.43), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Lifeguard", "art": 121, "color": Color(0.99, 0.80, 0.67), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Wavey", "art": 122, "color": Color(0.36, 0.81, 0.88), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Shelly", "art": 123, "color": Color(0.98, 0.80, 0.84), "rarity": Rarity.RARE, "hidden": true},   # S8 trophy
+	# Season 9, Summer Fair (Jun 15, 2027): appended in order, index == art number.
+	{"name": "Popper", "art": 124, "color": Color(1.00, 0.48, 0.56), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Cotton", "art": 125, "color": Color(1.00, 0.72, 0.82), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Juggler", "art": 126, "color": Color(0.56, 0.85, 0.78), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Carnival King", "art": 127, "color": Color(0.99, 0.93, 0.85), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Ferris", "art": 128, "color": Color(1.00, 0.88, 0.55), "rarity": Rarity.RARE, "hidden": true},   # S9 trophy
+	# Season 10, Dino Dig (Jul 13, 2027): appended in order, index == art number.
+	{"name": "Stego", "art": 129, "color": Color(0.56, 0.72, 0.94), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Ptero", "art": 130, "color": Color(0.98, 0.71, 0.63), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Digger", "art": 131, "color": Color(0.70, 0.66, 0.79), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Rexy", "art": 132, "color": Color(0.93, 0.58, 0.38), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Amber", "art": 133, "color": Color(0.96, 0.69, 0.26), "rarity": Rarity.RARE, "hidden": true},   # S10 trophy
+	# Season 11, School Days (Aug 10, 2027): appended in order, index == art number.
+	{"name": "Crayon", "art": 134, "color": Color(0.80, 0.70, 0.96), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Doodle", "art": 135, "color": Color(0.97, 0.96, 0.92), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Teacher", "art": 136, "color": Color(0.99, 0.78, 0.82), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Professor", "art": 137, "color": Color(0.86, 0.70, 0.52), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Scout", "art": 138, "color": Color(0.70, 0.90, 0.84), "rarity": Rarity.RARE, "hidden": true},   # S11 trophy
+	# Season 12, Pirate Cove (Sep 7, 2027): appended in order, index == art number.
+	{"name": "Matey", "art": 139, "color": Color(0.80, 0.65, 0.48), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Parrot", "art": 140, "color": Color(0.60, 0.80, 0.97), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Krakie", "art": 141, "color": Color(0.68, 0.62, 0.92), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Admiral", "art": 142, "color": Color(0.82, 0.66, 0.58), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Deckhand", "art": 143, "color": Color(0.99, 0.72, 0.58), "rarity": Rarity.RARE, "hidden": true},   # S12 trophy
+	# Season 13, Spooky Hollow (Oct 5, 2027): appended in order, index == art number.
+	{"name": "Bat", "art": 144, "color": Color(0.80, 0.67, 0.55), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Webster", "art": 145, "color": Color(0.83, 0.72, 0.92), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Candy Corn", "art": 146, "color": Color(1.00, 0.85, 0.45), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Count Fluff", "art": 147, "color": Color(0.55, 0.50, 0.75), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Pumpkin Pal", "art": 148, "color": Color(0.99, 0.93, 0.88), "rarity": Rarity.RARE, "hidden": true},   # S13 trophy
+	# Season 14, Harvest Feast (Nov 2, 2027): appended in order, index == art number.
+	{"name": "Acorn", "art": 149, "color": Color(0.90, 0.72, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Corn Cob", "art": 150, "color": Color(1.00, 0.90, 0.45), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Farmer", "art": 151, "color": Color(0.99, 0.92, 0.80), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Harvest Queen", "art": 152, "color": Color(0.80, 0.40, 0.45), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Scarecrow", "art": 153, "color": Color(0.90, 0.80, 0.60), "rarity": Rarity.RARE, "hidden": true},   # S14 trophy
+	# Season 15, North Pole Workshop (Nov 30, 2027): appended in order, index == art number.
+	{"name": "Peppermint", "art": 154, "color": Color(0.98, 0.60, 0.65), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Tinsel", "art": 155, "color": Color(0.82, 0.84, 0.97), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Toy Maker", "art": 156, "color": Color(0.95, 0.84, 0.65), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Nutcracker", "art": 157, "color": Color(0.38, 0.55, 0.88), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Mittens", "art": 158, "color": Color(0.62, 0.85, 0.78), "rarity": Rarity.RARE, "hidden": true},   # S15 trophy
+	# Season 16, New Year 2028 Midnight Masquerade (Dec 28, 2027): appended in order, index == art number.
+	{"name": "Confetti", "art": 159, "color": Color(1.00, 0.95, 0.87), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Streamer", "art": 160, "color": Color(1.00, 0.67, 0.55), "rarity": Rarity.RARE, "hidden": true},
+	{"name": "Maskie", "art": 161, "color": Color(0.98, 0.70, 0.40), "rarity": Rarity.EPIC, "hidden": true},
+	{"name": "Duchess", "art": 162, "color": Color(0.97, 0.80, 0.84), "rarity": Rarity.LEGENDARY, "hidden": true},
+	{"name": "Chime", "art": 163, "color": Color(1.00, 0.82, 0.30), "rarity": Rarity.RARE, "hidden": true},   # S16 trophy
 ]
-const CRITTER_COUNT := 104
+const CRITTER_COUNT := 164
 
 ## Once bought, a critter can be levelled up to CRITTER_MAX_LEVEL.
 const CRITTER_MAX_LEVEL := 10
@@ -728,8 +812,10 @@ const PARTS := [
 	{"name": "Observatory", "group": "camp", "fix": 1800, "stages": ["Rubble", "Round Base", "Dome", "Telescope", "Star Banner"]},
 	{"name": "Oven", "group": "camp", "fix": 1900, "stages": ["Clay Lump", "Clay Oven", "Chimney", "Fresh Loaves", "Pie Shelf"]},
 	{"name": "Statue", "group": "camp", "fix": 2000, "stages": ["Big Rock", "Rough Carving", "Critter Statue", "Pedestal", "Golden Statue"]},
+	# the fuel tank by the ship: one of the first wave, a single level ("max"); it holds the fuel from expeditions (TSExpeditions)
+	{"name": "Fuel Tank", "group": "camp", "fix": 300, "max": 1, "stages": ["Empty Pad", "Fuel Tank"]},
 ]
-const PART_COUNT := 29
+const PART_COUNT := 30
 const CAMP_FIRE := 0
 const CAMP_TENT := 1
 const CAMP_BENCH := 2
@@ -759,6 +845,7 @@ const CAMP_SPRING := 25
 const CAMP_OBSERVATORY := 26
 const CAMP_OVEN := 27
 const CAMP_STATUE := 28
+const CAMP_FUEL_TANK := 29
 const PART_MAX_LEVEL := 4        # built / fixed (1), then three upgrades
 ## How far every camp spot must be upgraded before the ship can be worked on.
 const CAMP_LEVEL_FOR_SHIP := PART_MAX_LEVEL
@@ -767,7 +854,7 @@ const CAMP_LEVEL_FOR_SHIP := PART_MAX_LEVEL
 ## fully upgraded. Each finished wave is a Camp level -- Camp Lv 1 to start,
 ## Lv 5 with all four done -- and Camp Lv 5 opens the ship.
 const CAMP_WAVES := [
-	[CAMP_FIRE, CAMP_TENT, CAMP_BENCH, CAMP_GARDEN, CAMP_WELL],
+	[CAMP_FIRE, CAMP_TENT, CAMP_BENCH, CAMP_GARDEN, CAMP_WELL, CAMP_FUEL_TANK],
 	[CAMP_LOOKOUT, CAMP_HAMMOCK, CAMP_PICNIC, CAMP_CLOTHESLINE, CAMP_MAILBOX],
 	[CAMP_WINDMILL, CAMP_DOCK, CAMP_PLAYGROUND, CAMP_TREEHOUSE, CAMP_STALL],
 	[CAMP_GREENHOUSE, CAMP_SPRING, CAMP_OBSERVATORY, CAMP_OVEN, CAMP_STATUE],
@@ -1019,8 +1106,13 @@ static func is_part_fixed(i: int) -> bool:
 	return part_level_of(i) >= 1
 
 
+## A part's top level: PART_MAX_LEVEL, or its own "max" (the Fuel Tank's 1).
+static func part_max_level(i: int) -> int:
+	return int(PARTS[i].get("max", PART_MAX_LEVEL)) if i >= 0 and i < PART_COUNT else PART_MAX_LEVEL
+
+
 static func is_part_max_level(i: int) -> bool:
-	return part_level_of(i) >= PART_MAX_LEVEL
+	return part_level_of(i) >= part_max_level(i)
 
 
 ## What a part looks like at a level: "Smoking Wreck", "Chrome Nozzle"...
@@ -1036,12 +1128,23 @@ static func part_stage(i: int, level: int) -> String:
 ## scaled for camp spots and ship parts. Materials (PART_MATERIALS) pace the
 ## camp; coins are kept lighter so a few levels a day still reach the ship
 ## within a season (tools/econ_sim.gd), and spare coins go to critters.
-const CAMP_COIN_SCALE := 0.4235   # +10% twice (was 0.35, then 0.385)
-const SHIP_COIN_SCALE := 0.77   # +10% (was 0.7)
+const CAMP_COIN_SCALE := 0.5294   # +10% twice, then +25% (was 0.35, 0.385, 0.4235)
+const SHIP_COIN_SCALE := 0.924   # +10%, then +20% (was 0.7, 0.77)
+## Camp spots from Camp Lv 3 on (CAMP_WAVES index) cost this much more in
+## coins than CAMP_COIN_SCALE gives the first two waves.
+const LATE_CAMP_WAVE := 2
+const LATE_CAMP_COIN_PERCENT := 20
 
 static func part_next_cost(i: int) -> int:
+	return part_coin_cost(i, part_level_of(i) + 1)
+
+
+## Coins the step up to `to_level` costs.
+static func part_coin_cost(i: int, to_level: int) -> int:
 	var scale := CAMP_COIN_SCALE if is_camp(i) else SHIP_COIN_SCALE
-	return roundi(int(PARTS[i]["fix"]) * (part_level_of(i) + 1) * scale / 10.0) * 10
+	if is_camp(i) and camp_wave_of(i) >= LATE_CAMP_WAVE:
+		scale *= 1.0 + LATE_CAMP_COIN_PERCENT / 100.0
+	return roundi(int(PARTS[i]["fix"]) * to_level * scale / 10.0) * 10
 
 
 ## A camp spot, or a part of the ship.
@@ -1053,7 +1156,7 @@ static func is_camp(i: int) -> bool:
 static func camp_spots_done() -> int:
 	var n := 0
 	for i in PART_COUNT:
-		if is_camp(i) and part_level_of(i) >= CAMP_LEVEL_FOR_SHIP:
+		if is_camp(i) and part_level_of(i) >= mini(CAMP_LEVEL_FOR_SHIP, part_max_level(i)):
 			n += 1
 	return n
 
@@ -1067,9 +1170,14 @@ static func camp_spot_count() -> int:
 
 
 ## Whether every spot in a camp wave (CAMP_WAVES index) is fully upgraded.
+## The Fuel Tank sits in the first wave on the map but never holds back a
+## camp level (it opens with expeditions, expeditions_season, and a level once
+## reached shouldn't be lost when it does).
 static func is_camp_wave_done(wave: int) -> bool:
 	for i in CAMP_WAVES[wave]:
-		if part_level_of(int(i)) < CAMP_LEVEL_FOR_SHIP:
+		if int(i) == CAMP_FUEL_TANK:
+			continue
+		if part_level_of(int(i)) < mini(CAMP_LEVEL_FOR_SHIP, part_max_level(int(i))):
 			return false
 	return true
 
@@ -1098,9 +1206,13 @@ static func camp_level_progress() -> float:
 	if w >= CAMP_WAVES.size():
 		return 1.0
 	var done := 0
+	var most := 0
 	for i in CAMP_WAVES[w]:
+		if int(i) == CAMP_FUEL_TANK:
+			continue
 		done += part_level_of(int(i))
-	return float(done) / float(CAMP_WAVES[w].size() * PART_MAX_LEVEL)
+		most += part_max_level(int(i))
+	return float(done) / float(most)
 
 
 ## Which wave a camp spot is in (CAMP_WAVES index), or -1.
@@ -1140,14 +1252,14 @@ static func _fill_parts() -> void:
 
 ## Materials for a step: this much times the level it builds up to, by wave
 ## (CAMP_WAVES), with the ship last.
-const PART_MATERIALS := [44, 88, 132, 176]   # +10% (was 40, 80, 120, 160)
-const SHIP_MATERIALS := 220   # +10% (was 200)
+const PART_MATERIALS := [55, 110, 198, 264]   # +10%, then +25%, then Camp Lv 3 and 4 +20% (was 40, 80, 120, 160, then 44, 88, 132, 176, then 55, 110, 165, 220)
+const SHIP_MATERIALS := 264   # +10%, then +20% (was 200, 220)
 ## Build time for a step, in seconds: this times the level it builds up to, by
 ## wave (Camp Lv 1 to 4), with the ship last.
-const PART_BUILD_SECONDS := [30, 120, 360, 720]   # Camp Lv 3 and 4 +20% (were 300, 600)
-const SHIP_BUILD_SECONDS := 1440   # +20% (was 1200)
-## Finishing a build early: coins a minute of what is left (at least one minute's).
-const BUILD_SKIP_COINS_PER_MINUTE := 20
+const PART_BUILD_SECONDS := [30, 120, 432, 864]   # Camp Lv 3 and 4 +20% twice (were 300, 600, then 360, 720)
+const SHIP_BUILD_SECONDS := 1728   # +20% twice (was 1200, 1440)
+## Finishing a build early costs the remote-tunable "build_skip_coins_per_minute"
+## (TSTunables) for each minute left, at least one minute's.
 ## Materials a win pays (the Daily Egg pays more).
 const MATERIALS_PER_WIN := 30
 const MATERIALS_PER_DAILY := 50
@@ -1163,6 +1275,38 @@ static var part_builds: Dictionary = {}
 
 static func _now_unix() -> int:
 	return int(TSClock.now())
+
+
+## The network has confirmed the time: anything a clock set ahead left in the
+## future comes back to now, so no timer has days more to run than it should
+## and a reward collected "tomorrow" counts as today's.
+static func mend_clock() -> void:
+	var now := _now_unix()
+	var today := TSClock.date_string()
+	TSChests.mend(now)
+	TSExpeditions.mend(now)
+	TSSales.mend(now)
+	TSSnowball.mend()
+	for i: int in part_builds:
+		part_builds[i]["end"] = mini(int(part_builds[i]["end"]), now + part_build_seconds(i))
+	mine_since = mini(mine_since, now)
+	present_paid_at = mini(present_paid_at, now)
+	bot_sticker_at = mini(bot_sticker_at, now)
+	_mend_streak_dates(today)
+
+
+## Streak dates later than today (a clock that was ahead, or a flight west over
+## midnight) count as today's: the streak goes on, and nothing pays twice.
+static func _mend_streak_dates(today: String) -> void:
+	login_streak_last_date = _not_after(login_streak_last_date, today)
+	login_reward_claimed_date = _not_after(login_reward_claimed_date, today)
+	login_reward_doubled_date = _not_after(login_reward_doubled_date, today)
+	daily_streak_last_date = _not_after(daily_streak_last_date, today)
+	daily_reward_claimed_date = _not_after(daily_reward_claimed_date, today)
+
+
+static func _not_after(date: String, today: String) -> String:
+	return today if date > today else date   # "2026-12-16": they sort as text
 
 
 ## A step's tier for its materials and time: the camp spot's wave, or 4 for the ship.
@@ -1233,6 +1377,15 @@ static func collect_mine() -> int:
 	return n
 
 
+## Expeditions (TSExpeditions): the ones out now (kind -> {level, critters,
+## start, end, week}), the week the levels done are for, and those levels.
+static var expedition_runs: Dictionary = {}
+static var expedition_week: int = -1
+static var expedition_done: Dictionary = {}
+## Fuel in the tank by the ship (TSExpeditions.FUEL_GOAL for the season's trophy). Empty on each new planet.
+static var fuel: int = 0
+
+
 ## The last haul from the mine, which a rewarded ad can double once (0 after).
 static var mine_last_haul: int = 0
 
@@ -1272,6 +1425,8 @@ static func free_builders() -> Array:
 	var busy := {}
 	for b in part_builds.values():
 		busy[int(b["critter"])] = true
+	for c in TSExpeditions.away():   # off on an expedition
+		busy[int(c)] = true
 	var out: Array = []
 	for c in [avatar()] + range(CRITTER_COUNT):
 		if is_critter_unlocked(c) and not busy.has(c) and not out.has(c):
@@ -1290,9 +1445,20 @@ static func builder_count() -> int:
 ## Why a step can't start now: "" if it can, else "locked", "max", "busy" (it
 ## is already being built), "builder" (every critter is busy), "materials" or
 ## "coins".
+## Expeditions and the Fuel Tank open from this Battle Pass season on (season
+## 3, from Dec 29 2026); until then the flag shows a locked card and the tank
+## can't be built.
+static var expeditions_season := 3   # tests may open them early
+
+static func expeditions_open() -> bool:
+	return battle_pass_season_number() >= expeditions_season
+
+
 static func part_build_block(i: int) -> String:
 	if i < 0 or i >= PART_COUNT or not is_part_available(i):
 		return "locked"
+	if i == CAMP_FUEL_TANK and not expeditions_open() and not is_part_fixed(i):
+		return "season"
 	if is_part_max_level(i):
 		return "max"
 	if is_part_building(i):
@@ -1332,15 +1498,15 @@ static func finish_part_build(i: int) -> bool:
 static func _complete_build(i: int) -> void:
 	part_builds.erase(i)
 	_fill_parts()
-	part_level[i] = mini(part_level[i] + 1, PART_MAX_LEVEL)
+	part_level[i] = mini(part_level[i] + 1, part_max_level(i))
 	TSAnalytics.design("Camp:Built:" + part_key(i), part_level[i])
 	_check_planet_complete()
 
 
-## Coins to finish a build now: BUILD_SKIP_COINS_PER_MINUTE a minute left.
+## Coins to finish a build now: "build_skip_coins_per_minute" a minute left.
 static func part_build_skip_cost(i: int) -> int:
 	var minutes := maxi(1, ceili(part_build_seconds_left(i) / 60.0))
-	return minutes * BUILD_SKIP_COINS_PER_MINUTE
+	return minutes * TSTunables.get_int("build_skip_coins_per_minute")
 
 
 ## How many time skips would finish a build (each takes a minute off).
@@ -1467,6 +1633,15 @@ static func launch_reward() -> int:
 ## here: a brand-new player's is this season's, so nobody flies off the moment
 ## they arrive.
 static func voyage_due() -> bool:
+	# A planet reached in a season still to come: the phone's clock had been set
+	# ahead. No voyage would come until that season had passed, so it counts as
+	# last season's, and the ship flies on to this one's. Only on the network's
+	# word for the date: a clock set back, offline, must not cost a camp.
+	if TSClock.synced and planet_season > battle_pass_season_number():
+		planet_season = battle_pass_season_number()
+		if planet_theme != season_theme():
+			planet_season = maxi(planet_season - 1, 1)
+		save()
 	if planet_season <= 0:
 		# A brand-new player (nothing built yet) lands on this season's planet,
 		# not the autumn one the save starts with. An old save with work done
@@ -1487,12 +1662,19 @@ static func voyage_due() -> bool:
 	# middle of the walkthroughs) and nothing is built yet: they simply wake up
 	# on this season's planet. With a camp built, the voyage waits for the
 	# opening to finish, and flies them on then.
-	if planet_season < battle_pass_season_number() and not (intro_seen and tutorial_seen) and not _anything_built():
+	if planet_season < battle_pass_season_number() and not _past_opening() and not _anything_built():
 		planet_season = battle_pass_season_number()
 		planet_theme = season_theme()
 		save()
 		return false
-	return intro_seen and tutorial_seen and planet_season < battle_pass_season_number()
+	return _past_opening() and planet_season < battle_pass_season_number()
+
+
+## The cutscene and level 1's walkthrough are behind the player. Both belong to
+## level 1, so anyone past it counts, even if a flag was never set (level 1
+## left halfway and picked up again): those players never got a voyage.
+static func _past_opening() -> bool:
+	return (intro_seen and tutorial_seen) or last_level > 1
 
 
 ## Any camp site or ship part built on this planet.
@@ -1543,6 +1725,7 @@ static func take_voyage() -> int:
 	coin_count += reward
 	TSAnalytics.earned("Voyage", "Return", reward)
 	part_builds.clear()   # a new planet: every builder is free
+	fuel = 0   # and an empty tank: fuel doesn't carry over
 	for i in PART_COUNT:
 		part_level[i] = 0
 	planet_number += 1
@@ -1560,7 +1743,11 @@ static func take_voyage() -> int:
 # (SEASON_CRITTERS; never given anywhere else), and a lasting bonus of
 # SEASON_TROPHY_BONUS_PERCENT more coins and materials from play, which adds up
 # with every season completed.
-const SEASON_CRITTERS := {"autumn": 95, "christmas": 29, "newyear": 58, "valentine": 72}   # Pilgrim, Elf, Wizard, Blossom
+const SEASON_CRITTERS := {"autumn": 95, "christmas": 29, "newyear": 58, "valentine": 72, "lucky_clover": 108, "egg_hunt_meadow": 113,
+	"rainforest_retreat": 118, "sunny_shores": 123, "summer_fair": 128, "dino_dig": 133, "school_days": 138,
+	"pirate_cove": 143, "spooky_hollow": 148, "harvest_feast": 153, "north_pole_workshop": 158, "new_year_2028": 163}
+	# autumn..valentine: Pilgrim, Elf, Wizard, Blossom. 2027 keys (provisional, named after the art folders), in season order:
+	# Shamrock, Daffodil, Sprig, Shelly, Ferris, Amber, Scout, Deckhand, Pumpkin Pal, Scarecrow, Mittens, Chime.
 const SEASON_TROPHY_BONUS_PERCENT := 2
 ## Coins instead, when the season's critter is already owned (its theme come round again).
 const SEASON_CRITTER_OWNED_COINS := 10000
@@ -1578,12 +1765,16 @@ const SEASON_CRITTERS_NEEDED := 3
 static var season_trophies: Array = []
 ## A season just completed, waiting for Home's card: {"theme", "critter", "coins"}; empty when none.
 static var season_complete_pending: Dictionary = {}
+## The new critters standing on the camp's platform (season_stage), in the order they came.
+static var stage_critters: Array = []
 
 
 ## Every camp site and ship part on this planet at the top level.
 static func is_planet_complete() -> bool:
 	for i in PART_COUNT:
-		if part_level_of(i) < PART_MAX_LEVEL:
+		if i == CAMP_FUEL_TANK and not expeditions_open():
+			continue   # it can't be built yet
+		if part_level_of(i) < part_max_level(i):
 			return false
 	return true
 
@@ -1617,9 +1808,28 @@ static func season_critters_owned() -> int:
 	return season_new_critters(n).filter(func(c: int) -> bool: return is_critter_unlocked(c)).size()
 
 
+## Who stands on the platform under Home's mine cart: this planet's season's
+## new critters that are owned, as many as the trophy needs, first come first.
+## {"on": who, "new": those who weren't there last time}; they count as there
+## from now on.
+static func season_stage() -> Dictionary:
+	var need := season_critters_needed()
+	var fresh := season_new_critters(planet_season if planet_season > 0 else battle_pass_season_number())
+	var on: Array = stage_critters.filter(func(c: int) -> bool: return fresh.has(c) and is_critter_unlocked(c)).slice(0, need)
+	var came: Array = []
+	for c: int in fresh:
+		if on.size() < need and is_critter_unlocked(c) and not on.has(c):
+			on.append(c)
+			came.append(c)
+	if on != stage_critters and need > 0:
+		stage_critters = on.duplicate()
+		save()
+	return {"on": on, "new": came}
+
+
 ## Built right up and, from SEASON_CRITTERS_FROM on, enough new critters: the trophy is due.
 static func is_season_complete() -> bool:
-	return is_planet_complete() and season_critters_owned() >= season_critters_needed()
+	return is_planet_complete() and season_critters_owned() >= season_critters_needed() and (TSExpeditions.fuel_full() or not expeditions_open())   # no fuel needed before expeditions open
 
 
 static func has_planet_trophy() -> bool:
@@ -1719,8 +1929,9 @@ static func npc_critter(seed_value: int) -> int:
 	return int(shown[posmod(seed_value, shown.size())])
 
 
-## The Collection walkthrough hands over one Common critter's worth of coins.
-const COLLECTION_GIFT_COINS := CRITTER_UNLOCK_COST
+## The Collection walkthrough hands over a Common critter's worth of coins: kept
+## at 5,000 when critters got 10% cheaper, so the gift buys one with some over.
+const COLLECTION_GIFT_COINS := 5000
 
 static func claim_collection_gift() -> int:
 	if collection_gift_claimed:
@@ -2248,10 +2459,17 @@ static func _append_streak_message(msg: String) -> void:
 ## Once per real day the app is opened (Home calls it).
 static func record_login() -> void:
 	var today := TSClock.date_string()
+	_mend_streak_dates(today)
 	if login_streak_last_date == today:
 		return
 	if login_streak_last_date != "" and login_streak_last_date == _yesterday_of(today):
 		login_streak_count += 1
+	elif login_streak_count > 0 and not TSClock.sure():
+		# Days missed, by a clock that may be wrong: the streak isn't lost on its word.
+		login_streak_last_date = today
+		record_quest_event("login")
+		save()
+		return
 	else:
 		login_streak_count = 1
 	login_streak_last_date = today
@@ -2267,10 +2485,15 @@ static func record_login() -> void:
 ## Once when the player starts the day's Daily Egg.
 static func record_daily_play() -> void:
 	var today := TSClock.date_string()
+	_mend_streak_dates(today)
 	if daily_streak_last_date == today:
 		return
 	if daily_streak_last_date != "" and daily_streak_last_date == _yesterday_of(today):
 		daily_streak_count += 1
+	elif daily_streak_count > 0 and not TSClock.sure():
+		daily_streak_last_date = today   # as in record_login
+		save()
+		return
 	else:
 		daily_streak_count = 1
 	daily_streak_last_date = today
@@ -2497,6 +2720,8 @@ static var sets_rank: Dictionary = {}
 ## stars], so the leaderboard can animate a climb (or a slip) since then.
 static var board_seen: Dictionary = {}
 static var blocked_players: Array = []
+## When a leaderboard bot last sent this player a sticker (Online._maybe_bot_sticker).
+static var bot_sticker_at := 0
 
 # -- invite a friend (in the Inbox; online.gd's invite section) ----------------
 ## Each player has a friend code; a newer player enters it in their Inbox (any
@@ -2573,10 +2798,24 @@ static func _roll_leaderboard_day() -> void:
 	var today := TSClock.utc_date_string()   # the shared board's day: UTC, the same for everyone
 	if daily_star_date == today:
 		return
+	if daily_star_date > today:   # the clock was ahead: back to the day it really is, with its stars
+		daily_star_total += _take_back_board(Online.board_id("daily", today))
+		daily_star_date = today
+		return
 	if daily_star_date != "" and daily_star_total > 0:
 		_resolve_leaderboard_day(daily_star_date, daily_star_total)
 	daily_star_date = today
 	daily_star_total = 0
+
+
+## A board closed early by a clock set ahead, open again: its result no longer
+## waits for a prize. Returns the stars it held.
+static func _take_back_board(board: String) -> int:
+	for r: Dictionary in pending_board_results:
+		if str(r["board"]) == board:
+			pending_board_results.erase(r)
+			return int(r["stars"])
+	return 0
 
 
 static func _resolve_leaderboard_day(date_str: String, player_total: int) -> void:
@@ -2589,8 +2828,9 @@ static func _resolve_leaderboard_day(date_str: String, player_total: int) -> voi
 ## top-3 place queues its coins (Home's results card pays them). Boards it can't
 ## ask about yet wait for the next try. done() runs after each one placed.
 static func resolve_board_results(done := Callable()) -> void:
-	if pending_board_results.is_empty() or not Online.enabled():
+	if pending_board_results.is_empty() or not Online.enabled() or not TSClock.sure():
 		return
+	settle_boards()   # on the confirmed time, so a board a wrong clock closed isn't paid early
 	for r: Dictionary in pending_board_results.duplicate():
 		if not boards_joined.has(str(r["board"])):
 			pending_board_results.erase(r)   # never played online: nothing to place
@@ -2899,6 +3139,11 @@ static func _roll_period(period: String) -> void:
 		return
 	var prev_key: String = period_star_key[period]
 	var prev_total: int = period_star_total[period]
+	if prev_key.substr(0, 1) == key.substr(0, 1) and prev_key.substr(1).is_valid_int() and int(prev_key.substr(1)) > int(key.substr(1)):
+		# As in _roll_leaderboard_day: the clock was ahead.
+		period_star_total[period] = prev_total + _take_back_board(Online.board_id(period, key))
+		period_star_key[period] = key
+		return
 	if prev_key != "" and prev_total > 0:
 		_resolve_period(period, prev_key, prev_total)
 	period_star_key[period] = key
@@ -2928,16 +3173,16 @@ const BATTLE_PASS_FIRST_KEY := "BP740"
 const BATTLE_PASS_TIER_COUNT := 30
 const BATTLE_PASS_TIER_BASE := 30
 const BATTLE_PASS_TIER_STEP := 1
-## From season BATTLE_PASS_DEARER_SEASON on (Christmas, 1 Dec 2026) each tier
-## asks BATTLE_PASS_STAR_PERCENT of BASE + STEP a tier, to the nearest star:
-## 1,921 stars for all 30 tiers, up from the autumn season's 1,276 (with the
-## weekends' double stars, about 17% more play than autumn asked)
-## (battle_pass_star_percent). The save records the percent its stars were
-## banked under ("battle_pass_cost"): a build without the change records none,
-## so a player who updates partway through a dearer season keeps their tier
-## (_rescaled_pass_xp).
-const BATTLE_PASS_STAR_PERCENT := 150
-const BATTLE_PASS_DEARER_SEASON := 2
+## What each tier asks, as a percent of BASE + STEP a tier (to the nearest
+## star), from a season on: [season, percent]. Autumn (season 1) asked 100%,
+## 1,276 stars for all 30 tiers. From Christmas (season 2, 1 Dec 2026) 150%:
+## 1,921 stars (with the weekends' double stars, about 17% more play than
+## autumn asked). From New Year (season 3, 29 Dec 2026) 15% more again, 173%:
+## 2,208 stars (battle_pass_star_percent). The save records the percent its
+## stars were banked under ("battle_pass_cost"): a build without a change
+## records the old one, so a player who updates partway through a season keeps
+## their tier (_rescaled_pass_xp).
+const BATTLE_PASS_STAR_PERCENTS := [[2, 150], [3, 173]]
 const BATTLE_PASS_PRICE_LABEL := "$4.99"
 const TIER_BUY_COINS_PER_STAR := 250
 
@@ -2959,7 +3204,11 @@ const BONUS_CHEST_PREMIUM_TIMES := 2   # the premium track doubles each chest
 ## What season `n`'s tiers ask (this one's for 0), as a percent.
 static func battle_pass_star_percent(n := 0) -> int:
 	var season := n if n > 0 else battle_pass_season_number()
-	return BATTLE_PASS_STAR_PERCENT if season >= BATTLE_PASS_DEARER_SEASON else 100
+	var percent := 100
+	for step: Array in BATTLE_PASS_STAR_PERCENTS:
+		if season >= int(step[0]):
+			percent = int(step[1])
+	return percent
 
 
 ## A tier's stars at `percent` (this season's for 0).
@@ -3037,6 +3286,10 @@ static func _roll_battle_pass() -> void:
 	battle_pass_paid_claimed = _sized_claim_array(battle_pass_paid_claimed)
 	var key := _battle_pass_key()
 	if battle_pass_key == key:
+		return
+	if battle_pass_key != "" and _season_of_key(battle_pass_key) > battle_pass_season_number():
+		battle_pass_key = key   # the clock was ahead: keep the stars, the claims and a bought pass
+		save()
 		return
 	# A new season. Anything the last one owed that wasn't claimed is collected
 	# now, from that season's own rewards (the pass's tiers it reached; the
@@ -3232,16 +3485,16 @@ static func purchase_battle_pass() -> bool:
 ## Collectibles per season -- {tier: critter} per track, and {tier: part} on
 ## the premium one (a free fix or upgrade of that ship part); coins and bombs
 ## are the same every season -- and its "theme", which dresses the pass (the
-## banner, the icon). Season 1 is the autumn one that was running when the
-## calendar came in (so what players saw stays put); season 2 is Christmas,
+## banner, the icon), and its "name", shown under "Season N" on the banner.
+## Season 1 is the autumn one that was running when the calendar came in (so what players saw stays put); season 2 is Christmas,
 ## 3 New Year's, 4 Valentine's.
 ## Later seasons walk the list and wrap. Each season's premium critters are
 ## pass-only.
 const BATTLE_PASS_SEASON_REWARDS := [
-	{"theme": "autumn", "free_critters": {15: 31, 30: 99}, "paid_critters": {1: 52, 30: 82}, "paid_parts": {25: PART_COCKPIT}}, # Autumn, Patch; Camper, Turkey; the cockpit
-	{"theme": "christmas", "free_critters": {15: 70, 30: 3}, "paid_critters": {1: 91, 30: 71}, "paid_parts": {25: PART_ENGINE}, "free_stickers": {10: "snowman", 20: "cocoa"}, "paid_stickers": {5: "jolly", 15: "gift"}}, # Snowman, Ginger; Santa, Frost Queen; the engine
-	{"theme": "newyear", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}}, # Party, Flurry; Firework, Goldie; the fins
-	{"theme": "valentine", "free_critters": {15: 87, 30: 11}, "paid_critters": {1: 42, 30: 101}, "paid_parts": {25: PART_PORTHOLES}}, # Rosie, Smooch; Cupid, Princess; the portholes
+	{"theme": "autumn", "name": "Harvest Feast", "free_critters": {15: 31, 30: 99}, "paid_critters": {1: 52, 30: 82}, "paid_parts": {25: PART_COCKPIT}}, # Autumn, Patch; Camper, Turkey; the cockpit
+	{"theme": "christmas", "name": "Winter Wonderland", "free_critters": {15: 70, 30: 3}, "paid_critters": {1: 91, 30: 71}, "paid_parts": {25: PART_ENGINE}, "free_stickers": {10: "snowman", 20: "cocoa"}, "paid_stickers": {5: "jolly", 15: "gift"}}, # Snowman, Ginger; Santa, Frost Queen; the engine
+	{"theme": "newyear", "name": "Midnight Sparkle", "free_critters": {15: 49, 30: 56}, "paid_critters": {1: 32, 30: 4}, "paid_parts": {25: PART_FINS}, "free_stickers": {10: "party", 20: "midnight"}, "paid_stickers": {5: "cheers", 15: "boom"}}, # Party, Flurry; Firework, Goldie; the fins
+	{"theme": "valentine", "name": "Love in Bloom", "free_critters": {15: 87, 30: 11}, "paid_critters": {1: 42, 30: 101}, "paid_parts": {25: PART_PORTHOLES}}, # Rosie, Smooch; Cupid, Princess; the portholes
 ]
 ## The premium critters -- the Camper and the Turkey (autumn),
 ## Santa and the Frost Queen (Christmas), Firework and Goldie (New Year),
@@ -3256,6 +3509,11 @@ static func season_theme() -> String:
 	return str(season_rewards().get("theme", "autumn"))
 
 
+## The name of the season running now (or season `n`), for the Battle Pass's banner.
+static func season_name(n := 0) -> String:
+	return str(season_rewards(n).get("name", ""))
+
+
 ## The Battle Pass banner for the season running now (the Shop's pass card
 ## and the pass screen): the Christmas one in the Christmas season, the autumn
 ## one otherwise (tools/make_pass_banner builds the Christmas one).
@@ -3265,9 +3523,13 @@ static func season_banner() -> Texture2D:
 
 
 ## The season running now (or `at`, in TSClock seconds), from 1
-## (BATTLE_PASS_CALENDAR).
+## (BATTLE_PASS_CALENDAR). A new one starts only on the network's word for the
+## date: it ends a bought pass and leaves the camp behind, and a phone's clock
+## set ahead must not do that. Until then it is the last confirmed time's.
 static func battle_pass_season_number(at := -1) -> int:
 	var now := at if at >= 0 else int(TSClock.now())
+	if at < 0 and not TSClock.sure() and TSClock.floor_now() > 0.0:
+		now = int(TSClock.floor_now())
 	var starts := _season_starts()
 	var n := 1
 	for i in starts.size():
@@ -3377,7 +3639,7 @@ static func _apply_reward(reward: Dictionary) -> void:
 		# pays out its top upgrade's price instead.
 		var p := int(reward["part"])
 		if not grant_part_level(p):
-			coin_count += int(PARTS[p]["fix"]) * PART_MAX_LEVEL
+			coin_count += int(PARTS[p]["fix"]) * part_max_level(p)
 	if int(reward.get("bomb", 0)) > 0:
 		bomb_count += int(reward["bomb"])
 		bombs_unlocked = true
@@ -3740,6 +4002,7 @@ static func _mark_all_seen() -> void:
 	tutorial_seen = true
 	intro_seen = true
 	slide_tutorial_seen = true
+	goal_tutorial_seen = true
 	swap_tutorial_seen = true
 	rocks_tutorial_seen = true
 	tie_tutorial_seen = true
@@ -3801,6 +4064,7 @@ static func ensure_loaded() -> void:
 			cutscene_after_win = true
 		return
 	var g := func(key: String, default: Variant) -> Variant: return cfg.get_value("profile", key, default)
+	TSClock.restore_floor(float(g.call("clock_confirmed", 0.0)))   # first: what follows reads the date
 	player_name = str(g.call("name", DEFAULT_NAME))
 	if not TSFilter.is_clean(player_name):
 		player_name = DEFAULT_NAME
@@ -3824,6 +4088,10 @@ static func ensure_loaded() -> void:
 	season_trophies = (g.call("season_trophies", []) as Array).filter(func(t: Variant) -> bool: return t is Dictionary)
 	var done: Variant = g.call("season_complete_pending", {})
 	season_complete_pending = done if done is Dictionary else {}
+	stage_critters = []
+	for c: Variant in g.call("stage_critters", []):
+		if c is int or c is float:
+			stage_critters.append(int(c))
 	is_payer = bool(g.call("is_payer", false)) or no_ads
 	interstitial_owed = bool(g.call("interstitial_owed", false))
 	interstitial_win_count = int(g.call("interstitial_win_count", 0))
@@ -3857,6 +4125,7 @@ static func ensure_loaded() -> void:
 	cutscene_after_win = bool(g.call("cutscene_after_win", false))
 	first_open_noted = bool(g.call("first_open_noted", false))
 	first_session_ended = bool(g.call("first_session_ended", false))
+	goal_tutorial_seen = bool(g.call("goal_tutorial_seen", false))
 	tie_tutorial_seen = bool(g.call("tie_tutorial_seen", false))
 	geode_tutorial_seen = bool(g.call("geode_tutorial_seen", false))
 	vine_tutorial_seen = bool(g.call("vine_tutorial_seen", false))
@@ -3885,6 +4154,7 @@ static func ensure_loaded() -> void:
 	music_enabled = music_volume > 0.0
 	sfx_enabled = sfx_volume > 0.0
 	haptics_enabled = bool(g.call("haptics_enabled", true))
+	language = str(g.call("language", ""))
 	notifications_enabled = bool(g.call("notifications_enabled", true))
 	notify_asked = bool(g.call("notify_asked", false))
 	var cu: Array = g.call("critter_unlocked", [])
@@ -3893,6 +4163,16 @@ static func ensure_loaded() -> void:
 	materials = maxi(0, int(g.call("materials", 0)))
 	mine_since = maxi(0, int(g.call("mine_since", 0)))
 	mine_last_haul = maxi(0, int(g.call("mine_last_haul", 0)))
+	var er: Variant = g.call("expedition_runs", {})
+	expedition_runs = {}
+	if er is Dictionary:
+		for k in er:
+			if TSExpeditions.KINDS.has(str(k)) and er[k] is Dictionary and (er[k] as Dictionary).has("end"):
+				expedition_runs[str(k)] = er[k]
+	expedition_week = int(g.call("expedition_week", -1))
+	var ed: Variant = g.call("expedition_done", {})
+	expedition_done = ed if ed is Dictionary else {}
+	fuel = maxi(0, int(g.call("fuel", 0)))
 	time_skips = maxi(0, int(g.call("time_skips", 0)))
 	part_builds = {}
 	var pb: Variant = g.call("part_builds", {})
@@ -3912,7 +4192,16 @@ static func ensure_loaded() -> void:
 			critter_level[i] = maxi(int(cl[i]), 1 if critter_unlocked[i] else 0)
 	for i in PART_COUNT:
 		if i < pl.size() and pl[i] != null:
-			part_level[i] = clampi(int(pl[i]), 0, PART_MAX_LEVEL)
+			part_level[i] = clampi(int(pl[i]), 0, part_max_level(i))
+	# A save from before the Fuel Tank with the first wave already finished: it
+	# stands built, so the camp stays at the level it reached.
+	if pl.size() > 0 and pl.size() <= CAMP_FUEL_TANK and part_level_of(CAMP_FUEL_TANK) == 0:
+		var first_done := true
+		for i: int in CAMP_WAVES[0]:
+			if i != CAMP_FUEL_TANK and part_level_of(i) < CAMP_LEVEL_FOR_SHIP:
+				first_done = false
+		if first_done:
+			part_level[CAMP_FUEL_TANK] = 1
 	new_critters = []
 	for i in g.call("new_critters", []):
 		if int(i) >= 0 and int(i) < CRITTER_COUNT:
@@ -3965,6 +4254,7 @@ static func ensure_loaded() -> void:
 			pending_board_results.append(r)
 	stickers_owned = (g.call("stickers_owned", []) as Array).filter(func(id: Variant) -> bool: return TSStickers.ALL.has(str(id)))
 	blocked_players = (g.call("blocked_players", []) as Array).duplicate()
+	bot_sticker_at = int(g.call("bot_sticker_at", 0))
 	invite_code = str(g.call("invite_code", ""))
 	first_play_date = str(g.call("first_play_date", ""))   # none kept: a save from before, so not a new player
 	invited_by = str(g.call("invited_by", ""))
@@ -4032,6 +4322,7 @@ static func save() -> void:
 		return
 	var cfg := ConfigFile.new()
 	var s := func(key: String, value: Variant) -> void: cfg.set_value("profile", key, value)
+	s.call("clock_confirmed", TSClock.floor_now())
 	s.call("name", player_name)
 	s.call("name_claim", name_claim)
 	s.call("name_taken", name_taken)
@@ -4050,6 +4341,7 @@ static func save() -> void:
 	s.call("memberships", memberships)
 	s.call("season_trophies", season_trophies)
 	s.call("season_complete_pending", season_complete_pending)
+	s.call("stage_critters", stage_critters)
 	s.call("is_payer", is_payer)
 	s.call("interstitial_owed", interstitial_owed)
 	s.call("interstitial_win_count", interstitial_win_count)
@@ -4076,6 +4368,7 @@ static func save() -> void:
 	s.call("cutscene_after_win", cutscene_after_win)
 	s.call("first_open_noted", first_open_noted)
 	s.call("first_session_ended", first_session_ended)
+	s.call("goal_tutorial_seen", goal_tutorial_seen)
 	s.call("tie_tutorial_seen", tie_tutorial_seen)
 	s.call("geode_tutorial_seen", geode_tutorial_seen)
 	s.call("vine_tutorial_seen", vine_tutorial_seen)
@@ -4100,6 +4393,7 @@ static func save() -> void:
 	s.call("music_volume", music_volume)
 	s.call("sfx_volume", sfx_volume)
 	s.call("haptics_enabled", haptics_enabled)
+	s.call("language", language)
 	s.call("notifications_enabled", notifications_enabled)
 	s.call("notify_asked", notify_asked)
 	s.call("critter_unlocked", critter_unlocked)
@@ -4110,6 +4404,10 @@ static func save() -> void:
 	s.call("materials", materials)
 	s.call("mine_since", mine_since)
 	s.call("mine_last_haul", mine_last_haul)
+	s.call("expedition_runs", expedition_runs)
+	s.call("expedition_week", expedition_week)
+	s.call("expedition_done", expedition_done)
+	s.call("fuel", fuel)
 	s.call("time_skips", time_skips)
 	s.call("planet_number", planet_number)
 	s.call("planet_season", planet_season)
@@ -4160,6 +4458,7 @@ static func save() -> void:
 	s.call("pass_tickets", pass_tickets)
 	s.call("battle_pass_auto_claimed", battle_pass_auto_claimed)
 	s.call("blocked_players", blocked_players)
+	s.call("bot_sticker_at", bot_sticker_at)
 	s.call("invite_code", invite_code)
 	s.call("first_play_date", first_play_date)
 	s.call("invited_by", invited_by)

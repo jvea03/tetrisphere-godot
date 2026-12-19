@@ -33,6 +33,25 @@ the same Mac, Xcode, Godot 4.7.2 and App Store Connect API key are used.
 - **Tools**: `tools/ios-setup.sh [check|release]` (export), `tools/ios-upload.sh`
   (release export, archive, upload), `tools/asc.py` (App Store Connect helper).
 
+## iPhone Duo (foldable)
+
+- Closed 1398x2034 px, open 2670x1878 px (either way up: the open display ignores the
+  portrait lock). The camera and status bar run down one **side**, so the safe area is
+  uneven: use `TSUI.safe_left/top/right/bottom()`, each on its own. Screens re-read them
+  when the phone folds or turns (`TSScreen._fit_safe`, `game.gd` `_fit_insets`), and menu
+  columns stop at `TSScreen.MAX_COLUMN` wide. `tests/foldable_test` covers it.
+- **Build with Xcode 27.1 or later.** The iOS 27.1 SDK fills both displays; 27.0 stops short
+  of the status bar; Xcode 26 shows the game in a small window in the middle of the open
+  display. An app built with the iOS 27 SDK must use UIScene or it dies at launch: Godot 4.7
+  has it, but the plugins (AdMob, Meta, Firebase, EggNotify, EggReview) must be checked on it.
+- **Check in the Duo simulator (Device Hub)**: close, open, turn and half-fold it on Home and
+  mid-level. `UIRequiresFullScreen` (kept: without it an iPad app must support every
+  orientation) is deprecated from iOS 26; make sure it does not stop the game resizing.
+- Preview here: `tools/store_shot.tscn -- --size=1398x2034 --insets=0,0,110,20` (left, top,
+  right, bottom; the 110 is a guess at the camera strip).
+- Store: Duo screenshots are 1398x2034 (`tools/ios-screenshots.sh` makes them); they earn the
+  "made for iPhone Duo" badge, and are required from April 2027 for iOS 27.1 SDK builds.
+
 ## Privacy manifest
 
 The iOS preset keeps `privacy/tracking_enabled=false` (NSPrivacyTracking) and an empty
@@ -166,3 +185,40 @@ phone enter one friend code). User ID (App Functionality, linked) was already th
 product-page preview now lists Device ID under both "Linked" and "Not Linked", as it already did
 Purchases after the 25 Nov edit: a purpose added to an existing type seems to be stored unlinked.
 Re-saving with "linked" flipped is refused (Publish stays greyed), so it was left as is.
+
+## Reminders (local notifications, written 11 Dec 2026 on Windows; not yet built)
+
+The same reminders Android has (`scripts/meta/notify.gd`: chest, build, expedition back,
+Daily Egg / streak / welcome-back gift, three-day nudge; none between 9 pm and 9 am).
+They live in our own plugin, `ios_plugins/egganalytics`, as `notifyCancelAll`,
+`notifySchedule(id, title, body, seconds)`, `notifyHasPermission` and
+`notifyRequestPermission` (UNUserNotificationCenter; `UserNotifications.framework`
+added to the .gdip). `notify.gd` uses them when the `EggAnalytics` singleton has
+`notifySchedule`, so an older build simply has no reminders.
+
+- **Build:** nothing extra. `tools/ios-setup.sh` step 3b rebuilds the plugin because its
+  sources are newer than `ios/plugins/egganalytics.gdip`. If the compile fails, the
+  error will be in `egganalytics.mm`'s "Reminders" block.
+- **No push entitlement or APNs key is needed:** these are local notifications.
+- **Rating prompt (same plugin):** `requestReview()` shows Apple's rating sheet
+  (SKStoreReviewController, `StoreKit.framework` added to the .gdip). Home asks after a
+  win at the same levels as Android (`TSProfile.review_due`: level 12, then every 25,
+  3 asks at most). It never shows in TestFlight; a development build
+  shows it every time (submitting there does nothing).
+- **Check on a phone:** after the "Stay in the loop?" pop-up on Home (Yes), iOS asks
+  for permission once. Then start a chest, go to the home screen and wait; or set a
+  short expedition. Settings > Reminders in the game turns them off. Returning to the
+  game clears pending and delivered reminders.
+
+## Deep link eggescape:// (added 11 Dec 2026; next build)
+
+`addons/EggAnalytics/export_plugin.gd` writes one `CFBundleURLTypes` entry with the
+schemes `eggescape` and (with the Meta SDK) `fb<meta app id>`. Any `eggescape://...`
+link opens the game at its home screen; the path is not read yet.
+
+App Store In-App Events need an "Event Deep Link". The Christmas 2026 events
+(submitted 11 Dec, before this build) use `fb1108143348953147://event/<name>`.
+Use `eggescape://event/<name>` for events created after this build is live.
+
+Phone check: after installing, type `eggescape://` in Safari's address bar. It
+should offer to open Egg Escape.

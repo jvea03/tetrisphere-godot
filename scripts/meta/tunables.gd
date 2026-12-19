@@ -14,6 +14,7 @@ const DEFAULTS := {
 	"coins_per_star": 100, # base win payout per star
 	"materials_earned_percent": 120, # materials from wins, chests, the mine and the Battle Pass, in percent (100 = the base amounts)
 	"skips_earned_percent": 200, # time skips from chests, login and Daily Egg streaks and the Battle Pass, in percent (100 = the base amounts)
+	"build_skip_coins_per_minute": 40, # finishing a camp or ship build early: coins per minute left (was 20 up to 1.4.1)
 	"no_ads_coin_bonus_percent": 5,
 	"bomb_buy_count": 3, # bombs per mid-game coin buy
 	"bomb_pack_cost": 4000, # the Shop's x5 price; the mid-game buy is pro rata
@@ -24,6 +25,7 @@ const DEFAULTS := {
 	"ad_win_coins_per_day": 1000000, # rewarded ads: double a win's coins (no daily limit since 1.3.5)
 	"ad_chest_per_day": 3, # 30 minutes off an unlocking chest
 	"ad_build_per_day": 3, # 30 minutes off a camp or ship build
+	"ad_expedition_per_day": 3, # 30 minutes off an expedition (TSExpeditions)
 	"analytics_enabled": true, # kill switch for GameAnalytics (and Firebase on Android): false sends nothing
 	"social_enabled": false, # Leaderboards + Clubs are simulated on the device: "Coming soon" until they are real (the editor still shows them)
 	"bots_fill_to": 20, # computer players top a Daily, Weekly or Season board up to this many (TSBots); 0 = none

@@ -178,6 +178,8 @@ func _draw() -> void:
 		"hunt": _draw_hunt()
 		"snowball": _draw_snowball()
 		"materials": _draw_materials()
+		"fuel": _draw_fuel()
+		"flag": _draw_flag()
 		"coin_pack": _draw_coin_pack(index)
 		"material_pack": _draw_material_pack(index)
 		"skip": _draw_skip()
@@ -196,6 +198,8 @@ func _draw() -> void:
 		"info": _draw_info()
 		"lock": _draw_lock()
 		"check": _draw_check()
+		"pencil": _draw_pencil()
+		"stamp": _draw_stamp()
 		"close": _draw_close()
 		"clock": _draw_clock()
 		"crown": _draw_crown(Vector2(0.5, 0.56), 0.8)
@@ -282,6 +286,9 @@ func _draw_rocks() -> void:
 ## the camp's wood and canvas -- or, broken, dull and damaged: cracks, a bend,
 ## smoke, a heap of planks.
 func _draw_part(i: int, broken: bool) -> void:
+	if i == TSProfile.CAMP_FUEL_TANK:
+		_draw_tank_part(broken)
+		return
 	if TSProfile.is_camp(i) and TSSites.has(TSProfile.planet_theme):   # a season's work site
 		TSSites.icon(self, TSProfile.planet_theme, i, broken)
 		return
@@ -678,6 +685,52 @@ func _draw_materials() -> void:
 		_circle(Vector2(0.5, 0.42) + Vector2(0.28, 0.0).rotated(turn), 0.025, INK, false)
 
 
+## The Fuel Tank (a camp spot): unbuilt, an empty concrete pad with a chalk
+## outline; built, the white tank with its red band and a gauge part full.
+func _draw_tank_part(broken: bool) -> void:
+	_ellipse(Vector2(0.5, 0.82), 0.34, 0.1, Color(0.8, 0.8, 0.86))
+	if broken:
+		_line([Vector2(0.36, 0.8), Vector2(0.36, 0.36), Vector2(0.64, 0.36), Vector2(0.64, 0.8)], Color(1, 1, 1, 0.9), 0.8)
+		_poly(_drop_pts(Vector2(0.5, 0.62), 0.07), Color(0.8, 0.78, 0.84))
+		return
+	_line([Vector2(0.36, 0.8), Vector2(0.33, 0.86)], INK, 1.2)
+	_line([Vector2(0.64, 0.8), Vector2(0.67, 0.86)], INK, 1.2)
+	_poly([Vector2(0.3, 0.8), Vector2(0.3, 0.34), Vector2(0.36, 0.22), Vector2(0.5, 0.17), Vector2(0.64, 0.22), Vector2(0.7, 0.34), Vector2(0.7, 0.8)], Color(0.94, 0.94, 0.98))
+	_rrect(Rect2(0.31, 0.64, 0.38, 0.07), 0.02, Color(1.0, 0.45, 0.5), false)
+	_rrect(Rect2(0.45, 0.26, 0.1, 0.34), 0.02, Color(0.36, 0.33, 0.42))
+	_rrect(Rect2(0.46, 0.44, 0.08, 0.15), 0.01, Color(1.0, 0.62, 0.25), false)
+	_rrect(Rect2(0.45, 0.11, 0.1, 0.06), 0.01, Color(0.78, 0.76, 0.86))
+
+
+## A fuel can: red, its handle cut through the top, a spout at the shoulder
+## and a drop on its side.
+func _draw_fuel() -> void:
+	var red := _col(Color(1.0, 0.45, 0.42))
+	_poly([Vector2(0.66, 0.22), Vector2(0.78, 0.1), Vector2(0.86, 0.18), Vector2(0.74, 0.3)], Color(0.86, 0.84, 0.9))
+	_rrect(Rect2(0.2, 0.22, 0.56, 0.66), 0.08, red)
+	_rrect(Rect2(0.3, 0.29, 0.22, 0.09), 0.04, Color(1, 1, 1))
+	_poly(_drop_pts(Vector2(0.48, 0.6), 0.13), Color(1.0, 0.86, 0.45))
+	_line([Vector2(0.26, 0.48), Vector2(0.26, 0.78)], Color(1, 1, 1, 0.6), 0.8)
+
+
+func _drop_pts(c: Vector2, r: float) -> Array:
+	var out: Array = [c + Vector2(0.0, -r * 1.7)]
+	for k in 15:
+		var a := -PI * 0.15 + PI * 1.3 * float(k) / 14.0
+		out.append(c + Vector2(cos(a), sin(a)) * r)
+	return out
+
+
+## The expeditions' flag: a pink pennant on a pole planted in a little mound.
+func _draw_flag() -> void:
+	_ellipse(Vector2(0.42, 0.86), 0.26, 0.07, Color(0.74, 0.58, 0.44))
+	_line([Vector2(0.32, 0.86), Vector2(0.32, 0.1)], INK, 1.6)
+	_line([Vector2(0.32, 0.86), Vector2(0.32, 0.1)], Color(0.82, 0.6, 0.4), 0.8)
+	_poly([Vector2(0.34, 0.14), Vector2(0.86, 0.26), Vector2(0.34, 0.44)], _col(PINK))
+	_poly(_star_pts(Vector2(0.5, 0.29), 0.07, 0.03), Color(1.0, 0.86, 0.45), false)
+	_circle(Vector2(0.32, 0.1), 0.05, GOLD)
+
+
 # -- shop packs: a picture for each size of coin and materials pack -------------
 
 const SACK := Color(0.86, 0.68, 0.46)
@@ -941,6 +994,31 @@ func _draw_lock_at(c: Vector2, scale: float) -> void:
 
 func _draw_lock() -> void:
 	_draw_lock_at(Vector2(0.5, 0.56), 1.3)
+
+
+## A rubber stamp standing upright: a round wooden knob, its neck, a wide
+## block, and the red rubber pad underneath (the bottom edge, y 0.92).
+func _draw_stamp() -> void:
+	var wood := Color(0.78, 0.55, 0.35)
+	_rrect(Rect2(0.42, 0.3, 0.16, 0.24), 0.04, wood.darkened(0.08))   # neck
+	_circle(Vector2(0.5, 0.22), 0.15, wood)   # knob
+	_circle(Vector2(0.45, 0.17), 0.04, Color(1, 1, 1, 0.45), false)   # its shine
+	_rrect(Rect2(0.14, 0.52, 0.72, 0.26), 0.06, wood)   # block
+	_rrect(Rect2(0.1, 0.76, 0.8, 0.16), 0.04, _col(Color(0.9, 0.3, 0.32)))   # rubber
+
+
+## A yellow pencil lying diagonally, its point at the bottom left (0.12, 0.88),
+## so a line drawn by it can end exactly at that corner.
+func _draw_pencil() -> void:
+	var tip := Vector2(0.12, 0.88)
+	var axis := Vector2(0.76, -0.76)
+	var n := Vector2(0.5, 0.5).normalized()
+	var p := func(t: float, s: float) -> Vector2: return tip + axis * t + n * s
+	_poly([p.call(0.78, -0.11), p.call(0.97, -0.11), p.call(0.97, 0.11), p.call(0.78, 0.11)], Color(1.0, 0.6, 0.68))   # eraser
+	_poly([p.call(0.7, -0.11), p.call(0.8, -0.11), p.call(0.8, 0.11), p.call(0.7, 0.11)], Color(0.78, 0.78, 0.84))   # ferrule
+	_poly([p.call(0.22, -0.11), p.call(0.72, -0.11), p.call(0.72, 0.11), p.call(0.22, 0.11)], _col(GOLD))   # body
+	_poly([p.call(0.0, 0.0), p.call(0.22, -0.11), p.call(0.22, 0.11)], Color(0.96, 0.82, 0.62))   # wood
+	_poly([p.call(0.0, 0.0), p.call(0.08, -0.04), p.call(0.08, 0.04)], INK, false)   # lead
 
 
 func _draw_check() -> void:
@@ -1373,6 +1451,54 @@ func _draw_sticker(id: String) -> void:
 			for x in [0.36, 0.48]:
 				_line([Vector2(x, 0.32), Vector2(x + 0.03, 0.24), Vector2(x, 0.16)], INK.lightened(0.4), 1.0)
 			_circle(Vector2(0.44, 0.6), 0.05, _col(WHITE), false)
+		"party":
+			# A grinning face in a striped party hat, a blower out the side.
+			_sticker_face(c + Vector2(0, 0.08), 0.3, Color(0.86, 0.74, 1.0))
+			_poly([Vector2(0.34, 0.34), Vector2(0.5, 0.02), Vector2(0.66, 0.34)], _col(Color(1.0, 0.84, 0.36)))
+			_line([Vector2(0.4, 0.22), Vector2(0.6, 0.26)], _col(Color(1.0, 0.5, 0.66)), 1.2)
+			_circle(Vector2(0.5, 0.04), 0.045, _col(Color(1.0, 0.5, 0.66)), false)
+			_line([Vector2(0.38, 0.54), Vector2(0.42, 0.5), Vector2(0.46, 0.54)], INK, 1.2)
+			_line([Vector2(0.54, 0.54), Vector2(0.58, 0.5), Vector2(0.62, 0.54)], INK, 1.2)
+			_line([Vector2(0.56, 0.68), Vector2(0.84, 0.62)], _col(Color(0.56, 0.8, 1.0)), 2.0)
+			_circle(Vector2(0.86, 0.62), 0.035, _col(Color(1.0, 0.84, 0.36)), false)
+			for p in [[Vector2(0.18, 0.3), PINK], [Vector2(0.84, 0.28), Color(0.58, 0.87, 0.64)], [Vector2(0.2, 0.78), Color(1.0, 0.84, 0.36)]]:
+				_circle(p[0], 0.03, _col(p[1]), false)
+		"midnight":
+			# A clock at twelve, both hands straight up, a sparkle on each side.
+			_sticker_face(c, 0.33, Color(0.98, 0.95, 0.86))
+			for k in 12:
+				var a := TAU * float(k) / 12.0
+				_circle(c + Vector2(sin(a), -cos(a)) * 0.26, 0.016 if k % 3 != 0 else 0.026, INK, false)
+			_line([c, c + Vector2(0, -0.2)], INK, 1.6)
+			_line([c + Vector2(0.02, 0), c + Vector2(0.02, -0.13)], _col(Color(1.0, 0.5, 0.66)), 1.6)
+			_circle(c, 0.035, _col(GOLD), false)
+			_poly(_star_pts(Vector2(0.13, 0.2), 0.11, 0.05), _col(GOLD))
+			_poly(_star_pts(Vector2(0.87, 0.8), 0.1, 0.045), _col(Color(0.56, 0.8, 1.0)))
+		"cheers":
+			# Two glasses of fizz clinking, a spark where they touch.
+			for side: float in [-1.0, 1.0]:
+				var base := Vector2(0.5 + side * 0.17, 0.5)
+				var tilt := side * 0.25
+				var bowl := [Vector2(-0.12, -0.18), Vector2(0.12, -0.18), Vector2(0.06, 0.1), Vector2(-0.06, 0.1)]
+				var pts: Array = []
+				for q in bowl:
+					pts.append(base + (q as Vector2).rotated(tilt))
+				_poly(pts, _col(Color(1.0, 0.86, 0.42)))
+				_line([base + Vector2(0, 0.1).rotated(tilt), base + Vector2(0, 0.3).rotated(tilt)], INK, 1.2)
+				_line([base + Vector2(-0.08, 0.3).rotated(tilt), base + Vector2(0.08, 0.3).rotated(tilt)], INK, 1.2)
+				_circle(base + Vector2(-0.03, -0.06).rotated(tilt), 0.02, _col(WHITE), false)
+				_circle(base + Vector2(0.03, 0.02).rotated(tilt), 0.016, _col(WHITE), false)
+			_poly(_star_pts(Vector2(0.5, 0.17), 0.14, 0.065), _col(Color(1.0, 0.5, 0.66)))
+		"boom":
+			# A firework bursting: coloured rays from a gold star, a spark on each.
+			var colours := [Color(1.0, 0.5, 0.66), Color(1.0, 0.84, 0.36), Color(0.56, 0.8, 1.0), Color(0.62, 0.92, 0.66)]
+			for k in 10:
+				var a := TAU * float(k) / 10.0
+				var dir := Vector2(cos(a), sin(a))
+				var col: Color = colours[k % colours.size()]
+				_line([c + dir * 0.14, c + dir * 0.3], _col(col), 1.5)
+				_circle(c + dir * 0.36, 0.045, _col(col), false)
+			_poly(_star_pts(c, 0.17, 0.08), _col(GOLD))
 		_:
 			_sticker_face(c, 0.36, GOLD)
 
