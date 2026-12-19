@@ -49,6 +49,10 @@ const ADMOB_BACKEND_PATH := "res://scripts/ads/AdmobBackend.gd"
 const ADMOB_ADDON_MARKER := "res://addons/admob/plugin.cfg"
 
 var simulated: bool = true
+## Set while a pre-win show_interstitial closes without an ad, so GameAnalytics
+## does not record that close as a no-fill.
+var quiet_interstitial := false
+var _begun := false
 var last_interstitial_source := ""   # "Level" or "Home", see show_interstitial
 var last_interstitial_filled := false   # false: none was loaded, it closed at once
 var last_rewarded_placement := ""   # the name passed to the show_rewarded in progress
@@ -71,6 +75,8 @@ func _ready() -> void:
 			_backend.interstitial_closed.connect(_finish_interstitial)
 			_backend.setup(_units())
 			simulated = false
+	# Consent and the ad SDK start in begin_if_past_first_win, after Level 1
+	# is won. A new player never sees the ad-consent form on the way there.
 
 
 ## The ad units to use: the live ones in a release build once they are set,
@@ -128,7 +134,26 @@ func show_rewarded(placement: String = "") -> void:
 ## shown from ("Level" after a win, "Home" for one owed from a closed win
 ## card), for Analytics. While one is on screen TSProfile.interstitial_open is
 ## saved as true, so an app killed mid-ad is noticed at the next launch.
+## Starts the ad SDK (and, where the law asks, Google's consent form). No-op
+## until Level 1 has been won, and no-op when this build has no AdMob backend.
+func begin_if_past_first_win() -> void:
+	if _begun or _backend == null:
+		return
+	if not TSProfile._loaded or TSProfile.before_first_win():
+		return
+	_begun = true
+	if _backend.has_method("begin"):
+		_backend.begin()
+
+
 func show_interstitial(source: String = "Level") -> void:
+	if TSProfile._loaded and TSProfile.before_first_win():
+		# Nothing was requested. Close at once so Home or a win card does not
+		# wait, and do not report it as an ad.
+		quiet_interstitial = true
+		interstitial_closed.emit()
+		quiet_interstitial = false
+		return
 	if _busy:
 		return
 	_busy = true

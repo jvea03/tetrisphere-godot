@@ -16,12 +16,14 @@ studio splash -- The Little Guy Games' logo (`icons/company_logo.png`) on a pale
 blue, as Duckdoku opens -- and then a loading screen (the key art,
 `icons/loading_screen.webp`: the title over the pink ship of critters, with the
 loading bar along the bottom). A brand-new player (a fresh install)
-goes from the splash
-to the crash cutscene (`scripts/screens/intro.gd`): the ship full of
+goes from the splash straight into Level 1 and its hands-on walkthrough
+(tap the glow, then double-tap). The crash cutscene
+(`scripts/screens/intro.gd`) plays once after that first win: the ship full of
 eggs sputters, dives into the planet and crashes, and the eggs burst out and
-bounce across the ground. It plays once, can be skipped, and goes straight
-into Level 1
-with its walkthrough, and everyone after that lands on Home. Progress is
+bounce across the ground. A tap skips it after about a second (the Skip
+button skips at once), and it then continues into the next egg. Everyone
+else lands on Home, or straight back into their next egg while Home's
+features are still locked. Progress is
 saved (encrypted) to `user://profile.cfg`; delete it to start over.
 
 The project is set up for phones: a 720×1280 portrait viewport locked to

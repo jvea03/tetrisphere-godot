@@ -12,6 +12,11 @@ extends Control
 ## when that button is pressed (with no Skip beside it). A gated step offers
 ## Skip after GATE_SKIP_SECONDS, so a lesson the player cannot complete never
 ## traps them behind the dark panels.
+##
+## "text" is the English sentence TSLang translates. A step may also pass
+## "key" (TUT_AIM and the rest in locale/first_session.csv): that wins for a
+## device language the table covers, and the English sentence is what shows
+## when it does not, so Spanish and French from lang/ still apply.
 
 signal finished
 signal step_shown(index: int, id: String)
@@ -35,6 +40,8 @@ var _caption: PanelContainer
 var _text: Label
 var _next: Button
 var _skip: Button
+var _glyph_row: Control
+var _glyph: FingerGlyph
 
 
 func _init() -> void:
@@ -54,13 +61,22 @@ func _init() -> void:
 	add_child(_caption)
 	var v := TSUI.vbox(12)
 	_caption.add_child(v)
+	_glyph_row = CenterContainer.new()
+	_glyph_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_glyph_row)
+	_glyph = FingerGlyph.new()
+	_glyph.custom_minimum_size = Vector2(88, 88)
+	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glyph_row.add_child(_glyph)
+	_glyph_row.visible = false
 	_text = TSUI.wrap(TSUI.label("", 26), CAPTION_WIDTH - 40.0)   # the card less its padding: the height is worked out for this width
 	v.add_child(_text)
 	var row := TSUI.hbox(12)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(row)
-	_skip = TSUI.button("Skip", TSUI.GREY, 22, Vector2(120, 56), 4)
-	_next = TSUI.button("Next", TSUI.PINK, 22, Vector2(140, 56), 4)
+	# Wide enough for the translated Skip / Next / Got it (the English words are shorter).
+	_skip = TSUI.button("Skip", TSUI.GREY, 22, Vector2(200, 56), 4)
+	_next = TSUI.button("Next", TSUI.PINK, 22, Vector2(200, 56), 4)
 	row.add_child(_skip)
 	row.add_child(_next)
 	_skip.pressed.connect(func() -> void: _finish(true))
@@ -144,8 +160,8 @@ func _draw() -> void:
 		draw_colored_polygon(pts, dark)
 	var ring := StyleBoxFlat.new()
 	ring.draw_center = false
-	ring.set_border_width_all(5)
 	ring.border_color = TSUI.BUTTER
+	ring.set_border_width_all(5)
 	ring.set_corner_radius_all(int(r))
 	ring.anti_aliasing = true
 	draw_style_box(ring, _hole.grow(2.0))
@@ -153,8 +169,25 @@ func _draw() -> void:
 
 func _show_step() -> void:
 	var step: Dictionary = steps[step_index]
-	_text.text = step["text"]
-	_next.text = step.get("next", "Got it!" if step_index == steps.size() - 1 else "Next")
+	var key := str(step.get("key", ""))
+	var english := str(step["text"])
+	_text.text = _spoken(key if key != "" else english, english)
+	_glyph.kind = str(step.get("icon", ""))
+	_glyph_row.visible = _glyph.kind != ""
+	if _glyph.kind != "":
+		_glyph.queue_redraw()
+	var next_raw := str(step.get("next", ""))
+	var next_key := next_raw
+	var next_en := next_raw
+	if next_raw == "":
+		if step_index == steps.size() - 1:
+			next_key = "TUT_GOT_IT"
+			next_en = "Got it!"
+		else:
+			next_key = "TUT_NEXT"
+			next_en = "Next"
+	_next.text = _spoken(next_key, next_en)
+	_skip.text = _spoken("TUT_SKIP", "Skip")
 	var gated: bool = step.get("gate", false)
 	_next.visible = not gated
 	_skip.visible = not gated and not step.has("action") and step_index < steps.size() - 1   # on the last card "Got it!" is all there is
@@ -170,6 +203,17 @@ func _show_step() -> void:
 	_place()
 	_shown_ms = Time.get_ticks_msec()
 	step_shown.emit(step_index, str(step.get("id", "")))
+
+
+## A first-session key when that table has this locale, otherwise the English
+## sentence (tr returns the key itself when nothing has that line).
+func _spoken(key: String, english: String) -> String:
+	if key == "":
+		return english
+	var shown := tr(key)
+	if shown == "" or shown == key:
+		return english
+	return shown
 
 
 ## The spotlight for a step: its target with room round it, in whole pixels, so
@@ -211,3 +255,23 @@ func _on_resized() -> void:
 		await get_tree().create_timer(wait).timeout
 		if visible and step_index < steps.size():
 			_place()
+
+
+## A fingertip and one ring ("tap") or two ("double"), drawn in the caption.
+class FingerGlyph extends Control:
+	var kind := ""
+
+	func _draw() -> void:
+		if kind == "":
+			return
+		var s := size
+		if s.x < 1.0:
+			s = custom_minimum_size
+		var c := Vector2(s.x * 0.5, s.y * 0.62)
+		draw_circle(c, 16.0, TSUI.PINK)
+		draw_arc(c, 16.0, 0.0, TAU, 24, TSUI.INK, 3.5, true)
+		# A short stem so it reads as a finger, not a dot.
+		draw_line(c + Vector2(-6, -4), c + Vector2(-8, -28), TSUI.INK, 7.0, true)
+		var rings := 2 if kind == "double" else 1
+		for i in rings:
+			draw_arc(c, 28.0 + float(i) * 12.0, -2.4, 0.8, 18, TSUI.SKY.darkened(0.15), 3.5, true)

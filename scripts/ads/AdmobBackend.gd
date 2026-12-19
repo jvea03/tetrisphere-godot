@@ -57,7 +57,8 @@ func setup(units: Dictionary) -> void:
 		_ads_ready = true
 		_load_rewarded()
 		_load_interstitial()
-	_gather_consent()
+	# begin() gathers consent. Ads calls it only after the first Level 1 win,
+	# so the consent form never covers that egg.
 
 
 # -- consent ----------------------------------------------------------------
@@ -70,6 +71,17 @@ func setup(units: Dictionary) -> void:
 var _ads_started := false
 var _ads_ready := false     # MobileAds initialised: nothing loads before consent is settled and this is set
 var _wait_id := 0           # the rewarded request a wait timer belongs to
+
+
+var _consent_started := false
+
+
+## Google's consent form, then the ad SDK. Idempotent.
+func begin() -> void:
+	if _consent_started or _ads_started or _units.is_empty():
+		return
+	_consent_started = true
+	_gather_consent()
 
 
 func _gather_consent() -> void:

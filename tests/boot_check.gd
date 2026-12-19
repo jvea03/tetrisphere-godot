@@ -1,7 +1,8 @@
 # Boots the game from its real opening screen and reports where it ends up
-# after SECS seconds -- with FRESH=1 a brand-new player (crash cutscene, then
-# level 1: res://main.tscn), else a returning one on LEVEL (default 30: Home;
-# 1-4: straight into the next egg) -- so any error on
+# after SECS seconds -- with FRESH=1 a brand-new player (straight into
+# level 1: res://main.tscn; the crash cutscene waits until that win), else a
+# returning one on LEVEL (default 30: Home; 1-4: straight into the next egg)
+# -- so any error on
 # the way shows in the output. A throwaway profile; the save is not touched.
 #   FRESH=1 SECS=25 Godot.exe --path . res://tests/boot_check.tscn
 extends Node

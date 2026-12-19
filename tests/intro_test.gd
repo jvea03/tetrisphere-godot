@@ -40,6 +40,14 @@ func _ready() -> void:
 	get_tree().current_scene = intro
 	await get_tree().process_frame
 	_check("the cutscene sends intro_start", _has("intro_start"))
+	_check("and cutscene_start beside it", _has("cutscene_start"))
+	intro._t = 0.2
+	_check("a tap in the first second does not skip", intro._tap_action() == "")
+	intro._t = 1.2
+	_check("a tap after a second skips", intro._tap_action() == "skip")
+	intro._t = intro.DONE + 0.1
+	_check("a tap after the story counts as finishing", intro._tap_action() == "tap")
+	intro._t = 0.4
 	_check("...and loads level 1 behind itself",
 		ResourceLoader.load_threaded_get_status(SceneFlow.GAME) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
 
@@ -48,6 +56,7 @@ func _ready() -> void:
 	intro.call("on_back_requested")   # as the Skip button
 	var e := _last("intro_end")
 	_check("skipping sends intro_end, how: skip", e.get("how") == "skip" and e.get("seconds", -1) >= 0)
+	_check("and cutscene_skip beside it", _last("cutscene_skip").has("seconds"))
 	_check("...and marks the cutscene seen", TSProfile.intro_seen)
 
 	var waited := 0

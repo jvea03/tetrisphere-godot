@@ -166,6 +166,8 @@ func _wire() -> void:
 		design("Ad:Interstitial:Shown:" + source)
 		_ad("show", "interstitial", source))
 	Ads.interstitial_closed.connect(func() -> void:
+		if Ads.quiet_interstitial:
+			return
 		design("Ad:Interstitial:%s:%s" % ["Closed" if Ads.last_interstitial_filled else "NoFill", Ads.last_interstitial_source])
 		if not Ads.last_interstitial_filled:
 			_ad("failed_show", "interstitial", Ads.last_interstitial_source, "no_fill"))
@@ -181,6 +183,7 @@ func enable_after_consent() -> void:
 	TSAnalytics.start()
 	if enabled:
 		_start()
+	TSAnalytics.note_first_open()
 
 
 ## The player turned analytics off (the consent card or Settings -> Share usage
