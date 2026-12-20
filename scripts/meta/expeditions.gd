@@ -305,3 +305,72 @@ static func fuel_fraction() -> float:
 
 static func fuel_full() -> bool:
 	return TSProfile.fuel >= FUEL_GOAL
+
+
+# -- the trail ---------------------------------------------------------------------
+
+## The trail (TSTrailGame): while a team is out, the player can run along with
+## it, tapping to jump, and pick up what it's out for -- TRAIL_PAY each.
+## TRAIL_ROUNDS runs, all back TRAIL_RESET_SECONDS after the first of them
+## started, as the mine's bonus rounds go (and, like them, no limit in a
+## debug build while TSProfile.mine_bonus_no_wait is on).
+const TRAIL_ROUNDS := 3
+const TRAIL_RESET_SECONDS := 6 * 3600
+const TRAIL_PAY := {"coins": 10, "materials": 1, "fuel": 1}
+
+
+## Runs left before the reset.
+static func trail_left() -> int:
+	if TSProfile.mine_bonus_no_wait:
+		return TRAIL_ROUNDS
+	var now := TSProfile._now_unix()
+	if TSProfile.trail_at > now or now - TSProfile.trail_at >= TRAIL_RESET_SECONDS:
+		TSProfile.trail_played = 0
+	return maxi(TRAIL_ROUNDS - TSProfile.trail_played, 0)
+
+
+## Seconds until the runs come back (0: there's one left).
+static func trail_wait() -> int:
+	if trail_left() > 0:
+		return 0
+	return maxi(TSProfile.trail_at + TRAIL_RESET_SECONDS - TSProfile._now_unix(), 0)
+
+
+## Can `kind`'s trail be run: its team is out and not yet back, and there's a run left.
+static func trail_open(kind: String) -> bool:
+	return is_out(kind) and not is_back(kind) and trail_left() > 0
+
+
+## A run starts; the first starts the six hours.
+static func start_trail(kind: String) -> bool:
+	if not trail_open(kind):
+		return false
+	if TSProfile.trail_played == 0:
+		TSProfile.trail_at = TSProfile._now_unix()
+	TSProfile.trail_played += 1
+	TSAnalytics.design("Expedition:Trail:" + kind.capitalize())
+	TSProfile.save()
+	return true
+
+
+## One pickup on `kind`'s trail: pays it (coins and materials boosted as
+## play's are) and returns what it paid.
+static func trail_pay(kind: String) -> int:
+	var paid := int(TRAIL_PAY.get(kind, 0))
+	match kind:
+		"coins":
+			paid = TSProfile.boost_earned_coins(paid)
+			TSProfile.coin_count += paid
+		"materials":
+			paid = TSProfile.boost_earned_materials(paid)
+			TSProfile.add_materials(paid)
+		"fuel":
+			TSProfile.fuel += paid
+			TSProfile._check_planet_complete()
+	return paid
+
+
+## A run over: what it all came to, for analytics, and saved.
+static func end_trail(kind: String, picked: int) -> void:
+	TSAnalytics.design("Expedition:TrailPicked:" + kind.capitalize(), picked)
+	TSProfile.save()

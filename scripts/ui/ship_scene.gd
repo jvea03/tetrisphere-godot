@@ -150,8 +150,9 @@ const STAGE_HIT := -4
 const STAGE_DROP := 0.5          # seconds a newcomer takes to land on it
 ## The expeditions' flag, right of the ship, and the fuel tank on its left
 ## (TSExpeditions), with their entries in _node_hits.
-const FLAG := Vector2(1600.0, 665.0)
-const FUEL_TANK := Vector2(1025.0, 795.0)
+const FLAG := Vector2(1790.0, 610.0)   # out past the ship's nose, on its own patch of dirt
+const FLAG_SCALE := 1.3
+const FUEL_TANK := Vector2(735.0, 500.0)   # up past the solar panels, clear of the ship's build nodes
 const FLAG_HIT := -2
 const TANK_HIT := -3
 const FUEL := Color(1.0, 0.62, 0.25)
@@ -734,7 +735,7 @@ func _make_scenery() -> void:
 		if p.y < _horizon(p.x) - 24.0:
 			_stars.append([p, rng.randf_range(3.0, 8.0), rng.randf() * TAU])
 	# The meadow's clutter and trees keep clear of everything built or worked at.
-	var keep_clear := [SHIP_AT, POND, MOUND, FIRE, CRATER, Vector2(1250, 930), STAGE, CHASE, TENT, BENCH, GARDEN, WELL, LOOKOUT, SOLAR,
+	var keep_clear := [SHIP_AT, POND, MOUND, FIRE, CRATER, Vector2(1250, 930), STAGE, CHASE, TENT, BENCH, GARDEN, WELL, LOOKOUT, SOLAR, FLAG, FUEL_TANK,
 		HAMMOCK, PICNIC, CLOTHESLINE, MAILBOX, WINDMILL, DOCK, PLAYGROUND, TREEHOUSE, STALL, GREENHOUSE, SPRING, OBSERVATORY, OVEN, STATUE]
 	while _scatter.size() < 150:
 		var p := Vector2(rng.randf_range(20.0, W - 20.0), rng.randf_range(_horizon(W * 0.5) + 30.0, H - 20.0))
@@ -1211,9 +1212,9 @@ func _draw_expedition_nodes(inner: Rect2) -> void:
 	var ci := _nodes
 	var font := TSToon.hand_font()
 	var flag := _world.position + FLAG * _zoom
-	var top := _world.position + (FLAG + Vector2(0.0, -175.0)) * _zoom
+	var top := _world.position + (FLAG + Vector2(0.0, -175.0 * FLAG_SCALE)) * _zoom
 	if inner.grow(60.0).has_point(flag):
-		_node_hits.append([Rect2(flag + Vector2(-30.0, -175.0) * _zoom, Vector2(130.0, 185.0) * _zoom), FLAG_HIT])
+		_node_hits.append([Rect2(flag + Vector2(-80.0, -175.0 * FLAG_SCALE) * _zoom, Vector2(220.0, 175.0 * FLAG_SCALE + 30.0) * _zoom), FLAG_HIT])
 		var r := 24.0
 		var p := top + Vector2(0.0, -r - 6.0)
 		var text := ""
@@ -1290,7 +1291,12 @@ func _draw_flag(ci: Control) -> void:
 	if not nodes_enabled:
 		return
 	var foot := FLAG
-	var k := _depth_scale(foot.y)
+	var k := _depth_scale(foot.y) * FLAG_SCALE
+	_dirt_patch(ci, foot + Vector2(14.0, 4.0) * k, 92.0 * k)
+	# a glow on the dirt that pulses when a team could go, or one is back
+	if TSExpeditions.any_back() or TSExpeditions.any_ready():
+		var ping := fmod(_t, 1.6) / 1.6
+		_ellipse(ci, foot + Vector2(14.0, 4.0) * k, (70.0 + 40.0 * ping) * k, (17.0 + 10.0 * ping) * k, Color(1.0, 0.92, 0.5, 0.55 * (1.0 - ping)), false)
 	_ellipse(ci, foot + Vector2(10.0, 6.0) * k, 60.0 * k, 14.0 * k, SHADOW, false)
 	# the cairn
 	for st in [[Vector2(-26, -6), 18.0], [Vector2(18, -4), 20.0], [Vector2(-4, -20), 17.0], [Vector2(2, 2), 15.0]]:
@@ -1327,6 +1333,15 @@ func _draw_flag(ci: Control) -> void:
 	ci.draw_line(a0.lerp(a1, 0.45), a0.lerp(a1, 0.55), Color(1.0, 0.45, 0.5), 10.0 * k, true)
 
 
+## A round patch of bare, trodden dirt, a few pebbles in it, for a spot to
+## stand on (the flag, the fuel tank).
+func _dirt_patch(ci: Control, c: Vector2, r: float) -> void:
+	_ellipse(ci, c + Vector2(0.0, r * 0.06), r * 1.04, r * 0.3, SHADOW, false)
+	_ellipse(ci, c, r, r * 0.26, DIRT)
+	_ellipse(ci, c + Vector2(-r * 0.12, -r * 0.03), r * 0.72, r * 0.16, DIRT.lightened(0.12), false)
+	for p: Array in [[-0.62, 0.06, 0.07], [0.5, 0.1, 0.055], [0.2, -0.12, 0.045], [-0.3, 0.14, 0.05]]:
+		_ellipse(ci, c + Vector2(float(p[0]), float(p[1])) * r, float(p[2]) * r, float(p[2]) * r * 0.55, DIRT.darkened(0.16), false)
+
 ## The fuel tank: a round-topped tank on short legs, a gauge window up its
 ## front showing how full it is (TSExpeditions.fuel_fraction) -- the fuel
 ## sloshing gently -- and a dial on top. A camp spot of one level
@@ -1337,6 +1352,8 @@ func _draw_fuel_tank(ci: Control) -> void:
 	if _lv(TSProfile.CAMP_FUEL_TANK) < 1:
 		if not _spot_open(TSProfile.CAMP_FUEL_TANK):
 			return
+	_dirt_patch(ci, foot + Vector2(0.0, 4.0) * k, 96.0 * k)
+	if _lv(TSProfile.CAMP_FUEL_TANK) < 1:
 		_ellipse(ci, foot + Vector2(0.0, 2.0) * k, 62.0 * k, 16.0 * k, Color(0.8, 0.8, 0.86))
 		for n in 8:
 			var a := TAU * float(n) / 8.0

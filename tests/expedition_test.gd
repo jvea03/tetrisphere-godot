@@ -152,6 +152,25 @@ func _ready() -> void:
 	TSProfile.expedition_runs["coins"]["end"] = 0
 	_check("last week's run still pays", TSExpeditions.collect("coins") > 0 and TSExpeditions.next_level("coins") == 1)
 
+	# The trail: runs only while a team is out, three every six hours, each pickup paid.
+	TSProfile.mine_bonus_no_wait = false
+	TSProfile.trail_at = 0
+	TSProfile.trail_played = 0
+	_check("no trail with no team out", not TSExpeditions.trail_open("coins") and not TSExpeditions.start_trail("coins"))
+	TSExpeditions.send("coins", [a])
+	_check("a team out: three runs", TSExpeditions.trail_open("coins") and TSExpeditions.trail_left() == TSExpeditions.TRAIL_ROUNDS)
+	for i in TSExpeditions.TRAIL_ROUNDS:
+		TSExpeditions.start_trail("coins")
+	_check("then none, and a wait of about six hours", not TSExpeditions.start_trail("coins") and TSExpeditions.trail_wait() > TSExpeditions.TRAIL_RESET_SECONDS - 60)
+	var had := TSProfile.coin_count
+	var got_pick := TSExpeditions.trail_pay("coins")
+	_check("a pickup pays (%d)" % got_pick, got_pick >= int(TSExpeditions.TRAIL_PAY["coins"]) and TSProfile.coin_count == had + got_pick)
+	TSProfile.trail_at -= TSExpeditions.TRAIL_RESET_SECONDS
+	_check("six hours on, the runs are back", TSExpeditions.trail_left() == TSExpeditions.TRAIL_ROUNDS)
+	TSProfile.expedition_runs["coins"]["end"] = 0
+	_check("back from the trip, no more trail", not TSExpeditions.trail_open("coins"))
+	TSExpeditions.collect("coins")
+
 	# Fuel: the tank, the trophy, and a new planet.
 	_check("no Fuel Tank built: no fuel dig", TSExpeditions.send_block("fuel", [a]) == "tank" and not TSExpeditions.is_open("fuel"))
 	TSProfile.part_level[TSProfile.CAMP_FUEL_TANK] = 1

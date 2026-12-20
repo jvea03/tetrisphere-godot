@@ -828,3 +828,10 @@ The New Year is here. See you next time! | Ya llegó el Año Nuevo. ¡Hasta la p
 What a show! | ¡Qué espectáculo! | Quel spectacle !
 %d of %d fireworks | %d de %d fuegos artificiales | %d feux d'artifice sur %d
 %d more for the next star | %d más para la próxima estrella | Encore %d pour la prochaine étoile
+Levels 1 to %d go once a week. After that, level %d can go again and again. | Los niveles 1 a %d van una vez por semana. Después, el nivel %d puede ir una y otra vez. | Les niveaux 1 à %d partent une fois par semaine. Ensuite, le niveau %d peut repartir encore et encore.
+While a team is out, tap the trail to run along with it: jump the rocks and logs, and pick up what it's out for. %d runs every 6 hours. | Mientras un equipo está fuera, toca el sendero para correr con él: salta las rocas y los troncos, y recoge lo que fue a buscar. %d carreras cada 6 horas. | Pendant qu'une équipe est partie, touche le sentier pour courir avec elle : saute les rochers et les troncs, et ramasse ce qu'elle est partie chercher. %d courses toutes les 6 heures.
+Come back in %s for more runs! | ¡Vuelve en %s para más carreras! | Reviens dans %s pour d'autres courses !
+Tap to run! Runs left: %s | ¡Toca para correr! Carreras restantes: %s | Touche pour courir ! Courses restantes : %s
+coins | monedas | pièces
+materials | materiales | matériaux
+fuel | combustible | carburant

@@ -1,0 +1,58 @@
+# Pictures of Home's Expeditions card: picking a team, a team out with the
+# trail ready, a run under way, and the info sheet.
+#   OUT=<folder> Godot --path . res://tests/expedition_capture.tscn [-- es]
+extends Node
+
+var _home: Node
+
+
+func _ready() -> void:
+	TSProfile.use_test_profile(60)
+	if OS.get_cmdline_user_args().has("es"):
+		TSLang.apply("es")
+	TSProfile.home_tutorial_seen = true
+	TSProfile.starter_chest_given = true
+	TSProfile.camp_callout_seen = true
+	TSProfile.daily_callout_seen = true
+	TSProfile.collection_tutorial_seen = true
+	TSProfile.expeditions_season = 1
+	TSProfile.mine_bonus_no_wait = false
+	TSProfile.expedition_runs = {}
+	TSProfile.expedition_done = {}
+	var crew: Array = TSExpeditions.week_set()["critters"]
+	for c: int in crew:
+		TSProfile.critter_unlocked[c] = true
+		TSProfile.critter_level[c] = 4
+	_home = load("res://scenes/home.tscn").instantiate()
+	add_child(_home)
+	await get_tree().create_timer(1.5).timeout
+	var card: TSExpeditionCard = _home._expeditions
+	card.open("materials")
+	await _save("pick")
+	TSExpeditions.send("coins", crew.slice(0, 3))
+	card.open("coins")
+	await _save("out")
+	# a run under way: jump now and then, for a while
+	var trail: TSTrailGame = card._trail
+	trail._rng.seed = 7
+	trail.waiting = false
+	trail.playing = true
+	card._on_trail_started()
+	for i in 150:
+		await get_tree().process_frame
+		if trail.playing and trail._y >= 0.0:
+			for th: Dictionary in trail._things:
+				var gap := float(th["x"]) - TSTrailGame.LEAD_X
+				if th["what"] != "pick" and gap > 20.0 and gap < 95.0:
+					trail._vy = -TSTrailGame.JUMP
+					break
+	await _save("run")
+	card._open_info()
+	await _save("info")
+	get_tree().quit()
+
+
+func _save(file: String) -> void:
+	await get_tree().create_timer(0.6).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/expedition_%s.png" % [OS.get_environment("OUT"), file])

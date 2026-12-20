@@ -44,6 +44,7 @@ func _ready() -> void:
 	holder.size = Vector2(get_window().size)
 	add_child(holder)
 	_scene = TSShipScene.new()
+	_scene.nodes_enabled = OS.get_cmdline_user_args().has("nodes")   # `nodes`: the build nodes and the expedition flag too
 	holder.add_child(_scene)
 	_scene.set_deferred("size", holder.size)
 	await get_tree().process_frame

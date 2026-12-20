@@ -6,7 +6,7 @@ extends Node
 ## materials, fuel -- and on each its level, what it pays, and either the
 ## team picker and Send, the team out with the time left, or Collect.
 
-## An expedition came home: `kind` paid `amount`.
+## An expedition came home, or a run on its trail ended: `kind` paid `amount`.
 signal collected(kind: String, amount: int)
 
 const TAB_NAMES := ["Coins", "Materials", "Fuel"]
@@ -15,7 +15,12 @@ const TILE := Vector2(118, 150)
 var _d: Dictionary
 var _tabs: PanelContainer
 var _dots: Array = []
-var _week: Label
+var _week: Label              # this week's set, over the critters to pick from
+var _info: Dictionary
+var _info_text: Label
+var _trail: TSTrailGame       # while a team is out: the run along with it
+var _trail_line: Label
+var _trail_again := 0         # ticks msec: the next run waits till then
 var _body: VBoxContainer
 var _kind := "coins"
 var _team: Array = []
@@ -32,9 +37,25 @@ var _ad: Button
 func build(parent: Control) -> void:
 	_d = TSUI.dialog(parent, 640)
 	var box: VBoxContainer = _d["box"]
-	box.add_child(TSUI.title("Expeditions", 40))
-	_week = TSUI.wrap(TSUI.label("", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 560)
-	box.add_child(_week)
+	# the title, and an info button with how expeditions work
+	var head := TSUI.hbox(8)
+	box.add_child(head)
+	head.add_child(TSUI.spacer(56, false))
+	var title := TSUI.title("Expeditions", 40)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_child(title)
+	var info := TSUI.icon_button("info", 56, TSUI.CARD)
+	info.pressed.connect(_open_info)
+	head.add_child(info)
+	_info = TSUI.dialog(parent, 560)
+	var ibox: VBoxContainer = _info["box"]
+	ibox.add_child(TSUI.title("Expeditions", 36))
+	_info_text = TSUI.wrap(TSUI.label("", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER), 480)
+	ibox.add_child(_info_text)
+	var ok := TSUI.button("Got it!", TSUI.GREEN, 26, Vector2(0, 64))
+	ok.pressed.connect(func() -> void: TSUI.conceal(_info["root"]))
+	ibox.add_child(ok)
 	_tabs = TSUI.tabs(TAB_NAMES, func(i: int) -> void: _pick(TSExpeditions.KINDS[i]))
 	box.add_child(_tabs)
 	for b: Button in _tabs.get_meta("buttons"):
@@ -75,6 +96,8 @@ func open(kind := "") -> void:
 
 
 func close_card() -> void:
+	if is_instance_valid(_trail):
+		_trail.stop()
 	TSUI.conceal(_d["root"])
 
 
@@ -125,11 +148,14 @@ func _tick() -> void:
 		_time_label.text = "Back in %s" % _dur(TSExpeditions.seconds_left(_kind))
 		_bar.value = 1.0 - float(TSExpeditions.seconds_left(_kind)) / float(total)
 		_update_skips()
+		if is_instance_valid(_trail) and not _trail.playing:
+			_next_run()
 
 
 func _fill_header() -> void:
 	var s := TSExpeditions.week_set()
-	_week.text = "This week's team: the %s set. New expeditions in %s." % [str(s["name"]), TSUI.fmt_duration(TSExpeditions.seconds_to_reset())]
+	if is_instance_valid(_week):
+		_week.text = "This week's team: the %s set. New expeditions in %s." % [str(s["name"]), TSUI.fmt_duration(TSExpeditions.seconds_to_reset())]
 	for i in TSExpeditions.KINDS.size():
 		(_dots[i] as Control).visible = TSExpeditions.is_back(TSExpeditions.KINDS[i])
 
@@ -137,6 +163,11 @@ func _fill_header() -> void:
 func _fill() -> void:
 	_state = _state_key()
 	_time_label = null
+	_week = null
+	if is_instance_valid(_trail):
+		_trail.stop()
+	_trail = null
+	_trail_line = null
 	_bar = null
 	_send = null
 	_skip_one = null
@@ -146,7 +177,6 @@ func _fill() -> void:
 	for c in _body.get_children():
 		c.queue_free()
 	_tabs.visible = not _locked()
-	_week.visible = _tabs.visible
 	if _locked():
 		_locked_view()
 		return
@@ -225,23 +255,34 @@ func _fuel_tank() -> void:
 ## Out: the team, and the time left -- or, back, Collect.
 func _out_view(kind: String) -> void:
 	var r := TSExpeditions.run(kind)
-	var team := TSUI.hbox(10)
-	team.alignment = BoxContainer.ALIGNMENT_CENTER
-	_body.add_child(team)
-	for c in r["critters"]:
-		team.add_child(TSIcon.make("critter", 84, int(c)))
 	if TSExpeditions.is_back(kind):
+		var team := TSUI.hbox(10)
+		team.alignment = BoxContainer.ALIGNMENT_CENTER
+		_body.add_child(team)
+		for c in r["critters"]:
+			team.add_child(TSIcon.make("critter", 84, int(c)))
 		_body.add_child(TSUI.label("They're back!", 30, TSFX.COL_GAIN, HORIZONTAL_ALIGNMENT_CENTER))
 		var go := TSUI.button("Collect", TSUI.GREEN, 30, Vector2(0, 76))
 		go.pressed.connect(_collect)
 		_body.add_child(go)
 		TSUI.juice(go)
 		return
+	# Out on the trail: run along with the team (TSTrailGame).
+	_trail = TSTrailGame.new()
+	_trail.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_trail.setup(kind, r["critters"])
+	_trail.started.connect(_on_trail_started)
+	_trail.picked.connect(_on_trail_picked)
+	_trail.finished.connect(_on_trail_over)
+	_body.add_child(_trail)
+	_trail_line = _pill(TSUI.BUTTER, 22)
+	_body.add_child(_trail_line)
+	_next_run()
 	_bar = TSUI.bar(TSUI.MINT, 22)
 	_bar.max_value = 1.0
 	_bar.step = 0.0
 	_body.add_child(_bar)
-	_time_label = TSUI.label("", 26, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_time_label = _pill(Color(1.0, 0.98, 0.93), 26)
 	_body.add_child(_time_label)
 	# Speed it up: time skips, a minute off each -- one, or as many as it takes --
 	# and a rewarded ad's half hour.
@@ -268,7 +309,9 @@ func _out_view(kind: String) -> void:
 ## Not out: the week's critters to pick a team from, how long it'll take, and Send.
 func _pick_view(kind: String, level: int) -> void:
 	var s := TSExpeditions.week_set()
-	_body.add_child(TSUI.wrap(TSUI.label("Send up to %d %s critters at Lv %d or higher. More critters, and higher levels, get back sooner." % [TSExpeditions.MAX_TEAM, str(s["name"]), level], 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 560))
+	_week = TSUI.wrap(TSUI.label("", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 560)
+	_body.add_child(_week)
+	_fill_header()
 	if _auto_team:
 		_team = TSExpeditions.eligible(level).slice(0, TSExpeditions.MAX_TEAM)
 	var grid := GridContainer.new()
@@ -279,7 +322,7 @@ func _pick_view(kind: String, level: int) -> void:
 	_body.add_child(grid)
 	for c: int in s["critters"]:
 		grid.add_child(_tile(c, level))
-	_time_label = TSUI.label("", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_time_label = _pill(Color(1.0, 0.98, 0.93), 24)
 	_body.add_child(_time_label)
 	_send = TSUI.button("Send", TSUI.GREEN, 30, Vector2(0, 76))
 	_send.pressed.connect(_on_send)
@@ -401,3 +444,78 @@ func _on_ad() -> void:
 			TSFX.sparkle_burst(get_parent() as Control, _ad)
 		_state = ""
 		_tick(), "expedition_speedup")
+
+
+## A line of text in a rounded pill, centred.
+func _pill(color: Color, px: int) -> Label:
+	var l := TSUI.label("", px, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	l.add_theme_stylebox_override("normal", TSUI.sb(color, 99, 2, 0, 14))
+	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return l
+
+
+## How expeditions work: this week's set, who can go, and the trail.
+func _open_info() -> void:
+	var s := TSExpeditions.week_set()
+	var level := mini(TSExpeditions.next_level(_kind), TSExpeditions.LEVELS)
+	_info_text.text = "\n\n".join([
+		TSLang.t("Send up to %d %s critters at Lv %d or higher. More critters, and higher levels, get back sooner.") % [TSExpeditions.MAX_TEAM, str(s["name"]), level],
+		TSLang.t("Levels 1 to %d go once a week. After that, level %d can go again and again.") % [TSExpeditions.LEVELS - 1, TSExpeditions.LEVELS],
+		TSLang.t("While a team is out, tap the trail to run along with it: jump the rocks and logs, and pick up what it's out for. %d runs every 6 hours.") % TSExpeditions.TRAIL_ROUNDS,
+	])
+	TSSfx.play("tap")
+	TSUI.reveal(_info["root"], _info["panel"])
+
+
+# -- the trail ---------------------------------------------------------------------
+
+## The next run, ready for its first tap -- or, with none left, the team
+## jogging on the spot and when to come back.
+func _next_run() -> void:
+	if not is_instance_valid(_trail) or _trail.playing or Time.get_ticks_msec() < _trail_again:
+		return
+	if TSExpeditions.trail_open(_kind):
+		if not _trail.waiting:
+			_trail.ready_up()
+	elif not _trail.waiting:
+		_trail.idle()
+	_refresh_trail_line()
+
+
+func _refresh_trail_line() -> void:
+	if not is_instance_valid(_trail_line):
+		return
+	var what := TSLang.t({"coins": "coins", "materials": "materials", "fuel": "fuel"}[_kind])
+	if _trail.playing:
+		_trail_line.text = "+%s %s" % [TSProfile.fmt_coins(_trail_paid), what]
+	elif TSExpeditions.trail_left() <= 0:
+		_trail_line.text = TSLang.t("Come back in %s for more runs!") % TSShipScene._short_time(TSExpeditions.trail_wait())
+	else:
+		_trail_line.text = TSLang.t("Tap to run! Runs left: %s") % ("%d/%d" % [TSExpeditions.trail_left(), TSExpeditions.TRAIL_ROUNDS])
+
+
+var _trail_paid := 0
+
+
+## The run's first tap: only now is it used.
+func _on_trail_started() -> void:
+	if not TSExpeditions.start_trail(_kind):
+		_trail.stop()
+		_trail.idle()
+	_trail_paid = 0
+	_refresh_trail_line()
+
+
+func _on_trail_picked(_total: int) -> void:
+	_trail_paid += TSExpeditions.trail_pay(_kind)
+	_refresh_trail_line()
+
+
+func _on_trail_over(total: int) -> void:
+	TSExpeditions.end_trail(_kind, total)
+	if is_instance_valid(_trail_line):
+		_trail_line.text = "+%s %s" % [TSProfile.fmt_coins(_trail_paid), TSLang.t({"coins": "coins", "materials": "materials", "fuel": "fuel"}[_kind])]
+	if _trail_paid > 0:
+		collected.emit(_kind, _trail_paid)   # Home's pills catch up
+	_trail_again = Time.get_ticks_msec() + 1600
+	get_tree().create_timer(1.65).timeout.connect(_next_run)

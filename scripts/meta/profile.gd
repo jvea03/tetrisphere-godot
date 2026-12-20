@@ -1430,6 +1430,10 @@ const MINE_BONUS_ROUNDS := 3
 const MINE_BONUS_RESET_SECONDS := 6 * 3600
 static var mine_bonus_at: int = 0
 static var mine_bonus_played: int = 0
+## The expedition trail's runs (TSExpeditions.trail_left): when the first of
+## the six hours' runs started, and how many since.
+static var trail_at: int = 0
+static var trail_played: int = 0
 ## PLAYTEST: no limit on rounds in debug builds (the editor, a debug install).
 ## Never in a release build. Set to false to bring the limit back everywhere.
 static var mine_bonus_no_wait: bool = OS.is_debug_build()
@@ -4311,6 +4315,8 @@ static func ensure_loaded() -> void:
 	mine_ahead = maxi(0, int(g.call("mine_ahead", 0)))
 	mine_bonus_at = maxi(0, int(g.call("mine_bonus_at", 0)))
 	mine_bonus_played = maxi(0, int(g.call("mine_bonus_played", 0)))
+	trail_at = maxi(0, int(g.call("trail_at", 0)))
+	trail_played = maxi(0, int(g.call("trail_played", 0)))
 	var er: Variant = g.call("expedition_runs", {})
 	expedition_runs = {}
 	if er is Dictionary:
@@ -4557,6 +4563,8 @@ static func save() -> void:
 	s.call("mine_ahead", mine_ahead)
 	s.call("mine_bonus_at", mine_bonus_at)
 	s.call("mine_bonus_played", mine_bonus_played)
+	s.call("trail_at", trail_at)
+	s.call("trail_played", trail_played)
 	s.call("expedition_runs", expedition_runs)
 	s.call("expedition_week", expedition_week)
 	s.call("expedition_done", expedition_done)
