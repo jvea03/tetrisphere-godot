@@ -823,6 +823,7 @@ func _collect_mine() -> void:
 	TSFX.sparkle_burst(self, materials_pill)
 	# Offer the ad that doubles it.
 	_mine["n"] = n
+	_mine["dug"] = 0   # what the bonus rounds have added since
 	(_mine["body"] as Label).text = "+%d materials collected!" % n
 	var ad: Button = _mine["ad"]
 	ad.disabled = false
@@ -830,13 +831,14 @@ func _collect_mine() -> void:
 	ad.text = TSAdReward.text("Double it (+%d)" % n)
 	var game: TSMineGame = _mine["game"]
 	game.stop()
+	game.clear_pile()
 	game.visible = false
 	_refresh_mine_bonus()
 	TSUI.reveal(_mine["root"], _mine["panel"])
 
 
-## The bonus round's button: open every two hours while the mine has room,
-## otherwise greyed with the time to wait.
+## The bonus round's button: open while there are rounds left and the mine has room, with how many;
+## otherwise greyed with the time until they come back.
 func _refresh_mine_bonus() -> void:
 	var bonus: Button = _mine["bonus"]
 	bonus.visible = true
@@ -847,11 +849,11 @@ func _refresh_mine_bonus() -> void:
 	elif TSProfile.mine_room() <= 0:
 		bonus.text = TSLang.t("The mine is full")
 	else:
-		bonus.text = TSLang.t("Bonus: chop & mine!")
+		bonus.text = "%s (%d/%d)" % [TSLang.t("Bonus: chop & mine!"), TSProfile.mine_bonus_left(), TSProfile.MINE_BONUS_ROUNDS]
 
 
 ## The bonus round: chop logs and break rocks, +1 material each from the
-## mine (TSProfile.take_mine_piece), once every two hours.
+## mine (TSProfile.take_mine_piece): three rounds every six hours.
 func _on_mine_bonus() -> void:
 	if not TSProfile.start_mine_bonus():
 		_refresh_mine_bonus()
@@ -863,20 +865,28 @@ func _on_mine_bonus() -> void:
 	game.start()
 
 
-func _on_mine_bonus_broke(total: int) -> void:
+func _on_mine_bonus_broke(_total: int) -> void:
 	var game: TSMineGame = _mine["game"]
 	if not TSProfile.take_mine_piece():
+		game.take_back()   # the mine filled up meanwhile: nothing for this one
 		game.end_used_up()
 		return
 	game.left = TSProfile.mine_room()
 	_refresh_materials()
 	TSFX.pop_coin_change(self, materials_pill, 1)
-	(_mine["body"] as Label).text = "+%d materials collected!" % (int(_mine["n"]) + total)
+	(_mine["body"] as Label).text = "+%d materials collected!" % _mine_got()
 	if game.left <= 0:
 		game.end_used_up()
 
 
-func _on_mine_bonus_over(_total: int) -> void:
+## All this popup has given: the haul, the rounds before and the one on now.
+func _mine_got() -> int:
+	var game: TSMineGame = _mine["game"]
+	return int(_mine["n"]) + int(_mine["dug"]) + (game.total if game.playing else 0)
+
+
+func _on_mine_bonus_over(total: int) -> void:
+	_mine["dug"] = int(_mine["dug"]) + total
 	_refresh_mine_bonus()
 
 
@@ -884,8 +894,9 @@ func _on_mine_ad() -> void:
 	TSAdReward.watch(self, _mine["ad"], func(): TSProfile.double_mine_haul(), func():
 		var ad: Button = _mine["ad"]
 		ad.visible = false
-		var n: int = _mine["n"]
-		(_mine["body"] as Label).text = "+%d materials collected!" % (n * 2)
+		var n: int = _mine["n"]   # the haul again, beside any bonus rounds
+		_mine["n"] = n * 2
+		(_mine["body"] as Label).text = "+%d materials collected!" % _mine_got()
 		TSSfx.play("coin")
 		_refresh_materials()
 		TSFX.pop_coin_change(self, materials_pill, n)

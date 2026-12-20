@@ -1408,28 +1408,42 @@ static func collect_mine() -> int:
 static var mine_ahead: int = 0
 
 
-## One round every MINE_BONUS_GAP_SECONDS: when the last one started.
-const MINE_BONUS_GAP_SECONDS := 2 * 3600
+## MINE_BONUS_ROUNDS rounds, all back MINE_BONUS_RESET_SECONDS after the first
+## of them was started (mine_bonus_at). They can be played one after another.
+const MINE_BONUS_ROUNDS := 3
+const MINE_BONUS_RESET_SECONDS := 6 * 3600
 static var mine_bonus_at: int = 0
+static var mine_bonus_played: int = 0
+
+
+## Rounds left before the reset.
+static func mine_bonus_left() -> int:
+	var now := _now_unix()
+	# Six hours on -- or the clock went back: don't lock it out.
+	if mine_bonus_at > now or now - mine_bonus_at >= MINE_BONUS_RESET_SECONDS:
+		mine_bonus_played = 0
+	return maxi(MINE_BONUS_ROUNDS - mine_bonus_played, 0)
 
 
 static func mine_bonus_open() -> bool:
-	var now := _now_unix()
-	if mine_bonus_at > now:
-		mine_bonus_at = now - MINE_BONUS_GAP_SECONDS   # the clock went back: don't lock it out
-	return now - mine_bonus_at >= MINE_BONUS_GAP_SECONDS and mine_room() > 0
+	return mine_bonus_left() > 0 and mine_room() > 0
 
 
-## Seconds until the next round can start (0: it can).
+## Seconds until the rounds come back (0: there's one left).
 static func mine_bonus_wait() -> int:
-	return maxi(mine_bonus_at + MINE_BONUS_GAP_SECONDS - _now_unix(), 0)
+	if mine_bonus_left() > 0:
+		return 0
+	return maxi(mine_bonus_at + MINE_BONUS_RESET_SECONDS - _now_unix(), 0)
 
 
-## A round starts: the next one is two hours off. False if it isn't time.
+## A round starts; the first starts the six hours. False if there's none left
+## or the mine has nothing to give.
 static func start_mine_bonus() -> bool:
 	if not mine_bonus_open():
 		return false
-	mine_bonus_at = _now_unix()
+	if mine_bonus_played == 0:
+		mine_bonus_at = _now_unix()
+	mine_bonus_played += 1
 	save()
 	return true
 
@@ -4276,6 +4290,7 @@ static func ensure_loaded() -> void:
 	mine_last_haul = maxi(0, int(g.call("mine_last_haul", 0)))
 	mine_ahead = maxi(0, int(g.call("mine_ahead", 0)))
 	mine_bonus_at = maxi(0, int(g.call("mine_bonus_at", 0)))
+	mine_bonus_played = maxi(0, int(g.call("mine_bonus_played", 0)))
 	var er: Variant = g.call("expedition_runs", {})
 	expedition_runs = {}
 	if er is Dictionary:
@@ -4519,6 +4534,7 @@ static func save() -> void:
 	s.call("mine_last_haul", mine_last_haul)
 	s.call("mine_ahead", mine_ahead)
 	s.call("mine_bonus_at", mine_bonus_at)
+	s.call("mine_bonus_played", mine_bonus_played)
 	s.call("expedition_runs", expedition_runs)
 	s.call("expedition_week", expedition_week)
 	s.call("expedition_done", expedition_done)

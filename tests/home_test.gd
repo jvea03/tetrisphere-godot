@@ -109,6 +109,18 @@ func _run() -> void:
 	mats = TSProfile.materials
 	_collect_mine()
 	_check("the mine's node empties it into materials (+%d)" % held, held > 0 and TSProfile.materials == mats + held and materials_label.text == TSProfile.fmt_wallet(TSProfile.materials))
+	# The bonus rounds in its popup: three, one after another, the total adding up.
+	var bonus: Button = _mine["bonus"]
+	var game: TSMineGame = _mine["game"]
+	_check("the mine's popup offers three bonus rounds", not bonus.disabled and bonus.text.ends_with("(3/3)"))
+	for i in 3:
+		_on_mine_bonus()
+		game.kind = "log"
+		game.pos = 0.5
+		game._press()
+		game._miss()
+	_check("after three rounds it waits for the reset (%s)" % bonus.text, bonus.visible and bonus.disabled and TSProfile.mine_bonus_left() == 0)
+	_check("and the popup counts the haul and all three rounds", TSProfile.materials == mats + held + 3 and (_mine["body"] as Label).text == "+%d materials collected!" % (held + 3))
 
 	# The reasons a build can't start.
 	TSProfile.materials = 0

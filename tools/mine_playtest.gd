@@ -4,7 +4,7 @@
 # full and the bonus round ready, and the Mine popup opens by itself. Tap
 # "Bonus: chop & mine!" to play.
 #
-# After a round, press R to get the bonus back (no 2-hour wait) and reopen
+# After a round, press R to get the three rounds back (no 6-hour wait) and reopen
 # the popup with a full mine. Press Esc to quit.
 extends Node
 
@@ -28,6 +28,7 @@ func _ready() -> void:
 func _reopen() -> void:
 	TSProfile.mine_ahead = 0
 	TSProfile.mine_bonus_at = 0
+	TSProfile.mine_bonus_played = 0
 	TSProfile.mine_since = TSProfile._now_unix() - TSProfile.MINE_CAP_SECONDS
 	_home._collect_mine()
 

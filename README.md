@@ -181,6 +181,8 @@ materials by itself: 30 an hour plus 5 more for every Collection level, up
 to six hours' worth, heaping up as it goes. Its node over the cart shows a
 ring filling round, what it holds on a pill ("+50"), and turns gold and
 bounces once full ("Full! +90"); tap it to empty the cart into your materials.
+Its popup then offers a bonus round (chop logs, break rocks, one material each,
+taken early from the mine): three rounds, all back six hours after the first.
 (The ship's ring of nodes leaves its belly free for it.)
 **The camp comes first**: twenty spots in four waves of five
 (`TSProfile.CAMP_WAVES`), so no more than five build nodes show at once. A

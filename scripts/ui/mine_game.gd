@@ -10,12 +10,15 @@ extends Control
 ##   hold as the marker runs on to the end and turns back, then let go in
 ##   the middle again to break it.
 ##
+## What each one gives flies onto a pile beside it, which grows over all the
+## haul's rounds.
+##
 ## Each log or rock broken, the next is picked at random, and it gets harder:
 ## faster every one, then (TIMING_AT) the marker stops keeping a steady pace,
 ## racing through the middle and dawdling at the ends, then (RANDOM_AT) each
 ## sweep goes at its own speed. One miss ends the round, as does the mine
 ## running out: each one is taken out of the mine (TSProfile.take_mine_piece),
-## not extra, and a round can be played once every two hours.
+## not extra. There are three rounds every six hours.
 
 signal broke(total: int)       # one more log or rock: `total` so far
 signal finished(total: int)    # a miss: the round is over
@@ -23,13 +26,19 @@ signal finished(total: int)    # a miss: the round is over
 const W := 460.0
 const H := 330.0
 const BAR := Rect2(40.0, 268.0, 380.0, 30.0)
-const ITEM_AT := Vector2(285.0, 190.0)     # the log's or rock's middle
-const CRITTER_AT := Vector2(130.0, 168.0)  # the critter's middle
+const ITEM_AT := Vector2(235.0, 190.0)     # the log's or rock's middle
+const CRITTER_AT := Vector2(80.0, 168.0)  # the critter's middle
 const CRITTER_SIZE := 110.0
+const PILE_AT := Vector2(380.0, 232.0)     # the middle of the pile's bottom row
+const PILE_STEP := Vector2(14.0, 13.0)    # between its pieces, across and up
+const PILE_ROWS := 9                      # at its biggest (45 places; more land among them)
+const PIECE_SCALE := 1.45
+const FLY_SECONDS := 0.45                 # from the log or rock to the pile
 
 const BASE_SPEED := 0.55       # bar lengths a second, at the start
 const SPEED_STEP := 0.06       # more each one broken
 const MAX_SPEED := 1.9
+const ROCK_SPEED := 1.2         # a rock's marker runs this much faster than a log's
 const ZONE := 0.13             # the sweet spot's half width, as a share of the bar
 const ZONE_STEP := 0.004       # narrower each one broken
 const MIN_ZONE := 0.07
@@ -53,6 +62,9 @@ var _break_left := 0.0         # > 0: falling apart
 var _swing_left := 0.0
 var _shake := 0.0
 var _chips: Array = []         # {p, v, life, color, r}
+var pile: Array = []           # every piece since the haul, over all its rounds: {kind, left (to land), turn}
+var _slots: Array = _make_slots()
+var _bump := 0.0               # the last one just landed
 var _over := false
 var _used_up := false
 var _rng := RandomNumberGenerator.new()
@@ -88,6 +100,9 @@ func start() -> void:
 ## Stops the round where it is (the popup closed): what was broken is kept.
 func stop() -> void:
 	playing = false
+	for p: Dictionary in pile:
+		p["left"] = 0.0
+	_bump = 0.0
 	set_process(false)
 
 
@@ -102,7 +117,7 @@ func end_used_up() -> void:
 
 
 func speed() -> float:
-	return minf(BASE_SPEED + SPEED_STEP * total, MAX_SPEED)
+	return minf(BASE_SPEED + SPEED_STEP * total, MAX_SPEED) * (ROCK_SPEED if kind == "rock" else 1.0)
 
 
 func zone() -> float:
@@ -133,6 +148,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	_swing_left = maxf(_swing_left - delta, 0.0)
 	_shake = maxf(_shake - delta * 3.0, 0.0)
+	_bump = maxf(_bump - delta * 5.0, 0.0)
+	_move_pile(delta)
 	for c: Dictionary in _chips:
 		c["v"] = (c["v"] as Vector2) + Vector2(0.0, 900.0) * delta
 		c["p"] = (c["p"] as Vector2) + (c["v"] as Vector2) * delta
@@ -146,7 +163,7 @@ func _process(delta: float) -> void:
 		_move(delta)
 	_pose_critter()
 	queue_redraw()
-	if not playing and _chips.is_empty() and _swing_left <= 0.0 and _break_left <= 0.0:
+	if not playing and _chips.is_empty() and _swing_left <= 0.0 and _break_left <= 0.0 and _bump <= 0.0 and not _pile_flying():
 		set_process(false)
 
 
@@ -235,6 +252,7 @@ func _break() -> void:
 	else:
 		_spray(ITEM_AT, 14, Color(0.62, 0.6, 0.68))
 		TSSfx.play("crack")
+	_throw_piece()
 	TSHaptics.medium()
 	broke.emit(total)
 
@@ -262,6 +280,106 @@ func _pose_critter() -> void:
 	_critter.position = CRITTER_AT - _critter.size * 0.5 + Vector2(sin(swing * PI) * 12.0, -absf(sin(_t * 3.0)) * 3.0 * float(playing))
 
 
+# -- the pile ---------------------------------------------------------------------
+
+## The heap's places, in the order they fill: a small mound first, which then
+## grows up and out at once. Row 0 is on the ground, each row half a step in.
+static func _make_slots() -> Array:
+	var slots: Array = []
+	for row in PILE_ROWS:
+		var across := PILE_ROWS - row
+		for i in across:
+			slots.append(Vector2(float(i) - float(across - 1) * 0.5, float(row)))
+	slots.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		var ra := absf(a.x) * 2.0 + a.y
+		var rb := absf(b.x) * 2.0 + b.y
+		if not is_equal_approx(ra, rb):
+			return ra < rb
+		return a.y < b.y if a.y != b.y else a.x < b.x)
+	return slots
+
+
+## Where the pile's piece `i` lies. Once every
+## place is taken, more land among them.
+func _pile_at(i: int) -> Vector2:
+	var s: Vector2 = _slots[i % _slots.size()]
+	var jog := Vector2(sin(float(i) * 12.9) * 1.5, sin(float(i) * 7.3) * 1.5)
+	return PILE_AT + Vector2(s.x * PILE_STEP.x, -s.y * PILE_STEP.y) + jog
+
+
+## What was just broken flies over to the pile.
+func _throw_piece() -> void:
+	pile.append({"kind": kind, "left": FLY_SECONDS, "turn": _rng.randf_range(-0.35, 0.35)})
+
+
+## Nothing on the pile: a new haul.
+func clear_pile() -> void:
+	pile.clear()
+	queue_redraw()
+
+
+## The mine had nothing for the last one after all: it doesn't count.
+func take_back() -> void:
+	total = maxi(total - 1, 0)
+	pile.pop_back()
+
+
+func _pile_flying() -> bool:
+	for p: Dictionary in pile:
+		if float(p["left"]) > 0.0:
+			return true
+	return false
+
+
+func _move_pile(delta: float) -> void:
+	for p: Dictionary in pile:
+		var was := float(p["left"])
+		if was <= 0.0:
+			continue
+		p["left"] = maxf(was - delta, 0.0)
+		if float(p["left"]) <= 0.0:
+			_bump = 1.0
+			TSSfx.play("knock")
+
+
+func _draw_pile() -> void:
+	_oval(PILE_AT + Vector2(0.0, 10.0), 18.0 + minf(pile.size(), 45.0) * 1.0, 7.0, Color(0.78, 0.67, 0.52))
+	# the ones lying there, the top of the heap first so lower ones sit in front
+	var lying: Array = []
+	for i in pile.size():
+		if float(pile[i]["left"]) <= 0.0:
+			lying.append(i)
+	lying.sort_custom(func(a: int, b: int) -> bool: return _pile_at(a).y < _pile_at(b).y)
+	var newest := -1 if lying.is_empty() else int(lying.max())
+	for i: int in lying:
+		var hop := sin(_bump * PI) * 5.0 if i == newest else 0.0
+		_draw_piece(_pile_at(i) - Vector2(0.0, hop), str(pile[i]["kind"]), float(pile[i]["turn"]))
+	for i in pile.size():
+		var left_s := float(pile[i]["left"])
+		if left_s > 0.0:
+			var u := 1.0 - left_s / FLY_SECONDS
+			var p := ITEM_AT.lerp(_pile_at(i), u) - Vector2(0.0, sin(u * PI) * 70.0)
+			_draw_piece(p, str(pile[i]["kind"]), float(pile[i]["turn"]) + (1.0 - u) * TAU)
+
+
+## One material: a short log, its cut end showing, or a lump of stone.
+func _draw_piece(at: Vector2, of: String, turn: float) -> void:
+	draw_set_transform(at, turn, Vector2.ONE * PIECE_SCALE)
+	if of == "log":
+		var body := Rect2(-11.0, -6.0, 22.0, 12.0)
+		draw_rect(body, Color(0.62, 0.42, 0.28))
+		draw_rect(body, TSUI.INK, false, 2.0)
+		draw_circle(Vector2(10.0, 0.0), 6.5, Color(0.93, 0.78, 0.55), true, -1.0, true)
+		draw_arc(Vector2(10.0, 0.0), 6.5, 0.0, TAU, 16, TSUI.INK, 2.0, true)
+	else:
+		var pts := PackedVector2Array([Vector2(-11, 3), Vector2(-8, -6), Vector2(1, -9), Vector2(10, -4), Vector2(11, 4), Vector2(4, 8), Vector2(-6, 8)])
+		draw_colored_polygon(pts, Color(0.72, 0.7, 0.78))
+		pts.append(pts[0])
+		draw_polyline(pts, TSUI.INK, 2.0, true)
+		draw_circle(Vector2(-3.0, -3.0), 2.0, Color(1, 1, 1, 0.6), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
+
+
 # -- drawing ----------------------------------------------------------------------
 
 func _draw() -> void:
@@ -269,6 +387,7 @@ func _draw() -> void:
 	# the ground
 	draw_rect(Rect2(0.0, 222.0, W, 26.0), Color(0.86, 0.76, 0.6))
 	draw_line(Vector2(0.0, 222.0), Vector2(W, 222.0), ink, 3.0, true)
+	_draw_pile()
 	var shake := Vector2(sin(_t * 60.0) * 5.0 * _shake, 0.0)
 	_draw_item(ITEM_AT + shake)
 	_draw_tool()

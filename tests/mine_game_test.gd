@@ -2,7 +2,7 @@
 # rocks pressed in the middle and let go in the middle as the marker comes
 # back, +1 material each, a random log or rock next, harder each time, and
 # one miss ends it. What it gives comes out of the mine (its cap), not on
-# top of it, and a round can be played once every two hours.
+# top of it. There are three rounds every six hours.
 # Run with:
 #   Godot.exe --path . res://tests/mine_game_test.tscn
 extends Node
@@ -32,6 +32,7 @@ func _ready() -> void:
 	_test_rock()
 	_test_harder()
 	_test_next()
+	_test_pile()
 	print("ALL PASSED" if _failures == 0 else "%d failure(s)" % _failures)
 	get_tree().quit(_failures)
 
@@ -39,13 +40,25 @@ func _ready() -> void:
 func _test_offer() -> void:
 	var now := TSProfile._now_unix()
 	TSProfile.mine_bonus_at = 0
+	TSProfile.mine_bonus_played = 0
 	TSProfile.mine_since = now - 2 * 3600
 	TSProfile.collect_mine()
 	var cap := TSProfile.mine_cap()
 	_check("after emptying the mine, the round has the whole cap to give (%d)" % cap, TSProfile.mine_room() == cap)
-	_check("a round can start, then not again for two hours", TSProfile.start_mine_bonus() and not TSProfile.start_mine_bonus() and TSProfile.mine_bonus_wait() > 2 * 3600 - 5)
-	TSProfile.mine_bonus_at = now - 2 * 3600 - 1
-	_check("two hours later it can", TSProfile.mine_bonus_open())
+	var started := 0
+	while started < 10 and TSProfile.start_mine_bonus():
+		started += 1
+	_check("three rounds can be played one after another, then none for six hours", started == 3 and TSProfile.mine_bonus_left() == 0 and TSProfile.mine_bonus_wait() > 6 * 3600 - 5)
+	TSProfile.mine_bonus_at = now - 6 * 3600 + 60
+	_check("a minute short of six hours: still none", not TSProfile.mine_bonus_open())
+	TSProfile.mine_bonus_at = now - 6 * 3600 - 1
+	_check("six hours after the first, all three are back", TSProfile.mine_bonus_open() and TSProfile.mine_bonus_left() == 3 and TSProfile.mine_bonus_wait() == 0)
+	TSProfile.start_mine_bonus()
+	var first := TSProfile.mine_bonus_at - 3600
+	TSProfile.mine_bonus_at = first
+	_check("the second round doesn't restart the six hours", TSProfile.start_mine_bonus() and TSProfile.mine_bonus_at == first and TSProfile.mine_bonus_left() == 1)
+	TSProfile.mine_bonus_at = now + 9999
+	_check("a clock that went back doesn't lock it out", TSProfile.mine_bonus_left() == 3)
 	# Pieces taken count against the cap: the mine then has that much less.
 	var before := TSProfile.materials
 	for i in 10:
@@ -114,6 +127,10 @@ func _test_rock() -> void:
 
 func _test_harder() -> void:
 	_game.start()
+	_game.kind = "log"
+	var log_speed := _game.speed()
+	_game.kind = "rock"
+	_check("the marker runs a little faster for a rock than a log", is_equal_approx(_game.speed(), log_speed * TSMineGame.ROCK_SPEED))
 	var slow := _game.speed()
 	var wide := _game.zone()
 	_game.total = TSMineGame.TIMING_AT
@@ -150,3 +167,30 @@ func _test_next() -> void:
 		kinds[_game.kind] = true
 	_check("after each one, the next is a log or a rock at random", kinds.has("log") and kinds.has("rock") and _game.pos <= 0.1)
 	_game.stop()
+
+
+## What's broken goes onto a pile that grows over the haul's rounds.
+func _test_pile() -> void:
+	_game.clear_pile()
+	_fresh("log")
+	_game._press()
+	_check("a broken log flies to the pile", _game.pile.size() == 1 and _game._pile_flying())
+	_game._process(TSMineGame.FLY_SECONDS + 0.01)
+	_check("and lands on it", not _game._pile_flying())
+	_fresh("log")
+	_check("the next round keeps the pile", _game.pile.size() == 1)
+	_game._press()
+	_game.take_back()
+	_check("one the mine had nothing for comes off again", _game.pile.size() == 1 and _game.total == 0)
+	var slots: Array = _game._slots
+	var spots := {}
+	for s: Vector2 in slots:
+		spots[s] = true
+	_check("every place in the pile is its own (%d)" % slots.size(), spots.size() == slots.size() and slots[0].y == 0.0)
+	var inside := true
+	for i in 200:
+		var at := _game._pile_at(i)
+		inside = inside and at.x > 320.0 and at.x < TSMineGame.W - 8.0 and at.y > 80.0 and at.y < 245.0
+	_check("however big, it stays clear of the count and the edges", inside)
+	_game.clear_pile()
+	_check("a new haul starts with no pile", _game.pile.is_empty())
