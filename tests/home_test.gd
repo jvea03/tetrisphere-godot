@@ -110,6 +110,8 @@ func _run() -> void:
 	_collect_mine()
 	_check("the mine's node empties it into materials (+%d)" % held, held > 0 and TSProfile.materials == mats + held and materials_label.text == TSProfile.fmt_wallet(TSProfile.materials))
 	# The bonus rounds in its popup: three, one after another, the total adding up.
+	TSProfile.mine_bonus_no_wait = false
+	_refresh_mine_bonus()
 	var bonus: Button = _mine["bonus"]
 	var game: TSMineGame = _mine["game"]
 	_check("the mine's popup offers three bonus rounds", not bonus.disabled and bonus.text.ends_with("(3/3)"))

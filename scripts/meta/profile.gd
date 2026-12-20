@@ -1414,10 +1414,15 @@ const MINE_BONUS_ROUNDS := 3
 const MINE_BONUS_RESET_SECONDS := 6 * 3600
 static var mine_bonus_at: int = 0
 static var mine_bonus_played: int = 0
+## PLAYTEST: no limit on rounds in debug builds (the editor, a debug install).
+## Never in a release build. Set to false to bring the limit back everywhere.
+static var mine_bonus_no_wait: bool = OS.is_debug_build()
 
 
 ## Rounds left before the reset.
 static func mine_bonus_left() -> int:
+	if mine_bonus_no_wait:
+		return MINE_BONUS_ROUNDS
 	var now := _now_unix()
 	# Six hours on -- or the clock went back: don't lock it out.
 	if mine_bonus_at > now or now - mine_bonus_at >= MINE_BONUS_RESET_SECONDS:

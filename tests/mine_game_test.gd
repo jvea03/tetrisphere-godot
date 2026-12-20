@@ -38,6 +38,12 @@ func _ready() -> void:
 
 
 func _test_offer() -> void:
+	TSProfile.mine_bonus_no_wait = true
+	var free := 0
+	while free < 10 and TSProfile.start_mine_bonus():
+		free += 1
+	_check("playtesting (debug builds), the rounds never run out", free == 10)
+	TSProfile.mine_bonus_no_wait = false   # the real limit from here
 	var now := TSProfile._now_unix()
 	TSProfile.mine_bonus_at = 0
 	TSProfile.mine_bonus_played = 0
