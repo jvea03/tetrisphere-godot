@@ -38,19 +38,34 @@ func _ready() -> void:
 	trail.waiting = false
 	trail.playing = true
 	card._on_trail_started()
-	for i in 150:
-		await get_tree().process_frame
-		if trail.playing and trail._y >= 0.0:
-			for th: Dictionary in trail._things:
-				var gap := float(th["x"]) - TSTrailGame.LEAD_X
-				if th["what"] != "pick" and gap > 20.0 and gap < 95.0:
-					trail._vy = -TSTrailGame.JUMP
-					break
+	await _play(trail, 150)
 	await _save("run")
+	# late in the run: faster, closer, bigger
+	trail._time = 21.0
+	await _play(trail, 150)
+	await _save("late")
+	# the finish
+	trail._time = 26.0
+	await _play(trail, 400)
+	await _save("finish")
 	card._open_info()
 	await _save("info")
 	get_tree().quit()
 
+
+## Plays on for `frames`, jumping each rock, log or stump as it comes.
+func _play(trail: TSTrailGame, frames: int) -> void:
+	for i in frames:
+		await get_tree().process_frame
+		if not trail.playing:
+			return
+		if trail._y >= 0.0:
+			var reach := 0.16 * trail.speed
+			for th: Dictionary in trail._things:
+				var gap := float(th["x"]) - TSTrailGame.LEAD_X
+				if not th["what"] in ["pick", "finish"] and gap > 0.0 and gap < reach:
+					trail._vy = -TSTrailGame.JUMP
+					break
 
 func _save(file: String) -> void:
 	await get_tree().create_timer(0.6).timeout
