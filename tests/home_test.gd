@@ -259,7 +259,7 @@ func _run() -> void:
 ## Building comes first: with a few critters at camp jobs, the one that starts a
 ## build leaves its job for the build, and takes a job again once it's done.
 func _check_crew_jobs() -> void:
-	for c in 6:
+	for c in 8:
 		TSProfile.critter_unlocked[c] = true
 	TSProfile.part_builds.clear()
 	_world._sync_builders()
@@ -278,3 +278,22 @@ func _check_crew_jobs() -> void:
 	TSProfile.part_builds.clear()
 	_world._sync_builders()
 	_check("and takes a camp job again once the build is done", (at_jobs.call() as Array).has(who))
+	# Finished buildings are camp jobs of their own, handed out first.
+	var spots := func() -> Array:
+		var out: Array = []
+		for entry: Dictionary in _world._crew:
+			if str(entry["job"]).begins_with("spot") and entry.has("kind"):
+				out.append(int(str(entry["job"]).substr(4)))
+		return out
+	var worked: Array = spots.call()
+	var first_wave := TSProfile.CAMP_WAVES[0].filter(func(p: int) -> bool: return _world.SPOT_JOBS.has(p))
+	_check("every finished camp building has a critter at work there (%s)" % str(worked), first_wave.all(func(p: int) -> bool: return worked.has(p)) and not worked.has(TSProfile.CAMP_LOOKOUT))
+	_check("each building's job suits it (the tent's critter naps, the garden's waters)", _world._spot_kind("spot%d" % TSProfile.CAMP_TENT) != _world._spot_kind("spot%d" % TSProfile.CAMP_GARDEN))
+	var crew_size: int = (at_jobs.call() as Array).size()
+	var keep_lookout := int(TSProfile.part_level[TSProfile.CAMP_LOOKOUT])
+	TSProfile.part_level[TSProfile.CAMP_LOOKOUT] = TSProfile.PART_MAX_LEVEL
+	_world.refresh_parts()
+	_world._sync_builders()
+	_check("a building just finished takes a critter from an everyday job", (spots.call() as Array).has(TSProfile.CAMP_LOOKOUT) and (at_jobs.call() as Array).size() == crew_size)
+	TSProfile.part_level[TSProfile.CAMP_LOOKOUT] = keep_lookout
+	_world.refresh_parts()

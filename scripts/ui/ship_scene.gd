@@ -21,7 +21,10 @@ signal present_tapped(at: Vector2)
 ## empty part of Home to look around, and tap a critter to make it hop. The
 ## menus stay put on top.
 ##
-## The avatar critter comes first; each critter takes the next job in JOBS --
+## The avatar critter comes first, flying the ship; then each finished camp
+## building gets a critter at a job that suits it (SPOT_JOBS: a nap by the
+## tent, a watering can in the garden, cookies by the oven); everyone else
+## takes the next job in JOBS --
 ## flying it (dizzily), fixing the engine up a ladder, digging the nose out,
 ## fishing in a crater pond, toasting a marshmallow, and so on down to the
 ## silly ones. A lone critter just strolls about. Nearer things are drawn
@@ -305,6 +308,44 @@ const PATHS := {
 }
 const CHASE := Vector2(1060.0, 2230.0)       # the middle of the bug chase's loop
 
+## Finished buildings: a camp spot at its top level becomes a camp job of its
+## own, "spot<part>", worked beside it -- where the critter's feet go, from
+## the spot's foot (it faces the building), and what it does there. A season
+## that makes the spot something else can make the job something else too
+## (SPOT_KIND_WORDS): an Ice Fishing Hut gets an angler, a Skating Rink a
+## skater. These jobs are handed out before the everyday ones (_job_order).
+const SPOT_JOBS := {
+	0: [Vector2(105, 16), "cocoa"],        # Campfire: a warm mug
+	1: [Vector2(-150, 28), "snooze"],      # Tent: a nap outside it
+	2: [Vector2(-115, 30), "hammer"],      # Workbench: tapping away
+	3: [Vector2(-125, 22), "water"],       # Garden: a watering can
+	4: [Vector2(-115, 22), "bucket"],      # Well: a bucket drawn up
+	5: [Vector2(-110, 24), "spyglass"],    # Lookout: binoculars
+	15: [Vector2(-170, 26), "lounge"],     # Hammock: feet up with a drink
+	16: [Vector2(125, 20), "munch"],       # Picnic Table: a sandwich
+	17: [Vector2(0, 34), "hang"],          # Clothesline: hanging a sock up
+	18: [Vector2(85, 22), "letter"],       # Mailbox: a letter to post
+	19: [Vector2(115, 26), "pinwheel"],    # Windmill: a pinwheel of its own
+	20: [Vector2(125, 18), "rod"],         # Dock: fishing off it
+	21: [Vector2(-150, 24), "play"],       # Playground: bouncing about
+	22: [Vector2(-95, 26), "climb"],       # Treehouse: up and down the rope
+	23: [Vector2(125, 22), "sell"],        # Market Stall: coins changing hands
+	24: [Vector2(125, 20), "pot"],         # Greenhouse: a seedling in a pot
+	25: [Vector2(-130, 22), "soak"],       # Hot Spring: a towel on its head
+	26: [Vector2(130, 22), "stargaze"],    # Observatory: looking up at the stars
+	27: [Vector2(115, 22), "bake"],        # Oven: a tray of cookies
+	28: [Vector2(-105, 22), "polish"],     # Statue: polishing it
+}
+## A season's building named with one of these words gets that job instead
+## (checked in order, against the name the spot has on this planet).
+const SPOT_KIND_WORDS := [
+	["Fishing", "rod"], ["Skating", "skate"], ["Cauldron", "stir"], ["Potion", "stir"],
+	["Reading", "book"], ["Book", "book"], ["Homework", "book"], ["Dance", "boogie"],
+	["Stage", "boogie"], ["Gazebo", "boogie"], ["Ferris", "play"], ["Sleigh Pad", "cheer"],
+	["Mud Bath", "soak"], ["Jelly Pool", "soak"], ["Jungle Pool", "soak"], ["Tide Pool", "soak"],
+	["Cocoa Fountain", "cocoa"], ["Sled", "play"],
+]
+
 # Left alone, Home runs at IDLE_FPS: the camp's crew and flames don't need
 # 60, and every frame repaints whatever moves on screen (the battery and the
 # phone's warmth thank it). Any touch -- a card, a button, a drag -- brings
@@ -334,6 +375,7 @@ var _stage_crew: Array = []     # who stands there: _crew entries, left to right
 var _stage_show := INF           # in _t: when the view moves to the platform, for a newcomer
 var _overlay: Control           # tools, lines, smoke: over everything
 var _crew_key := ""             # builders and expeditions when the camp jobs were last handed out
+var _spot_kinds := {}           # "spot<part>" -> its job's kind (SPOT_JOBS), as this planet names the spot
 var _crew: Array = []           # {icon, job, size, phase, centre, feet} (and antic, antic_at while it does one)
 ## Antics: now and then (every ANTIC_GAP seconds) a ground critter in view
 ## breaks off its job to do something silly for a moment -- a backflip, a
@@ -508,8 +550,9 @@ func _ready() -> void:
 	owned = owned.filter(func(c: int) -> bool: return not _stage_crew.any(func(e: Dictionary) -> bool: return int(e["who"]) == c))   # on the platform instead
 	if owned.is_empty():
 		owned = [TSProfile.avatar()]
-	for i in mini(owned.size(), JOBS.size()):
-		_add_crew(int(owned[i]), "walk" if owned.size() == 1 else JOBS[i], i)
+	var order := _job_order()
+	for i in mini(owned.size(), order.size()):
+		_add_crew(int(owned[i]), "walk" if owned.size() == 1 else str(order[i]), i)
 	# The camp spots and the solar panels, each sorted in where it stands.
 	for spot in [[_draw_campfire, FIRE], [_draw_tent, TENT], [_draw_bench, BENCH], [_draw_garden, GARDEN], [_draw_well, WELL], [_draw_lookout, LOOKOUT], [_draw_solar, SOLAR],
 			[_draw_hammock, HAMMOCK], [_draw_picnic, PICNIC], [_draw_clothesline, CLOTHESLINE], [_draw_mailbox, MAILBOX], [_draw_windmill, WINDMILL],
@@ -1345,6 +1388,8 @@ func _add_crew(who: int, job: String, i: int) -> void:
 	icon.pivot_offset = Vector2(s, s) * 0.5
 	_world.add_child(icon)
 	var entry := {"icon": icon, "job": job, "who": who, "size": s, "phase": float(i) * 1.7, "centre": Vector2.ZERO, "feet": feet}
+	if job.begins_with("spot"):
+		entry["kind"] = _spot_kind(job)
 	_crew.append(entry)
 	_jobs[job] = entry
 
@@ -1361,7 +1406,8 @@ func _sync_crew_jobs() -> void:
 	for b in TSProfile.part_builds.values():
 		builders.append(int(b["critter"]))
 	var owned := _owned_critters()
-	var key := str(builders) + str(TSExpeditions.away()) + str(owned.size())
+	var order := _job_order()
+	var key := str(builders) + str(TSExpeditions.away()) + str(owned.size()) + str(order.size())
 	if key == _crew_key:
 		return
 	_crew_key = key
@@ -1378,15 +1424,66 @@ func _sync_crew_jobs() -> void:
 	for c: int in owned:
 		if here.has(c) or TSExpeditions.is_away(c) or TSExpeditions.is_building(c):
 			continue
-		for i in JOBS.size():
-			var job: String = JOBS[i]
+		for i in order.size():
+			var job: String = order[i]
 			if not _jobs.has(job) and job != "crater":
 				_add_crew(c, job, i)
 				break
+	# A building just finished with nobody free for it: the critter at the
+	# least of the everyday jobs moves over to it.
+	for job: String in order:
+		if not job.begins_with("spot") or _jobs.has(job):
+			continue
+		var moved := false
+		for n in range(order.size() - 1, -1, -1):
+			var from: String = order[n]
+			if from.begins_with("spot") or from == "pilot" or not _jobs.has(from):
+				continue
+			var entry: Dictionary = _jobs[from]
+			_crew.erase(entry)
+			_jobs.erase(from)
+			(entry["icon"] as Node).queue_free()
+			_add_crew(int(entry["who"]), job, order.find(job))
+			moved = true
+			break
+		if not moved:
+			break
 	# Nobody left at camp (everyone building or away): the avatar strolls about,
 	# as on a first visit with one critter.
 	if _crew.all(func(e: Dictionary) -> bool: return str(e["job"]) == "stage"):
 		_add_crew(TSProfile.avatar(), "walk", 0)
+
+
+## The camp jobs in the order critters take them: flying the ship, then the
+## finished buildings (SPOT_JOBS, in the order of the camp's spots), then the
+## everyday jobs (JOBS).
+func _job_order() -> Array:
+	var order: Array = ["pilot"]
+	for part: int in SPOT_JOBS:
+		if _lv(part) >= TSProfile.part_max_level(part):
+			order.append("spot%d" % part)
+	for job: String in JOBS:
+		if job != "pilot":
+			order.append(job)
+	return order
+
+
+## What a finished building's critter does there (SPOT_JOBS): the spot's own
+## job, unless this planet's name for the spot asks for another.
+func _spot_kind(job: String) -> String:
+	if _spot_kinds.has(job):
+		return _spot_kinds[job]
+	var part := int(job.substr(4))
+	var kind: String = SPOT_JOBS[part][1]
+	var row := TSSites.row(camp_set(), part) if camp_set() != "" else []
+	if not row.is_empty():
+		var name := str(row[0])
+		for pair: Array in SPOT_KIND_WORDS:
+			if name.contains(str(pair[0])):
+				kind = pair[1]
+				break
+	_spot_kinds[job] = kind
+	return kind
 
 
 ## Each build under way shows its critter working beside its node: the
@@ -1544,6 +1641,11 @@ func _sort() -> void:
 
 
 func _feet(job: String, t: float) -> Vector2:
+	if job.begins_with("spot"):
+		var part := int(job.substr(4))
+		if _spot_kind(job) == "skate":   # out on the ice, gliding to and fro
+			return GROUND_NODES[part] + Vector2(sin(t * 0.9) * 70.0, -18.0)
+		return GROUND_NODES[part] + (SPOT_JOBS[part][0] as Vector2)
 	if PATHS.has(job):
 		var path: Array = PATHS[job]
 		var u := pingpong(t * float(path[3]), 1.0)
@@ -1642,6 +1744,8 @@ func _place(c: Dictionary) -> void:
 			centre.y -= absf(sin(t * 3.0)) * 10.0
 		"read":
 			icon.rotation = sin(t * 0.6) * 0.06
+	if c.has("kind"):
+		centre = _spot_pose(c, icon, centre, feet, s, t)
 	# Upright on the pad, the deck and dome face sideways, so the critters that
 	# lounged on them move to the gantry and the pad. They stay behind at
 	# lift-off; the pilot, the peeker and the antenna swinger ride along.
@@ -1677,6 +1781,65 @@ func _place(c: Dictionary) -> void:
 	icon.set_meta("depth", depth)
 	c["centre"] = centre
 	c["feet"] = feet
+
+
+## Which way a building's critter faces: towards its building.
+func _spot_dir(c: Dictionary) -> float:
+	var part := int(str(c["job"]).substr(4))
+	return -1.0 if (SPOT_JOBS[part][0] as Vector2).x > 0.0 else 1.0
+
+
+## A finished building's critter at work (SPOT_JOBS): its body's pose. The
+## things it holds are drawn over it (_draw_spot_prop).
+func _spot_pose(c: Dictionary, icon: TSIcon, centre: Vector2, feet: Vector2, s: float, t: float) -> Vector2:
+	var dir := _spot_dir(c)
+	icon.scale.x = dir
+	match str(c["kind"]):
+		"snooze":
+			centre = feet + Vector2(0.0, -s * 0.3)
+			icon.rotation = -PI * 0.5 * dir
+			icon.scale.y = 1.0 + sin(t * 1.5) * 0.04
+		"hammer", "polish":
+			icon.rotation = (0.12 + sin(t * 6.0) * 0.05) * dir
+		"water":
+			icon.rotation = 0.18 * dir
+		"bucket":
+			centre.y -= absf(sin(t * 1.6)) * 6.0
+		"spyglass":
+			icon.rotation = sin(t * 0.5) * 0.12
+		"lounge":
+			icon.rotation = -0.35 * dir + sin(t * 1.2) * 0.05
+			centre.y += s * 0.08
+		"munch":
+			icon.scale.y = 1.0 + sin(t * 8.0) * 0.04
+		"hang":
+			centre.y -= absf(sin(t * 1.5)) * 14.0
+		"play":
+			var h := absf(sin(t * 2.2))
+			centre.y -= h * 70.0
+			icon.rotation = TAU * smoothstep(0.75, 1.0, h) * dir * float(fmod(t * 2.2 / PI, 2.0) < 1.0)
+		"climb":
+			centre.y -= (0.5 - 0.5 * cos(t * 0.5)) * 130.0
+			icon.rotation = sin(t * 3.0) * 0.08
+		"sell", "cheer":
+			centre.y -= absf(sin(t * 3.0)) * 12.0
+		"soak":
+			icon.scale = Vector2(dir * (1.0 + sin(t * 1.0) * 0.03), 1.0 - sin(t * 1.0) * 0.03)
+		"stargaze":
+			icon.rotation = -0.28 * dir
+		"skate":
+			icon.rotation = sin(t * 0.9 + PI * 0.5) * 0.18
+			icon.scale.x = 1.0 if cos(t * 0.9) > 0.0 else -1.0
+		"stir":
+			icon.rotation = sin(t * 3.0) * 0.08
+		"book":
+			icon.rotation = sin(t * 0.6) * 0.06
+		"boogie":
+			centre.y -= absf(sin(t * 4.0)) * 10.0
+			icon.rotation = sin(t * 4.0) * 0.25
+		_:
+			icon.rotation = sin(t * 0.8) * 0.05
+	return centre
 
 
 ## A ship part's level (TSProfile.PARTS), as it was when Home opened.
@@ -3443,6 +3606,9 @@ func _draw_overlay() -> void:
 		if _launch_start >= 0.0 and (c["job"] == "mechanic" or c["job"] == "paint"):
 			continue   # the ship has gone: no wrench or brush to reach it
 		var t: float = _t + float(c["phase"])
+		if c.has("kind"):
+			_draw_spot_prop(ci, c, centre, s, k, t)
+			continue
 		match c["job"]:
 			"pilot":
 				for i in 3:
@@ -3557,6 +3723,172 @@ func _draw_overlay() -> void:
 				for i in 2:
 					var age := fposmod(t * 0.5 + float(i) * 0.5, 1.0)
 					_text(ci, centre + Vector2(-30.0 + i * 44.0, -40.0 - age * 50.0), "♪", 28.0, Color(INK, 1.0 - age))
+
+
+## What a finished building's critter holds or makes (SPOT_JOBS), over it.
+func _draw_spot_prop(ci: CanvasItem, c: Dictionary, centre: Vector2, s: float, k: float, t: float) -> void:
+	var dir := _spot_dir(c)
+	var feet: Vector2 = c["feet"]
+	var hand := centre + Vector2(dir * 18.0, 2.0) * k
+	match str(c["kind"]):
+		"cocoa":
+			var mug := Rect2(hand + Vector2(-9, -10) * k, Vector2(18, 20) * k)
+			ci.draw_rect(mug, Color(1.0, 0.62, 0.74))
+			ci.draw_rect(mug, INK, false, 2.5)
+			var turn := 0.0 if dir > 0.0 else PI
+			ci.draw_arc(hand + Vector2(dir * 11.0, 0.0) * k, 5.0 * k, turn - PI * 0.5, turn + PI * 0.5, 8, INK, 2.5, true)
+			_steam(ci, hand + Vector2(0.0, -14.0) * k, t, k)
+		"snooze":
+			for i in 3:
+				var age := fposmod(t * 0.4 + float(i) / 3.0, 1.0)
+				_text(ci, centre + Vector2(dir * (14.0 + age * 30.0), -20.0 - age * 60.0), "z", 20.0 + age * 16.0, Color(INK, 1.0 - age))
+		"hammer":
+			var swing := -0.9 + absf(sin(t * 6.0)) * 1.3
+			var head := hand + Vector2(dir * 30.0, 0.0).rotated(-swing * dir) * k
+			ci.draw_line(hand, head, WOOD, 5.0 * k, true)
+			ci.draw_rect(Rect2(head - Vector2(8, 6) * k, Vector2(16, 12) * k), CHROME)
+			ci.draw_rect(Rect2(head - Vector2(8, 6) * k, Vector2(16, 12) * k), INK, false, 2.5)
+			if sin(t * 6.0) > 0.9:
+				_sparkle(ci, head + Vector2(dir * 14.0, 8.0) * k, 8.0, BUTTER)
+		"water":
+			var can := hand + Vector2(dir * 6.0, -4.0) * k
+			_blob(ci, [can + Vector2(-11, -10) * k, can + Vector2(11, -10) * k, can + Vector2(11, 10) * k, can + Vector2(-11, 10) * k], Color(0.55, 0.78, 0.62))
+			var spout := can + Vector2(dir * 28.0, -8.0) * k
+			ci.draw_line(can + Vector2(dir * 10.0, 4.0) * k, spout, INK, 4.0 * k, true)
+			for i in 4:
+				var age := fposmod(t * 1.4 + float(i) / 4.0, 1.0)
+				ci.draw_circle(spout + Vector2(dir * (4.0 + age * 14.0), age * 50.0) * k, 3.0 * k, Color(0.5, 0.75, 1.0, 1.0 - age * 0.6), true, -1.0, true)
+		"bucket":
+			var b := hand + Vector2(dir * 6.0, -4.0 - absf(sin(t * 1.6)) * 8.0) * k
+			ci.draw_arc(b + Vector2(0, -6) * k, 11.0 * k, PI, TAU, 10, INK, 2.5, true)
+			_blob(ci, [b + Vector2(-12, -6) * k, b + Vector2(12, -6) * k, b + Vector2(9, 14) * k, b + Vector2(-9, 14) * k], WOOD.lightened(0.2))
+			ci.draw_line(b + Vector2(-11, -5) * k, b + Vector2(11, -5) * k, Color(0.5, 0.75, 1.0), 3.0 * k, true)
+			var age := fposmod(t * 1.1, 1.0)
+			ci.draw_circle(b + Vector2(dir * 8.0, 16.0 + age * 30.0) * k, 3.0 * k, Color(0.5, 0.75, 1.0, 1.0 - age), true, -1.0, true)
+		"spyglass":
+			var eye := centre + Vector2(dir * 8.0, -s * 0.18)
+			for side in [-1.0, 1.0]:
+				ci.draw_circle(eye + Vector2(side * 9.0, 0.0) * k, 7.0 * k, INK, true, -1.0, true)
+				ci.draw_circle(eye + Vector2(side * 9.0 + dir * 1.5, -1.0) * k, 3.5 * k, Color(0.62, 0.8, 1.0), true, -1.0, true)
+		"lounge":
+			var cup := hand + Vector2(dir * 2.0, -6.0) * k
+			_blob(ci, [cup + Vector2(-8, -10) * k, cup + Vector2(8, -10) * k, cup + Vector2(5, 10) * k, cup + Vector2(-5, 10) * k], Color(1.0, 0.8, 0.4))
+			ci.draw_line(cup + Vector2(2, -10) * k, cup + Vector2(-dir * 8.0 + 2.0, -24.0) * k, Color(1.0, 0.45, 0.55), 2.5 * k, true)
+			ci.draw_circle(cup + Vector2(8, -10) * k, 4.0 * k, Color(0.5, 0.85, 0.5), true, -1.0, true)
+		"munch":
+			var bread := hand + Vector2(dir * 2.0, -8.0) * k
+			ci.draw_rect(Rect2(bread + Vector2(-12, -5) * k, Vector2(24, 10) * k), Color(0.98, 0.86, 0.6))
+			ci.draw_line(bread + Vector2(-12, 0) * k, bread + Vector2(12, 0) * k, Color(0.45, 0.75, 0.4), 3.0 * k, true)
+			ci.draw_rect(Rect2(bread + Vector2(-12, -5) * k, Vector2(24, 10) * k), INK, false, 2.0)
+			for i in 2:
+				var age := fposmod(t * 0.9 + float(i) * 0.5, 1.0)
+				ci.draw_circle(bread + Vector2(dir * (4.0 + age * 6.0), 8.0 + age * (feet.y - bread.y - 8.0)), 2.5 * k, Color(0.98, 0.86, 0.6, 1.0 - age), true, -1.0, true)
+		"hang":
+			var peg := centre + Vector2(dir * 10.0, -s * 0.7 - absf(sin(t * 1.5)) * 4.0)
+			var flap := sin(t * 2.4) * 4.0 * k
+			_blob(ci, [peg + Vector2(-8, 0) * k, peg + Vector2(8, 0) * k, peg + Vector2(8 + flap, 24) * k, peg + Vector2(16 + flap, 30) * k, peg + Vector2(-2 + flap, 34) * k, peg + Vector2(-8 + flap, 24) * k], Color(0.62, 0.8, 1.0))
+			ci.draw_line(peg + Vector2(-8, 6) * k, peg + Vector2(8, 6) * k, Color(1, 1, 1, 0.9), 3.0 * k, true)
+		"letter":
+			var env := Rect2(hand + Vector2(-13, -16) * k, Vector2(26, 18) * k)
+			ci.draw_rect(env, Color(1.0, 0.98, 0.94))
+			ci.draw_rect(env, INK, false, 2.5)
+			ci.draw_polyline(PackedVector2Array([env.position, env.get_center() + Vector2(0, 2) * k, Vector2(env.end.x, env.position.y)]), INK, 2.0, true)
+			var age := fposmod(t * 0.5, 1.0)
+			_text(ci, env.get_center() + Vector2(dir * 10.0, -16.0 - age * 40.0) * k, "♥", 20.0 * k, Color(1.0, 0.45, 0.55, 1.0 - age))
+		"pinwheel":
+			var top := hand + Vector2(dir * 4.0, -40.0) * k
+			ci.draw_line(hand, top, WOOD, 3.5 * k, true)
+			var cols := [Color(1.0, 0.62, 0.74), BUTTER, Color(0.62, 0.8, 1.0), Color(0.6, 0.86, 0.6)]
+			for i in 4:
+				var a := t * 5.0 + TAU * float(i) / 4.0
+				_blob(ci, [top, top + Vector2(cos(a), sin(a)) * 16.0 * k, top + Vector2(cos(a + 0.9), sin(a + 0.9)) * 11.0 * k], cols[i], false)
+			ci.draw_circle(top, 3.0 * k, INK, true, -1.0, true)
+		"rod":
+			var tip := hand + Vector2(dir * 60.0, -44.0) * k
+			ci.draw_line(hand, tip, WOOD, 4.0 * k, true)
+			var bob := Vector2(tip.x + dir * 12.0 * k, feet.y + 8.0 + sin(t * 2.4) * 3.0)
+			ci.draw_line(tip, bob, Color(INK, 0.7), 2.0, true)
+			ci.draw_circle(bob, 6.0 * k, Color(1.0, 0.45, 0.55), true, -1.0, true)
+			ci.draw_arc(bob, 6.0 * k, 0.0, TAU, 12, INK, 2.0, true)
+		"play", "cheer":
+			if str(c["kind"]) == "cheer" or absf(sin(t * 2.2)) > 0.8:
+				for i in 3:
+					var a := t * 2.0 + TAU * float(i) / 3.0
+					_sparkle(ci, centre + Vector2(cos(a) * 34.0, -s * 0.45 + sin(a) * 12.0) * k, 7.0, [Color(1.0, 0.62, 0.74), BUTTER, Color(0.62, 0.8, 1.0)][i])
+		"climb":
+			ci.draw_line(Vector2(feet.x + dir * 4.0, feet.y - 200.0 * k), Vector2(feet.x + dir * 4.0, feet.y), Color(0.86, 0.74, 0.52), 4.0 * k, true)
+			ci.draw_line(Vector2(feet.x + dir * 4.0, feet.y - 200.0 * k), Vector2(feet.x + dir * 4.0, feet.y), Color(INK, 0.35), 1.5, true)
+		"sell":
+			for i in 2:
+				var age := fposmod(t * 0.7 + float(i) * 0.5, 1.0)
+				var p := hand + Vector2(dir * age * 30.0, -10.0 - sin(age * PI) * 44.0) * k
+				ci.draw_circle(p, 7.0 * k, GOLD, true, -1.0, true)
+				ci.draw_arc(p, 7.0 * k, 0.0, TAU, 12, INK, 2.0, true)
+		"pot":
+			var pot := hand + Vector2(dir * 4.0, -2.0) * k
+			_blob(ci, [pot + Vector2(-11, -8) * k, pot + Vector2(11, -8) * k, pot + Vector2(8, 10) * k, pot + Vector2(-8, 10) * k], Color(0.86, 0.5, 0.36))
+			var grow := clampf(fposmod(t * 0.15, 1.0) * 1.4, 0.15, 1.0)
+			var stem := pot + Vector2(0.0, -8.0 - 26.0 * grow) * k
+			ci.draw_line(pot + Vector2(0, -8) * k, stem, Color(0.36, 0.66, 0.4), 3.0 * k, true)
+			_blob(ci, [stem.lerp(pot, 0.5), stem.lerp(pot, 0.5) + Vector2(10, -6) * k * grow, stem.lerp(pot, 0.5) + Vector2(4, 2) * k], Color(0.5, 0.8, 0.45), false)
+			if grow >= 1.0:
+				ci.draw_circle(stem, 6.0 * k, Color(1.0, 0.62, 0.74), true, -1.0, true)
+				ci.draw_circle(stem, 2.5 * k, BUTTER, true, -1.0, true)
+		"soak":
+			var head := centre + Vector2(0.0, -s * 0.42)
+			_blob(ci, [head + Vector2(-16, 2) * k, head + Vector2(16, 2) * k, head + Vector2(10, -10) * k, head + Vector2(-10, -10) * k], Color(1.0, 0.98, 0.94))
+			_steam(ci, head + Vector2(-14.0, -10.0) * k, t, k)
+			_steam(ci, head + Vector2(16.0, -6.0) * k, t + 1.3, k)
+		"stargaze":
+			for i in 4:
+				var p := centre + Vector2(dir * (20.0 + 22.0 * float(i)), -s * 0.8 - 26.0 * float(i % 2) - 10.0 * float(i))
+				_sparkle(ci, p, (5.0 + 3.0 * absf(sin(t * 2.0 + i * 1.7))) * k, BUTTER)
+		"bake":
+			var tray := hand + Vector2(dir * 8.0, -6.0) * k
+			ci.draw_rect(Rect2(tray + Vector2(-20, 0) * k, Vector2(40, 5) * k), CHROME)
+			ci.draw_rect(Rect2(tray + Vector2(-20, 0) * k, Vector2(40, 5) * k), INK, false, 2.0)
+			for i in 3:
+				var p := tray + Vector2(-12.0 + 12.0 * float(i), -4.0) * k
+				ci.draw_circle(p, 5.5 * k, Color(0.86, 0.62, 0.4), true, -1.0, true)
+				ci.draw_circle(p + Vector2(-1.5, -1.0) * k, 1.5 * k, INK, true, -1.0, true)
+			_steam(ci, tray + Vector2(0.0, -12.0) * k, t, k)
+		"polish":
+			var a := t * 5.0
+			var rag := hand + Vector2(dir * (16.0 + cos(a) * 6.0), -14.0 + sin(a) * 6.0) * k
+			_blob(ci, [rag + Vector2(-8, -6) * k, rag + Vector2(8, -6) * k, rag + Vector2(9, 7) * k, rag + Vector2(-7, 6) * k], Color(0.62, 0.8, 1.0))
+			if sin(t * 2.0) > 0.6:
+				_sparkle(ci, rag + Vector2(dir * 20.0, -18.0) * k, 9.0 * k, Color(1.0, 1.0, 0.85))
+		"skate":
+			for i in 3:
+				var age := fposmod(t * 1.2 + float(i) / 3.0, 1.0)
+				var back := -1.0 if cos(t * 0.9) > 0.0 else 1.0
+				ci.draw_circle(feet + Vector2(back * (14.0 + age * 40.0), 2.0) * k, 3.0 * k, Color(1, 1, 1, 0.8 * (1.0 - age)), true, -1.0, true)
+		"stir":
+			var bowl := hand + Vector2(dir * 22.0, 8.0) * k
+			var a := t * 3.0
+			ci.draw_line(hand + Vector2(0, -10) * k, bowl + Vector2(cos(a) * 8.0, sin(a) * 3.0) * k, WOOD, 4.0 * k, true)
+			for i in 3:
+				var age := fposmod(t * 0.6 + float(i) / 3.0, 1.0)
+				ci.draw_arc(bowl + Vector2(sin(age * 6.0 + i) * 8.0, -age * 60.0) * k, (4.0 + age * 5.0) * k, 0.0, TAU, 12, Color(0.6, 0.86, 0.5, 1.0 - age), 2.5, true)
+		"book":
+			var book := centre + Vector2(dir * 4.0, 6.0) * k
+			for side in [-1.0, 1.0]:
+				_blob(ci, [book, book + Vector2(side * 18.0, -4.0) * k, book + Vector2(side * 18.0, 14.0) * k, book + Vector2(0.0, 18.0) * k], Color(1.0, 0.98, 0.94))
+		"boogie":
+			for i in 2:
+				var age := fposmod(t * 0.5 + float(i) * 0.5, 1.0)
+				_text(ci, centre + Vector2(-26.0 + i * 44.0, -40.0 - age * 50.0), "♪", 26.0, Color(INK, 1.0 - age))
+
+
+## Wisps rising from something hot.
+func _steam(ci: CanvasItem, p: Vector2, t: float, k: float) -> void:
+	for i in 2:
+		var age := fposmod(t * 0.6 + float(i) * 0.5, 1.0)
+		var pts := PackedVector2Array()
+		for j in 5:
+			var u := float(j) / 4.0
+			pts.append(p + Vector2(sin(u * 5.0 + t * 2.0 + i) * 4.0 + float(i) * 8.0 - 4.0, -age * 30.0 - u * 16.0) * k)
+		ci.draw_polyline(pts, Color(1, 1, 1, 0.75 * (1.0 - age)), 2.5 * k, true)
 
 
 # -- drawing helpers -------------------------------------------------------------
