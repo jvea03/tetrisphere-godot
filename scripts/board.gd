@@ -53,7 +53,9 @@ const SHAPES := [
 	# from its middle (+y is up the ball) -- five cells, like the capital L.
 	{"name": "T", "offsets": [Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(1, 1), Vector2i(1, 0)]},
 	{"name": "S", "offsets": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)]},
-	{"name": "Z", "offsets": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)]},
+	# A big Z, five cells: two on top, one under the second, two along the bottom
+	# from there (+y is up the ball).
+	{"name": "Z", "offsets": [Vector2i(0, 2), Vector2i(1, 2), Vector2i(1, 1), Vector2i(1, 0), Vector2i(2, 0)]},
 	{"name": "J", "offsets": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1)]},
 	# A capital L: an upright stem of three with a foot of three out to the right
 	# along the bottom (+y is up the ball), sharing the corner: legs of equal length.
@@ -79,6 +81,7 @@ const I_FLAT := 0
 const I_UPRIGHT := 1
 const O := 2
 const T := 3
+const Z := 5
 const L := 7
 const BLOCKER := 8
 const PLUS := 9
@@ -216,10 +219,10 @@ func generate(seed_value: int, level: Dictionary) -> void:
 				armored[id] = true
 	_place_ties(int(level.get("ties", 0)), int(level.get("tie_layers", TIE_MAX_LAYERS)))
 	_place_geodes(int(level.get("geodes", 0)))
-	_place_vines(int(level.get("vines", 0)))
+	_place_vines(int(level.get("vines", 0)), float(level.get("vine_cover", 0.0)))
 	_place_locks(int(level.get("locks", 0)))
 	_place_prisms(int(level.get("prisms", 0)))
-	_place_fog(int(level.get("fog", 0)))
+	_place_fog(int(level.get("fog", 0)), float(level.get("fog_cover", 0.0)))
 	_place_charges(float(level.get("charges", 0.0)))
 	boss_rubble = int(level.get("boss_rubble", BOSS_RUBBLE))
 	_place_boss(int(level.get("boss_spots", 0)), int(level.get("boss_hp", 0)))
@@ -283,6 +286,9 @@ func shape_terrain(terrain: String, seed_value: int, max_low := TERRAIN_MAX_LOW)
 		budget -= size
 		_remove_plate(id)
 		gone += 1
+	for id: int in charged.keys():
+		if shows(id):
+			charged.erase(id)   # on top now: bombs start out buried
 	initial_blocks = count_blocks()
 	return gone
 
@@ -473,10 +479,15 @@ func _place_geodes(count: int) -> void:
 
 ## Vines, after the geodes (so every ball without them is unchanged): `count`
 ## coloured pieces showing on the surface, away from the caps where they can,
-## each as far as can be from the vines already placed, are wrapped.
-func _place_vines(count: int) -> void:
+## each as far as can be from the vines already placed, are wrapped. With a
+## `cover` (a vine level), pieces at random until that share of the egg is:
+## grey blocks too, once no coloured piece is left.
+func _place_vines(count: int, cover := 0.0) -> void:
 	vined.clear()
 	vine_clock = 0
+	if cover > 0.0:
+		_cover_in_vines(cover)
+		return
 	if count <= 0:
 		return
 	var middle: Array = []
@@ -506,6 +517,26 @@ func _place_vines(count: int) -> void:
 						best = id
 			(pool as Array).erase(best)
 			vined[best] = true
+
+
+func _cover_in_vines(cover: float) -> void:
+	var coloured: Array = []
+	var grey: Array = []
+	var over := {}   # piece -> how many cells of it show
+	for c in COLS:
+		for r in ROWS:
+			var p := top_piece(c, r)
+			if p == HOLE:
+				continue
+			if not over.has(p):
+				(grey if is_obstacle(int(plate_kind[p])) else coloured).append(p)
+			over[p] = int(over.get(p, 0)) + 1
+	var covered := 0
+	for pool: Array in [coloured, grey]:
+		while covered < roundi(cover * COLS * ROWS) and not pool.is_empty():
+			var p: int = pool.pop_at(_rng.randi_range(0, pool.size() - 1))
+			vined[p] = true
+			covered += int(over[p])
 
 
 ## Padlocks and the key, last: `count` plain grey blockers showing on the
@@ -761,6 +792,8 @@ func _throw_rubble(count: int, out: Dictionary) -> void:
 
 ## Blast pieces, after everything else (so other eggs are unchanged): each
 ## piece of the level's own kinds, in any layer, gets a fuse with chance `share`.
+## Bombs on a `share` of the coloured pieces, never on one that shows: the top
+## layer is always clear of them, so they are dug up.
 func _place_charges(share: float) -> void:
 	charged.clear()
 	if share <= 0.0:
@@ -768,8 +801,16 @@ func _place_charges(share: float) -> void:
 	var ids: Array = plate_kind.keys()
 	ids.sort()
 	for id in ids:
-		if not is_obstacle(int(plate_kind[id])) and _rng.randf() < share:
+		if not is_obstacle(int(plate_kind[id])) and _rng.randf() < share and not shows(id):
 			charged[id] = true
+
+
+## Whether any of piece `id` is the top of its stack.
+func shows(id: int) -> bool:
+	for v: Vector2i in plate_cols[id]:
+		if top_piece(v.x, v.y) == id:
+			return true
+	return false
 
 
 ## What a blast piece that lay on `cols` in layer `depth` breaks when it goes
@@ -791,9 +832,14 @@ func blast_area(cols: Array, depth: int) -> Array:
 
 
 ## Fog, last: `clouds` 2x2 patches of the surface, away from the caps where
-## they can be and apart from each other, never over the key.
-func _place_fog(clouds: int) -> void:
+## they can be and apart from each other, never over the key. With a `cover`
+## (a fog level), clouds side by side over that share of the egg, but for a
+## clearing in front, where play starts, and a smaller one round the back.
+func _place_fog(clouds: int, cover := 0.0) -> void:
 	fog.clear()
+	if cover > 0.0:
+		_cover_in_fog(cover)
+		return
 	if clouds <= 0:
 		return
 	var key_cells: Array = plate_cols[key_piece] if key_piece != HOLE and plate_cols.has(key_piece) else []
@@ -819,6 +865,26 @@ func _place_fog(clouds: int) -> void:
 		for cell in patch:
 			fog[cell] = n
 		n += 1
+
+
+func _cover_in_fog(cover: float) -> void:
+	var patches: Array = []   # the corner of each 2x2 patch: the egg is a whole number of them
+	for c in range(0, COLS, 2):
+		for r in range(0, ROWS, 2):
+			patches.append(Vector2i(c, r))
+	var clear := roundi(patches.size() * (1.0 - cover))
+	var back := _rng.randi_range(COLS / 2 - 3, COLS / 2 + 3)
+	for spot: Array in [[0, ceili(clear * 0.6)], [back, clear - ceili(clear * 0.6)]]:
+		var middle := Vector2(float(spot[0]) - 0.5, ROWS * 0.5 - 0.5)
+		var far := func(p: Vector2i) -> float:
+			var x := absf(fposmod(p.x + 0.5 - middle.x + COLS * 0.5, COLS) - COLS * 0.5)
+			return Vector2(x, p.y + 0.5 - middle.y).length() + p.x * 0.001 + p.y * 0.0001
+		patches.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return far.call(a) < far.call(b))
+		patches = patches.slice(int(spot[1]))
+	for n in patches.size():
+		for dc in 2:
+			for dr in 2:
+				fog[(patches[n] as Vector2i) + Vector2i(dc, dr)] = n
 
 
 ## Clears the fog over `cell` -- and, by a bomb or rock, its whole cloud --
@@ -1483,6 +1549,27 @@ func hidden_by_fog(id: int) -> bool:
 		if not covered:
 			return false   # this cell of it is in plain view
 	return under
+
+
+## Whether any of `cols` -- or a cell beside one -- is under fog.
+func near_fog(cols: Array) -> bool:
+	if fog.is_empty():
+		return false
+	for col in cols:
+		var v: Vector2i = col
+		if fog.has(v):
+			return true
+		for dir in DIRS:
+			var dv: Vector2i = dir
+			if fog.has(Vector2i(wrap_col(v.x + dv.x), v.y + dv.y)):
+				return true
+	return false
+
+
+## A drop the fog keeps the player from judging: beside or under it, and a match
+## for all they can see.
+func blind(offsets: Array, at: Vector2i, kind: int, depth: int) -> bool:
+	return near_fog(footprint_cells(offsets, at)) and could_match(offsets, at, kind, depth)
 
 
 ## Whether a drop there could match for all the player can see: each piece

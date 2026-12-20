@@ -15,9 +15,9 @@ func _ready() -> void:
 	TSProfile.boss_tutorial_seen = true
 	TSProfile.boss_fight_intro_seen = true
 	TSProfile.challenge_intro_seen = true
-	TSProfile.last_level = 61
+	TSProfile.last_level = 69
 	TSProfile.challenge_done_through = 40
-	TSProfile.boss_done_through = 25
+	TSProfile.boss_done_through = 38
 	TSProfile.is_payer = false
 	TSProfile.no_ads = false
 	super()
@@ -45,7 +45,7 @@ func _run() -> void:
 	await get_tree().create_timer(7.0).timeout
 	_on_next_pressed()
 	await get_tree().create_timer(0.5).timeout
-	_check("then the boss fight behind them (45), not level 61", is_boss_fight and current_level == 45)
+	_check("then the boss fight behind them (63), not level 69", is_boss_fight and current_level == 63)
 	_check("its stage has only scared critters", _stage.boss and TSCritterStage.BOSS.has(_stage.event if _stage.playing else "panic"))
 	# park mid-fight and come back
 	board.boss_hp -= 3
@@ -54,13 +54,13 @@ func _run() -> void:
 	_check("parked", TSSession.has_saved_game and bool(TSSession.state.get("boss_fight", false)))
 	_resume()
 	await get_tree().create_timer(0.3).timeout
-	_check("resumed: still the fight, its health kept", is_boss_fight and is_challenge and current_level == 45 and board.boss_hp == hp and _lbl_level.text == "BOSS FIGHT")
+	_check("resumed: still the fight, its health kept", is_boss_fight and is_challenge and current_level == 63 and board.boss_hp == hp and _lbl_level.text == "BOSS FIGHT")
 	TSSession.forget()
 	lose_reason = "OUT OF HEARTS"
 	_lose()
 	await get_tree().create_timer(2.0).timeout
 	var t := _texts(_lose_card)
-	_check("lose card says the real next level (61)", t.contains("Level 61"))
+	_check("lose card says the real next level (69)", t.contains("Level 69"))
 	_check("lose card offers the ad heart", (_lose_card["box"] as Node).find_child("WatchAd", true, false) != null)
 	_check("and no way past", not t.contains("On to Level"))
 	var again: Button = null
@@ -68,12 +68,12 @@ func _run() -> void:
 		if b.text == "Try Again": again = b
 	again.pressed.emit()
 	await get_tree().create_timer(0.4).timeout
-	_check("Try Again: the fight afresh", is_boss_fight and current_level == 45 and board.boss_hp == board.boss_max)
+	_check("Try Again: the fight afresh", is_boss_fight and current_level == 63 and board.boss_hp == board.boss_max)
 	_debug_win()
 	await get_tree().create_timer(7.0).timeout
 	_on_next_pressed()
 	await get_tree().create_timer(0.5).timeout
-	_check("won: on to level 61", current_level == 61 and not is_challenge and not is_boss_fight)
+	_check("won: on to level 61", current_level == 69 and not is_challenge and not is_boss_fight)
 	# level 11's boss card
 	_start_level(11)
 	await get_tree().create_timer(0.3).timeout

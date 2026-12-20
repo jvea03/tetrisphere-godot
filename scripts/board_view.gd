@@ -72,7 +72,7 @@ const TYPE_COLORS := [
 	Color(0.52, 0.80, 0.98),   # O: sky
 	Color(1.00, 0.60, 0.28),   # T: tangerine
 	Color(1.00, 0.66, 0.82),   # S (unused)
-	Color(0.98, 0.52, 0.52),   # Z (unused)
+	Color(0.90, 0.30, 0.36),   # Z: cherry
 	Color(0.56, 0.64, 0.98),   # J (unused)
 	Color(0.74, 0.60, 0.95),   # L: lilac
 	Color(0.74, 0.72, 0.78),   # blocker: pebble grey

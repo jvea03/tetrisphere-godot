@@ -2,7 +2,8 @@
 # lines `tests/sim.gd -- budget` prints, gathered in text files. A level the
 # casual bot wins under LOW_WIN of the time has too few wins to set a budget
 # by, so it gets at least the median budget of its tier. The sim is quick
-# enough to split across cores, a range of levels each:
+# enough to split across cores, a range of levels each (or a list, `44,53,61 - 100`;
+# levels not measured keep the budget they have):
 #   Godot --headless --path . --script res://tests/sim.gd -- budget 1 42 150 > b1.txt
 #   ...
 #   Godot --headless --path . --script res://tools/write_piece_budgets.gd -- b1.txt b2.txt ...
@@ -38,6 +39,11 @@ func _initialize() -> void:
 	var levels := rows.keys()
 	levels.sort()
 	var out := {}
+	# Only some levels measured: the rest keep the budgets they have.
+	var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(TSLevels.PIECE_BUDGETS))
+	if old is Dictionary:
+		for k in old:
+			out[k] = int(old[k])
 	var raised := 0
 	for lvl in levels:
 		var budget := int(rows[lvl][2])

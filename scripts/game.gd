@@ -1318,6 +1318,8 @@ func _rocks_land(targets: Array) -> void:
 	_refresh_piece()
 	_refresh_hud()
 	_crack_geodes(res)
+	if state == State.PLAYING and _blast_lesson_due():
+		_blast_card_soon()
 
 
 ## Geodes that cracked open in `res` (TSBoard.geodes) each fire a rock from
@@ -1380,6 +1382,7 @@ func _drop() -> void:
 			view.hidden_plates.clear()
 			view.rebuild()
 		var spots := board.footprint_cells(offsets, landing).map(_screen_of_cell)   # before the drop changes the surface
+		var blind := _in_thick_fog() and board.blind(offsets, landing, cur_type, was_depth)
 		res = board.place_and_resolve(offsets, landing, cur_type, _current_depth())
 		_trace("drop kind %d at %s depth %d: chain %d, pieces %d, geodes cracked %s" % [cur_type, landing, was_depth, int(res["chain"]), int(res["pieces"]), str(res.get("geode_shots", []))])
 		drops += 1
@@ -1398,6 +1401,8 @@ func _drop() -> void:
 			TSSfx.play("rainbow")
 		if int(res["chain"]) == 0:
 			var had := lives
+			if blind:
+				_free_misses += 1   # a guess the fog forced: no heart
 			_missed()
 			if lives == had:
 				_show_free_miss(spots)
@@ -1409,6 +1414,12 @@ func _drop() -> void:
 			if int(res["chain"]) >= 2:
 				_creature.react(TSCreature.Mood.HAPPY)
 	_finish_drop(res)
+
+
+## A fog level (TSLevels.is_fog_level): most of the egg is hidden, so a drop
+## beside the fog that may match for all the player can see never costs a heart.
+func _in_thick_fog() -> bool:
+	return TSLevels.is_fog_level(current_level) and not is_daily and not is_challenge and not is_boss_fight
 
 
 ## A drop that matched nothing costs a heart, and the last one loses the egg
@@ -4889,10 +4900,12 @@ func _maybe_start_tutorials() -> void:
 		_start_lock_tutorial()
 	elif not board.prisms.is_empty() and not TSProfile.prism_tutorial_seen:
 		_start_blocker_card(board.prisms.keys()[0], func() -> void: TSProfile.prism_tutorial_seen = true, "Prism stones! Only a match of the prism's own colour, popped right next to it, breaks it -- bombs and rocks just bounce off. The Any Piece counts as every colour.")
-	elif not board.charged.is_empty() and not TSProfile.blast_tutorial_seen:
-		_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "Bombs! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain!")
+	elif _blast_lesson_due():
+		_start_blast_card()
 	elif not board.fog.is_empty() and not TSProfile.fog_tutorial_seen:
 		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud.")
+	elif _in_thick_fog() and not board.fog.is_empty() and not TSProfile.thick_fog_seen:
+		_start_thick_fog_card()
 	elif TSProfile.swaps_unlocked and not TSProfile.swap_tutorial_seen:
 		_start_booster_tutorial(_btn_swap, "swap", "The Any Piece! Tap it to turn your piece into a wild block that becomes whatever it touches -- drop it by any pair to make a match. " + _booster_offer("swap", "%d to keep" % TSProfile.SWAP_UNLOCK_GRANT))
 	elif TSProfile.rocks_unlocked and not TSProfile.rocks_tutorial_seen:
@@ -4992,6 +5005,21 @@ func _start_lock_tutorial() -> void:
 	_tutorial.start(steps)
 
 
+## The first fog level: what it is, over the whole egg.
+func _start_thick_fog_card() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_face(Vector2(0, TSBoard.ROWS / 2))
+	_snap_camera()
+	_tutorial.finished.connect(func():
+		TSProfile.thick_fog_seen = true
+		TSProfile.save(), CONNECT_ONE_SHOT)
+	_tutorial.start([{"rect": func() -> Rect2: return _piece_rect(board.top_piece(0, TSBoard.ROWS / 2)),
+		"text": "Thick fog! Most of this egg is hidden. Start in the clearing and blow the fog away as you go. A guess in the fog never costs a heart."}])
+
+
 ## A new blocker's first egg: the camera turns to piece `id` and one card
 ## explains it; `seen` marks it seen.
 func _start_blocker_card(id: int, seen: Callable, text: String) -> void:
@@ -5007,16 +5035,32 @@ func _start_blocker_card(id: int, seen: Callable, text: String) -> void:
 	_tutorial.start([{"rect": func() -> Rect2: return _piece_rect(id), "text": text}])
 
 
-## A bomb piece on the surface for the bombs card to point at (any one if
-## none shows).
+## The bombs card: bombs start out buried, so it waits for the first one dug up
+## (_finish_drop), or comes at once on an egg resumed with one showing.
+func _blast_lesson_due() -> bool:
+	return not TSProfile.blast_tutorial_seen and _shown_blast_piece() != TSBoard.HOLE
+
+
+func _start_blast_card() -> void:
+	_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "Bombs! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain!")
+
+
+## A drop has just dug up the first bomb: the card, once the pieces have flown.
+const BLAST_CARD_WAIT := 0.9
+func _blast_card_soon() -> void:
+	await get_tree().create_timer(BLAST_CARD_WAIT).timeout
+	if is_inside_tree() and state == State.PLAYING and not _tutorial.visible and not _any_card_open() and not _escaping and _blast_lesson_due():
+		_start_blast_card()
+
+
+## A bomb piece on the surface for the bombs card to point at (HOLE if none shows).
 func _shown_blast_piece() -> int:
 	var ids: Array = board.charged.keys()
 	ids.sort()
 	for id in ids:
-		var v: Vector2i = board.plate_cols[id][0]
-		if board.top_piece(v.x, v.y) == id:
+		if board.shows(id):
 			return id
-	return ids[0]
+	return TSBoard.HOLE
 
 
 ## Level 1's walkthrough, hands-on: the egg is already turned to a match, the
@@ -5876,17 +5920,7 @@ func _vines_spread(id: int) -> void:
 
 ## Whether any of `cols` -- or a cell beside one -- is under fog (TSBoard.fog).
 func _near_fog(cols: Array) -> bool:
-	if board.fog.is_empty():
-		return false
-	for col in cols:
-		var v: Vector2i = col
-		if board.fog.has(v):
-			return true
-		for dir in TSBoard.DIRS:
-			var dv: Vector2i = dir
-			if board.fog.has(Vector2i(board.wrap_col(v.x + dv.x), v.y + dv.y)):
-				return true
-	return false
+	return board.near_fog(cols)
 
 
 # -- the Shell Keeper (TSLevels.is_boss) ----------------------------------------

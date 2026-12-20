@@ -763,11 +763,15 @@ func _test_levels() -> void:
 		var distinct := {}
 		for k in mix:
 			distinct[k] = true
-			mixes_ok = mixes_ok and TSLevels.PIECE_POOL.has(k)
+			mixes_ok = mixes_ok and (TSLevels.PIECE_POOL.has(k) or int(k) == TSBoard.Z and TSLevels.has_z(lvl))
 		mixes_ok = mixes_ok and distinct.size() == int(TSLevels.TIER_MIX[tier]) and mix != last_mix.get(tier, [])
 		last_mix[tier] = mix
 		seen_l = seen_l or mix.has(TSBoard.L)
 		seen_t = seen_t or mix.has(TSBoard.T)
+	var z_cells: Array = TSBoard.SHAPES[TSBoard.Z]["offsets"]
+	_check("the Z is two on top, one under the second, two along the bottom", z_cells.size() == 5 and z_cells.has(Vector2i(0, 2)) and z_cells.has(Vector2i(1, 2)) and z_cells.has(Vector2i(1, 1)) and z_cells.has(Vector2i(1, 0)) and z_cells.has(Vector2i(2, 0)))
+	var with_z := range(1, 661).filter(func(n: int) -> bool: return TSLevels.has_z(n))
+	_check("it comes in at level %d and on plenty after (%d of 660)" % [TSLevels.Z_FROM_LEVEL, with_z.size()], int(with_z[0]) == TSLevels.Z_FROM_LEVEL and with_z.size() > 120)
 	_check("Hard levels mix 3 of the %d pieces, Expert and Extreme 4 (explosives levels 3), never the same mix twice running" % TSLevels.PIECE_POOL.size(), mixes_ok and seen_l and seen_t)
 	var first := TSBoard.new()
 	first.load_dict(TSLevels.baked_board(1))
@@ -880,7 +884,12 @@ func _test_skies() -> void:
 	for level in [1, 5, 6, 10, 11, 16, 21, 25, 26, 31]:
 		names.append(TSToon.sky_for_level(level)["name"])
 	_check("every five levels the sky moves on a time of day, and cycles (%s)" % ", ".join(names),
-		names == ["Morning", "Morning", "Day", "Day", "Sunset", "Night", "Dawn", "Dawn", "Morning", "Day"])
+		names == ["Day", "Day", "Sunset", "Sunset", "Night", "Dawn", "Morning", "Morning", "Day", "Sunset"])
+	var at_night: bool = TSToon.sky_for_level(11)["name"] == "Night"
+	for n in range(1, 700):
+		if TSLevels.is_boss_fight_slot(n):
+			at_night = at_night and TSToon.sky_for_level(n)["name"] == "Night"
+	_check("every boss comes at night: level 11 and all the boss fights", at_night)
 
 
 # A ball in play written to disk comes back whole at the next launch -- the

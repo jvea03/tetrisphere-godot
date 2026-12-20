@@ -56,7 +56,7 @@ func _set_up() -> void:
 		"boss":
 			TSProfile.boss_tutorial_seen = true
 			TSProfile.boss_fight_intro_seen = true
-			_start_boss_fight(25)
+			_start_boss_fight(38)
 			wait = 0.8
 		"match":
 			wait = 1.0   # the aim step, arrow over the glow

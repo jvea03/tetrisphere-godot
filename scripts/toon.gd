@@ -376,15 +376,14 @@ static func ink(width: float, bent := false) -> ShaderMaterial:
 # sky shaders no screen position, so a quad it is.)
 ## The sky behind the egg, a day passing as the levels go by: each block of
 ## SKY_LEVELS levels has its time of day, in this order, and then round again.
+## Every boss comes at night: level 11's Keeper, and the boss fights
+## (TSLevels.BOSS_FIGHT_EVERY is one whole round of it).
 ## `top`/`bottom` are the sky's gradient, `dots` its polka dots (stars at
 ## night), `orb` the sun or moon (alpha 0: none), `light` and `ambient` tint
 ## the light on the egg a touch -- never enough to change a piece's colour --
 ## and `world` tints the crash site on Home (moonlit at night, warm at sunset).
 const SKY_LEVELS := 5
 const SKIES := [
-	{"name": "Morning", "top": Color(1.0, 0.96, 0.88), "bottom": Color(1.0, 0.88, 0.89), "grad": 0.45,
-		"dots": Color(0.99, 0.89, 0.89), "stars": 0.0, "orb": Color(1.0, 0.9, 0.66, 0.55), "orb_uv": Vector2(0.84, 0.21), "crescent": 0.0,
-		"light": Color(1.0, 0.97, 0.92), "ambient": Color(1.0, 0.92, 0.95), "world": Color(1.0, 1.0, 1.0)},
 	{"name": "Day", "top": Color(0.78, 0.9, 1.0), "bottom": Color(1.0, 0.97, 0.9), "grad": 0.1,
 		"dots": Color(0.9, 0.95, 1.0), "stars": 0.0, "orb": Color(1.0, 0.87, 0.45, 0.9), "orb_uv": Vector2(0.84, 0.21), "crescent": 0.0,
 		"light": Color(1.0, 0.99, 0.95), "ambient": Color(0.95, 0.96, 1.0), "world": Color(1.0, 1.0, 1.0)},
@@ -397,6 +396,9 @@ const SKIES := [
 	{"name": "Dawn", "top": Color(0.78, 0.74, 0.96), "bottom": Color(1.0, 0.85, 0.76), "grad": 0.15,
 		"dots": Color(0.9, 0.84, 0.99), "stars": 0.0, "orb": Color(1.0, 0.8, 0.6, 0.75), "orb_uv": Vector2(0.84, 0.21), "crescent": 0.0,
 		"light": Color(1.0, 0.95, 0.92), "ambient": Color(1.0, 0.92, 0.96), "world": Color(0.98, 0.93, 0.96)},
+	{"name": "Morning", "top": Color(1.0, 0.96, 0.88), "bottom": Color(1.0, 0.88, 0.89), "grad": 0.45,
+		"dots": Color(0.99, 0.89, 0.89), "stars": 0.0, "orb": Color(1.0, 0.9, 0.66, 0.55), "orb_uv": Vector2(0.84, 0.21), "crescent": 0.0,
+		"light": Color(1.0, 0.97, 0.92), "ambient": Color(1.0, 0.92, 0.95), "world": Color(1.0, 1.0, 1.0)},
 ]
 
 
@@ -412,8 +414,8 @@ const CHALLENGE_SKY := {"name": "Challenge", "top": Color(0.36, 0.26, 0.62), "bo
 	"light": Color(1.0, 0.95, 0.92), "ambient": Color(0.95, 0.88, 1.0), "world": Color(0.82, 0.7, 0.9)}
 
 
-## The sky for a level: levels 1-5 morning, 6-10 day, 11-15 sunset, 16-20
-## night, 21-25 dawn, then morning again from 26.
+## The sky for a level: levels 1-5 day, 6-10 sunset, 11-15 night,
+## 16-20 dawn, 21-25 morning, then day again from 26.
 static func sky_for_level(level: int) -> Dictionary:
 	return SKIES[(maxi(level, 1) - 1) / SKY_LEVELS % SKIES.size()]
 

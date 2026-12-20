@@ -33,6 +33,23 @@ func _initialize() -> void:
 		_probe(levels, int(args[2]), int(args[3]) if args.size() > 3 else 24)
 		quit()
 		return
+	# `-- bossprobe 38,63 6 40`: those fights on each of their first 6 eggs, to pick TSLevels.BOSS_FIGHT_SHIFT.
+	if args.size() >= 4 and args[0] == "bossprobe":
+		for after_s in args[1].split(",", false):
+			var after := int(after_s)
+			var rules := TSLevels.boss_fight_rules(after)
+			for shift in int(args[2]):
+				var wins := 0
+				for t in int(args[3]):
+					var egg := TSBoard.new()
+					egg.generate(TSLevels.boss_fight_seed(after, shift), rules)
+					var rng := RandomNumberGenerator.new()
+					rng.seed = after * 7919 + t
+					if bool(_play(egg, TSLevels.BOSS_FIGHT_TIER, rules, rng, CASUAL, TSLevels.BOSS_PIECES)["win"]):
+						wins += 1
+				print("BOSSPROBE %d egg %d: %d%%" % [after, shift, roundi(100.0 * wins / int(args[3]))])
+		quit()
+		return
 	# `-- boss 100 8,10,12 4 40 0`: the Shell Keeper's level with each health
 	# (and that many weak spots), played 40 times by the casual bot with a
 	# piece budget (0: none) -- win rate, drops a win takes, and the health it
@@ -136,7 +153,11 @@ func _initialize() -> void:
 	# wins (see _budget_outcome) -- with the drops its wins take (median, 90th
 	# percentile, most). For TSLevels.PIECE_BUDGET.
 	if args.size() >= 3 and args[0] == "budget":
-		for lvl in range(int(args[1]), int(args[2]) + 1):
+		# `-- budget 44,53,66 - 100`: just those levels.
+		var wanted: Array = range(int(args[1]), int(args[2]) + 1)
+		if args[1].contains(","):
+			wanted = Array(args[1].split(",", false)).map(func(s: String) -> int: return int(s))
+		for lvl: int in wanted:
 			var n := int(args[3]) if args.size() > 3 else 100
 			var plays: Array = []
 			var win_drops: Array = []
@@ -474,9 +495,10 @@ func _play(board: TSBoard, tier: int, rules: Dictionary, rng: RandomNumberGenera
 					break
 		bought = false
 		var at := _best_move(board, type_id, rng, candidates, escape)
+		var blind := rules.has("fog_cover") and board.blind(TSBoard.SHAPES[type_id]["offsets"], at, type_id, board.landing_depth(TSBoard.SHAPES[type_id]["offsets"], at))
 		var res := board.place_and_resolve(TSBoard.SHAPES[type_id]["offsets"], at, type_id)
 		board.resolve_geode_shots(res)   # a geode's rock lands at once here: no flight to show
-		if int(res["pieces"]) == 0:
+		if int(res["pieces"]) == 0 and not blind:   # a guess in thick fog costs no heart
 			misses += 1
 			miss_turns.append(turn)
 		if board.has_escape(escape):
@@ -547,6 +569,13 @@ func _best_move(board: TSBoard, type_id: int, rng: RandomNumberGenerator, candid
 			s += 300 if probe.key_piece == TSBoard.HOLE else (_cover(board, board.key_piece) - _cover(probe, probe.key_piece)) * 30
 		if bool(res["overload"]):
 			s -= 500
+		# In thick fog it can only guess where it doesn't see a match for itself.
+		if board.fog.size() > 30:
+			var depth := board.landing_depth(offsets, at)
+			if board.blind(offsets, at, type_id, depth):
+				var seen := board.match_preview(offsets, at, type_id, depth).filter(func(p: int) -> bool: return not board.hidden_by_fog(p))
+				if seen.size() < TSBoard.MIN_MATCH - 1:
+					s = 30 + rng.randi_range(0, 30)
 		if s > best_score:
 			best_score = s
 			best = at

@@ -331,9 +331,9 @@ A cute, hand-drawn style, all in `scripts/toon.gd` (`TSToon`):
   seams, rounded and inked only round its own outline.
 - **Paper background:** cream warming to pink, with faint polka dots and
   grain, on a quad behind the ball, so it stays put as the ball turns. **A day
-  passes as you play:** every ten levels the sky moves on -- morning (1-10),
-  day, sunset, a starry night with a crescent moon, dawn (41-50) -- and round
-  again from 51 (`TSToon.SKIES`), with a sun or moon and the light on the egg
+  passes as you play:** every five levels the sky moves on -- day (1-5),
+  sunset, a starry night with a crescent moon (11-15), dawn, morning (21-25) --
+  and round again from 26, so that every boss comes at night (`TSToon.SKIES`), with a sun or moon and the light on the egg
   tinted a touch to match; piece colours never change. **Home matches it:**
   the crash site's sky takes the time of day of the player's current level
   -- the same colours, sun or crescent moon, and stars at night -- and the
@@ -406,6 +406,9 @@ A cute, hand-drawn style, all in `scripts/toon.gd` (`TSToon`):
   of three on a stem of two) -- and **Expert and Extreme any
   four**, each level taking the next combination in turn (`TSLevels.tier_mix`)
   so no two in a row match.
+  From level 44 the **big Z** (cherry red, five blocks: two on top, one in the
+  middle, two along the bottom) takes the place of a five-block piece on every
+  other mixed level (`TSLevels.Z_FROM_LEVEL`, `has_z`).
   Every piece a level deals is also tiled into its shell,
   so each has somewhere to match from the first drop. The plus is not a
   Tetris piece; like every piece here it never rotates. Three early levels
@@ -500,6 +503,14 @@ A cute, hand-drawn style, all in `scripts/toon.gd` (`TSToon`):
   can share an egg with other blockers (`TSLevels.FOG_FROM_LEVEL`,
   `FOG_COUNT`). The sim's bot sees through fog, so its numbers for fog
   levels run a little kind.
+- **Fog levels and vine levels** (`TSLevels.is_fog_level`, `is_vine_level`):
+  an egg with 80% of it under fog, but for a clearing in front where play
+  starts (level 114, then every 20), or with half of it wrapped in vines from
+  the start (level 61, then every 20), and no other blocker. In thick fog a
+  drop the player can't judge never costs a heart (`TSBoard.blind`); the sim's
+  bot guesses there too.
+- **Bombs start buried:** no piece on the top layer has one, so they are dug
+  up, and their lesson waits for the first one uncovered.
 - **A new blocker's first egg is a breather** (levels 50, 100, 150, 200): it plays at Intermediate at
   most (`TSLevels.difficulty_for_level`), with 2 of the blocker
   (`INTRO_COUNT`), a friendlier deal (`INTRO_BIAS`) and a lesson card -- level

@@ -126,8 +126,18 @@ const PRISM_COUNT := [2, 2, 2, 3, 3]
 ## clouds. It only hides colours, so it may share an egg with other blockers.
 const FOG_FROM_LEVEL := PRISM_FROM_LEVEL + BLOCKER_GAP
 const FOG_COUNT := [1, 1, 1, 2, 2]
+## Fog levels and vine levels: an egg under FOG_LEVEL_COVER of fog, or with
+## VINE_LEVEL_COVER of it wrapped in vines, from the start, and no other
+## blocker. Each comes every COVER_EVERY levels, the first soon after its
+## blocker's own lesson. In thick fog a guess costs no heart (game.gd
+## _in_thick_fog).
+const COVER_EVERY := 20
+const VINE_LEVEL_FROM := 61
+const VINE_LEVEL_COVER := 0.5
+const FOG_LEVEL_FROM := 114
+const FOG_LEVEL_COVER := 0.8
 ## Bombs (TSBoard.charged), a blocker: from BLAST_FROM_LEVEL on every third
-## level, about one coloured piece in ten (BLAST_SHARE), in any layer, carries
+## level, about one coloured piece in ten (BLAST_SHARE), in any layer but the top one, carries
 ## a little bomb that blows up what is round it when it breaks, setting off the
 ## next. Like fog it may share an egg with other blockers.
 const BLAST_FROM_LEVEL := FOG_FROM_LEVEL + BLOCKER_GAP
@@ -243,7 +253,7 @@ static func tier_name(level: int) -> String:
 static func seed_for_level(level: int) -> int:
 	if is_explosive(level):
 		return shifted_seed(level, int(EXPLOSIVE_SHIFT.get(level, 0)))
-	return shifted_seed(level, int(SEED_SHIFT.get(level, 0)))
+	return shifted_seed(level, int(SEED_SHIFT.get(level, LATE_SHIFT.get(level, 0))))
 
 
 static func base_seed(level: int) -> int:
@@ -267,6 +277,12 @@ static func shifted_seed(level: int, shift: int) -> int:
 ## 525, 560, 615, 655), and every explosives level's piece budget redone.
 ## Past 660, a level plays its own egg.
 const EXPLOSIVE_SHIFT := {20: 2, 25: 1, 30: 8, 35: 0, 40: 6, 45: 3, 55: 2, 60: 2, 65: 0, 75: 7, 80: 2, 85: 8, 95: 3, 105: 4, 115: 5, 120: 4, 125: 2, 135: 3, 140: 4, 145: 5, 149: 2, 155: 7, 160: 8, 165: 4, 169: 7, 175: 0, 180: 2, 185: 1, 189: 6, 195: 3, 200: 5, 205: 0, 209: 5, 215: 2, 220: 4, 225: 2, 229: 0, 235: 1, 240: 3, 245: 1, 249: 3, 255: 7, 260: 5, 265: 3, 269: 0, 275: 2, 280: 6, 285: 6, 289: 5, 295: 3, 300: 2, 305: 5, 309: 4, 315: 8, 320: 7, 325: 7, 329: 1, 335: 0, 340: 4, 345: 3, 349: 8, 355: 3, 360: 4, 365: 2, 369: 4, 375: 6, 380: 2, 385: 0, 389: 4, 395: 5, 400: 2, 405: 3, 409: 4, 415: 8, 420: 7, 425: 2, 429: 4, 435: 1, 440: 2, 445: 0, 449: 4, 455: 7, 460: 2, 465: 3, 469: 0, 475: 0, 480: 8, 485: 7, 489: 3, 495: 1, 500: 8, 505: 5, 509: 4, 515: 8, 520: 1, 525: 5, 529: 0, 535: 2, 540: 3, 545: 6, 549: 0, 555: 1, 560: 5, 565: 2, 569: 4, 575: 7, 580: 4, 585: 0, 589: 3, 595: 7, 600: 6, 605: 2, 609: 0, 615: 8, 620: 5, 625: 2, 629: 3, 635: 2, 640: 3, 645: 5, 649: 1, 655: 7, 660: 1}
+
+
+## Which egg each of these plays, as SEED_SHIFT: levels that became a wall with
+## the Z or with their bombs buried, and the fog and vine levels (picked nearest
+## 30% for the casual bot). Not in SEED_SHIFT, which keeps the Z away (_with_z).
+const LATE_SHIFT := {61: 6, 78: 1, 81: 7, 101: 8, 107: 1, 134: 3, 138: 7, 141: 5, 154: 5, 167: 6, 173: 2, 174: 2, 181: 3, 194: 1, 198: 8, 201: 1, 207: 4, 210: 1, 214: 5, 216: 3, 221: 2, 234: 4, 241: 8, 261: 3, 274: 6, 276: 3, 281: 8, 287: 3, 290: 8, 294: 7, 301: 3, 306: 5, 313: 6, 314: 8, 321: 5, 334: 1, 341: 1, 350: 2, 354: 2, 361: 6, 366: 5, 381: 7, 384: 5, 396: 4, 401: 6, 407: 2, 421: 5, 423: 3, 426: 3, 434: 7, 441: 4, 447: 4, 454: 7, 456: 4, 461: 8, 470: 5, 481: 3, 483: 3, 484: 6, 494: 6, 501: 1, 504: 1, 507: 7, 510: 1, 514: 1, 521: 8, 538: 5, 541: 3, 554: 3, 561: 3, 564: 8, 574: 4, 576: 8, 581: 7, 587: 8, 594: 5, 598: 2, 601: 8, 610: 2, 621: 3, 627: 2, 634: 3, 641: 3, 643: 4, 647: 5, 654: 1, 656: 5}
 
 
 const SEED_SHIFT := {
@@ -407,7 +423,36 @@ static func tier_mix(level: int) -> Array:
 	for l in range(1, level):
 		if _planned_tier(l) == tier:
 			before += 1
-	return combos[before % combos.size()]
+	return _with_z(level, before, combos[before % combos.size()])
+
+
+## The big Z comes in at level Z_FROM_LEVEL, once the L and the T are old
+## friends. It isn't in PIECE_POOL -- one more there would hand every level
+## above Intermediate another mix than the one it was tuned with. It takes the
+## place of a five-cell piece (the plus, L or T, in turn) on every other level
+## that mixes pieces, so a mix stays about as hard. Levels whose egg was picked
+## by hand (SEED_SHIFT, SOFTENED), explosives levels and the first level of a
+## new blocker keep their own pieces.
+const Z_FROM_LEVEL := 44
+const Z_TURN := 0
+
+
+static func has_z(level: int) -> bool:
+	return rules_for_level(level)["pieces"].has(TSBoard.Z)
+
+
+## `mix`, the `turn`th of its tier, with the Z in it if it's a level for it.
+static func _with_z(level: int, turn: int, mix: Array) -> Array:
+	@warning_ignore("integer_division")
+	var round_of := turn / _combos(mix.size()).size()   # the mixes that had no Z have it the next time round
+	if level < Z_FROM_LEVEL or (turn + round_of) % 2 != Z_TURN or SEED_SHIFT.has(level) or is_debut(level) or is_explosive(level) or is_boss(level):
+		return mix
+	var fives := mix.filter(func(k: int) -> bool: return k in [TSBoard.PLUS, TSBoard.L, TSBoard.T])
+	if fives.is_empty():
+		return mix
+	@warning_ignore("integer_division")
+	var out: int = fives[(turn / 2) % fives.size()]
+	return mix.map(func(k: int) -> int: return TSBoard.Z if k == out else k)
 
 
 ## The two pieces a Beginner level from BEGINNER_MIX_FROM on is built from.
@@ -547,6 +592,14 @@ static func rules_for_level(level: int) -> Dictionary:
 		rules["boss_spots"] = BOSS_SPOTS
 		rules["boss_hp"] = BOSS_LESSON_HP
 		return rules
+	if is_fog_level(level) or is_vine_level(level):
+		for k in ["ties", "tie_layers", "geodes", "vines", "locks", "prisms", "fog", "charges"]:
+			rules.erase(k)
+		if is_fog_level(level):
+			rules["fog_cover"] = FOG_LEVEL_COVER
+		else:
+			rules["vine_cover"] = VINE_LEVEL_COVER
+		return rules   # and no landscape
 	if is_explosive(level):
 		for k in ["ties", "tie_layers", "geodes", "vines", "locks", "prisms", "fog"]:
 			rules.erase(k)
@@ -727,8 +780,8 @@ static func challenge_seed(after: int) -> int:
 ## Keeper starts on BOSS_FIGHT_HP and gains BOSS_FIGHT_HP_STEP every fourth
 ## fight, up to BOSS_FIGHT_HP_MAX (the casual bot, with no boosters, wins
 ## 10-60% of a fight at 10, by the fight's pieces: `tests/sim.gd -- bossfight`).
-const BOSS_FIGHT_FIRST_AFTER := 25
-const BOSS_FIGHT_EVERY := 20
+const BOSS_FIGHT_FIRST_AFTER := 38
+const BOSS_FIGHT_EVERY := 25   # once each round of the day (TSToon.SKIES), always at night
 const BOSS_FIGHT_TIER := 4   # Extreme
 const BOSS_FIGHT_HP := 10
 const BOSS_FIGHT_HP_STEP := 1
@@ -772,8 +825,14 @@ static func boss_fight_rules(after: int) -> Dictionary:
 	return rules
 
 
-static func boss_fight_seed(after: int) -> int:
-	return hash("tetrisphere_boss_%d" % after)
+## Which egg a boss fight plays, as SEED_SHIFT does for levels.
+const BOSS_FIGHT_SHIFT := {38: 2, 113: 4, 138: 1, 163: 3, 188: 3}
+
+
+static func boss_fight_seed(after: int, shift := -1) -> int:
+	if shift < 0:
+		shift = int(BOSS_FIGHT_SHIFT.get(after, 0))
+	return hash("tetrisphere_boss_%d" % after) if shift == 0 else hash("tetrisphere_boss_%d_egg_%d" % [after, shift])
 
 
 # The rules every level shares. This is Beginner's; rules_for_tier swaps in
@@ -855,6 +914,16 @@ static func has_fog(level: int) -> bool:
 	return level >= FOG_FROM_LEVEL and (level - FOG_FROM_LEVEL) % 3 == 0
 
 
+## Whether this is a fog level (see FOG_LEVEL_FROM).
+static func is_fog_level(level: int) -> bool:
+	return level >= FOG_LEVEL_FROM and (level - FOG_LEVEL_FROM) % COVER_EVERY == 0
+
+
+## Whether this is a vine level (see VINE_LEVEL_FROM).
+static func is_vine_level(level: int) -> bool:
+	return level >= VINE_LEVEL_FROM and (level - VINE_LEVEL_FROM) % COVER_EVERY == 0
+
+
 ## Whether this level's egg has bombs (see BLAST_FROM_LEVEL).
 static func has_blasts(level: int) -> bool:
 	return level >= BLAST_FROM_LEVEL and (level - BLAST_FROM_LEVEL) % 3 == 0
@@ -862,7 +931,7 @@ static func has_blasts(level: int) -> bool:
 
 ## Whether this level is an explosives level (see EXPLOSIVE_FROM_LEVEL).
 static func is_explosive(level: int) -> bool:
-	if level < EXPLOSIVE_FROM_LEVEL - 1 or is_debut(level) or is_boss(level) or difficulty_for_level(level) == DIFF_EXTREME:
+	if level < EXPLOSIVE_FROM_LEVEL - 1 or is_debut(level) or is_boss(level) or is_fog_level(level) or is_vine_level(level) or difficulty_for_level(level) == DIFF_EXTREME:
 		return false
 	if level % BLOCKER_EVERY == 0:
 		return level >= EXPLOSIVE_FROM_LEVEL
