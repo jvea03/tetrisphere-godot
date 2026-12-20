@@ -14,7 +14,7 @@ extends Control
 ## haul's rounds.
 ##
 ## Each log or rock broken, the next is picked at random, and it gets harder:
-## faster every one, then (TIMING_AT) the marker stops keeping a steady pace,
+## faster every one and with a smaller sweet spot, then (TIMING_AT) the marker stops keeping a steady pace,
 ## racing through the middle and dawdling at the ends, then (RANDOM_AT) each
 ## sweep goes at its own speed. One miss ends the round, as does the mine
 ## running out: each one is taken out of the mine (TSProfile.take_mine_piece),
@@ -35,12 +35,12 @@ const PILE_ROWS := 9                      # at its biggest (45 places; more land
 const PIECE_SCALE := 1.45
 const FLY_SECONDS := 0.45                 # from the log or rock to the pile
 
-const BASE_SPEED := 0.55       # bar lengths a second, at the start
+const BASE_SPEED := 0.8        # bar lengths a second, at the start
 const SPEED_STEP := 0.06       # more each one broken
 const MAX_SPEED := 1.9
 const ROCK_SPEED := 1.2         # a rock's marker runs this much faster than a log's
-const ZONE := 0.13             # the sweet spot's half width, as a share of the bar
-const ZONE_STEP := 0.004       # narrower each one broken
+const ZONE := 0.2              # the sweet spot's half width, as a share of the bar
+const ZONE_STEP := 0.01        # narrower each one broken
 const MIN_ZONE := 0.07
 const TIMING_AT := 5           # from here the marker races through the middle
 const RANDOM_AT := 10          # from here each sweep has its own speed

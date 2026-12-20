@@ -139,6 +139,8 @@ func _test_harder() -> void:
 	_check("the marker runs a little faster for a rock than a log", is_equal_approx(_game.speed(), log_speed * TSMineGame.ROCK_SPEED))
 	var slow := _game.speed()
 	var wide := _game.zone()
+	_game.total = 100
+	_check("the green starts wide and shrinks to its smallest (%.2f -> %.2f)" % [wide, _game.zone()], is_equal_approx(wide, TSMineGame.ZONE) and is_equal_approx(_game.zone(), TSMineGame.MIN_ZONE))
 	_game.total = TSMineGame.TIMING_AT
 	_check("faster and narrower with every one broken (%.2f -> %.2f)" % [slow, _game.speed()], _game.speed() > slow and _game.zone() < wide)
 	# Eased: the marker covers more ground through the middle than at the ends.
