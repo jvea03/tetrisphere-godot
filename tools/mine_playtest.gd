@@ -1,8 +1,8 @@
 # Playtest for the mine's bonus round (TSMineGame). Open
 # tools/mine_playtest.tscn in Godot and press F6 (Run Current Scene): Home
 # opens on a throwaway profile (your real save is not touched) with the mine
-# full and the bonus round ready, and the Mine popup opens by itself. Tap
-# "Bonus: chop & mine!" to play.
+# full and the bonus round ready, and the Mine popup opens by itself. The
+# game is right there: the first tap starts a round.
 #
 # After a round, press R to get the three rounds back (no 6-hour wait) and reopen
 # the popup with a full mine. Press Esc to quit.

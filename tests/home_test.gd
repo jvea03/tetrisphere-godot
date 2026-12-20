@@ -109,20 +109,47 @@ func _run() -> void:
 	mats = TSProfile.materials
 	_collect_mine()
 	_check("the mine's node empties it into materials (+%d)" % held, held > 0 and TSProfile.materials == mats + held and materials_label.text == TSProfile.fmt_wallet(TSProfile.materials))
-	# The bonus rounds in its popup: three, one after another, the total adding up.
+	# The bonus rounds in its popup: no button, the game is right there; three,
+	# one after another, the total adding up.
 	TSProfile.mine_bonus_no_wait = false
+	TSProfile.mine_bonus_played = 0
 	_refresh_mine_bonus()
-	var bonus: Button = _mine["bonus"]
+	var bonus: Label = _mine["bonus"]
 	var game: TSMineGame = _mine["game"]
-	_check("the mine's popup offers three bonus rounds", not bonus.disabled and bonus.text.ends_with("(3/3)"))
+	_check("the mine opens with the game ready to play (%s)" % bonus.text, game.visible and game.playing and game.waiting and bonus.text.ends_with("3/3"))
+	_check("and looking uses no round", TSProfile.mine_bonus_left() == 3)
 	for i in 3:
-		_on_mine_bonus()
-		game.kind = "log"
+		_mine["again"] = 0
+		_next_mine_round()
+		_check("a round waits, starting with a log", game.waiting and game.kind == "log")
 		game.pos = 0.5
 		game._press()
+		_check("its first tap counts, and uses the round", game.total == 1 and TSProfile.mine_bonus_left() == 2 - i)
 		game._miss()
-	_check("after three rounds it waits for the reset (%s)" % bonus.text, bonus.visible and bonus.disabled and TSProfile.mine_bonus_left() == 0)
+	_mine["again"] = 0
+	_next_mine_round()
+	_check("after three rounds it says when to come back (%s)" % bonus.text, not game.playing and bonus.text.begins_with("Come back in") and TSProfile.mine_bonus_left() == 0)
 	_check("and the popup counts the haul and all three rounds", TSProfile.materials == mats + held + 3 and (_mine["body"] as Label).text == "+%d materials collected!" % (held + 3))
+	_collect_mine()
+	_check("opened with none left, no game, just when to come back", not game.visible and (_mine["art"] as Control).visible and bonus.text.begins_with("Come back in"))
+	TSProfile.mine_bonus_at -= TSProfile.MINE_BONUS_RESET_SECONDS
+	_tick()
+	_check("the rounds come back while it's open: the game appears", game.visible and game.waiting)
+	game.stop()
+	# Nothing in the mine yet: the popup still opens, and the rounds left can be played.
+	TSProfile.mine_bonus_at = TSProfile._now_unix()
+	TSProfile.mine_bonus_played = 1
+	_collect_mine()
+	_check("an empty mine still offers the rounds left (%s)" % bonus.text, TSProfile.mine_stored() == 0 and (_mine["root"] as CanvasItem).visible and game.waiting and bonus.text.ends_with("2/3") and not (_mine["ad"] as Button).visible)
+	mats = TSProfile.materials
+	game.pos = 0.5
+	game._press()
+	game._miss()
+	_check("and they pay", TSProfile.materials == mats + 1 and (_mine["body"] as Label).text == "+1 materials collected!")
+	(_mine["done"] as Button).pressed.emit()
+	_mine["again"] = 0
+	_next_mine_round()
+	_check("closed, no new round starts", not game.playing)
 
 	# The reasons a build can't start.
 	TSProfile.materials = 0

@@ -78,6 +78,13 @@ func _test_offer() -> void:
 	_check("and with no room no round starts", not TSProfile.mine_bonus_open())
 	TSProfile.collect_mine()
 	_check("emptied, it starts over with the whole cap", TSProfile.mine_ahead == 0 and TSProfile.mine_room() == cap)
+	# Everything it can hold dug out early: six hours on it is square, not stuck.
+	while TSProfile.take_mine_piece():
+		pass
+	TSProfile.mine_since = now - 7 * 3600
+	_check("all dug out, the full mine has nothing to give", TSProfile.mine_stored() == 0 and TSProfile.mine_room() == 0)
+	TSProfile.collect_mine()
+	_check("and tapped, it starts again rather than stay stuck", TSProfile.mine_room() == cap and TSProfile.mine_ahead == 0)
 
 
 func _fresh(kind: String) -> void:
@@ -133,47 +140,40 @@ func _test_rock() -> void:
 
 func _test_harder() -> void:
 	_game.start()
-	_game.kind = "log"
-	var log_speed := _game.speed()
-	_game.kind = "rock"
-	_check("the marker runs a little faster for a rock than a log", is_equal_approx(_game.speed(), log_speed * TSMineGame.ROCK_SPEED))
-	var slow := _game.speed()
 	var wide := _game.zone()
+	_game.total = 5
+	_check("the green shrinks with each one broken (%.2f -> %.2f)" % [wide, _game.zone()], _game.zone() < wide)
 	_game.total = 100
-	_check("the green starts wide and shrinks to its smallest (%.2f -> %.2f)" % [wide, _game.zone()], is_equal_approx(wide, TSMineGame.ZONE) and is_equal_approx(_game.zone(), TSMineGame.MIN_ZONE))
-	_game.total = TSMineGame.TIMING_AT
-	_check("faster and narrower with every one broken (%.2f -> %.2f)" % [slow, _game.speed()], _game.speed() > slow and _game.zone() < wide)
-	# Eased: the marker covers more ground through the middle than at the ends.
-	_game._phase = 0.02
-	_game._dir = 1.0
-	var a := _game.pos
-	_game._move(0.01)
-	_game._move(0.01)
-	var near_end := absf(_game.pos - _game.pos)
-	var p0 := 0.5 - 0.5 * cos(_game._phase)
-	_game._move(0.01)
-	near_end = absf((0.5 - 0.5 * cos(_game._phase)) - p0)
-	_game._phase = PI * 0.5
-	var m0 := 0.5 - 0.5 * cos(_game._phase)
-	_game._move(0.01)
-	var mid := absf((0.5 - 0.5 * cos(_game._phase)) - m0)
-	_check("then the timing changes: fast through the middle, slow at the ends", mid > near_end * 3.0 and a >= 0.0)
-	_game.total = TSMineGame.RANDOM_AT
-	var speeds := {}
-	for i in 20:
-		_game._turn()
-		speeds[snappedf(_game._sweep_speed, 0.01)] = true
-	_check("then each sweep has a speed of its own (%d different)" % speeds.size(), speeds.size() > 3)
+	_check("from wide to its smallest (%.2f)" % _game.zone(), is_equal_approx(wide, TSMineGame.ZONE) and is_equal_approx(_game.zone(), TSMineGame.MIN_ZONE))
+	var steps := {}
+	for n in [0, 5, 10, 100]:
+		for k in ["log", "rock"]:
+			_game.total = n
+			_game.kind = k
+			for from in [0.1, 0.5, 0.8]:
+				_game.pos = from
+				_game._dir = 1.0
+				_game._move(0.01)
+				steps[snappedf(_game.pos - from, 0.0001)] = true
+	_check("the marker keeps one speed throughout, logs and rocks alike (%s)" % str(steps.keys()), steps.size() == 1)
+	_game.stop()
 
 
 func _test_next() -> void:
 	var kinds := {}
 	for i in 30:
 		_fresh("log")
+		_game.total = TSMineGame.MOSTLY_LOGS
 		_game._press()
 		_game._process(TSMineGame.BREAK_SECONDS + 0.05)
 		kinds[_game.kind] = true
-	_check("after each one, the next is a log or a rock at random", kinds.has("log") and kinds.has("rock") and _game.pos <= 0.1)
+	_check("once going, the next is a log or a rock at random", kinds.has("log") and kinds.has("rock") and _game.pos <= 0.1)
+	_game.total = 0
+	_check("a round starts with logs only", _game.rock_chance() == 0.0)
+	_game.total = TSMineGame.ONLY_LOGS
+	var some := _game.rock_chance()
+	_game.total = TSMineGame.MOSTLY_LOGS
+	_check("then mostly logs, then as many rocks", some > 0.0 and some < 0.5 and _game.rock_chance() == 0.5)
 	_game.stop()
 
 
@@ -198,7 +198,7 @@ func _test_pile() -> void:
 	var inside := true
 	for i in 200:
 		var at := _game._pile_at(i)
-		inside = inside and at.x > 320.0 and at.x < TSMineGame.W - 8.0 and at.y > 80.0 and at.y < 245.0
-	_check("however big, it stays clear of the count and the edges", inside)
+		inside = inside and at.x > 304.0 and at.x < TSMineGame.W - 8.0 and at.y - 16.0 > TSMineGame.SIGN.end.y and at.y + 16.0 < TSMineGame.SCENE.end.y
+	_check("however big, it stays clear of the rock, the sign and the edges", inside)
 	_game.clear_pile()
 	_check("a new haul starts with no pile", _game.pile.is_empty())

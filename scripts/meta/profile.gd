@@ -1390,6 +1390,11 @@ static func is_mine_full() -> bool:
 static func collect_mine() -> int:
 	var n := mine_stored()
 	if n <= 0:
+		if mine_ahead > 0 and is_mine_full():
+			# All it has made had been dug out early: that is paid back, and it starts again.
+			mine_ahead = maxi(mine_ahead - _mine_made(), 0)
+			mine_since = _now_unix()
+			save()
 		return 0
 	mine_ahead = 0
 	add_materials(n)

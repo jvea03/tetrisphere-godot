@@ -805,12 +805,12 @@ Your camp and ship are built on Home -- tap the plus signs at the crash site. | 
 Bomb x%d | Bomba x%d | Bombe x%d
 Any Piece x%d | Comodín x%d | Joker x%d
 Rocks x%d | Rocas x%d | Rochers x%d
-Bonus: chop & mine! | Bonus: ¡corta y pica! | Bonus : coupe et creuse !
+Rounds left: %s | Rondas restantes: %s | Manches restantes : %s
 Missed! Round over. | ¡Fallaste! Ronda terminada. | Raté ! Manche terminée.
 Tap in the middle to chop! | ¡Toca en el centro para cortar! | Touche au milieu pour couper !
 Hold... let go in the middle! | Mantén... ¡suelta en el centro! | Tiens... lâche au milieu !
 Press in the middle, hold, let go in the middle! | Pulsa en el centro, mantén y suelta en el centro. | Appuie au milieu, tiens, lâche au milieu !
-Next bonus in %s | Próximo bonus en %s | Prochain bonus dans %s
-The mine is full | La mina está llena | La mine est pleine
+Come back in %s for more rounds! | ¡Vuelve en %s para más rondas! | Reviens dans %s pour d'autres manches !
+Nothing in the mine yet | Aún no hay nada en la mina | Rien dans la mine pour l'instant
 %s left in the mine | Quedan %s en la mina | Encore %s dans la mine
 The mine is used up for now! | ¡La mina está agotada por ahora! | La mine est vide pour l'instant !

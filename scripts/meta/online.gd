@@ -43,6 +43,10 @@ var received: Array = []        # stickers waiting to be shown: {from, name, ava
 var _stickers_at := -1.0e9
 var _pushed := {}               # board id -> the stars last written
 var last_error := ""
+const RETRY_SECONDS := 20.0
+var retry_seconds := RETRY_SECONDS   # tests shorten it
+var _no_connection := false     # the last call never reached the server
+var _retrying := false          # a catch_up is on its way
 
 
 func enabled() -> bool:
@@ -115,9 +119,33 @@ func push(board: String, stars: int) -> void:
 	_call("PATCH", "%s/boards/%s/entries/%s" % [DOCS, board, uid_placeholder()], {"fields": to_fields(fields)}, func(ok: bool, _data: Variant) -> void:
 		if not ok:
 			_pushed.erase(board)
+			if _no_connection:
+				_retry_later()   # a refusal (the rules) would only be refused again
 		elif not TSProfile.boards_joined.has(board):
 			TSProfile.boards_joined.append(board)   # only boards played online can pay a prize
 			TSProfile.save())
+
+
+## Sends what the boards have not got yet: stars won offline, as soon as the
+## connection is back (_retry_later), or when Home opens, for a player who closed
+## the game while offline. What has already been written this run is not sent again.
+func catch_up() -> void:
+	if fake() or not enabled():
+		return
+	TSProfile.push_boards()
+	if TSSnowball.is_live() and TSSnowball.week == TSSnowball._week_now():
+		TSSnowball.push_board(true)
+	push_invite_level()
+
+
+## A row could not be sent: tries again in a moment, for as long as it takes.
+func _retry_later() -> void:
+	if _retrying:
+		return
+	_retrying = true
+	get_tree().create_timer(retry_seconds).timeout.connect(func() -> void:
+		_retrying = false
+		catch_up())
 
 
 ## Fetches a board's top TOP_N (if it isn't fresh), then boards_changed.
@@ -697,6 +725,7 @@ func _send(method: String, url: String, body: Variant, done: Callable) -> void:
 	var asked := Time.get_unix_time_from_system()
 	http.request_completed.connect(func(result: int, code: int, h: PackedStringArray, bytes: PackedByteArray) -> void:
 		http.queue_free()
+		_no_connection = result != HTTPRequest.RESULT_SUCCESS
 		if result == HTTPRequest.RESULT_SUCCESS and not TSClock.synced:
 			TSClock.read_headers(h, asked)   # any reply tells the time
 		if code == 401:
@@ -724,6 +753,7 @@ func _sign_in() -> void:
 	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, bytes: PackedByteArray) -> void:
 		http.queue_free()
 		_signing_in = false
+		_no_connection = result != HTTPRequest.RESULT_SUCCESS
 		var data: Variant = TSAnalytics.parse_json(bytes.get_string_from_utf8())
 		if result != HTTPRequest.RESULT_SUCCESS or code != 200 or not data is Dictionary:
 			last_error = "sign-in %d" % code

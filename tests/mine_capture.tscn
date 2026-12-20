@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://tests/mine_capture.gd" id="1"]
 
-[node name="MineCapture" type="Control"]
+[node name="MineCapture" type="Node"]
 script = ExtResource("1")

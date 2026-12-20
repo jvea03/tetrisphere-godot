@@ -79,6 +79,7 @@ func _ready() -> void:
 	_test_bots()
 	_test_naming()
 	print("")
+	await _test_reconnect()
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
 
@@ -193,3 +194,48 @@ func _named(raw: String) -> String:
 	var out := ["(no answer)"]
 	TSProfile.choose_name(raw, func(problem: String) -> void: out[0] = problem)
 	return out[0]
+
+
+## Stars won offline go up once the connection is back, by themselves.
+class FakeLine:
+	extends "res://scripts/meta/online.gd"
+	var mode := "offline"   # or "refused", "online"
+	var sent := 0
+	var tries := 0
+
+	func _ready() -> void:
+		pass
+
+	func enabled() -> bool:
+		return true
+
+	func fake() -> bool:
+		return false
+
+	func _call(_method: String, _url: String, _body: Variant, done: Callable) -> void:
+		tries += 1
+		_no_connection = mode == "offline"
+		if mode == "online":
+			sent += 1
+		done.call(mode == "online", null)
+
+	func catch_up() -> void:
+		push("daily_test", 9)
+
+
+func _test_reconnect() -> void:
+	var line := FakeLine.new()
+	line.retry_seconds = 0.05
+	add_child(line)
+	line.push("daily_test", 9)
+	_check("offline, the row isn't sent but will be tried again", line.sent == 0 and line._retrying)
+	await get_tree().create_timer(0.3).timeout
+	_check("it keeps trying while offline (%d tries)" % line.tries, line.sent == 0 and line.tries >= 2)
+	line.mode = "online"
+	await get_tree().create_timer(0.3).timeout
+	_check("back online, it goes up by itself, once", line.sent == 1 and not line._retrying)
+	line.mode = "refused"
+	line.push("daily_test", 10)
+	_check("a row the server refuses isn't sent over and over", not line._retrying)
+	line.queue_free()
+	TSProfile.boards_joined.erase("daily_test")

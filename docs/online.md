@@ -13,7 +13,9 @@ and iOS work the same way, with no plugin.
 - **Boards:** `boards/{board}/entries/{uid}` with `name`, `avatar` (a critter),
   `stars`, `t`. Board ids: `daily_2026-11-14`, `weekly_W2915`, `season_S2`
   (the UTC date and week, so every player is on the same board and it resets at UTC midnight for everyone; the week starts Monday, the season with the Battle Pass). The phone writes its own row
-  after each win, name change or new avatar, and reads the top 50. `stars` has
+  after each win, name change or new avatar, and reads the top 50. A row that can't
+  be sent for want of a connection is tried again every 20 seconds until it goes
+  up (`Online.catch_up`), and Home sends any still owed when the game is opened. `stars` has
   to fit the board's age; see "Who can write a score" below.
 - **Snowball Fight Top Throwers:** one board per team per Monday-to-Friday
   fight, `snowball_M2970_red` / `snowball_M2970_green` (the week index;
