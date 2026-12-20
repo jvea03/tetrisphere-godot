@@ -48,7 +48,9 @@ func _ready() -> void:
 			s["state"] = "lit"
 			s["pop_at"] = g.time + randf() * 0.5
 	g.linked = []
-	await get_tree().create_timer(2.4).timeout
+	await get_tree().create_timer(1.6).timeout
+	await _shot("fanfare")
+	await get_tree().create_timer(0.8).timeout
 	await _shot("ace")
 	await get_tree().create_timer(2.6).timeout
 	await _shot("result")

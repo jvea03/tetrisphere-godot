@@ -96,42 +96,47 @@ const SPOT_BEAM := Color(0.95, 0.95, 0.84)   # the floodlights on the ship at ni
 const KITE_SKY := Vector2(340.0, 250.0)     # where the kite flies
 const POND := Vector2(560.0, 1000.0)
 const MOUND := SHIP_AT + Vector2(195.0, 62.0)
-const FIRE := Vector2(1110.0, 1045.0)   # the heart of the camp, by the ship: in view as Home opens, over the chest tray
+## The camp spots are spread SPREAD times as far from SPREAD_FROM as first
+## laid out, a little more room between them. The ship, the mine, the pond and
+## its dock stay put.
+const SPREAD_FROM := Vector2(1300.0, 1300.0)
+const SPREAD := 1.07
+const FIRE := SPREAD_FROM + (Vector2(1040.0, 1040.0) - SPREAD_FROM) * SPREAD   # the heart of the camp, by the ship: in view as Home opens, over the chest tray
 const CRATER := Vector2(640.0, 2160.0)
 # The camp spots (TSProfile.PARTS), in neighbourhoods that make sense. The
 # first wave round the ship, where Home opens (the band between the top bar
 # and the chest tray is world y 310-1065 at ZOOM): the workbench by the engine it is
 # fixing, the fire, the tent on the far side; the garden and its well just
 # below, a short pan down.
-const TENT := Vector2(1665.0, 1035.0)
-const BENCH := Vector2(940.0, 940.0)
-const GARDEN := Vector2(975.0, 1380.0)
-const WELL := Vector2(1310.0, 1480.0)
-const LOOKOUT := Vector2(2160.0, 640.0)   # up on the north-east rise, the telescope beside it
+const TENT := SPREAD_FROM + (Vector2(1665.0, 1035.0) - SPREAD_FROM) * SPREAD
+const BENCH := SPREAD_FROM + (Vector2(940.0, 940.0) - SPREAD_FROM) * SPREAD
+const GARDEN := SPREAD_FROM + (Vector2(975.0, 1380.0) - SPREAD_FROM) * SPREAD
+const WELL := SPREAD_FROM + (Vector2(1310.0, 1480.0) - SPREAD_FROM) * SPREAD
+const LOOKOUT := SPREAD_FROM + (Vector2(2160.0, 640.0) - SPREAD_FROM) * SPREAD   # up on the north-east rise, the telescope beside it
 const SOLAR := Vector2(880.0, 690.0)     # by the ship's tail, which it powers
 # Home life to the east, by the tent: the picnic table by the fire, washing
 # out beside the tent, the hammock past it, the mailbox where the path leaves
 # for the square.
-const PICNIC := Vector2(1640.0, 1420.0)
-const CLOTHESLINE := Vector2(1980.0, 905.0)
-const HAMMOCK := Vector2(1960.0, 1220.0)
-const MAILBOX := Vector2(1380.0, 1610.0)
+const PICNIC := SPREAD_FROM + (Vector2(1640.0, 1420.0) - SPREAD_FROM) * SPREAD
+const CLOTHESLINE := SPREAD_FROM + (Vector2(1980.0, 905.0) - SPREAD_FROM) * SPREAD
+const HAMMOCK := SPREAD_FROM + (Vector2(1960.0, 1220.0) - SPREAD_FROM) * SPREAD
+const MAILBOX := SPREAD_FROM + (Vector2(1085.0, 1645.0) - SPREAD_FROM) * SPREAD   # down-left of the well, clear of it
 # The farm to the west, past the garden: windmill and greenhouse in the fields;
 # the dock on the pond.
-const WINDMILL := Vector2(420.0, 1440.0)
-const GREENHOUSE := Vector2(760.0, 1600.0)
+const WINDMILL := SPREAD_FROM + (Vector2(420.0, 1440.0) - SPREAD_FROM) * SPREAD
+const GREENHOUSE := SPREAD_FROM + (Vector2(760.0, 1600.0) - SPREAD_FROM) * SPREAD
 const DOCK := Vector2(470.0, 1070.0)
 # The play corner to the south-east, and the village square to the south:
 # the market, the bakery's oven and the statue in the middle.
-const TREEHOUSE := Vector2(2230.0, 1460.0)
-const PLAYGROUND := Vector2(1960.0, 1730.0)
-const STALL := Vector2(1640.0, 1880.0)
-const OVEN := Vector2(1000.0, 1880.0)
-const STATUE := Vector2(1320.0, 1980.0)
+const TREEHOUSE := SPREAD_FROM + (Vector2(2230.0, 1460.0) - SPREAD_FROM) * SPREAD
+const PLAYGROUND := SPREAD_FROM + (Vector2(1960.0, 1730.0) - SPREAD_FROM) * SPREAD
+const STALL := SPREAD_FROM + (Vector2(1640.0, 1880.0) - SPREAD_FROM) * SPREAD
+const OVEN := SPREAD_FROM + (Vector2(1000.0, 1880.0) - SPREAD_FROM) * SPREAD
+const STATUE := SPREAD_FROM + (Vector2(1320.0, 1980.0) - SPREAD_FROM) * SPREAD
 # Out in the meadow: the hot spring in the far south-east, the observatory
 # up on the north-west hill where the sky is clear.
-const SPRING := Vector2(2110.0, 1905.0)
-const OBSERVATORY := Vector2(560.0, 640.0)
+const SPRING := SPREAD_FROM + (Vector2(2110.0, 1905.0) - SPREAD_FROM) * SPREAD
+const OBSERVATORY := SPREAD_FROM + (Vector2(560.0, 640.0) - SPREAD_FROM) * SPREAD
 ## The materials mine: a cart under the ship that fills by itself
 ## (TSProfile.mine_stored), its node floating just over it.
 const MINE := Vector2(1300.0, 985.0)
@@ -139,7 +144,7 @@ const MINE_NODE := MINE + Vector2(0.0, -90.0)
 const MINE_HIT := -1             # the mine's entry in _node_hits
 ## The platform under the mine cart: a place each for the season's new critters
 ## the planet's trophy needs (TSProfile.season_stage). Not there when it needs none.
-const STAGE := Vector2(1300.0, 1110.0)
+const STAGE := Vector2(1320.0, 1135.0)
 const STAGE_GAP := 92.0
 const STAGE_HIT := -4
 const STAGE_DROP := 0.5          # seconds a newcomer takes to land on it
@@ -297,7 +302,7 @@ const GROUND_SIZE := 76.0        # a ground critter's size where it is nearest
 ## Where each standing job's feet go.
 const FEET := {
 	"flag": Vector2(1600, 770), "dig": Vector2(1400, 832), "paint": Vector2(1200, 830),
-	"telescope": Vector2(2340, 650), "kite": Vector2(280, 760), "read": Vector2(700, 880),
+	"telescope": Vector2(1990, 700), "kite": Vector2(280, 760), "read": Vector2(700, 880),
 	"fish": Vector2(800, 1016), "sweep": Vector2(1470, 1230), "campfire": FIRE + Vector2(-90, 12),
 	"dance": Vector2(2390, 1000), "juggle": Vector2(2150, 1020), "crater": CRATER,
 }
@@ -336,6 +341,15 @@ const SPOT_JOBS := {
 	27: [Vector2(115, 22), "bake"],        # Oven: a tray of cookies
 	28: [Vector2(-105, 22), "polish"],     # Statue: polishing it
 }
+## A season's building that holds more than one critter, by its name on the
+## planet: {suffix: [feet from the spot's foot, kind, and true when it stands up on the building]}. "" is the spot's own
+## job (its feet and kind replaced); the others are extra jobs, "spot<part><suffix>",
+## handed out after every finished building has its critter (_job_order).
+const SPOT_CREW := {
+	"Dance Floor": {"": [Vector2(-62, -26), "boogie", true], "_2": [Vector2(58, -40), "boogie", true], "_dj": [Vector2(215, -20), "dj"]},   # New Year: two dancers and the DJ by the booth
+	"Karaoke Stage": {"": [Vector2(-10, -30), "sing", true]},   # New Year: a singer up on the stage, mic in hand
+}
+
 ## A season's building named with one of these words gets that job instead
 ## (checked in order, against the name the spot has on this planet).
 const SPOT_KIND_WORDS := [
@@ -1462,10 +1476,50 @@ func _job_order() -> Array:
 	for part: int in SPOT_JOBS:
 		if _lv(part) >= TSProfile.part_max_level(part):
 			order.append("spot%d" % part)
+	for part: int in SPOT_JOBS:   # then the extra places at the buildings that hold more
+		if _lv(part) >= TSProfile.part_max_level(part):
+			for suffix: String in _spot_crew(part):
+				if suffix != "":
+					order.append("spot%d%s" % [part, suffix])
 	for job: String in JOBS:
 		if job != "pilot":
 			order.append(job)
 	return order
+
+
+## A spot job's building: "spot21" and "spot21_dj" are both 21.
+func _spot_part(job: String) -> int:
+	return job.substr(4).get_slice("_", 0).to_int()
+
+
+## A spot job's suffix: "" for the building's own job, "_dj" for an extra one.
+func _spot_suffix(job: String) -> String:
+	var at := job.find("_")
+	return "" if at < 0 else job.substr(at)
+
+
+## This planet's crew for a building that holds more than one (SPOT_CREW), or {}.
+func _spot_crew(part: int) -> Dictionary:
+	if camp_set() == "":
+		return {}
+	var row := TSSites.row(camp_set(), part)
+	return SPOT_CREW.get(str(row[0]), {}) if not row.is_empty() else {}
+
+
+## Whether a spot job stands up on its building (SPOT_CREW), drawn over it.
+func _spot_on(job: String) -> bool:
+	var crew := _spot_crew(_spot_part(job))
+	var entry: Array = crew.get(_spot_suffix(job), [])
+	return entry.size() > 2 and bool(entry[2])
+
+
+## Where a spot job's feet go, from the building's foot.
+func _spot_offset(job: String) -> Vector2:
+	var part := _spot_part(job)
+	var crew := _spot_crew(part)
+	if crew.has(_spot_suffix(job)):
+		return crew[_spot_suffix(job)][0]
+	return SPOT_JOBS[part][0]
 
 
 ## What a finished building's critter does there (SPOT_JOBS): the spot's own
@@ -1473,7 +1527,11 @@ func _job_order() -> Array:
 func _spot_kind(job: String) -> String:
 	if _spot_kinds.has(job):
 		return _spot_kinds[job]
-	var part := int(job.substr(4))
+	var part := _spot_part(job)
+	var crew := _spot_crew(part)
+	if crew.has(_spot_suffix(job)):
+		_spot_kinds[job] = crew[_spot_suffix(job)][1]
+		return _spot_kinds[job]
 	var kind: String = SPOT_JOBS[part][1]
 	var row := TSSites.row(camp_set(), part) if camp_set() != "" else []
 	if not row.is_empty():
@@ -1642,10 +1700,10 @@ func _sort() -> void:
 
 func _feet(job: String, t: float) -> Vector2:
 	if job.begins_with("spot"):
-		var part := int(job.substr(4))
+		var part := _spot_part(job)
 		if _spot_kind(job) == "skate":   # out on the ice, gliding to and fro
 			return GROUND_NODES[part] + Vector2(sin(t * 0.9) * 70.0, -18.0)
-		return GROUND_NODES[part] + (SPOT_JOBS[part][0] as Vector2)
+		return GROUND_NODES[part] + _spot_offset(job)
 	if PATHS.has(job):
 		var path: Array = PATHS[job]
 		var u := pingpong(t * float(path[3]), 1.0)
@@ -1778,6 +1836,8 @@ func _place(c: Dictionary) -> void:
 			c.erase("hop")
 	# TSIcon draws a critter's body a little below the icon's middle.
 	icon.position = centre - Vector2(s * 0.5, s * 0.56)
+	if job.begins_with("spot") and _spot_on(job):   # up on its building: drawn over it
+		depth = maxf(depth, (GROUND_NODES[_spot_part(job)] as Vector2).y + 1.0)
 	icon.set_meta("depth", depth)
 	c["centre"] = centre
 	c["feet"] = feet
@@ -1785,8 +1845,7 @@ func _place(c: Dictionary) -> void:
 
 ## Which way a building's critter faces: towards its building.
 func _spot_dir(c: Dictionary) -> float:
-	var part := int(str(c["job"]).substr(4))
-	return -1.0 if (SPOT_JOBS[part][0] as Vector2).x > 0.0 else 1.0
+	return -1.0 if _spot_offset(str(c["job"])).x > 0.0 else 1.0
 
 
 ## A finished building's critter at work (SPOT_JOBS): its body's pose. The
@@ -1837,6 +1896,12 @@ func _spot_pose(c: Dictionary, icon: TSIcon, centre: Vector2, feet: Vector2, s: 
 		"boogie":
 			centre.y -= absf(sin(t * 4.0)) * 10.0
 			icon.rotation = sin(t * 4.0) * 0.25
+		"sing":   # swaying, belting it out
+			centre.y -= absf(sin(t * 2.0)) * 5.0
+			icon.rotation = sin(t * 1.6) * 0.15
+		"dj":   # nodding along at the booth
+			centre.y -= absf(sin(t * 5.0)) * 4.0
+			icon.rotation = sin(t * 2.5) * 0.12
 		_:
 			icon.rotation = sin(t * 0.8) * 0.05
 	return centre
@@ -3878,6 +3943,25 @@ func _draw_spot_prop(ci: CanvasItem, c: Dictionary, centre: Vector2, s: float, k
 			for i in 2:
 				var age := fposmod(t * 0.5 + float(i) * 0.5, 1.0)
 				_text(ci, centre + Vector2(-26.0 + i * 44.0, -40.0 - age * 50.0), "♪", 26.0, Color(INK, 1.0 - age))
+		"sing":   # a mic held up, notes floating off
+			var mic := centre + Vector2(dir * 14.0, -4.0) * k
+			ci.draw_line(mic + Vector2(dir * 4.0, 14.0) * k, mic, INK, 6.0 * k, true)
+			ci.draw_circle(mic, 7.5 * k, INK, true, -1.0, true)
+			ci.draw_circle(mic, 5.0 * k, Color(0.86, 0.88, 0.96), true, -1.0, true)
+			for i in 2:
+				var age := fposmod(t * 0.6 + float(i) * 0.5, 1.0)
+				_text(ci, centre + Vector2(dir * (30.0 + age * 30.0), -44.0 - age * 50.0), "♪", 26.0, Color(INK, 1.0 - age))
+		"dj":   # headphones on, a note now and then
+			var r := s * 0.36
+			var head := centre + Vector2(0.0, -s * 0.06)
+			ci.draw_arc(head, r, PI * 1.1, PI * 1.9, 16, INK, 5.0 * k, true)
+			ci.draw_arc(head, r, PI * 1.1, PI * 1.9, 16, Color(0.36, 0.32, 0.5), 2.5 * k, true)
+			for side in [-1.0, 1.0]:
+				var cup := head + Vector2(side * r * 0.92, -r * 0.1)
+				ci.draw_circle(cup, 7.5 * k, INK, true, -1.0, true)
+				ci.draw_circle(cup, 5.0 * k, Color(1.0, 0.42, 0.62), true, -1.0, true)
+			var age := fposmod(t * 0.4, 1.0)
+			_text(ci, centre + Vector2(-30.0, -44.0 - age * 50.0), "♫", 26.0, Color(INK, 1.0 - age))
 
 
 ## Wisps rising from something hot.

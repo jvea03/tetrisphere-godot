@@ -2,6 +2,7 @@
 # spot at one level, with a full crew, and each spot labelled. Run with a
 # window (not headless):
 #   Godot.exe --path . res://tests/camp_map_capture.tscn -- 4 OUT=folder
+# Add `near=x,y` for a close look round one world point.
 # The number is the camp spots' level (0 broken .. 4 finished; default 4);
 # saves camp_map_<level>.png in the folder given by the OUT environment variable.
 extends Node
@@ -31,6 +32,12 @@ func _ready() -> void:
 	var ship := OS.get_cmdline_user_args().has("ship")
 	var scale := 0.9 if ship else 0.5
 	var view := Rect2(650, 380, 1350, 1000) if ship else Rect2(0, 0, TSShipScene.W, TSShipScene.H)
+	# `near=x,y`: a close look round one place in the world.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("near="):
+			var at := Vector2(float(a.substr(5).get_slice(",", 0)), float(a.substr(5).get_slice(",", 1)))
+			view = Rect2(at - Vector2(450, 350), Vector2(900, 700))
+			scale = 1.0
 	get_window().size = Vector2i(roundi(view.size.x * scale), roundi(view.size.y * scale))
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var holder := Control.new()
@@ -56,6 +63,9 @@ func _ready() -> void:
 			marks.draw_string(font, p + Vector2(6, 16), TSProfile.part_name(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.BLACK))
 	holder.add_child(marks)
 	await get_tree().create_timer(1.0).timeout
+	_scene._offset = -view.position * scale   # again: the scene may have settled its own view meanwhile
+	_scene._world.position = _scene._offset
+	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var out := OS.get_environment("OUT")
 	if out != "":

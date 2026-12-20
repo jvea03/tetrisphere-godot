@@ -25,7 +25,7 @@ Only claims what is in the game today. Season dates are midnight UTC
 
     New in the Midnight Sparkle season:
     • A voyage cutscene, in which a runaway firework hits the ship
-    • A whole new camp: 20 themed places to build, from a Clock Tower to a Dance Floor and a Countdown Stage
+    • A whole new camp: 20 themed places to build, from a Clock Tower to a Dance Floor and a Karaoke Stage
     • Critter expeditions: send rescued critters out to bring back coins, materials and rocket fuel
     • New season critters, including Firework, Goldie, Party and Flurry
     • Four New Year stickers to send to other players

@@ -28,7 +28,7 @@ static func draw(s: TSShipScene, ci: CanvasItem, part: int, lv: int) -> void:
 		TSProfile.CAMP_STALL: _party_shop(s, ci, lv)
 		TSProfile.CAMP_GREENHOUSE: _lantern_house(s, ci, lv)
 		TSProfile.CAMP_SPRING: _bubbly_fountain(s, ci, lv)
-		TSProfile.CAMP_OBSERVATORY: _countdown_stage(s, ci, lv)
+		TSProfile.CAMP_OBSERVATORY: _karaoke_stage(s, ci, lv)
 		TSProfile.CAMP_OVEN: _cake_bakery(s, ci, lv)
 		TSProfile.CAMP_STATUE: _hourglass(s, ci, lv)
 
@@ -521,8 +521,8 @@ static func _bubbly_fountain(s: TSShipScene, ci: CanvasItem, lv: int) -> void:
 		TSSites.twinkle(s, ci, Vector2(0, -90), 40.0, Color.WHITE, 3)
 
 
-# Countdown Stage: Rubble, Stage, Curtains, Spotlights, Countdown Clock.
-static func _countdown_stage(s: TSShipScene, ci: CanvasItem, lv: int) -> void:
+# Karaoke Stage: Rubble, Stage, Curtains, Spotlights, Lyric Screen.
+static func _karaoke_stage(s: TSShipScene, ci: CanvasItem, lv: int) -> void:
 	TSSites.shadow(s, ci, 120.0)
 	if lv == 0:
 		TSSites.heap(s, ci, [Vector2(-40, 0), Vector2(10, -6), Vector2(50, 2), Vector2(-10, -26)], TSSites.STONE, 26.0, 16.0)
@@ -543,12 +543,28 @@ static func _countdown_stage(s: TSShipScene, ci: CanvasItem, lv: int) -> void:
 			var aim := Vector2(side * -30 + sin(s._t + side) * 30.0, -40)
 			ci.draw_colored_polygon(PackedVector2Array([lamp, aim + Vector2(-30, 0), aim + Vector2(30, 0)]), Color(1.0, 0.96, 0.8, 0.25))
 			ci.draw_circle(lamp, 9.0, TSSites.BUTTER, true, -1.0, true)
-	if lv >= 4:
-		s._box(ci, Rect2(Vector2(-60, -280), Vector2(120, 56)), TSSites.INK)
-		var count := 10 - int(fposmod(s._t, 11.0))
-		s._text(ci, Vector2(-30, -238), "0:%02d" % maxi(count, 0), 34.0, TSSites.GOLD)
-		if count <= 0:
-			_burst(s, ci, Vector2(0, -330), 70.0, 0.0, TSSites.GOLD)
+	if lv >= 2:   # a mic on its stand, to the side for whoever sings
+		ci.draw_line(Vector2(70, -40), Vector2(70, -100), TSSites.INK, 5.0, true)
+		ci.draw_line(Vector2(56, -40), Vector2(84, -40), TSSites.INK, 5.0, true)
+		ci.draw_line(Vector2(70, -100), Vector2(60, -112), SILVER, 4.0, true)
+		ci.draw_circle(Vector2(58, -116), 8.0, TSSites.INK, true, -1.0, true)
+		ci.draw_circle(Vector2(58, -116), 5.5, SILVER, true, -1.0, true)
+	if lv >= 4:   # the lyric screen: lines lighting up word by word, a ball bouncing along
+		s._box(ci, Rect2(Vector2(-80, -292), Vector2(160, 72)), TSSites.INK)
+		s._box(ci, Rect2(Vector2(-72, -284), Vector2(144, 56)), TSSites.NIGHT)
+		var sung := fposmod(s._t * 0.35, 1.0)
+		for row in 2:
+			var bar := Rect2(Vector2(-60, -272 + row * 24), Vector2(120, 10))
+			ci.draw_rect(bar, Color(1.0, 1.0, 1.0, 0.35))
+			var lit := clampf(sung * 2.0 - row, 0.0, 1.0)
+			if lit > 0.0:
+				ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * lit, bar.size.y)), PARTY[1])
+		var row_now := mini(int(sung * 2.0), 1)
+		var along := fposmod(sung * 2.0, 1.0)
+		ci.draw_circle(Vector2(-60 + 120 * along, -278 + row_now * 24 - absf(sin(along * PI * 6.0)) * 10.0), 5.0, TSSites.GOLD, true, -1.0, true)
+		for j in 3:
+			var age := fposmod(s._t * 0.5 + j / 3.0, 1.0)
+			s._text(ci, Vector2(-90 + j * 70 + sin(age * TAU) * 10.0, -310 - age * 70.0), "♪" if j % 2 == 0 else "♫", 26.0, Color(PARTY[j], 1.0 - age))
 
 
 # Cake Bakery: Clay Lump, Oven, Chimney, Cupcakes, Tiered Cake.
@@ -702,8 +718,8 @@ static func icon(ic: TSIcon, part: int, broken: bool) -> void:
 		TSProfile.CAMP_OBSERVATORY:
 			ic._rrect(Rect2(0.12, 0.66, 0.76, 0.16), 0.02, Color(0.5, 0.36, 0.56))
 			if not broken:
-				ic._rrect(Rect2(0.3, 0.2, 0.4, 0.22), 0.02, TSIcon.INK)
-				ic._line([Vector2(0.4, 0.31), Vector2(0.6, 0.31)], gold, 1.2)
+				ic._line([Vector2(0.5, 0.64), Vector2(0.5, 0.34)], TSIcon.INK, 1.2)
+				ic._circle(Vector2(0.5, 0.26), 0.1, silver)
 		TSProfile.CAMP_OVEN:
 			ic._poly(TSSitesChristmas._dome(Vector2(0.5, 0.82), 0.38 if not broken else 0.24), Color(0.82, 0.62, 0.7))
 			if not broken:

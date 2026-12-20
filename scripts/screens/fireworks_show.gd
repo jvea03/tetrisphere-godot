@@ -29,6 +29,7 @@ var _coins := 0
 var _running := false          # a show is on, not yet paid
 var _first := false            # the player's first show, from the Home tile: back to Home after
 var _tick := 0.0
+var _cheering := false         # the fanfare at the end: everyone hopping and cheering
 var _flash := 0.0              # the sky lit by the last burst, fading
 var _flash_colour := 0
 
@@ -245,6 +246,10 @@ func _process(delta: float) -> void:
 	_flash = maxf(_flash - delta * 2.5, 0.0)
 	_back.queue_redraw()
 	var t := Time.get_ticks_msec() / 1000.0
+	if _cheering:   # hopping again as soon as they land, out of step
+		for k in _crew.size():
+			if _hop[k] <= 0.0 and randf() < delta * 4.0:
+				_hop[k] = 1.0
 	for k in _crew.size():
 		if _hop[k] > 0.0:
 			_hop[k] = maxf(_hop[k] - delta * 2.6, 0.0)
@@ -381,11 +386,7 @@ func _on_finished(n: int, total: int) -> void:
 	var stars := TSFireworksShow.stars_for(n, total)
 	TSFireworksShow.first_done = true   # one finished: the Home tile is gone for good (pay saves)
 	_coins = TSFireworksShow.pay(stars)
-	for k in _hop.size():
-		_hop[k] = 1.0
-	if stars > 3:
-		game.salute()
-	await get_tree().create_timer(2.6 if stars > 3 else 1.1).timeout
+	await _fanfare(stars > 3)
 	if is_inside_tree():
 		_show_result(n, total, stars)
 
@@ -437,6 +438,42 @@ func _show_result(n: int, total: int, stars: int) -> void:
 			tw.tween_property(shown[k], "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if stars >= 3:
 		TSFX.confetti(_result["root"])
+
+
+## The show's last hurrah: a sky full of bursts in every colour (and the year
+## written up there after an Ace), the critters hopping and cheering. A tap
+## anywhere skips on to the result.
+func _fanfare(ace: bool) -> void:
+	_cheering = true
+	var skip := Control.new()
+	skip.set_anchors_preset(Control.PRESET_FULL_RECT)
+	skip.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(skip)
+	var skipped := [false]
+	skip.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+			skipped[0] = true)
+	TSSfx.play("shimmer")
+	if ace:
+		game.salute()
+	var length := 3.6 if ace else 3.0
+	var time := 0.0
+	var next := 0.0
+	var shapes := ["ring", "palm", "willow", "heart", "ring"]
+	while time < length and not skipped[0] and is_inside_tree():
+		await get_tree().process_frame
+		time += get_process_delta_time()
+		if time >= next and time < length - 1.0:
+			next += 0.22
+			var sky := game.sky
+			var at := Vector2(randf_range(sky.position.x, sky.end.x), randf_range(sky.position.y, sky.position.y + sky.size.y * (0.4 if ace else 0.8)))
+			var c := randi() % TSFireworks.FIREWORK_COLOURS.size()
+			game._show._burst_firework(at, TSFireworks.FIREWORK_COLOURS[c], shapes[c])
+			TSSfx.play("pop%d" % (randi() % 3), randf_range(0.9, 1.2))
+			_flash = 1.0
+			_flash_colour = c
+	skip.queue_free()
+	_cheering = false
 
 
 ## Leaving in the middle: what was earned so far is paid.

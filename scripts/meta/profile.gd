@@ -1060,7 +1060,7 @@ const SITES := {
 		CAMP_STALL: ["Party Shop", ["Crates", "Stall", "Awning", "Party Hats", "Balloons & Sign"]],
 		CAMP_GREENHOUSE: ["Lantern House", ["Glass Shards", "Frame", "Glass Panes", "Paper Lanterns", "Glow"]],
 		CAMP_SPRING: ["Bubbly Fountain", ["Puddle", "Stone Pool", "Bubbles", "Sparkling Jets", "Gold Rim"]],
-		CAMP_OBSERVATORY: ["Countdown Stage", ["Rubble", "Stage", "Curtains", "Spotlights", "Countdown Clock"]],
+		CAMP_OBSERVATORY: ["Karaoke Stage", ["Rubble", "Stage", "Curtains", "Spotlights", "Lyric Screen"]],
 		CAMP_OVEN: ["Cake Bakery", ["Clay Lump", "Oven", "Chimney", "Cupcakes", "Tiered Cake"]],
 		CAMP_STATUE: ["Golden Hourglass", ["Big Rock", "Base", "Hourglass", "Pedestal", "Golden Hourglass"]],
 	},

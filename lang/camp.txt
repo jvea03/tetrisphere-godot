@@ -336,10 +336,10 @@ Bubbly Fountain | Fuente burbujeante | Fontaine à bulles
 Bubbles | Burbujas | Bulles
 Sparkling Jets | Chorros brillantes | Jets scintillants
 Gold Rim | Orilla dorada | Bord doré
-Countdown Stage | Escenario de la cuenta atrás | Scène du compte à rebours
+Karaoke Stage | Escenario de karaoke | Scène de karaoké
 Stage | Escenario | Scène
 Spotlights | Reflectores | Projecteurs
-Countdown Clock | Reloj de cuenta atrás | Compte à rebours
+Lyric Screen | Pantalla de letras | Écran des paroles
 Cake Bakery | Pastelería | Pâtisserie
 Cupcakes | = | =
 Tiered Cake | Pastel de pisos | Gâteau à étages
