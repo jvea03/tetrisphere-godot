@@ -1,6 +1,6 @@
 # The Fireworks Show (TSFireworksShow, TSFireworksGame): swipes link one
 # colour, three or more go off when let go, the show always ends by itself, the
-# Ace can always be won, stars pay 1,000 coins each, one show a day.
+# Ace can always be won, stars pay 1,000 coins each, a show after level 25 and every 20 after.
 # Run with:
 #   Godot.exe --path . res://tests/fireworks_show_test.tscn
 # `-- bot` prints how three bots of different skill do.
@@ -189,16 +189,32 @@ func _test_stars() -> void:
 
 
 func _test_day() -> void:
-	TSFireworksShow.no_wait = false
-	TSFireworksShow.last_day = ""
+	TSFireworksShow.done_through = 0
+	TSFireworksShow.first_done = false
+	TSProfile.last_level = 25   # 24 levels behind: none yet
+	TSClock.offset = float(Time.get_unix_time_from_datetime_string("2027-01-03T12:00:00")) - Time.get_unix_time_from_system()
+	_check("none before level 25", TSFireworksShow.due() < 0)
+	TSProfile.last_level = 44
 	TSClock.offset = float(Time.get_unix_time_from_datetime_string("2026-12-12T12:00:00")) - Time.get_unix_time_from_system()
 	_check("not in the Christmas season", not TSFireworksShow.is_live() and not TSFireworksShow.start())
 	TSClock.offset = float(Time.get_unix_time_from_datetime_string("2027-01-03T12:00:00")) - Time.get_unix_time_from_system()
-	_check("on in the New Year season", TSFireworksShow.is_live() and TSFireworksShow.ready())
-	_check("one show a day", TSFireworksShow.start() and not TSFireworksShow.start() and TSFireworksShow.wait() > 0)
+	_check("after level 25 in the New Year season", TSFireworksShow.is_live() and TSFireworksShow.due() == 25)
+	_check("the first on the Home tile, not on PLAY", TSFireworksShow.tile_due() and TSFireworksShow.due_on_play() < 0)
+	_check("played once", TSFireworksShow.start() and not TSFireworksShow.start() and TSFireworksShow.due() < 0 and not TSFireworksShow.tile_due())
+	TSProfile.last_level = 46
+	_check("left unfinished, the next one is a tile again", TSFireworksShow.due() == 45 and TSFireworksShow.tile_due())
+	TSFireworksShow.start()
+	TSFireworksShow.first_done = true   # finished (the screen sets it)
 	var saved := TSFireworksShow.to_save()
 	TSFireworksShow.from_save({})
 	TSFireworksShow.from_save(saved)
-	_check("kept in the save", not TSFireworksShow.ready())
-	TSClock.offset += 86400.0
-	_check("another tomorrow", TSFireworksShow.ready())
+	_check("kept in the save", TSFireworksShow.due() < 0 and TSFireworksShow.first_done)
+	TSProfile.last_level = 65
+	_check("not before the next twenty levels", TSFireworksShow.due() < 0)
+	TSProfile.last_level = 66
+	_check("the rest on PLAY, never the tile", TSFireworksShow.due_on_play() == 65 and not TSFireworksShow.tile_due())
+	TSProfile.last_level = 120
+	_check("skipped ones don't pile up", TSFireworksShow.start() and TSFireworksShow.due() < 0 and TSFireworksShow.done_through == 105)
+	_check("slots after 25, 45, 65", TSFireworksShow.is_slot(25) and TSFireworksShow.is_slot(45) and TSFireworksShow.is_slot(165) and not TSFireworksShow.is_slot(40) and not TSFireworksShow.is_slot(5))
+
+

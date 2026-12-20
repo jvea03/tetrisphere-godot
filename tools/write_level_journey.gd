@@ -1,5 +1,7 @@
 # Rewrites the table in docs/level-journey.md from scripts/levels.gd:
 #   Godot --headless --path . res://tools/write_level_journey.tscn
+# FROM=161 LAST=280 OUT=<file> prints just those rows to a file instead, to
+# look further down the loop.
 extends Node
 
 const DOC := "res://docs/level-journey.md"
@@ -8,6 +10,15 @@ const LAST := 160
 
 func _ready() -> void:
 	TSProfile.use_test_profile(1)
+	if OS.get_environment("OUT") != "":
+		var rows: Array[String] = []
+		for n in range(int(OS.get_environment("FROM")), int(OS.get_environment("LAST")) + 1):
+			rows.append(_row(n))
+		var o := FileAccess.open(OS.get_environment("OUT"), FileAccess.WRITE)
+		o.store_string("\n".join(rows) + "\n")
+		o.close()
+		get_tree().quit()
+		return
 	var out: Array[String] = []
 	for line in FileAccess.get_file_as_string(DOC).split("\n"):
 		if not line.begins_with("| ") or line.begins_with("| Level"):
@@ -50,4 +61,6 @@ func _row(n: int) -> String:
 		after.append("**CHALLENGE**")
 	if TSLevels.is_boss_fight_slot(n):
 		after.append("**BOSS FIGHT (Keeper health %d)**" % int(TSLevels.boss_fight_rules(n)["boss_hp"]))
+	if TSFireworksShow.is_slot(n):
+		after.append("**BONUS GAME** (Fireworks Show, New Year season)")
 	return "| %d | %s | %s | %s |" % [n, "BIHXE"[TSLevels.difficulty_for_level(n)], ", ".join(has), ", ".join(after)]

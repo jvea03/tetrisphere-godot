@@ -1,6 +1,9 @@
 extends TSScreen
 
-## The Fireworks Show (TSFireworksShow), the New Year season's bonus game: a
+## The Fireworks Show (TSFireworksShow), the New Year season's bonus game, from
+## PLAY on Home or straight after a level (it waits between two, like a
+## challenge). Collect goes on to the next level (or Home after the first show,
+## which is played from its tile there). A
 ## card with how it goes and what each star takes, then thirty seconds of
 ## linking rockets by colour over the camp's hills (TSFireworksGame), the
 ## player's critters watching, and the stars and their coins at the end.
@@ -24,6 +27,7 @@ var _time_label: Label
 var _result: Dictionary
 var _coins := 0
 var _running := false          # a show is on, not yet paid
+var _first := false            # the player's first show, from the Home tile: back to Home after
 var _tick := 0.0
 var _flash := 0.0              # the sky lit by the last burst, fading
 var _flash_colour := 0
@@ -336,17 +340,18 @@ func _build_card() -> void:
 
 
 func _refresh_card() -> void:
-	var ready_now := TSFireworksShow.ready()
+	var ready_now := TSFireworksShow.due() >= 0
 	_start_btn.visible = ready_now
 	_wait_label.visible = not ready_now
 	if not ready_now:
-		_wait_label.text = TSLang.t("Next show in %s") % [TSUI.fmt_duration(TSFireworksShow.wait())] if TSFireworksShow.is_live() else TSLang.t("The New Year is here. See you next time!")
+		_wait_label.text = TSLang.t("The next show comes after a few more levels!") if TSFireworksShow.is_live() else TSLang.t("The New Year is here. See you next time!")
 
 
 func _on_start() -> void:
 	if _running or not TSFireworksShow.start():
 		_refresh_card()
 		return
+	_first = not TSFireworksShow.first_done
 	_running = true
 	_card.visible = false
 	_hud.visible = true
@@ -374,6 +379,7 @@ func _on_finished(n: int, total: int) -> void:
 	game.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_time_label.text = "0"
 	var stars := TSFireworksShow.stars_for(n, total)
+	TSFireworksShow.first_done = true   # one finished: the Home tile is gone for good (pay saves)
 	_coins = TSFireworksShow.pay(stars)
 	for k in _hop.size():
 		_hop[k] = 1.0
@@ -414,9 +420,10 @@ func _show_result(n: int, total: int, stars: int) -> void:
 		TSUI.conceal(_result["root"])
 		if _coins > 0:
 			wallet.receive(from, TSProfile.coin_count - _coins, TSProfile.coin_count)
-		_hud.visible = false
-		_card.visible = true
-		_refresh_card())
+		# On with the journey: the level the show was waiting in front of.
+		get_tree().create_timer(1.0 if _coins > 0 else 0.3).timeout.connect(func() -> void:
+			if is_inside_tree():
+				SceneFlow.go(SceneFlow.HOME if _first else SceneFlow.GAME)))
 	TSUI.juice(v)
 	TSUI.reveal(_result["root"], _result["panel"])
 	TSSfx.play("win")

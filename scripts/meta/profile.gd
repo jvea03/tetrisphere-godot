@@ -1898,8 +1898,8 @@ const SEASON_TITLES := {"autumn": "Autumn Camp", "christmas": "Christmas Village
 
 ## From season SEASON_CRITTERS_FROM on (New Year, season 3), a planet's trophy
 ## also needs SEASON_CRITTERS_NEEDED of its season's new critters
-## (season_new_critters): the Battle Pass's four (two free, two premium) and
-## the season's featured Collection Set, which coins can buy -- so a free
+## (season_new_critters): the four released in its Battle Pass (two free, two
+## premium). Coins can buy enough of them in the Collection -- so a free
 ## player can make it too. Any owned, whenever unlocked, count.
 const SEASON_CRITTERS_FROM := 3
 const SEASON_CRITTERS_NEEDED := 3
@@ -1922,19 +1922,15 @@ static func is_planet_complete() -> bool:
 	return true
 
 
-## Season `n`'s new critters: its Battle Pass critters, then its featured
-## set's, each once.
+## Season `n`'s new critters: the ones released that season, in its Battle
+## Pass (free, then premium), each once. Its featured set's older critters
+## aren't among them.
 static func season_new_critters(n: int) -> Array:
 	var out: Array = []
 	var rewards := season_rewards(maxi(n, 1))
 	for c in (rewards["free_critters"] as Dictionary).values() + (rewards["paid_critters"] as Dictionary).values():
 		if not out.has(int(c)):
 			out.append(int(c))
-	for s: Dictionary in TSSets.SETS:
-		if str(s.get("season", "")) == str(rewards["theme"]):
-			for c: int in s["critters"]:
-				if not out.has(c):
-					out.append(c)
 	return out
 
 

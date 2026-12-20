@@ -27,9 +27,8 @@ var pass_dot: Panel
 var hunt_btn: Button
 var hunt_dot: Panel
 var snowball_btn: Button
+var fireworks_btn: Button      # New Year: the player's first Fireworks Show (TSFireworksShow.tile_due)
 var snowball_dot: Panel
-var fireworks_btn: Button      # New Year: the Fireworks Show (TSFireworksShow)
-var fireworks_dot: Panel
 var inbox_btn: Button
 var inbox_badge: Control
 var sale_btn: Button
@@ -55,6 +54,7 @@ const PRIVACY_URL := "https://jvea03.github.io/duckdoku-privacy/egg-escape.html"
 const EXTREME_RED := Color(0.86, 0.22, 0.3)   # PLAY on an Extreme level
 const CHALLENGE_PURPLE := Color(0.56, 0.38, 0.86)   # PLAY with a challenge level waiting
 const BOSS_RED := Color(0.7, 0.2, 0.3)   # FIGHT! with a boss waiting (the boss sky's crimson)
+const SHOW_NIGHT := Color(0.24, 0.30, 0.66)   # SHOW! with a Fireworks Show waiting (the show's night sky)
 const STORE_URL := "https://play.google.com/store/apps/details?id=com.jvea.eggescape"
 var _review: Dictionary   # the rating ask, and the one-time reminders ask
 var _inbox: Dictionary
@@ -553,7 +553,18 @@ func _show_season_critters() -> void:
 	var have := mini(TSProfile.season_critters_owned(), need)
 	var card := TSUI.dialog(self, 600)
 	var box: VBoxContainer = card["box"]
-	box.add_child(TSUI.ribbon("New Friends", TSUI.PINK, 40, 420.0))
+	var close := func() -> void:
+		TSUI.conceal(card["root"])
+		get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free)
+	var top := TSUI.hbox(8)
+	top.add_child(TSUI.spacer(60))   # balances the X, so the ribbon sits in the middle
+	var ribbon := TSUI.ribbon("New Friends", TSUI.PINK, 40, 420.0)
+	ribbon.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	top.add_child(ribbon)
+	var x := TSUI.close_button()
+	x.pressed.connect(close)
+	top.add_child(x)
+	box.add_child(top)
 	var text := "Everyone is here! Finish building the camp and the ship%s for the season's trophy." % (", and fill the fuel tank," if TSProfile.expeditions_open() else "") if have >= need else "Unlock %d of this season's new critters to finish the camp. Each one takes a place on the platform." % need
 	box.add_child(TSUI.wrap(TSUI.label(text, 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	box.add_child(TSUI.label("%d / %d" % [have, need], 34, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
@@ -570,20 +581,15 @@ func _show_season_critters() -> void:
 		grid.add_child(tile)
 	box.add_child(grid)
 	if have < need:
-		box.add_child(TSUI.wrap(TSUI.label("Find them in the Battle Pass, or buy the season's set with coins in the Collection.", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+		box.add_child(TSUI.wrap(TSUI.label("Get them in the Battle Pass, or buy them with coins in the Collection.", 20, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
 	var buttons := TSUI.hbox(12)
 	if have < need:
-		var go := TSUI.expand(TSUI.button("Battle Pass", TSUI.GREEN, 26)) as Button
-		go.pressed.connect(func(): SceneFlow.go("res://scenes/battle_pass.tscn"))
-		buttons.add_child(go)
-		var sets := TSUI.expand(TSUI.button("Collection", TSUI.SKY, 26)) as Button
+		var sets := TSUI.expand(TSUI.button("Collection", TSUI.GREEN, 26)) as Button
 		sets.pressed.connect(func(): SceneFlow.go("res://scenes/collection.tscn"))
 		buttons.add_child(sets)
 	else:
 		var ok := TSUI.expand(TSUI.button("Yay!", TSUI.GREEN, 26)) as Button
-		ok.pressed.connect(func() -> void:
-			TSUI.conceal(card["root"])
-			get_tree().create_timer(0.4).timeout.connect((card["root"] as Node).queue_free))
+		ok.pressed.connect(close)
 		buttons.add_child(ok)
 	box.add_child(buttons)
 	TSUI.juice(box)
@@ -630,8 +636,8 @@ func _build_side_tiles() -> void:
 	hunt_dot = TSUI.dot(hunt_btn)
 	snowball_btn = _side_tile("snowball", func(): SceneFlow.go("res://scenes/snowball.tscn"))
 	snowball_dot = TSUI.dot(snowball_btn)
-	fireworks_btn = _side_tile("fireworks", func(): SceneFlow.go("res://scenes/fireworks_show.tscn"))
-	fireworks_dot = TSUI.dot(fireworks_btn)
+	fireworks_btn = _side_tile("fireworks", func(): SceneFlow.go(SceneFlow.FIREWORKS))
+	TSUI.dot(fireworks_btn).visible = true
 	sale_btn = _side_tile("tag", _open_sale)
 	var tag := TSUI.pill("SALE", TSUI.CORAL, 16)
 	tag.position = Vector2(10, -16)
@@ -676,8 +682,7 @@ func _refresh_side() -> void:
 	TSSnowball.roll()
 	snowball_btn.visible = TSSnowball.show_tile()
 	snowball_dot.visible = TSSnowball.has_alert()
-	fireworks_btn.visible = TSFireworksShow.is_live()
-	fireworks_dot.visible = TSFireworksShow.ready()
+	fireworks_btn.visible = TSFireworksShow.tile_due()
 	_refresh_inbox()
 
 
@@ -1334,6 +1339,21 @@ func _keeper_badge() -> void:
 	tick.tween_method(func(_v: float) -> void: badge.queue_redraw(), 0.0, 1.0, 1.0)
 
 
+## Two of the show's fireworks bobbing on PLAY's left, fuses fizzing.
+func _show_badge() -> void:
+	var badge := Control.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size = Vector2(130, 124)
+	badge.position = Vector2(8, 0)
+	badge.draw.connect(func() -> void:
+		var t := Time.get_ticks_msec() / 1000.0
+		TSFireworksGame.draw_shell_art(badge, Vector2(40, 72 + sin(t * 2.6) * 4.0), 19.0, 1, false, t)
+		TSFireworksGame.draw_shell_art(badge, Vector2(84, 52 + sin(t * 2.6 + 1.8) * 4.0), 22.0, 2, false, t + 1.0))
+	play_btn.add_child(badge)
+	var tick := badge.create_tween().set_loops()
+	tick.tween_method(func(_v: float) -> void: badge.queue_redraw(), 0.0, 1.0, 1.0)
+
+
 ## A tilted tag on PLAY's top-right corner (EXTREME).
 func _play_tag(text: String) -> void:
 	var tag := TSUI.pill(text, TSUI.INK, 22, Color.WHITE)
@@ -1409,6 +1429,11 @@ func _build_play() -> void:
 	elif challenge:
 		level_label.text = "Challenge"
 		TSUI.restyle(play_btn, CHALLENGE_PURPLE, 10)
+	elif _show_next():
+		level_label.text = "Bonus Game"
+		TSUI.restyle(play_btn, SHOW_NIGHT, 10)
+		play_btn.text = "SHOW!"
+		_show_badge()
 	elif TSLevels.difficulty_for_level(level) >= TSLevels.DIFF_EXTREME:
 		TSUI.restyle(play_btn, EXTREME_RED, 10)
 		_play_tag("EXTREME")
@@ -1417,9 +1442,18 @@ func _build_play() -> void:
 	content.add_child(TSUI.spacer(8))
 
 
+## A Fireworks Show waiting on PLAY: nothing parked, no challenge or boss fight
+## ahead of it (they come first).
+func _show_next() -> bool:
+	return not TSSession.has_saved_game and TSProfile.challenge_due() < 0 and TSProfile.boss_due() < 0 and TSFireworksShow.due_on_play() >= 0
+
+
 ## A win card closed past the interstitial gate, or an app killed mid-ad, owes
 ## an ad before the next level; No Ads owners never owe one.
 func _on_play_pressed() -> void:
+	if _show_next():   # the Fireworks Show first; an ad owed waits for the next level
+		SceneFlow.go(SceneFlow.FIREWORKS)
+		return
 	if TSProfile.interstitial_owed and not TSProfile.no_ads and not Ads.is_busy():
 		play_btn.disabled = true
 		TSUI.reveal(_ad_wait["root"], _ad_wait["panel"])

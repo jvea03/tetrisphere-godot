@@ -4160,7 +4160,7 @@ func _on_next_pressed() -> void:
 
 ## What follows level `n`: the challenge waiting there, if there is one;
 ## else a boss fight not yet beaten (wherever it sits: one must be won to go
-## on); else level n + 1 -- or, after a challenge or fight, the player's next
+## on); else a Fireworks Show waiting; else level n + 1 -- or, after a challenge or fight, the player's next
 ## level (one that waited behind them sits further back than that).
 func _play_after(n: int) -> void:
 	# A new season began during the level: Home first, where the ship flies on
@@ -4172,6 +4172,8 @@ func _play_after(n: int) -> void:
 		_start_challenge(n)
 	elif not is_boss_fight and TSProfile.boss_due() >= 0:
 		_start_boss_fight(TSProfile.boss_due())
+	elif TSFireworksShow.due_on_play() >= 0:   # the New Year's Fireworks Show, between two levels
+		SceneFlow.go(SceneFlow.FIREWORKS)
 	else:
 		_start_level(TSProfile.last_level if is_challenge else n + 1)
 

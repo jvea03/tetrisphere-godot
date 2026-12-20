@@ -119,6 +119,8 @@ Boss Fight | Pelea con el jefe | Combat de boss
 Boss Level | Nivel de jefe | Niveau de boss
 FIGHT! | ¡A PELEAR! | COMBAT!
 Challenge | Desafío | Défi
+Bonus Game | Juego extra | Jeu bonus
+SHOW! | ¡SHOW! | SPECTACLE !
 Daily Egg | Huevo diario | Œuf du jour
 Daily Eggs | Huevos diarios | Œufs du jour
 BEGINNER | PRINCIPIANTE | DÉBUTANT
@@ -157,7 +159,7 @@ Everyone is here! Finish building the camp and the ship%s for the season's troph
 Everyone is here! Finish building the camp and the ship for the season's trophy. | ¡Ya están todos! Termina el campamento y la nave para ganar el trofeo de la temporada. | Tout le monde est là! Termine le camp et le vaisseau pour gagner le trophée de la saison.
 , and fill the fuel tank, | , y llena el tanque de combustible, | , et remplis le réservoir,
 Unlock %d of this season's new critters to finish the camp. Each one takes a place on the platform. | Desbloquea %d de las criaturas nuevas de esta temporada para terminar el campamento. Cada una ocupa un lugar en la plataforma. | Débloque %d des nouvelles bestioles de la saison pour terminer le camp. Chacune prend place sur la plateforme.
-Find them in the Battle Pass, or buy the season's set with coins in the Collection. | Encuéntralas en el Pase de batalla o compra el conjunto de la temporada con monedas en la Colección. | Trouve-les dans le Passe de combat, ou achète l'ensemble de la saison avec des pièces dans la Collection.
+Get them in the Battle Pass, or buy them with coins in the Collection. | Consíguelas en el Pase de batalla o cómpralas con monedas en la Colección. | Obtiens-les dans le Passe de combat, ou achète-les avec des pièces dans la Collection.
 Double it (+%s) | Duplicar (+%s) | Doubler (+%s)
 UNBUILT | SIN CONSTRUIR | À CONSTRUIRE
 BROKEN | ROTO | CASSÉ
@@ -821,7 +823,7 @@ Light up the sky! | ¡Ilumina el cielo! | Illumine le ciel !
 Swipe through 3 or more fireworks of the same color, then let go to set them off! | ¡Desliza por 3 o más fuegos artificiales del mismo color y suelta para hacerlos estallar! | Glisse sur 3 feux d'artifice ou plus de la même couleur, puis lâche pour les faire éclater !
 Set off every single one for an Ace: 2 bonus stars! | Haz estallar todos para un Perfecto: ¡2 estrellas extra! | Fais-les tous éclater pour un Parfait : 2 étoiles en plus !
 Start the show! | ¡Que empiece el show! | Que le spectacle commence !
-Next show in %s | Próximo show en %s | Prochain spectacle dans %s
+The next show comes after a few more levels! | ¡El próximo show llega en unos niveles más! | Le prochain spectacle arrive dans quelques niveaux !
 The New Year is here. See you next time! | Ya llegó el Año Nuevo. ¡Hasta la próxima! | La nouvelle année est là. À la prochaine !
 What a show! | ¡Qué espectáculo! | Quel spectacle !
 %d of %d fireworks | %d de %d fuegos artificiales | %d feux d'artifice sur %d

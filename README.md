@@ -235,8 +235,10 @@ strolls. Nearer things are drawn bigger and in front, each on a soft shadow;
 tap a critter and it hops.
 
 **The Fireworks Show.** A New Year season bonus game (`TSFireworksShow`,
-`TSFireworksGame`), one show a day from its tile on Home (no limit in debug
-builds). For thirty seconds rockets go up in waves; swipe through three or
+`TSFireworksGame`), waiting between two levels every five levels, like a
+challenge: PLAY on Home says SHOW!, and a won level goes straight to it. The
+first one is waiting as soon as the season starts. Collect goes on to the next
+level. For thirty seconds rockets go up in waves; swipe through three or
 more of one colour and let go to set them off. Nothing can be lost. 35, 60 and
 85% of them take one, two and three stars, and every last one is an Ace, worth
 two more; each star pays 1,000 coins. `tests/fireworks_show_test.tscn -- bot`

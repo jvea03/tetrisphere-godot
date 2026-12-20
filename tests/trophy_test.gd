@@ -61,9 +61,9 @@ func _ready() -> void:
 
 
 	# From season 3 (New Year) the trophy also needs 3 of the season's new
-	# critters: its pass's four and its featured set's (Showtime).
+	# critters: the four released in its pass, not its featured set's older ones.
 	var fresh := TSProfile.season_new_critters(3)
-	_check("New Year's new critters: the pass's four, then Showtime's (%s)" % str(fresh), fresh.slice(0, 4) == [49, 56, 32, 4] and fresh.has(23) and fresh.has(98) and fresh.count(49) == 1)
+	_check("New Year's new critters: the pass's four only (%s)" % str(fresh), fresh == [49, 56, 32, 4])
 	TSProfile.planet_season = 2
 	_check("not before season 3", TSProfile.season_critters_needed() == 0)
 	TSProfile.planet_number = 5
@@ -78,17 +78,17 @@ func _ready() -> void:
 	_check("built right up but no new critters: no trophy", TSProfile.is_planet_complete() and not TSProfile.has_planet_trophy())
 	TSProfile.stage_critters = []
 	_check("nobody on the camp's platform yet", TSProfile.season_stage() == {"on": [], "new": []})
-	TSProfile.unlock_critter(98)
-	_check("the first new critter takes a place", TSProfile.season_stage() == {"on": [98], "new": [98]})
+	TSProfile.grant_critter(32)   # a premium pass critter: from the pass, not coins
+	_check("the first new critter takes a place", TSProfile.season_stage() == {"on": [32], "new": [32]})
 	TSProfile.grant_critter(49)
-	_check("the next stands after it, and only it is new", TSProfile.season_stage() == {"on": [98, 49], "new": [49]})
-	_check("then no one is new", TSProfile.season_stage() == {"on": [98, 49], "new": []})
+	_check("the next stands after it, and only it is new", TSProfile.season_stage() == {"on": [32, 49], "new": [49]})
+	_check("then no one is new", TSProfile.season_stage() == {"on": [32, 49], "new": []})
 	var camp := TSShipScene.new()
 	add_child(camp)
 	_check("Home's camp has three places, two taken", camp._stage_places == 3 and camp._stage_crew.size() == 2)
 	camp.queue_free()
 	_check("two of three: still none", TSProfile.season_critters_owned() == 2 and not TSProfile.has_planet_trophy())
-	TSProfile.unlock_critter(23)
+	TSProfile.grant_critter(4)
 	_check("the third critter brings the trophy", TSProfile.has_planet_trophy() and str(TSProfile.season_complete_pending.get("theme", "")) == "newyear")
 	TSProfile.season_trophies = TSProfile.season_trophies.slice(0, 2)
 	TSProfile.planet_number = 4
