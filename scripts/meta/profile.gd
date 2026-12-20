@@ -1430,18 +1430,26 @@ static func part_builder(i: int) -> int:
 	return int(part_builds[i]["critter"]) if part_builds.has(i) else -1
 
 
-## The critters free to build: owned, and not already on a build -- the avatar first.
+## The critters free to build: owned, and not already on a build or an
+## expedition. The first is the one a new build takes. Building comes first, so
+## it takes the critters this week's expedition team can't use before the ones
+## it can, leaving the team free to go: the avatar first in each group.
 static func free_builders() -> Array:
 	var busy := {}
 	for b in part_builds.values():
 		busy[int(b["critter"])] = true
 	for c in TSExpeditions.away():   # off on an expedition
 		busy[int(c)] = true
+	var team: Array = TSExpeditions.week_set().get("critters", []) if expeditions_open() else []
 	var out: Array = []
+	var later: Array = []
 	for c in [avatar()] + range(CRITTER_COUNT):
-		if is_critter_unlocked(c) and not busy.has(c) and not out.has(c):
-			out.append(c)
-	return out
+		if is_critter_unlocked(c) and not busy.has(c) and not out.has(c) and not later.has(c):
+			if team.has(c):
+				later.append(c)
+			else:
+				out.append(c)
+	return out + later
 
 
 static func builder_count() -> int:

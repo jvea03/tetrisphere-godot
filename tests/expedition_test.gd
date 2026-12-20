@@ -72,6 +72,22 @@ func _ready() -> void:
 	_check("all three, quickest", TSExpeditions.duration(1, [a, b, c3]) < mini(two, high))
 	_check("no more than three", TSExpeditions.MAX_TEAM == 3 and TSExpeditions.send_block("coins", [a, b, c3, a]) == "team")
 
+	# Building comes first: a new build takes a critter this week's team can't use.
+	var outsider := -1
+	for c in TSProfile.CRITTER_COUNT:
+		if TSProfile.is_critter_unlocked(c) and not (s["critters"] as Array).has(c):
+			outsider = c
+			break
+	var order := TSProfile.free_builders()
+	var team_first := order.size()
+	for n in order.size():
+		if (s["critters"] as Array).has(order[n]):
+			team_first = mini(team_first, n)
+	var outsiders_after := false
+	for n in range(team_first, order.size()):
+		outsiders_after = outsiders_after or not (s["critters"] as Array).has(order[n])
+	_check("builds take critters outside the week's team first, keeping the team free to go", outsider >= 0 and not (s["critters"] as Array).has(order[0]) and order.has(a) and not outsiders_after)
+
 	# Send, wait, collect.
 	_check("send the coin hunt", TSExpeditions.send("coins", [a, b]))
 	_check("it's out, not back", TSExpeditions.is_out("coins") and not TSExpeditions.is_back("coins"))

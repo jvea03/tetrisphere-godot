@@ -135,6 +135,13 @@ func _run() -> void:
 	parts = _world._node_parts()
 	_check("finishing a wave makes Camp Lv 2 and brings out the next five (%d)" % parts.size(), camp_label.text == "Camp Lv 2" and parts.size() == 5 and parts.has(TSProfile.CAMP_LOOKOUT) and parts.has(TSProfile.CAMP_MAILBOX))
 
+	var keep_owned := TSProfile.critter_unlocked.duplicate()
+	var keep_builds := TSProfile.part_builds.duplicate(true)
+	_check_crew_jobs()
+	TSProfile.critter_unlocked = keep_owned
+	TSProfile.part_builds = keep_builds
+	_world._sync_builders()
+
 	# Finish the camp but the last step, then take that through a build.
 	for p in TSProfile.PART_COUNT:
 		if TSProfile.is_camp(p):
@@ -246,3 +253,28 @@ func _run() -> void:
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+
+## Building comes first: with a few critters at camp jobs, the one that starts a
+## build leaves its job for the build, and takes a job again once it's done.
+func _check_crew_jobs() -> void:
+	for c in 6:
+		TSProfile.critter_unlocked[c] = true
+	TSProfile.part_builds.clear()
+	_world._sync_builders()
+	var at_jobs := func() -> Array:
+		var out: Array = []
+		for entry: Dictionary in _world._crew:
+			if str(entry["job"]) != "stage":
+				out.append(int(entry.get("who", -1)))
+		return out
+	var before: Array = at_jobs.call()
+	var who := int(TSProfile.free_builders()[0])
+	TSProfile.part_builds[TSProfile.CAMP_TENT] = {"end": TSProfile._now_unix() + 600, "critter": who}
+	_world._sync_builders()
+	var during: Array = at_jobs.call()
+	_check("a critter that starts a build leaves its camp job for it (%d at jobs, then %d)" % [before.size(), during.size()], before.has(who) and before.size() >= 3 and not during.has(who) and during.size() == before.size() - 1)
+	TSProfile.part_builds.clear()
+	_world._sync_builders()
+	_check("and takes a camp job again once the build is done", (at_jobs.call() as Array).has(who))

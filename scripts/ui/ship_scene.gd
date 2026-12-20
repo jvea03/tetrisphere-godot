@@ -333,6 +333,7 @@ var _stage_places := 0          # how many places the platform has (0: no platfo
 var _stage_crew: Array = []     # who stands there: _crew entries, left to right
 var _stage_show := INF           # in _t: when the view moves to the platform, for a newcomer
 var _overlay: Control           # tools, lines, smoke: over everything
+var _crew_key := ""             # builders and expeditions when the camp jobs were last handed out
 var _crew: Array = []           # {icon, job, size, phase, centre, feet} (and antic, antic_at while it does one)
 ## Antics: now and then (every ANTIC_GAP seconds) a ground critter in view
 ## breaks off its job to do something silly for a moment -- a backflip, a
@@ -501,22 +502,14 @@ func _ready() -> void:
 	_overlay = _layer(_draw_overlay, 99999.0)
 	if str(theme().get("fall", "")) == "star":
 		_shooting = _layer(_draw_shooting_stars, 99999.5)
-	var owned := _owned_critters().filter(func(c: int) -> bool: return not TSExpeditions.is_away(c))   # off on an expedition: not at camp
+	# Off on an expedition, or building (at the build, _sync_builders): not at a camp job.
+	var owned := _owned_critters().filter(func(c: int) -> bool: return not TSExpeditions.is_away(c) and not TSExpeditions.is_building(c))
 	_make_stage()
 	owned = owned.filter(func(c: int) -> bool: return not _stage_crew.any(func(e: Dictionary) -> bool: return int(e["who"]) == c))   # on the platform instead
 	if owned.is_empty():
 		owned = [TSProfile.avatar()]
 	for i in mini(owned.size(), JOBS.size()):
-		var job: String = "walk" if owned.size() == 1 else JOBS[i]
-		var feet := _feet(job, 0.0)
-		var s: float = ON_SHIP.get(job, GROUND_SIZE * _depth_scale(feet.y))
-		var icon := TSIcon.make("critter", s, owned[i])
-		icon.size = Vector2(s, s)
-		icon.pivot_offset = Vector2(s, s) * 0.5
-		_world.add_child(icon)
-		var entry := {"icon": icon, "job": job, "size": s, "phase": float(i) * 1.7, "centre": Vector2.ZERO, "feet": feet}
-		_crew.append(entry)
-		_jobs[job] = entry
+		_add_crew(int(owned[i]), "walk" if owned.size() == 1 else JOBS[i], i)
 	# The camp spots and the solar panels, each sorted in where it stands.
 	for spot in [[_draw_campfire, FIRE], [_draw_tent, TENT], [_draw_bench, BENCH], [_draw_garden, GARDEN], [_draw_well, WELL], [_draw_lookout, LOOKOUT], [_draw_solar, SOLAR],
 			[_draw_hammock, HAMMOCK], [_draw_picnic, PICNIC], [_draw_clothesline, CLOTHESLINE], [_draw_mailbox, MAILBOX], [_draw_windmill, WINDMILL],
@@ -1343,10 +1336,64 @@ static func _short_time(s: int) -> String:
 	return "%dh %02dm" % [s / 3600, (s % 3600) / 60]
 
 
+## A critter at a camp job: `job` from JOBS, `i` staggering its motion.
+func _add_crew(who: int, job: String, i: int) -> void:
+	var feet := _feet(job, 0.0)
+	var s: float = ON_SHIP.get(job, GROUND_SIZE * _depth_scale(feet.y))
+	var icon := TSIcon.make("critter", s, who)
+	icon.size = Vector2(s, s)
+	icon.pivot_offset = Vector2(s, s) * 0.5
+	_world.add_child(icon)
+	var entry := {"icon": icon, "job": job, "who": who, "size": s, "phase": float(i) * 1.7, "centre": Vector2.ZERO, "feet": feet}
+	_crew.append(entry)
+	_jobs[job] = entry
+
+
+## Building comes first: a critter that starts a build leaves its camp job (it
+## is at the build, _sync_builders), and once the build is done -- or when a
+## new critter is bought -- it takes the first camp job free. With nobody left
+## at camp, the avatar walks about.
+func _sync_crew_jobs() -> void:
+	if _launch_start >= 0.0:
+		return
+	# Only when who is building or away has changed.
+	var builders: Array = []
+	for b in TSProfile.part_builds.values():
+		builders.append(int(b["critter"]))
+	var owned := _owned_critters()
+	var key := str(builders) + str(TSExpeditions.away()) + str(owned.size())
+	if key == _crew_key:
+		return
+	_crew_key = key
+	for entry: Dictionary in _crew.duplicate():
+		var job := str(entry["job"])
+		if job == "stage" or not TSExpeditions.is_building(int(entry.get("who", -1))):
+			continue
+		_crew.erase(entry)
+		_jobs.erase(job)
+		(entry["icon"] as Node).queue_free()
+	var here := {}
+	for entry: Dictionary in _crew:
+		here[int(entry.get("who", -1))] = true
+	for c: int in owned:
+		if here.has(c) or TSExpeditions.is_away(c) or TSExpeditions.is_building(c):
+			continue
+		for i in JOBS.size():
+			var job: String = JOBS[i]
+			if not _jobs.has(job) and job != "crater":
+				_add_crew(c, job, i)
+				break
+	# Nobody left at camp (everyone building or away): the avatar strolls about,
+	# as on a first visit with one critter.
+	if _crew.all(func(e: Dictionary) -> bool: return str(e["job"]) == "stage"):
+		_add_crew(TSProfile.avatar(), "walk", 0)
+
+
 ## Each build under way shows its critter working beside its node: the
 ## builder's portrait, hopping as it hammers. (Kept in step every frame,
 ## outside drawing.)
 func _sync_builders() -> void:
+	_sync_crew_jobs()
 	var inner := _area().grow(-NODE_R - 6.0)
 	var shown := {}
 	if nodes_enabled and _launch_start == -1.0:
