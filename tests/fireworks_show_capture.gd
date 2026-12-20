@@ -37,6 +37,9 @@ func _ready() -> void:
 	g.release()
 	await get_tree().create_timer(0.65).timeout
 	await _shot("burst")
+	while g.time < 23.55:
+		await get_tree().process_frame
+	await _shot("rise")
 	await _line(g, 25.2, 2)
 	await _shot("finale")
 	var all := TSLang.current == "en"

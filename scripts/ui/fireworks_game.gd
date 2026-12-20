@@ -48,6 +48,7 @@ var _show: TSFireworks
 var _puffs: Array = []             # {pos, age}: where one fizzled
 var _chain := 0                    # pops in the line going off, for the rising notes
 var _seed := -1
+var last_colour := 0               # the last one to go off, for the sky's flash
 
 
 func _init() -> void:
@@ -256,6 +257,7 @@ func release() -> void:
 func _pop(s: Dictionary) -> void:
 	s["state"] = "popped"
 	popped += 1
+	last_colour = int(s["colour"])
 	if _show != null:
 		_show._burst_firework(s["pos"], COLOURS[int(s["colour"])], BURSTS[int(s["colour"])])
 	_sfx("popper" if _chain == 0 else "pop%d" % (_chain % 3), 1.0 + 0.08 * mini(_chain, 10))
@@ -282,6 +284,8 @@ func _draw() -> void:
 		for k in 4:
 			var a := TAU * k / 4.0 + 0.6
 			draw_circle((p["pos"] as Vector2) + Vector2.from_angle(a) * (8.0 + 16.0 * t) + Vector2(0.0, 14.0 * t), 9.0 * (1.0 - t * 0.5), Color(0.62, 0.60, 0.74, 0.5 * (1.0 - t)), true, -1.0, true)
+		for k in 3:   # a few embers dropping out of the smoke
+			draw_circle((p["pos"] as Vector2) + Vector2((k - 1) * 10.0, 50.0 * t * t + k * 4.0), 2.4, Color(1.0, 0.7, 0.35, 0.8 * (1.0 - t)), true, -1.0, true)
 	var line := linked if not linked.is_empty() else shells.filter(func(s: Dictionary) -> bool: return str(s["state"]) == "lit")
 	if not line.is_empty():
 		var pts := PackedVector2Array()
@@ -291,30 +295,64 @@ func _draw() -> void:
 			pts.append(_finger)
 		if pts.size() > 1:
 			var c: Color = COLOURS[int(line[0]["colour"])]
+			draw_polyline(pts, Color(c, 0.18), 34.0, true)
+			draw_polyline(pts, Color(c, 0.3), 22.0, true)
 			draw_polyline(pts, Color(INK, 0.9), 15.0, true)
 			draw_polyline(pts, c, 9.0, true)
 			draw_polyline(pts, Color(1.0, 1.0, 0.94, 0.85), 3.0, true)
+			# Sparks running down the line, toward the finger.
+			var length := 0.0
+			for k in pts.size() - 1:
+				length += pts[k].distance_to(pts[k + 1])
+			var n := int(length / 46.0)
+			for j in n:
+				var d := fmod(j * 46.0 + time * 160.0, length)
+				for k in pts.size() - 1:
+					var seg := pts[k].distance_to(pts[k + 1])
+					if d <= seg:
+						var p := pts[k].lerp(pts[k + 1], d / maxf(seg, 0.01))
+						draw_circle(p, 3.6, Color(1.0, 1.0, 0.96), true, -1.0, true)
+						break
+					d -= seg
 	for s in shells:
 		match str(s["state"]):
 			"rise": _draw_rocket(s)
 			"hang", "linked", "lit": _draw_shell(s)
 
 
+## Climbing: a little rocket of its colour, nose first, shedding gold sparks.
 func _draw_rocket(s: Dictionary) -> void:
 	var t := clampf((time - float(s["go"])) / RISE, 0.0, 1.0)
 	var c: Color = COLOURS[int(s["colour"])]
 	var head: Vector2 = s["pos"]
-	var tail := (s["from"] as Vector2).lerp(s["at"], 1.0 - pow(1.0 - maxf(t - 0.22, 0.0), 2.2))
-	for k in 7:
-		var f := k / 7.0
-		draw_circle(head.lerp(tail, f), 7.0 * (1.0 - f) + 1.5, Color(1.0, 0.92, 0.7, 0.7 * (1.0 - f)), true, -1.0, true)
-	draw_circle(head, 15.0, INK, true, -1.0, true)
-	draw_circle(head, 12.0, c, true, -1.0, true)
-	draw_circle(head + Vector2(-3.5, -3.5), 3.5, Color(1, 1, 1, 0.7), true, -1.0, true)
+	var from: Vector2 = s["from"]
+	var to: Vector2 = s["at"]
+	var dir := (to - from).normalized() if from.distance_to(to) > 1.0 else Vector2.UP
+	var side := dir.orthogonal()
+	var seed_ := float(s["sway"]) * 10.0
+	for k in 12:   # the trail: sparks left behind, drifting down and going out
+		var f := (k + fmod(time * 9.0, 1.0)) / 12.0
+		var back := from.lerp(to, 1.0 - pow(1.0 - maxf(t - f * 0.3, 0.0), 2.2))
+		var p := back + side * sin(seed_ + k * 2.3) * 7.0 * f + Vector2(0.0, 26.0 * f * f)
+		var a := (1.0 - f) * minf(t * 6.0, 1.0)
+		draw_circle(p, 4.2 * (1.0 - f) + 1.2, Color(1.0, 0.86 - 0.3 * f, 0.45, a), true, -1.0, true)
+	TSShipScene.glow(self, head, 34.0, Color(1.0, 0.85, 0.55), 0.5)
+	var nose := head + dir * 15.0
+	var tail := head - dir * 13.0
+	var body := PackedVector2Array([nose, head + dir * 4.0 + side * 9.0, tail + side * 9.0, tail - side * 9.0, head + dir * 4.0 - side * 9.0])
+	var ink := PackedVector2Array()
+	for p in body:
+		ink.append(head + (p - head) * 1.0 + (p - head).normalized() * 3.5)
+	draw_colored_polygon(ink, INK)
+	draw_colored_polygon(body, c)
+	draw_colored_polygon(PackedVector2Array([head + dir * 4.0 + side * 9.0, tail + side * 9.0, tail + side * 3.0, head + dir * 4.0 + side * 3.0]), c.darkened(0.18))
+	draw_line(head + side * 9.0, head - side * 9.0, Color(1.0, 1.0, 0.94, 0.9), 3.0, true)   # its band
+	var flame := 9.0 + 4.0 * sin(time * 40.0 + seed_)
+	draw_colored_polygon(PackedVector2Array([tail + side * 6.0, tail - dir * flame, tail - side * 6.0]), Color(1.0, 0.78, 0.3))
+	draw_colored_polygon(PackedVector2Array([tail + side * 3.0, tail - dir * flame * 0.6, tail - side * 3.0]), Color(1.0, 1.0, 0.85))
 
 
 func _draw_shell(s: Dictionary) -> void:
-	var c: Color = COLOURS[int(s["colour"])]
 	var at: Vector2 = s["pos"]
 	var on := str(s["state"]) != "hang"
 	var left := float(s["left"])
@@ -324,22 +362,49 @@ func _draw_shell(s: Dictionary) -> void:
 	if not on and left < WARN:   # flickering out, and shrinking with it
 		r *= lerpf(0.72, 1.0, left / WARN)
 		dim = 0.45 if sin(left * 24.0) > 0.0 else 0.15
+	draw_shell_art(self, at, r, int(s["colour"]), on, time + float(s["sway"]), dim)
+
+
+## One hanging firework: a glowing ball of its colour with its mark, a shine,
+## and a fuse fizzing on top. `on` is linked (a bright ring, a big spark);
+## `dim` is going out. The start card's picture draws them the same way.
+static func draw_shell_art(ci: CanvasItem, at: Vector2, r: float, colour: int, on: bool, t: float, dim := 0.0) -> void:
+	var c: Color = COLOURS[colour]
 	var body := c.lerp(Color(0.45, 0.42, 0.58), dim)
-	TSShipScene.glow(self, at, r * 2.3, c, (0.75 if on else 0.5) * (1.0 - dim))
+	var breathe := 0.5 + 0.5 * sin(t * 3.1)
+	TSShipScene.glow(ci, at, r * (2.2 + 0.25 * breathe), c, ((0.8 if on else 0.42) + 0.12 * breathe) * (1.0 - dim))
+	# The fuse: a little curl of wick and its spark.
+	var wick := [at + Vector2(0.0, -r - 1.0), at + Vector2(r * 0.16, -r - 7.0), at + Vector2(r * 0.04, -r - 13.0)]
+	ci.draw_polyline(PackedVector2Array(wick), INK, 5.5, true)
+	ci.draw_polyline(PackedVector2Array(wick), Color(0.86, 0.72, 0.52), 2.5, true)
+	if dim < 0.3 or sin(t * 31.0) > 0.4:
+		var tip: Vector2 = wick[2]
+		var spark := (11.0 if on else 7.5) * (0.8 + 0.3 * sin(t * 23.0))
+		TSShipScene.glow(ci, tip, spark * 2.6, Color(1.0, 0.85, 0.45), 0.9)
+		var turn := t * 5.0
+		for k in 4:
+			var d := Vector2.from_angle(turn + PI * 0.5 * k)
+			ci.draw_line(tip - d * spark * 0.15, tip + d * spark, Color(1.0, 0.95, 0.7), 2.4, true)
+		ci.draw_circle(tip, 3.0, Color(1.0, 1.0, 0.92), true, -1.0, true)
 	if on:
-		draw_circle(at, r + 7.0, Color(1.0, 1.0, 0.94), true, -1.0, true)
-	draw_circle(at, r + 3.5, INK, true, -1.0, true)
-	draw_circle(at, r, body.darkened(0.16), true, -1.0, true)
-	draw_circle(at + Vector2(-1.5, -2.5), r * 0.9, body, true, -1.0, true)
-	_draw_mark(str(MARKS[int(s["colour"])]), at, r * 0.56)
-	draw_circle(at + Vector2(-r * 0.48, -r * 0.54), r * 0.15, Color(1, 1, 1, 0.85), true, -1.0, true)
+		ci.draw_arc(at, r + 13.0 + 3.0 * breathe, 0.0, TAU, 48, Color(1.0, 1.0, 0.94, 0.35), 3.0, true)
+		ci.draw_circle(at, r + 7.0, Color(1.0, 1.0, 0.94), true, -1.0, true)
+	ci.draw_circle(at, r + 3.5, INK, true, -1.0, true)
+	ci.draw_circle(at, r, body.darkened(0.2), true, -1.0, true)
+	ci.draw_circle(at + Vector2(-1.5, -2.5), r * 0.9, body, true, -1.0, true)
+	ci.draw_circle(at + Vector2(-r * 0.12, -r * 0.18), r * 0.62, body.lightened(0.12), true, -1.0, true)
+	ci.draw_colored_polygon(mark_points(str(MARKS[colour]), at, r * 0.56), Color(1.0, 1.0, 0.96))
+	ci.draw_arc(at, r * 0.72, PI * 1.1, PI * 1.45, 10, Color(1, 1, 1, 0.75), r * 0.13, true)   # the shine
+	ci.draw_circle(at + Vector2.from_angle(PI * 1.55) * r * 0.72, r * 0.07, Color(1, 1, 1, 0.75), true, -1.0, true)
+	if on:   # two sparkles going round it
+		for k in 2:
+			var p := at + Vector2.from_angle(t * 2.4 + PI * k) * (r + 16.0)
+			var arm := 5.0 + 2.0 * sin(t * 9.0 + k)
+			ci.draw_line(p - Vector2(arm, 0), p + Vector2(arm, 0), Color(1.0, 1.0, 0.9), 2.2, true)
+			ci.draw_line(p - Vector2(0, arm), p + Vector2(0, arm), Color(1.0, 1.0, 0.9), 2.2, true)
 
 
 ## Each colour's own mark, so they tell apart without the colour.
-func _draw_mark(mark: String, at: Vector2, r: float) -> void:
-	draw_colored_polygon(mark_points(mark, at, r), Color(1.0, 1.0, 0.96))
-
-
 static func mark_points(mark: String, at: Vector2, r: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	match mark:

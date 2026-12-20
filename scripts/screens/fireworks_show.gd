@@ -25,6 +25,8 @@ var _result: Dictionary
 var _coins := 0
 var _running := false          # a show is on, not yet paid
 var _tick := 0.0
+var _flash := 0.0              # the sky lit by the last burst, fading
+var _flash_colour := 0
 
 
 func build() -> void:
@@ -75,28 +77,147 @@ func _layout() -> void:
 	_back.queue_redraw()
 
 
+## The hills, back to front: {base above the ground, wave height, waves across, phase, colour}.
+const HILLS := [[118.0, 22.0, 1.3, 2.4, Color(0.25, 0.20, 0.46)], [62.0, 26.0, 1.0, 0.4, Color(0.33, 0.25, 0.52)], [8.0, 18.0, 1.4, 2.0, Color(0.24, 0.19, 0.42)]]
+const SKY_TOP := Color(0.07, 0.08, 0.24)
+const SKY_MID := Color(0.19, 0.15, 0.42)
+const SKY_LOW := Color(0.55, 0.34, 0.60)
+
+
+func _hill_y(band: Array, x: float) -> float:
+	return _ground() - float(band[0]) + sin(x / maxf(size.x, 1.0) * TAU * float(band[2]) + float(band[3])) * float(band[1])
+
+
 func _draw_back() -> void:
 	var w := size.x
 	var h := size.y
-	var top := Color(0.13, 0.12, 0.33)
-	var low := Color(0.47, 0.33, 0.62)
-	_back.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, h), Vector2(0, h)]), PackedColorArray([top, top, low, low]))
+	var g := _ground()
+	var t := Time.get_ticks_msec() / 1000.0
+	var mid := g * 0.55
+	_back.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, mid), Vector2(0, mid)]), PackedColorArray([SKY_TOP, SKY_TOP, SKY_MID, SKY_MID]))
+	_back.draw_polygon(PackedVector2Array([Vector2(0, mid), Vector2(w, mid), Vector2(w, h), Vector2(0, h)]), PackedColorArray([SKY_MID, SKY_MID, SKY_LOW, SKY_LOW]))
+	if _flash > 0.0:   # the sky lighting up with each burst
+		_back.draw_rect(Rect2(0, 0, w, h), Color(TSFireworksGame.COLOURS[_flash_colour], 0.16 * _flash))
+	# Stars, twinkling, and a few big sparkly ones.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2027
-	for k in 70:
-		var p := Vector2(rng.randf() * w, rng.randf() * h * 0.75)
-		_back.draw_circle(p, rng.randf_range(1.0, 2.6), Color(1.0, 0.97, 0.88, rng.randf_range(0.25, 0.75)), true, -1.0, true)
-	var g := _ground()
-	for band: Array in [[g - 62.0, 26.0, 1.0, 0.4, Color(0.36, 0.28, 0.56)], [g - 8.0, 18.0, 1.4, 2.0, Color(0.27, 0.22, 0.46)]]:
-		var pts := PackedVector2Array()
+	for k in 80:
+		var p := Vector2(rng.randf() * w, rng.randf() * g * 0.82)
+		var tw := 0.55 + 0.45 * sin(t * rng.randf_range(1.2, 3.2) + k)
+		var a := rng.randf_range(0.3, 0.85) * (1.0 - 0.6 * p.y / g)
+		if k % 13 == 0:
+			var arm := 6.0 + 3.0 * tw
+			_back.draw_line(p - Vector2(arm, 0), p + Vector2(arm, 0), Color(1.0, 0.97, 0.86, a * tw), 2.0, true)
+			_back.draw_line(p - Vector2(0, arm), p + Vector2(0, arm), Color(1.0, 0.97, 0.86, a * tw), 2.0, true)
+		_back.draw_circle(p, rng.randf_range(1.0, 2.4), Color(1.0, 0.97, 0.88, a * tw), true, -1.0, true)
+	# The moon, small and soft up in the corner, out of the show's way.
+	var moon := Vector2(w - 70.0 - TSUI.safe_right(), TSUI.safe_top() + 226.0)
+	TSShipScene.glow(_back, moon, 90.0, Color(1.0, 0.93, 0.74), 0.22)
+	_back.draw_colored_polygon(TSFireworksGame.mark_points("moon", moon, 26.0), Color(1.0, 0.95, 0.80, 0.9))
+	# A warm glow along the horizon.
+	var glow_top := g - 260.0
+	_back.draw_polygon(PackedVector2Array([Vector2(0, glow_top), Vector2(w, glow_top), Vector2(w, g), Vector2(0, g)]),
+		PackedColorArray([Color(1.0, 0.62, 0.62, 0.0), Color(1.0, 0.62, 0.62, 0.0), Color(1.0, 0.66, 0.6, 0.3), Color(1.0, 0.66, 0.6, 0.3)]))
+	for i in HILLS.size():
+		var band: Array = HILLS[i]
+		var edge := PackedVector2Array()
 		for k in 41:
 			var x := w * k / 40.0
-			pts.append(Vector2(x, float(band[0]) + sin(x / maxf(w, 1.0) * TAU * float(band[2]) + float(band[3])) * float(band[1])))
-		var edge := pts.duplicate()
+			edge.append(Vector2(x, _hill_y(band, x)))
+		if i == 0:
+			_draw_pines(band)
+		if i == 1:
+			_draw_cabins(band, t)
+		var pts := edge.duplicate()
 		pts.append(Vector2(w, h))
 		pts.append(Vector2(0, h))
 		_back.draw_colored_polygon(pts, band[4])
 		_back.draw_polyline(edge, TSUI.INK, 4.0, true)
+	_draw_lights(t)
+	for ic in _crew:   # a soft shadow under each critter
+		var foot := ic.position + Vector2(ic.size.x * 0.5, ic.size.y * 0.92)
+		var lift := float(ic.get_meta("y", ic.position.y)) - ic.position.y
+		var sq := 1.0 - lift / 60.0
+		_back.draw_set_transform(Vector2(foot.x, float(ic.get_meta("y", ic.position.y)) + ic.size.y * 0.92), 0.0, Vector2(1.0, 0.28))
+		_back.draw_circle(Vector2.ZERO, 34.0 * sq, Color(0.08, 0.05, 0.18, 0.35 * sq), true, -1.0, true)
+		_back.draw_set_transform(Vector2.ZERO)
+
+
+## Pines along the far hill, dark against the glow.
+func _draw_pines(band: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var x := -10.0
+	while x < size.x + 20.0:
+		var base := _hill_y(band, x) + 8.0
+		var tall := rng.randf_range(36.0, 62.0)
+		var half := tall * 0.34
+		var c: Color = (band[4] as Color).darkened(0.12)
+		for tier in 3:
+			var top := base - tall * (1.0 - tier * 0.22) - 6.0
+			var low := base - tall * (0.42 - tier * 0.2)
+			var wide := half * (0.7 + tier * 0.3)
+			var tri := PackedVector2Array([Vector2(x, top), Vector2(x + wide, low), Vector2(x - wide, low)])
+			_back.draw_colored_polygon(tri, c)
+			_back.draw_polyline(PackedVector2Array([tri[1], tri[0], tri[2]]), TSUI.INK, 3.0, true)
+		x += rng.randf_range(26.0, 64.0) if rng.randf() > 0.25 else rng.randf_range(90.0, 140.0)
+
+
+## The camp's cabins on the middle hill, their windows lit.
+func _draw_cabins(band: Array, t: float) -> void:
+	for spot: Array in [[0.10, 1.35, Color(0.93, 0.54, 0.50)], [0.23, 1.1, Color(0.56, 0.70, 0.93)], [0.78, 1.25, Color(0.98, 0.78, 0.42)], [0.91, 1.0, Color(0.62, 0.84, 0.62)]]:
+		var x := size.x * float(spot[0])
+		var s := float(spot[1])
+		var base := _hill_y(band, x) + 2.0
+		var wide := 50.0 * s
+		var wall := 34.0 * s
+		var body := Rect2(x - wide * 0.5, base - wall, wide, wall + 10.0)
+		var roof := PackedVector2Array([Vector2(x - wide * 0.66, body.position.y + 2), Vector2(x, body.position.y - 26.0 * s), Vector2(x + wide * 0.66, body.position.y + 2)])
+		var chimney := Rect2(x + wide * 0.18, body.position.y - 24.0 * s, 9.0 * s, 16.0 * s)
+		_back.draw_rect(chimney.grow(2.0), TSUI.INK)
+		_back.draw_rect(chimney, Color(0.44, 0.34, 0.50))
+		_back.draw_rect(body.grow(2.0), TSUI.INK)
+		_back.draw_rect(body, Color(0.40, 0.31, 0.50))
+		_back.draw_colored_polygon(roof, spot[2] as Color)
+		_back.draw_polyline(roof, TSUI.INK, 4.0, true)
+		var win := Rect2(x - 8.0 * s, base - wall * 0.72, 16.0 * s, 14.0 * s)
+		var warm := 0.85 + 0.15 * sin(t * 2.0 + x)
+		TSShipScene.glow(_back, win.get_center(), 30.0 * s, Color(1.0, 0.82, 0.4), 0.45 * warm)
+		_back.draw_rect(win.grow(2.0), TSUI.INK)
+		_back.draw_rect(win, Color(1.0, 0.86, 0.48) * Color(warm, warm, warm))
+
+
+## A string of party lights across the front hill, blinking in the show's colours.
+func _draw_lights(t: float) -> void:
+	var band: Array = HILLS[2]
+	var posts := [0.04, 0.35, 0.65, 0.96]
+	var tops: Array[Vector2] = []
+	for p: float in posts:
+		var x := size.x * p
+		var foot := _hill_y(band, x) + 6.0
+		var top := Vector2(x, foot - 62.0)
+		_back.draw_line(Vector2(x, foot), top, TSUI.INK, 8.0, true)
+		_back.draw_line(Vector2(x, foot), top + Vector2(0, 2), Color(0.58, 0.44, 0.40), 4.0, true)
+		tops.append(top)
+	var bulb := 0
+	for i in tops.size() - 1:
+		var a := tops[i]
+		var b := tops[i + 1]
+		var rope := PackedVector2Array()
+		for k in 17:
+			var f := k / 16.0
+			rope.append(a.lerp(b, f) + Vector2(0.0, sin(f * PI) * 26.0))
+		_back.draw_polyline(rope, TSUI.INK, 3.0, true)
+		for k in range(2, 16, 2):
+			var p := rope[k] + Vector2(0, 7)
+			var c: Color = TSFireworksGame.COLOURS[bulb % TSFireworksGame.COLOURS.size()]
+			var on := sin(t * 2.2 + bulb * 1.7) > -0.4
+			if on:
+				TSShipScene.glow(_back, p, 20.0, c, 0.55)
+			_back.draw_circle(p, 7.5, TSUI.INK, true, -1.0, true)
+			_back.draw_circle(p, 5.0, c if on else c.darkened(0.45), true, -1.0, true)
+			_back.draw_circle(p + Vector2(-1.5, -1.5), 1.6, Color(1, 1, 1, 0.8 if on else 0.3), true, -1.0, true)
+			bulb += 1
 
 
 func _build_crew() -> void:
@@ -117,10 +238,15 @@ func _build_crew() -> void:
 
 
 func _process(delta: float) -> void:
+	_flash = maxf(_flash - delta * 2.5, 0.0)
+	_back.queue_redraw()
+	var t := Time.get_ticks_msec() / 1000.0
 	for k in _crew.size():
 		if _hop[k] > 0.0:
 			_hop[k] = maxf(_hop[k] - delta * 2.6, 0.0)
 			_crew[k].position.y = float(_crew[k].get_meta("y", 0.0)) - absf(sin(_hop[k] * PI)) * 30.0
+		_crew[k].pivot_offset = Vector2(CREW_SIZE * 0.5, CREW_SIZE)
+		_crew[k].rotation = sin(t * 1.6 + k * 1.3) * 0.06   # swaying along, looking up
 	if _running:
 		_time_label.text = str(ceili(game.seconds_left()))
 	_tick -= delta
@@ -232,6 +358,8 @@ func _on_start() -> void:
 
 
 func _on_popped(n: int) -> void:
+	_flash = 1.0
+	_flash_colour = game.last_colour
 	_bar.value = float(n) / maxi(game.total, 1)
 	_light_stars(mini(TSFireworksShow.stars_for(n, game.total), 4))
 	_hop[n % _hop.size()] = 1.0
@@ -324,8 +452,11 @@ class Demo extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_style_box(TSUI.sb(Color(0.24, 0.20, 0.45), 20, 3, 0, 0), Rect2(Vector2.ZERO, size))
+		draw_style_box(TSUI.sb(Color(0.16, 0.14, 0.38), 20, 3, 0, 0), Rect2(Vector2.ZERO, size))
 		var w := size.x
+		for k in 14:   # a few stars
+			var p := Vector2(fmod(k * 97.0, maxf(w - 30.0, 1.0)) + 15.0, 12.0 + fmod(k * 41.0, size.y - 24.0))
+			draw_circle(p, 1.6, Color(1.0, 0.97, 0.88, 0.35 + 0.3 * sin(_t * 2.4 + k)), true, -1.0, true)
 		var spots := [Vector2(w * 0.14, 74.0), Vector2(w * 0.38, 42.0), Vector2(w * 0.62, 78.0), Vector2(w * 0.86, 44.0)]
 		var colours := [2, 2, 1, 2]
 		var path := PackedVector2Array([spots[0], spots[1], Vector2(w * 0.62, 30.0), spots[3]])
@@ -339,16 +470,7 @@ class Demo extends Control:
 			draw_polyline(line, TSFireworksGame.COLOURS[2], 8.0, true)
 		for k in 4:
 			var on: bool = colours[k] == 2 and go >= (k if k < 2 else 2.9)
-			var c: Color = TSFireworksGame.COLOURS[colours[k]]
-			if on:
-				draw_circle(spots[k], 32.0, Color(1.0, 1.0, 0.94), true, -1.0, true)
-			draw_circle(spots[k], 27.0, TSUI.INK, true, -1.0, true)
-			draw_circle(spots[k], 24.0, c, true, -1.0, true)
-			_mark(TSFireworksGame.MARKS[colours[k]], spots[k])
+			TSFireworksGame.draw_shell_art(self, spots[k], 22.0, colours[k], on, Time.get_ticks_msec() / 1000.0 + k)
 		var tip := line[line.size() - 1]
 		draw_circle(tip + Vector2(4, 10), 13.0, TSUI.INK, true, -1.0, true)
 		draw_circle(tip + Vector2(4, 10), 10.0, Color(1.0, 0.9, 0.8), true, -1.0, true)
-
-	func _mark(mark: String, at: Vector2) -> void:
-		var pts := TSFireworksGame.mark_points(mark, at, 13.0)
-		draw_colored_polygon(pts, Color(1.0, 1.0, 0.96))
