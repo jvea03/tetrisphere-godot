@@ -1365,9 +1365,21 @@ static func mine_seconds() -> int:
 	return clampi(_now_unix() - mine_since, 0, MINE_CAP_SECONDS)
 
 
+## What the mine has made since it was last emptied, up to its cap -- less
+## what the bonus round has already taken out of it (mine_ahead).
 static func mine_stored() -> int:
+	return maxi(_mine_made() - mine_ahead, 0)
+
+
+static func _mine_made() -> int:
 	@warning_ignore("integer_division")
 	return mine_per_hour() * mine_seconds() / 3600
+
+
+## The most the mine holds: MINE_CAP_SECONDS' worth.
+static func mine_cap() -> int:
+	@warning_ignore("integer_division")
+	return mine_per_hour() * MINE_CAP_SECONDS / 3600
 
 
 static func is_mine_full() -> bool:
@@ -1379,12 +1391,64 @@ static func collect_mine() -> int:
 	var n := mine_stored()
 	if n <= 0:
 		return 0
+	mine_ahead = 0
 	add_materials(n)
 	TSAnalytics.earned("Mine", "Collect", 0, n)
 	mine_since = _now_unix()
 	mine_last_haul = n
 	save()
 	return n
+
+
+## The mine's bonus round (TSMineGame): each log chopped or rock broken
+## takes one material out of the mine early. It isn't extra: it counts
+## towards the mine's cap (mine_ahead comes off what the mine has made), so
+## the round stops once the mine is used up, and the mine has that much less
+## to give until it has made it again.
+static var mine_ahead: int = 0
+
+
+## One round every MINE_BONUS_GAP_SECONDS: when the last one started.
+const MINE_BONUS_GAP_SECONDS := 2 * 3600
+static var mine_bonus_at: int = 0
+
+
+static func mine_bonus_open() -> bool:
+	var now := _now_unix()
+	if mine_bonus_at > now:
+		mine_bonus_at = now - MINE_BONUS_GAP_SECONDS   # the clock went back: don't lock it out
+	return now - mine_bonus_at >= MINE_BONUS_GAP_SECONDS and mine_room() > 0
+
+
+## Seconds until the next round can start (0: it can).
+static func mine_bonus_wait() -> int:
+	return maxi(mine_bonus_at + MINE_BONUS_GAP_SECONDS - _now_unix(), 0)
+
+
+## A round starts: the next one is two hours off. False if it isn't time.
+static func start_mine_bonus() -> bool:
+	if not mine_bonus_open():
+		return false
+	mine_bonus_at = _now_unix()
+	save()
+	return true
+
+
+## How many more the bonus round can take out now.
+static func mine_room() -> int:
+	return maxi(mine_cap() - _mine_made() - mine_ahead, 0)
+
+
+## One log or rock: +1 material from the mine, if it has room. False when
+## it's used up.
+static func take_mine_piece() -> bool:
+	if mine_room() <= 0:
+		return false
+	mine_ahead += 1
+	add_materials(1)
+	TSAnalytics.earned("Mine", "Bonus", 0, 1)
+	save()
+	return true
 
 
 ## Expeditions (TSExpeditions): the ones out now (kind -> {level, critters,
@@ -4210,6 +4274,8 @@ static func ensure_loaded() -> void:
 	materials = maxi(0, int(g.call("materials", 0)))
 	mine_since = maxi(0, int(g.call("mine_since", 0)))
 	mine_last_haul = maxi(0, int(g.call("mine_last_haul", 0)))
+	mine_ahead = maxi(0, int(g.call("mine_ahead", 0)))
+	mine_bonus_at = maxi(0, int(g.call("mine_bonus_at", 0)))
 	var er: Variant = g.call("expedition_runs", {})
 	expedition_runs = {}
 	if er is Dictionary:
@@ -4451,6 +4517,8 @@ static func save() -> void:
 	s.call("materials", materials)
 	s.call("mine_since", mine_since)
 	s.call("mine_last_haul", mine_last_haul)
+	s.call("mine_ahead", mine_ahead)
+	s.call("mine_bonus_at", mine_bonus_at)
 	s.call("expedition_runs", expedition_runs)
 	s.call("expedition_week", expedition_week)
 	s.call("expedition_done", expedition_done)

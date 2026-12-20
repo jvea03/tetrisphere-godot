@@ -828,7 +828,56 @@ func _collect_mine() -> void:
 	ad.disabled = false
 	ad.visible = true
 	ad.text = TSAdReward.text("Double it (+%d)" % n)
+	var game: TSMineGame = _mine["game"]
+	game.stop()
+	game.visible = false
+	_refresh_mine_bonus()
 	TSUI.reveal(_mine["root"], _mine["panel"])
+
+
+## The bonus round's button: open every two hours while the mine has room,
+## otherwise greyed with the time to wait.
+func _refresh_mine_bonus() -> void:
+	var bonus: Button = _mine["bonus"]
+	bonus.visible = true
+	bonus.disabled = not TSProfile.mine_bonus_open()
+	var wait := TSProfile.mine_bonus_wait()
+	if wait > 0:
+		bonus.text = TSLang.t("Next bonus in %s") % TSShipScene._short_time(wait)
+	elif TSProfile.mine_room() <= 0:
+		bonus.text = TSLang.t("The mine is full")
+	else:
+		bonus.text = TSLang.t("Bonus: chop & mine!")
+
+
+## The bonus round: chop logs and break rocks, +1 material each from the
+## mine (TSProfile.take_mine_piece), once every two hours.
+func _on_mine_bonus() -> void:
+	if not TSProfile.start_mine_bonus():
+		_refresh_mine_bonus()
+		return
+	(_mine["bonus"] as Button).visible = false
+	var game: TSMineGame = _mine["game"]
+	game.visible = true
+	game.left = TSProfile.mine_room()
+	game.start()
+
+
+func _on_mine_bonus_broke(total: int) -> void:
+	var game: TSMineGame = _mine["game"]
+	if not TSProfile.take_mine_piece():
+		game.end_used_up()
+		return
+	game.left = TSProfile.mine_room()
+	_refresh_materials()
+	TSFX.pop_coin_change(self, materials_pill, 1)
+	(_mine["body"] as Label).text = "+%d materials collected!" % (int(_mine["n"]) + total)
+	if game.left <= 0:
+		game.end_used_up()
+
+
+func _on_mine_bonus_over(_total: int) -> void:
+	_refresh_mine_bonus()
 
 
 func _on_mine_ad() -> void:
@@ -2396,6 +2445,18 @@ func _build_dialogs() -> void:
 	var mine_body := TSUI.label("", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	mbox.add_child(mine_body)
 	_mine["body"] = mine_body
+	var mine_game := TSMineGame.new()
+	mine_game.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mine_game.visible = false
+	mine_game.broke.connect(_on_mine_bonus_broke)
+	mine_game.finished.connect(_on_mine_bonus_over)
+	mbox.add_child(mine_game)
+	_mine["game"] = mine_game
+	var mine_bonus := TSUI.button("Bonus: chop & mine!", TSUI.BUTTER, 26)
+	mine_bonus.pressed.connect(_on_mine_bonus)
+	mine_bonus.visible = false
+	mbox.add_child(mine_bonus)
+	_mine["bonus"] = mine_bonus
 	var mine_ad := TSUI.button("", TSUI.SKY, 26)
 	TSUI.ad_icon(mine_ad)
 	mine_ad.pressed.connect(_on_mine_ad)
@@ -2404,6 +2465,7 @@ func _build_dialogs() -> void:
 	var mine_done := TSUI.button("Done", TSUI.GREY, 26)
 	mine_done.pressed.connect(func():
 		if not Ads.is_busy():
+			(_mine["game"] as TSMineGame).stop()
 			TSUI.conceal(_mine["root"]))
 	mbox.add_child(mine_done)
 	_mine["done"] = mine_done
