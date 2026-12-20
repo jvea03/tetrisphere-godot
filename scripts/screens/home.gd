@@ -28,6 +28,8 @@ var hunt_btn: Button
 var hunt_dot: Panel
 var snowball_btn: Button
 var snowball_dot: Panel
+var fireworks_btn: Button      # New Year: the Fireworks Show (TSFireworksShow)
+var fireworks_dot: Panel
 var inbox_btn: Button
 var inbox_badge: Control
 var sale_btn: Button
@@ -628,6 +630,8 @@ func _build_side_tiles() -> void:
 	hunt_dot = TSUI.dot(hunt_btn)
 	snowball_btn = _side_tile("snowball", func(): SceneFlow.go("res://scenes/snowball.tscn"))
 	snowball_dot = TSUI.dot(snowball_btn)
+	fireworks_btn = _side_tile("fireworks", func(): SceneFlow.go("res://scenes/fireworks_show.tscn"))
+	fireworks_dot = TSUI.dot(fireworks_btn)
 	sale_btn = _side_tile("tag", _open_sale)
 	var tag := TSUI.pill("SALE", TSUI.CORAL, 16)
 	tag.position = Vector2(10, -16)
@@ -672,6 +676,8 @@ func _refresh_side() -> void:
 	TSSnowball.roll()
 	snowball_btn.visible = TSSnowball.show_tile()
 	snowball_dot.visible = TSSnowball.has_alert()
+	fireworks_btn.visible = TSFireworksShow.is_live()
+	fireworks_dot.visible = TSFireworksShow.ready()
 	_refresh_inbox()
 
 

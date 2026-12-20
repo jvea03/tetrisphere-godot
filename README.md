@@ -234,6 +234,14 @@ perching on a fin, blowing bubbles and strolling about. A lone critter just
 strolls. Nearer things are drawn bigger and in front, each on a soft shadow;
 tap a critter and it hops.
 
+**The Fireworks Show.** A New Year season bonus game (`TSFireworksShow`,
+`TSFireworksGame`), one show a day from its tile on Home (no limit in debug
+builds). For thirty seconds rockets go up in waves; swipe through three or
+more of one colour and let go to set them off. Nothing can be lost. 35, 60 and
+85% of them take one, two and three stars, and every last one is an Ace, worth
+two more; each star pays 1,000 coins. `tests/fireworks_show_test.tscn -- bot`
+shows how bots of different skill do.
+
 **Launch prep and the launch.** As the ship is fixed, the crash site turns
 into a launch site. Until half its parts are fixed it lies crashed; then it
 is righted, level on its legs amid wooden scaffolding and a LAUNCH PREP

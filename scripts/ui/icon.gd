@@ -177,6 +177,7 @@ func _draw() -> void:
 		"pass": _draw_pass()
 		"hunt": _draw_hunt()
 		"snowball": _draw_snowball()
+		"fireworks": _draw_rocket()
 		"materials": _draw_materials()
 		"fuel": _draw_fuel()
 		"flag": _draw_flag()
@@ -981,6 +982,16 @@ func _draw_snowball() -> void:
 	_circle(Vector2(0.37, 0.43), 0.06, WHITE, false)
 	for p in [Vector2(0.86, 0.22), Vector2(0.78, 0.1), Vector2(0.92, 0.38)]:
 		_circle(p, 0.04, Color(0.8, 0.9, 1.0))
+
+
+# The Fireworks Show: a fat little rocket on its stick, going up in sparks.
+func _draw_rocket() -> void:
+	_line([Vector2(0.44, 0.56), Vector2(0.26, 0.95)], Color(0.72, 0.5, 0.34), 2.0)
+	_poly([Vector2(0.38, 0.22), Vector2(0.68, 0.36), Vector2(0.5, 0.74), Vector2(0.2, 0.6)], _col(Color(1.0, 0.45, 0.62)))
+	_poly([Vector2(0.33, 0.33), Vector2(0.63, 0.47), Vector2(0.57, 0.6), Vector2(0.27, 0.46)], _col(Color(1.0, 0.98, 0.92)))
+	_poly([Vector2(0.3, 0.18), Vector2(0.66, 0.04), Vector2(0.76, 0.4)], _col(Color(0.42, 0.7, 1.0)))
+	for p: Array in [[Vector2(0.84, 0.66), 0.13, Color(1.0, 0.84, 0.3)], [Vector2(0.68, 0.88), 0.08, Color(0.56, 0.9, 0.62)], [Vector2(0.14, 0.2), 0.09, Color(1.0, 0.84, 0.3)]]:
+		_poly(_star_pts(p[0], p[1], float(p[1]) * 0.45), _col(p[2]))
 
 
 func _draw_tag() -> void:

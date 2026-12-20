@@ -4428,6 +4428,7 @@ static func ensure_loaded() -> void:
 	TSChests.from_save(g.call("chests", {}))
 	TSHunt.from_save(g.call("hunt", {}))
 	TSSnowball.from_save(g.call("snowball", {}))
+	TSFireworksShow.from_save(g.call("fireworks_show", {}))
 	TSSales.from_save(g.call("sales", {}))
 	var cadence := int(g.call("unlock_cadence", 0))
 	if cadence >= UNLOCK_CADENCE:
@@ -4621,6 +4622,7 @@ static func save() -> void:
 	s.call("chests", TSChests.to_save())
 	s.call("hunt", TSHunt.to_save())
 	s.call("snowball", TSSnowball.to_save())
+	s.call("fireworks_show", TSFireworksShow.to_save())
 	s.call("sales", TSSales.to_save())
 	s.call("unlock_cadence", UNLOCK_CADENCE)
 	s.call("unlock_floor", unlock_floor)
