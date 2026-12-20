@@ -277,7 +277,9 @@ func _build_materials_pill(parent: Control) -> void:
 
 
 ## The Camp level (TSProfile.camp_level): a tent, "Camp Lv 2" and a bar for
-## the open wave's steps, centred on the screen under the coins. Tapping it
+## the open wave's steps, centred on the screen under the coins. From Camp Lv 5
+## it follows the ship instead: the ship, "Ship Lv 1" and a bar for its parts
+## (TSProfile.ship_level), then "Complete!" once every part is at the top. Tapping it
 ## glides the world to the next thing to build. Shown once the build nodes are.
 func _build_camp_badge(parent: Control) -> void:
 	camp_badge = Button.new()
@@ -296,11 +298,13 @@ func _build_camp_badge(parent: Control) -> void:
 	parent.resized.connect(func():
 		# Measured within Home, not on screen: Home may be sliding in from a side.
 		lead.custom_minimum_size.x = maxf(0.0, size.x * 0.5 - (parent.global_position.x - global_position.x) - camp_badge.custom_minimum_size.x * 0.5))
-	var tent := TSIcon.make("part", 44, TSProfile.CAMP_TENT)
-	tent.position = Vector2(10, 6)
-	tent.size = Vector2(44, 44)
-	tent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	camp_badge.add_child(tent)
+	for kind in ["camp", "ship"]:
+		var ic := TSIcon.make("part", 44, TSProfile.CAMP_TENT) if kind == "camp" else TSIcon.make("ship", 44)
+		ic.name = kind.capitalize() + "Icon"
+		ic.position = Vector2(10, 6)
+		ic.size = Vector2(44, 44)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		camp_badge.add_child(ic)
 	camp_label = TSUI.label("", 22)
 	camp_label.position = Vector2(60, 2)
 	camp_label.size = Vector2(180, 30)
@@ -327,11 +331,19 @@ func _refresh_camp_badge() -> void:
 	camp_badge.visible = TSNav.collection_unlocked()
 	materials_pill.visible = camp_badge.visible
 	_refresh_materials()
-	var lv := TSProfile.camp_level()
-	camp_label.text = "Camp Lv %d" % lv
-	camp_bar.value = TSProfile.camp_level_progress()
-	if lv >= TSProfile.CAMP_MAX_LEVEL:
-		camp_bar.add_theme_stylebox_override("fill", TSUI.sb(TSUI.GOLD, 99, 0, 0, 0))   # the camp finished
+	var ship := TSProfile.is_ship_open()
+	(camp_badge.get_node("CampIcon") as Control).visible = not ship
+	(camp_badge.get_node("ShipIcon") as Control).visible = ship
+	if not ship:
+		camp_label.text = "Camp Lv %d" % TSProfile.camp_level()
+		camp_bar.value = TSProfile.camp_level_progress()
+	elif not TSProfile.is_ship_complete():
+		camp_label.text = "Ship Lv %d" % TSProfile.ship_level()
+		camp_bar.value = TSProfile.ship_level_progress()
+	else:
+		camp_label.text = "Complete!"
+		camp_bar.value = 1.0
+	camp_bar.add_theme_stylebox_override("fill", TSUI.sb(TSUI.GOLD if ship and TSProfile.is_ship_complete() else TSUI.GREEN, 99, 0, 0, 0))
 
 
 ## Glides to the next camp spot (or, once the camp is done, the ship) with a
@@ -352,7 +364,9 @@ func _on_camp_badge_pressed() -> void:
 		close.call()
 		_show_camp_info())
 	top.add_child(info)
-	var ribbon := TSUI.ribbon("Your Camp", TSUI.MINT, 40, 380.0)
+	var ship := TSProfile.is_ship_open()
+	var complete := ship and TSProfile.is_ship_complete()
+	var ribbon := TSUI.ribbon("Your Ship" if ship else "Your Camp", TSUI.MINT, 40, 380.0)
 	ribbon.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
 	top.add_child(ribbon)
 	var x := TSUI.close_button()
@@ -360,7 +374,8 @@ func _on_camp_badge_pressed() -> void:
 	top.add_child(x)
 	box.add_child(top)
 	var lv := TSProfile.camp_level()
-	box.add_child(TSUI.label("Camp Lv %d" % lv, 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var heading := "Complete!" if complete else ("Ship Lv %d" % TSProfile.ship_level() if ship else "Camp Lv %d" % lv)
+	box.add_child(TSUI.label(heading, 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	# Time til launch: when the season ends the ship flies on to a new planet and
 	# a new camp starts. Ticks while the card is open.
 	var clock := PanelContainer.new()
@@ -380,16 +395,25 @@ func _on_camp_badge_pressed() -> void:
 	timer.timeout.connect(tick)
 	clock.add_child(timer)
 	box.add_child(clock)
-	var bar := TSUI.bar(TSUI.GOLD if lv >= TSProfile.CAMP_MAX_LEVEL else TSUI.GREEN, 18)
+	var bar := TSUI.bar(TSUI.GOLD if complete else TSUI.GREEN, 18)
 	bar.max_value = 1.0
 	bar.step = 0.0
-	bar.value = TSProfile.camp_level_progress()
+	bar.value = TSProfile.ship_level_progress() if ship else TSProfile.camp_level_progress()
 	box.add_child(bar)
 	var list := TSUI.card(Color(1.0, 0.97, 0.9), 20, 12, 2)
 	var rows := TSUI.vbox(6)
 	list.add_child(rows)
-	if lv >= TSProfile.CAMP_MAX_LEVEL:
-		rows.add_child(TSUI.wrap(TSUI.label("Your camp is finished! Your ship is open -- fix it up to fly to the next planet.", 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	if complete:
+		rows.add_child(TSUI.wrap(TSUI.label("Your camp and ship are complete! When the season ends, your ship flies on to the next planet.", 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	elif ship:
+		var ship_lv := TSProfile.ship_level()
+		rows.add_child(TSUI.label("To reach Ship Lv %d:" % (ship_lv + 1) if ship_lv < TSProfile.PART_MAX_LEVEL else "To complete your ship:", 24, TSUI.INK))
+		for i in TSProfile.PART_COUNT:
+			if TSProfile.is_camp(i):
+				continue
+			rows.add_child(_camp_check_row(i, func():
+				close.call()
+				_world.glide_to_part(i), ship_lv))
 	else:
 		rows.add_child(TSUI.label("To reach Camp Lv %d:" % (lv + 1), 24, TSUI.INK))
 		for i: int in TSProfile.CAMP_WAVES[lv - 1]:
@@ -411,8 +435,9 @@ func _on_camp_badge_pressed() -> void:
 ## One spot on the camp checklist: its picture, its name and stage, a pip for
 ## each level, and a tick once it's fully built (the row faded). A row still
 ## to do is a button that goes to the spot.
-func _camp_check_row(i: int, go: Callable) -> Control:
-	var done := TSProfile.part_level_of(i) >= TSProfile.part_max_level(i)
+func _camp_check_row(i: int, go: Callable, target := 0) -> Control:
+	# Done at `target` (a Ship level's step), or else at the top.
+	var done := TSProfile.part_level_of(i) >= (target if target > 0 else TSProfile.part_max_level(i))
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 70)

@@ -132,6 +132,11 @@ Resets in %s | Se reinicia en %s | Remise à zéro dans %s
 Opens in %s | Abre en %s | Ouvre dans %s
 Building materials: win levels, open chests, climb the Battle Pass and empty the mine for more | Materiales de construcción: gana niveles, abre cofres, sube en el Pase de batalla y vacía la mina para conseguir más | Matériaux de construction : gagne des niveaux, ouvre des coffres, grimpe dans le Passe de combat et vide la mine pour en avoir plus
 Camp Lv %d | Camp. nv. %d | Camp niv. %d
+Ship Lv %d | Nave nv. %d | Vaisseau niv. %d
+Your Ship | Tu nave | Ton vaisseau
+To reach Ship Lv %d: | Para llegar al nivel %d de la nave: | Pour atteindre le niveau %d du vaisseau :
+To complete your ship: | Para completar tu nave: | Pour terminer ton vaisseau :
+Your camp and ship are complete! When the season ends, your ship flies on to the next planet. | ¡Tu campamento y tu nave están completos! Cuando termine la temporada, tu nave volará al próximo planeta. | Ton camp et ton vaisseau sont terminés! À la fin de la saison, ton vaisseau s'envolera vers la prochaine planète.
 Your Camp | Tu campamento | Ton camp
 Time til launch: %s | Despegue en: %s | Décollage dans : %s
 Your camp is finished! Your ship is open -- fix it up to fly to the next planet. | ¡Tu campamento está listo! Ya puedes entrar a la nave: repárala para volar al próximo planeta. | Ton camp est terminé! Ton vaisseau est ouvert : répare-le pour t'envoler vers la prochaine planète.

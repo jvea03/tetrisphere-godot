@@ -1615,6 +1615,41 @@ static func ship_readiness() -> float:
 	return float(levels) / float(most) if most > 0 else 0.0
 
 
+## The Ship level, once the camp is done (Camp Lv 5): Ship Lv 1 to start, one
+## more each time every ship part has reached the next level, up to
+## PART_MAX_LEVEL; then the ship is complete (is_ship_complete).
+static func ship_level() -> int:
+	var lowest := PART_MAX_LEVEL
+	for i in PART_COUNT:
+		if _is_ship_part(i):
+			lowest = mini(lowest, part_level_of(i))
+	return clampi(lowest + 1, 1, PART_MAX_LEVEL)
+
+
+## How far into the current Ship level: the ship parts already at the level
+## that raises it, out of them all (0..1). 1 once the ship is complete.
+static func ship_level_progress() -> float:
+	if is_ship_complete():
+		return 1.0
+	var lv := ship_level()
+	var done := 0
+	var parts := 0
+	for i in PART_COUNT:
+		if _is_ship_part(i):
+			parts += 1
+			if part_level_of(i) >= lv:
+				done += 1
+	return float(done) / float(parts) if parts > 0 else 0.0
+
+
+## Every ship part built to the top.
+static func is_ship_complete() -> bool:
+	for i in PART_COUNT:
+		if _is_ship_part(i) and part_level_of(i) < part_max_level(i):
+			return false
+	return true
+
+
 ## Every ship part fixed: the ship could fly.
 static func is_ship_ready() -> bool:
 	for i in PART_COUNT:

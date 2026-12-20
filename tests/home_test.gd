@@ -142,7 +142,7 @@ func _run() -> void:
 	TSProfile.part_level[TSProfile.CAMP_STATUE] = TSProfile.PART_MAX_LEVEL - 1
 	_world.refresh_parts()
 	_build_through(TSProfile.CAMP_STATUE)
-	_check("the last camp step makes Camp Lv %d" % TSProfile.CAMP_MAX_LEVEL, camp_label.text == "Camp Lv %d" % TSProfile.CAMP_MAX_LEVEL)
+	_check("the last camp step opens the ship, and the badge follows it: Ship Lv 1", TSProfile.is_ship_open() and camp_label.text == "Ship Lv 1" and (camp_badge.get_node("ShipIcon") as Control).visible and not (camp_badge.get_node("CampIcon") as Control).visible)
 	parts = _world._node_parts()
 	var only_ship := not parts.is_empty()
 	for p in parts:
@@ -158,6 +158,19 @@ func _run() -> void:
 	_build_through(TSProfile.PART_ENGINE)
 	_check("with coins again, the engine is fixed", TSProfile.part_level_of(TSProfile.PART_ENGINE) == level + 1)
 	_check("a node's screen spot is somewhere real", _world.node_screen_position(TSProfile.PART_ENGINE).is_finite())
+	var keep_ship := TSProfile.part_level.duplicate()
+	for p in TSProfile.PART_COUNT:
+		if not TSProfile.is_camp(p):
+			TSProfile.part_level[p] = 1
+	_refresh_camp_badge()
+	_check("every ship part fixed makes Ship Lv 2", camp_label.text == "Ship Lv 2" and TSProfile.ship_level_progress() == 0.0)
+	for p in TSProfile.PART_COUNT:
+		if not TSProfile.is_camp(p):
+			TSProfile.part_level[p] = TSProfile.PART_MAX_LEVEL
+	_refresh_camp_badge()
+	_check("every ship part at the top: the badge says Complete!", camp_label.text == "Complete!" and camp_bar.value == 1.0)
+	TSProfile.part_level = keep_ship
+	_refresh_camp_badge()
 
 	# Every camp node, at every level, can be scrolled into the open part of
 	# Home (clear of the top bar and the side tiles) at the opening zoom.
