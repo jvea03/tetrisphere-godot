@@ -130,7 +130,7 @@ func _ready() -> void:
 	var got := TSExpeditions.collect("materials")
 	_check("the supply run brings materials (%d)" % got, got == TSProfile.boost_earned_materials(TSExpeditions.reward("materials", 1)) and TSProfile.materials == mats + got)
 
-	# All five levels, then done till next week.
+	# All five levels, then the last again, as often as a team can go.
 	for c: int in crew:
 		TSProfile.critter_unlocked[c] = true
 		TSProfile.critter_level[c] = 6
@@ -138,7 +138,12 @@ func _ready() -> void:
 		TSExpeditions.send("coins", [a])
 		TSProfile.expedition_runs["coins"]["end"] = 0
 		TSExpeditions.collect("coins")
-	_check("five levels and the coin hunt is done for the week", TSExpeditions.all_done("coins") and TSExpeditions.send_block("coins", [a]) == "done")
+	_check("five levels done, and the fifth goes again", TSExpeditions.all_done("coins") and TSExpeditions.next_level("coins") == TSExpeditions.LEVELS and TSExpeditions.send_block("coins", [a]) == "")
+	var coins_before := TSProfile.coin_count
+	TSExpeditions.send("coins", [a])
+	_check("the fifth again, for its five-level pay", int(TSExpeditions.run("coins")["level"]) == TSExpeditions.LEVELS)
+	TSProfile.expedition_runs["coins"]["end"] = 0
+	_check("and it pays again", TSExpeditions.collect("coins") == TSProfile.boost_earned_coins(TSExpeditions.reward("coins", TSExpeditions.LEVELS)) and TSProfile.coin_count > coins_before and TSExpeditions.next_level("coins") == TSExpeditions.LEVELS)
 	TSProfile.expedition_week -= 1   # as if last week's
 	_check("a new week starts it over at level 1", TSExpeditions.next_level("coins") == 1 and not TSExpeditions.all_done("coins"))
 	# One that set out last week still pays, but doesn't count toward this week.

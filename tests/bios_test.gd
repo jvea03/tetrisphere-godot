@@ -8,7 +8,7 @@ func _ready() -> void:
 	var missing: Array = []
 	var long: Array = []
 	for i in TSProfile.CRITTER_COUNT:
-		var n := TSProfile.critter_name(i)
+		var n := TSProfile.critter_key(i)
 		if not TSCritterBios.BIOS.has(n):
 			missing.append(n)
 		elif TSCritterBios.bio(n).length() > 70:

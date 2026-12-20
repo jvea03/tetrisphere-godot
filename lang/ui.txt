@@ -784,7 +784,7 @@ Back in %s | Vuelven en %s | Retour dans %s
 This week's team: the %s set. New expeditions in %s. | El equipo de la semana: %s. Nuevas expediciones en %s. | L'équipe de la semaine : %s. Nouvelles expéditions dans %s.
 All done! | ¡Todo listo! | Tout est fait!
 Build the Fuel Tank by the ship first -- it's one of your camp's first spots. Then dig for the fuel your ship needs this season. | Primero construye el tanque de combustible junto a la nave: es uno de los primeros lugares del campamento. Luego busca el combustible que la nave necesita esta temporada. | Construis d'abord le réservoir près du vaisseau : c'est l'un des premiers endroits du camp. Ensuite, va chercher le carburant dont ton vaisseau a besoin cette saison.
-All %d levels done this week! New expeditions in %s. | ¡Completaste los %d niveles de la semana! Nuevas expediciones en %s. | Les %d niveaux de la semaine sont terminés! Nouvelles expéditions dans %s.
+Lv %d again! | ¡Nv. %d otra vez! | Niv. %d encore!
 Brings back | Traen | Rapporte
 Send your critters off on expeditions to bring back coins, building materials and fuel for your ship -- and build the Fuel Tank to store it. | Envía a tus criaturas de expedición para traer monedas, materiales y combustible para tu nave, y construye el tanque para guardarlo. | Envoie tes bestioles en expédition pour rapporter des pièces, des matériaux et du carburant pour ton vaisseau, et construis le réservoir pour le stocker.
 Fuel tank | Tanque de combustible | Réservoir

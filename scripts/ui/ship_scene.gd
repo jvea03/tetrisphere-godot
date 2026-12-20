@@ -346,8 +346,8 @@ const SPOT_JOBS := {
 ## job (its feet and kind replaced); the others are extra jobs, "spot<part><suffix>",
 ## handed out after every finished building has its critter (_job_order).
 const SPOT_CREW := {
-	"Dance Floor": {"": [Vector2(-62, -26), "boogie", true], "_2": [Vector2(58, -40), "boogie", true], "_dj": [Vector2(215, -20), "dj"]},   # New Year: two dancers and the DJ by the booth
-	"Karaoke Stage": {"": [Vector2(-10, -30), "sing", true]},   # New Year: a singer up on the stage, mic in hand
+	"Dance Floor": {"": [Vector2(-62, -26), "boogie", true], "_2": [Vector2(58, -40), "boogie", true], "_dj": [Vector2(140, -96), "dj"]},   # New Year: two dancers, and the DJ behind the booth, head and headphones over it
+	"Karaoke Stage": {"": [Vector2(-10, -30), "sing", true], "_a": [Vector2(-70, 70), "cheer"], "_b": [Vector2(75, 85), "cheer"]},   # New Year: a singer up on the stage, mic in hand, and two in the crowd
 }
 
 ## A season's building named with one of these words gets that job instead

@@ -444,7 +444,7 @@ func _say(i: int) -> void:
 	bubble.add_theme_stylebox_override("panel", TSUI.sb(Color.WHITE, 24, 3, 2, 18))
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.z_index = 40
-	bubble.add_child(TSUI.wrap(TSUI.label(TSCritterBios.bio(TSProfile.critter_name(i)), 22, TSUI.INK), 300))
+	bubble.add_child(TSUI.wrap(TSUI.label(TSCritterBios.bio(TSProfile.critter_key(i)), 22, TSUI.INK), 300))
 	var tail := Control.new()
 	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tail.show_behind_parent = false

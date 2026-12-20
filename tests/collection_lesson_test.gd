@@ -42,7 +42,7 @@ func _check(label: String, cond: bool) -> void:
 func _run() -> void:
 	_check("a new player gets the walkthrough: two cards", _tutorial.visible and _tutorial.steps.size() == 2)
 	_check("with the coins, and Doc already on the stage", TSProfile.coin_count == 600 + TSProfile.COLLECTION_GIFT_COINS and _sel_critter == TUTORIAL_CRITTER)
-	_check("the first asks for Buy", _tutorial.steps[0].get("gate", false) and str(_tutorial._text.text).ends_with("Tap Buy to adopt Doc."))
+	_check("the first asks for Buy", _tutorial.steps[0].get("gate", false) and str(_tutorial._text.text).ends_with("Tap Buy to adopt %s." % TSProfile.critter_name(TUTORIAL_CRITTER)))
 	await get_tree().create_timer(0.8).timeout
 	var rect := _feature_btn.get_global_rect()
 	var covered := false
@@ -52,7 +52,7 @@ func _run() -> void:
 	_check("Buy is on screen with no dark panel over it", get_viewport().get_visible_rect().encloses(rect) and not covered and not _feature_btn.disabled)
 	_feature_btn.pressed.emit()
 	await get_tree().create_timer(0.8).timeout
-	_check("buying Doc moves on to the last card", TSProfile.is_critter_unlocked(TUTORIAL_CRITTER) and _tutorial.visible and str(_tutorial._text.text).begins_with("Doc is yours!"))
+	_check("buying Doc moves on to the last card", TSProfile.is_critter_unlocked(TUTORIAL_CRITTER) and _tutorial.visible and str(_tutorial._text.text).begins_with("%s is yours!" % TSProfile.critter_name(TUTORIAL_CRITTER)))
 	_check("whose one button says Play", _tutorial._next.visible and _tutorial._next.text == "Play" and not _tutorial._skip.visible)
 	_tutorial._next.pressed.emit()
 	_check("Play ends the walkthrough and goes on to play", _played == 1 and not _tutorial.visible and TSProfile.collection_tutorial_seen)

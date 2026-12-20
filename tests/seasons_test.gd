@@ -185,7 +185,7 @@ func _test_looks() -> void:
 		elif (got["teams"] as Dictionary) != (TSSnowball.TEAM_NAMES if theme == "christmas" else {}):
 			ok = false
 			why = "season %d teams %s" % [n, str(got["teams"])]
-		elif TSProfile.critter_name(int(got["rewards"]["paid_critters"][1])) != _paid_name(theme):
+		elif TSProfile.critter_key(int(got["rewards"]["paid_critters"][1])) != _paid_name(theme):
 			ok = false
 			why = "season %d premium critter" % n
 		if not ok:

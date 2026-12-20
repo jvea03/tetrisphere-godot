@@ -7,7 +7,8 @@ extends RefCounted
 ## Each week (starting Wednesday, local midnight) one Collection set
 ## (TSSets.SETS, in turn) is the week's team: only its critters can go. There
 ## are three expeditions -- coins, materials and fuel -- each with LEVELS
-## levels, run in order, each once a week and each paying more than the last.
+## levels, run in order, each paying more than the last: levels 1 to 4 once a
+## week, the last as often as a team can go.
 ## A level needs critters at least that level. Up to MAX_TEAM go together, and
 ## the expedition comes back sooner (speed()):
 ## - each critter after the first adds CRITTER_SPEED,
@@ -84,9 +85,10 @@ static func levels_done(kind: String) -> int:
 	return clampi(int(TSProfile.expedition_done.get(kind, 0)), 0, LEVELS)
 
 
-## The level to send next (1..LEVELS), or LEVELS + 1 once all are done.
+## The level to send next (1..LEVELS). Once all are done the last one goes
+## again, as often as a team can be sent (until the week starts over).
 static func next_level(kind: String) -> int:
-	return levels_done(kind) + 1
+	return mini(levels_done(kind) + 1, LEVELS)
 
 
 static func all_done(kind: String) -> bool:
@@ -203,7 +205,7 @@ static func is_open(kind: String) -> bool:
 
 
 ## Why the team can't go: "" if it can, else "season" (not open till next season), "tank" (no Fuel Tank yet), "out",
-## "done", "empty", "team" (too many) or "critter" (one can't go).
+## "empty", "team" (too many) or "critter" (one can't go).
 static func send_block(kind: String, team: Array) -> String:
 	if not TSProfile.expeditions_open():
 		return "season"
@@ -211,8 +213,6 @@ static func send_block(kind: String, team: Array) -> String:
 		return "tank"
 	if is_out(kind):
 		return "out"
-	if all_done(kind):
-		return "done"
 	if team.is_empty():
 		return "empty"
 	if team.size() > MAX_TEAM:

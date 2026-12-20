@@ -510,12 +510,12 @@ func _test_collection() -> void:
 		TSProfile.level_up_critter(5)
 	_check("the collection level rises with it (%d -> %d)" % [lvl, TSProfile.collection_level()], TSProfile.collection_level() > lvl)
 	_check("a critter tops out at level %d" % TSProfile.CRITTER_MAX_LEVEL, not TSProfile.level_up_critter(5) and TSProfile.is_critter_max_level(5))
-	_check("pass-only critters are marked", TSProfile.is_critter_pass_exclusive(52) and TSProfile.critter_name(52) == "Camper" and int(TSProfile.season_rewards()["paid_critters"][1]) == 52)
-	_check("the Turkey is premium tier 30, pass-only", int(TSProfile.battle_pass_paid_reward(30).get("critter", -1)) == 82 and TSProfile.critter_name(82) == "Turkey" and TSProfile.is_critter_pass_exclusive(82))
-	_check("the Autumn critter is free tier 15", TSProfile.critter_name(int(TSProfile.battle_pass_free_reward(15).get("critter", 0))) == "Autumn")
+	_check("pass-only critters are marked", TSProfile.is_critter_pass_exclusive(52) and TSProfile.critter_key(52) == "Camper" and int(TSProfile.season_rewards()["paid_critters"][1]) == 52)
+	_check("the Turkey is premium tier 30, pass-only", int(TSProfile.battle_pass_paid_reward(30).get("critter", -1)) == 82 and TSProfile.critter_key(82) == "Turkey" and TSProfile.is_critter_pass_exclusive(82))
+	_check("the Autumn critter is free tier 15", TSProfile.critter_key(int(TSProfile.battle_pass_free_reward(15).get("critter", 0))) == "Autumn")
 	var santa := -1
 	for i in TSProfile.CRITTER_COUNT:
-		if TSProfile.critter_name(i) == "Santa":
+		if TSProfile.critter_key(i) == "Santa":
 			santa = i
 	TSProfile.coin_count = 1000000
 	_check("a held-back critter isn't listed or for sale", santa >= 0 and TSProfile.is_critter_hidden(santa) and not TSProfile.is_critter_listed(santa) and not TSProfile.unlock_critter(santa))

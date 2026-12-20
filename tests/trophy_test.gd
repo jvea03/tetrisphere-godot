@@ -104,7 +104,7 @@ func _ready() -> void:
 	add_child(home)
 	await get_tree().create_timer(0.6).timeout
 	var labels := home.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
-	_check("Home shows Season Complete with the Elf", labels.has("Elf joins you!") and labels.any(func(t: String) -> bool: return t.contains("Christmas Village")))
+	_check("Home shows Season Complete with the Elf", labels.has("Elf Jingle joins you!") and labels.any(func(t: String) -> bool: return t.contains("Christmas Village")))
 	home._open_profile()
 	await get_tree().process_frame
 	labels = home.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)

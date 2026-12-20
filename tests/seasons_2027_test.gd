@@ -68,7 +68,7 @@ func _test_calendar() -> void:
 			and str(pack["sky"]) == str(row["sky"]) \
 			and str(pack["hazard"]["kind"]) == str(row["hazard"]) \
 			and int(parts.get(25, -1)) == int(row["part_i"]) \
-			and trophy >= 0 and TSProfile.critter_name(trophy) == str(row["trophy"]) \
+			and trophy >= 0 and TSProfile.critter_key(trophy) == str(row["trophy"]) \
 			and TSProfile.is_critter_hidden(trophy) \
 			and free.size() == 2 and paid.size() == 2 \
 			and (pack["antics"] as Array).size() == 3 \
