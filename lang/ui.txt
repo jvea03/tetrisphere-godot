@@ -781,7 +781,8 @@ Treasure Hunt | Búsqueda del tesoro | Chasse au trésor
 Supply Run | Viaje de suministros | Ravitaillement
 Fuel Dig | Excavación de combustible | Forage de carburant
 Back in %s | Vuelven en %s | Retour dans %s
-This week's team: the %s set. New expeditions in %s. | El equipo de la semana: %s. Nuevas expediciones en %s. | L'équipe de la semaine : %s. Nouvelles expéditions dans %s.
+This week: the %s set | Esta semana: %s | Cette semaine : %s
+New expeditions in %s | Nuevas expediciones en %s | Nouvelles expéditions dans %s
 All done! | ¡Todo listo! | Tout est fait!
 Build the Fuel Tank by the ship first -- it's one of your camp's first spots. Then dig for the fuel your ship needs this season. | Primero construye el tanque de combustible junto a la nave: es uno de los primeros lugares del campamento. Luego busca el combustible que la nave necesita esta temporada. | Construis d'abord le réservoir près du vaisseau : c'est l'un des premiers endroits du camp. Ensuite, va chercher le carburant dont ton vaisseau a besoin cette saison.
 Lv %d again! | ¡Nv. %d otra vez! | Niv. %d encore!

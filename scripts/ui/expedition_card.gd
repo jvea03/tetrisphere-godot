@@ -11,11 +11,14 @@ signal collected(kind: String, amount: int)
 
 const TAB_NAMES := ["Coins", "Materials", "Fuel"]
 const TILE := Vector2(118, 150)
+## Each expedition's colour: its badge, and the pill with what it brings back.
+const TINTS := {"coins": Color(1.0, 0.93, 0.66), "materials": Color(0.9, 0.84, 0.74), "fuel": Color(1.0, 0.85, 0.72)}
 
 var _d: Dictionary
 var _tabs: PanelContainer
 var _dots: Array = []
 var _week: Label              # this week's set, over the critters to pick from
+var _week_time: Label         # and when the next week's set comes
 var _info: Dictionary
 var _info_text: Label
 var _trail: TSTrailGame       # while a team is out: the run along with it
@@ -155,7 +158,8 @@ func _tick() -> void:
 func _fill_header() -> void:
 	var s := TSExpeditions.week_set()
 	if is_instance_valid(_week):
-		_week.text = "This week's team: the %s set. New expeditions in %s." % [str(s["name"]), TSUI.fmt_duration(TSExpeditions.seconds_to_reset())]
+		_week.text = "This week: the %s set" % str(s["name"])
+		_week_time.text = "New expeditions in %s" % TSUI.fmt_duration(TSExpeditions.seconds_to_reset())
 	for i in TSExpeditions.KINDS.size():
 		(_dots[i] as Control).visible = TSExpeditions.is_back(TSExpeditions.KINDS[i])
 
@@ -164,6 +168,7 @@ func _fill() -> void:
 	_state = _state_key()
 	_time_label = null
 	_week = null
+	_week_time = null
 	if is_instance_valid(_trail):
 		_trail.stop()
 	_trail = null
@@ -190,7 +195,10 @@ func _fill() -> void:
 	var head := TSUI.hbox(16)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	_body.add_child(head)
-	head.add_child(TSIcon.make(TSExpeditions.ICONS[kind], 84))
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", TSUI.sb(TINTS[kind], 99, 3, 4, 10))
+	badge.add_child(TSIcon.make(TSExpeditions.ICONS[kind], 76))
+	head.add_child(badge)
 	var hv := TSUI.vbox(4)
 	head.add_child(hv)
 	hv.add_child(TSUI.label(str(TSExpeditions.NAMES[kind]), 32))
@@ -208,9 +216,16 @@ func _fill() -> void:
 		return
 	if kind == "fuel":
 		_fuel_tank()
+	var pay_pill := PanelContainer.new()
+	var pay_sb := TSUI.sb(Color(TINTS[kind], 0.55), 99, 2, 0, 6)
+	pay_sb.content_margin_left = 22
+	pay_sb.content_margin_right = 22
+	pay_pill.add_theme_stylebox_override("panel", pay_sb)
+	pay_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_body.add_child(pay_pill)
 	var pay := TSUI.hbox(8)
 	pay.alignment = BoxContainer.ALIGNMENT_CENTER
-	_body.add_child(pay)
+	pay_pill.add_child(pay)
 	pay.add_child(TSUI.label("Brings back", 24, TSUI.MUTED))
 	pay.add_child(TSIcon.make(TSExpeditions.ICONS[kind], 36))
 	pay.add_child(TSUI.label("+%s" % TSProfile.fmt_coins(TSExpeditions.reward(kind, level)), 28))
@@ -278,12 +293,23 @@ func _out_view(kind: String) -> void:
 	_trail_line = _pill(TSUI.BUTTER, 22)
 	_body.add_child(_trail_line)
 	_next_run()
-	_bar = TSUI.bar(TSUI.MINT, 22)
+	# when they're back: a clock, the time left, and a bar filling up
+	var when := TSUI.card(Color(1.0, 0.98, 0.93), 22, 12, 3)
+	_body.add_child(when)
+	var wh := TSUI.hbox(12)
+	when.add_child(wh)
+	var clock := TSIcon.make("clock", 48)
+	clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wh.add_child(clock)
+	var wv := TSUI.vbox(6)
+	wv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wh.add_child(wv)
+	_time_label = TSUI.label("", 26)
+	wv.add_child(_time_label)
+	_bar = TSUI.bar(TSUI.MINT, 20)
 	_bar.max_value = 1.0
 	_bar.step = 0.0
-	_body.add_child(_bar)
-	_time_label = _pill(Color(1.0, 0.98, 0.93), 26)
-	_body.add_child(_time_label)
+	wv.add_child(_bar)
 	# Speed it up: time skips, a minute off each -- one, or as many as it takes --
 	# and a rewarded ad's half hour.
 	var skips := TSUI.hbox(12)
@@ -309,8 +335,18 @@ func _out_view(kind: String) -> void:
 ## Not out: the week's critters to pick a team from, how long it'll take, and Send.
 func _pick_view(kind: String, level: int) -> void:
 	var s := TSExpeditions.week_set()
-	_week = TSUI.wrap(TSUI.label("", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER), 560)
-	_body.add_child(_week)
+	var wk := TSUI.card(Color(0.95, 0.93, 1.0), 20, 10, 0)
+	_body.add_child(wk)
+	var wv := TSUI.vbox(0)
+	wk.add_child(wv)
+	_week = TSUI.label("", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	wv.add_child(_week)
+	var wt := TSUI.hbox(6)
+	wt.alignment = BoxContainer.ALIGNMENT_CENTER
+	wv.add_child(wt)
+	wt.add_child(TSIcon.make("clock", 24))
+	_week_time = TSUI.label("", 20, TSUI.MUTED)
+	wt.add_child(_week_time)
 	_fill_header()
 	if _auto_team:
 		_team = TSExpeditions.eligible(level).slice(0, TSExpeditions.MAX_TEAM)
@@ -356,6 +392,15 @@ func _tile(c: int, level: int) -> Control:
 	var l := TSUI.label(text, 20, TSUI.RED_DOT if why == "level" else (TSUI.MUTED if why != "" else TSUI.INK), HORIZONTAL_ALIGNMENT_CENTER)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
+	if picked:   # a tick in the corner
+		var tick := PanelContainer.new()
+		tick.add_theme_stylebox_override("panel", TSUI.sb(Color(0.3, 0.7, 0.36), 99, 3, 0, 3))
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ck := TSIcon.make("check", 22)
+		ck.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tick.add_child(ck)
+		tick.position = Vector2(TILE.x - 26, -8)
+		b.add_child(tick)
 	b.pressed.connect(func() -> void:
 		if why != "":
 			TSSfx.play("tap")

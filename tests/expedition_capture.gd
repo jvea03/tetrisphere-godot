@@ -48,6 +48,14 @@ func _ready() -> void:
 	trail._time = 26.0
 	await _play(trail, 400)
 	await _save("finish")
+	# the woods and the mesas, for materials and fuel
+	for k: String in ["materials", "fuel"]:
+		trail.kind = k
+		trail.ready_up()
+		trail.waiting = false
+		trail.playing = true
+		await _play(trail, 120)
+		await _save("run_" + k)
 	card._open_info()
 	await _save("info")
 	get_tree().quit()

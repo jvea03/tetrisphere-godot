@@ -46,6 +46,20 @@ const WOOD := Color(0.97, 0.83, 0.6)
 const GOLD := Color(1.0, 0.8, 0.3)
 const FUEL := Color(1.0, 0.62, 0.25)
 
+## Each expedition's own country: a sunny meadow for coins, woods for
+## materials, mesas at dusk for fuel.
+const THEMES := {
+	"coins": {"sky": Color(0.62, 0.82, 1.0), "sky_low": Color(0.95, 0.96, 0.88), "sun": Color(1.0, 0.9, 0.5),
+		"far": Color(0.78, 0.9, 0.78), "near": Color(0.64, 0.85, 0.62), "leaf": Color(0.52, 0.8, 0.5), "prop": "tree",
+		"grass": Color(0.5, 0.78, 0.46), "dirt": Color(0.84, 0.68, 0.5), "dirt_dark": Color(0.72, 0.55, 0.4), "dust": Color(0.93, 0.84, 0.7)},
+	"materials": {"sky": Color(0.66, 0.86, 0.9), "sky_low": Color(0.93, 0.96, 0.88), "sun": Color(1.0, 0.94, 0.66),
+		"far": Color(0.66, 0.8, 0.72), "near": Color(0.52, 0.73, 0.56), "leaf": Color(0.38, 0.64, 0.46), "prop": "pine",
+		"grass": Color(0.44, 0.7, 0.44), "dirt": Color(0.76, 0.6, 0.46), "dirt_dark": Color(0.62, 0.47, 0.36), "dust": Color(0.88, 0.8, 0.68)},
+	"fuel": {"sky": Color(0.76, 0.7, 0.96), "sky_low": Color(1.0, 0.86, 0.74), "sun": Color(1.0, 0.74, 0.5),
+		"far": Color(0.93, 0.66, 0.6), "near": Color(0.9, 0.72, 0.52), "leaf": Color(0.5, 0.74, 0.5), "prop": "cactus",
+		"grass": Color(0.78, 0.74, 0.44), "dirt": Color(0.9, 0.7, 0.5), "dirt_dark": Color(0.78, 0.55, 0.38), "dust": Color(0.98, 0.86, 0.72)},
+}
+
 var kind := "coins"            # "coins", "materials" or "fuel": what floats along
 var total := 0
 var playing := false
@@ -58,6 +72,8 @@ var _dist := 0.0               # how far the run has gone
 var _next_at := 0.0            # the run distance of the next thing to come
 var _things: Array = []        # {x, y, w, h, what: rock/log/stump/pick, alt}
 var _sparks: Array = []        # {p, v, life, color, r}
+var _dust: Array = []          # {p, r, life}: puffs behind the runners
+var _puff_at := 0.0
 var _over := false
 var _done := false             # made it to the finish
 var _time := 0.0               # seconds into the run
@@ -118,6 +134,7 @@ func ready_up() -> void:
 	_trail.clear()
 	_things.clear()
 	_sparks.clear()
+	_dust.clear()
 	_next_at = 420.0
 	_place_runners()
 	queue_redraw()
@@ -176,9 +193,16 @@ func _process(delta: float) -> void:
 		if left <= 0.0:
 			_finish()
 		_vy += GRAVITY * delta
+		var was_up := _y < -0.5
 		_y = minf(_y + _vy * delta, 0.0)
 		if _y >= 0.0:
 			_vy = 0.0
+			if was_up:   # landed: a puff each side
+				for i in 5:
+					_dust.append({"p": Vector2(LEAD_X + _rng.randf_range(-30.0, 30.0), GROUND - 4.0), "r": _rng.randf_range(6.0, 10.0), "life": 0.5, "vx": _rng.randf_range(-60.0, 60.0)})
+			elif _t >= _puff_at:   # running: a little dust at the heels
+				_puff_at = _t + 0.09
+				_dust.append({"p": Vector2(LEAD_X - 18.0, GROUND - 6.0), "r": _rng.randf_range(4.0, 7.0), "life": 0.5, "vx": 0.0})
 		_trail.append([_dist, _y])
 		while _trail.size() > 2 and float(_trail[0][0]) < _dist - FOLLOW_GAP * 3.0 - 40.0:
 			_trail.pop_front()
@@ -190,6 +214,10 @@ func _process(delta: float) -> void:
 		s["v"] = (s["v"] as Vector2) + Vector2(0.0, 600.0) * delta
 		s["life"] = float(s["life"]) - delta
 	_sparks = _sparks.filter(func(s: Dictionary) -> bool: return float(s["life"]) > 0.0)
+	for d: Dictionary in _dust:
+		d["p"] = (d["p"] as Vector2) + Vector2(float(d["vx"]) - (speed * 0.6 if playing else 0.0), -18.0) * delta
+		d["life"] = float(d["life"]) - delta
+	_dust = _dust.filter(func(d: Dictionary) -> bool: return float(d["life"]) > 0.0)
 	_place_runners()
 	queue_redraw()
 
@@ -318,31 +346,70 @@ func _pick_colour() -> Color:
 
 func _draw() -> void:
 	var ink := TSUI.INK
-	var box := Rect2(Vector2.ZERO, Vector2(W, H))
-	draw_style_box(TSUI.sb(SKY, 24, 0, 0, 0), box)
-	draw_rect(Rect2(0.0, GROUND - 90.0, W, 90.0), Color(SKY_LOW, 0.6))
-	# far hills and near ones, sliding by at their own pace
-	_hills(_dist * 0.15, 120.0, 46.0, HILL_FAR, 260.0)
-	_hills(_dist * 0.35, 70.0, 34.0, HILL, 190.0)
+	var th: Dictionary = THEMES.get(kind, THEMES["coins"])
+	# the sky, light low down
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(W, 0.0), Vector2(W, GROUND), Vector2(0.0, GROUND)]),
+		PackedColorArray([th["sky"], th["sky"], th["sky_low"], th["sky_low"]]))
+	# the sun, glowing softly
+	var sun := Vector2(W - 92.0, 78.0) if kind != "fuel" else Vector2(W - 120.0, 150.0)
+	for i in 3:
+		draw_circle(sun, 52.0 - i * 12.0, Color(th["sun"], 0.18 + i * 0.1), true, -1.0, true)
+	draw_circle(sun, 26.0, th["sun"], true, -1.0, true)
 	# clouds
 	for i in 3:
 		var cx := fposmod(90.0 + i * 210.0 - _dist * 0.08, W + 160.0) - 80.0
-		var cy := 46.0 + i * 22.0
+		var cy := 50.0 + i * 20.0
 		for b: Array in [[-24.0, 4.0, 18.0], [0.0, -6.0, 24.0], [26.0, 4.0, 17.0]]:
 			draw_circle(Vector2(cx + b[0], cy + b[1]), b[2], Color(1, 1, 1, 0.92), true, -1.0, true)
-	# the trail
-	draw_rect(Rect2(0.0, GROUND, W, H - GROUND), DIRT)
-	draw_rect(Rect2(0.0, GROUND - 6.0, W, 10.0), GRASS)
-	draw_line(Vector2(0.0, GROUND - 6.0), Vector2(W, GROUND - 6.0), ink, 3.0, true)
+		draw_rect(Rect2(cx - 42.0, cy + 4.0, 86.0, 17.0), Color(1, 1, 1, 0.92))
+	# far hills (mesas out where the fuel is) and near ones, sliding by at their own pace
+	_hills(_dist * 0.12, 118.0, 46.0, th["far"], 260.0, kind == "fuel")
+	_hills(_dist * 0.3, 66.0, 34.0, th["near"], 190.0, false)
+	# trees (pines, cacti) along the trail's edge
+	var every := 170.0
+	var shift := _dist * 0.55
+	var first := floori((shift - 60.0) / every)
+	for i in range(first, first + int(W / every) + 3):
+		var px := i * every - shift + fposmod(i * 37.0, 60.0)
+		_prop(str(th["prop"]), Vector2(px, GROUND - 2.0), 0.55 + fposmod(i * 0.29, 0.3), th)
+	# the trail: dirt, darker lower down, with a grass edge and tufts
+	draw_rect(Rect2(0.0, GROUND, W, H - GROUND), th["dirt"])
+	draw_rect(Rect2(0.0, GROUND + 38.0, W, H - GROUND - 38.0), Color(th["dirt_dark"], 0.45))
 	for i in 9:
 		var px := fposmod(i * 73.0 - _dist, W + 40.0) - 20.0
-		_oval(Vector2(px, GROUND + 18.0 + (i % 3) * 12.0), 7.0 + (i % 2) * 3.0, 3.5, DIRT_DARK)
+		_oval(Vector2(px, GROUND + 18.0 + (i % 3) * 12.0), 7.0 + (i % 2) * 3.0, 3.5, th["dirt_dark"])
+	draw_rect(Rect2(0.0, GROUND - 6.0, W, 12.0), th["grass"])
+	draw_line(Vector2(0.0, GROUND + 6.0), Vector2(W, GROUND + 6.0), Color(ink, 0.25), 2.0, true)
+	draw_line(Vector2(0.0, GROUND - 6.0), Vector2(W, GROUND - 6.0), ink, 3.0, true)
+	for i in 12:
+		var px := fposmod(i * 53.0 + (i % 4) * 9.0 - _dist, W + 30.0) - 15.0
+		var tuft := PackedVector2Array([Vector2(px - 7.0, GROUND - 5.0), Vector2(px - 4.0, GROUND - 14.0), Vector2(px, GROUND - 7.0), Vector2(px + 4.0, GROUND - 16.0), Vector2(px + 7.0, GROUND - 5.0)])
+		draw_colored_polygon(tuft, th["grass"])
+		draw_polyline(tuft, ink, 2.5, true)
+		if kind == "coins" and i % 4 == 1:   # a flower now and then
+			draw_circle(Vector2(px + 12.0, GROUND - 14.0), 5.0, ink, true, -1.0, true)
+			draw_circle(Vector2(px + 12.0, GROUND - 14.0), 3.0, [TSUI.PINK, TSUI.BUTTER, Color.WHITE][i % 3], true, -1.0, true)
+	# dust kicked up behind the runners
+	for d: Dictionary in _dust:
+		var k := clampf(float(d["life"]) / 0.5, 0.0, 1.0)
+		draw_circle(d["p"], float(d["r"]) * (1.6 - k * 0.6), Color(th["dust"], 0.7 * k), true, -1.0, true)
 	# shadows under the runners
 	_oval(Vector2(LEAD_X, GROUND + 4.0), 34.0 * (1.0 + _y / 400.0), 7.0, Color(ink, 0.18))
-	for th: Dictionary in _things:
-		_draw_thing(th)
+	# ready: a ring pulses round the lead, for the first tap
+	if waiting:
+		var p := fmod(_t * 1.2, 1.0)
+		draw_arc(_lead_centre(), 46.0 + p * 30.0, 0.0, TAU, 40, Color(1, 1, 1, 0.9 * (1.0 - p)), 5.0, true)
+	for t: Dictionary in _things:
+		_draw_thing(t)
 	for s: Dictionary in _sparks:
 		draw_circle(s["p"], float(s["r"]) * clampf(float(s["life"]) * 2.5, 0.0, 1.0), s["color"], true, -1.0, true)
+	# going fast: wind streaks
+	if playing and difficulty() > 0.35:
+		var a := (difficulty() - 0.35) / 0.65
+		for i in 5:
+			var sx := fposmod(i * 131.0 - _dist * 1.6, W + 120.0) - 60.0
+			var sy := 60.0 + fposmod(i * 47.0, 120.0)
+			draw_line(Vector2(sx, sy), Vector2(sx + 50.0 + i * 8.0, sy), Color(1, 1, 1, 0.55 * a), 3.0, true)
 	# how much of the run is left: a bar along the top, from green to coral
 	if playing or _done:
 		var left := 1.0 - difficulty()
@@ -350,17 +417,72 @@ func _draw() -> void:
 		draw_style_box(TSUI.sb(Color(1, 1, 1, 0.75), 99, 2, 0, 0), bar)
 		if left > 0.0:
 			draw_style_box(TSUI.sb(TSUI.MINT.lerp(TSUI.CORAL, 1.0 - left), 99, 0, 0, 0), Rect2(bar.position + Vector2(2, 2), Vector2((bar.size.x - 4.0) * left, bar.size.y - 4.0)))
-	draw_style_box(_frame(), box)
+	_corners(TSUI.CARD, 24.0)
+	draw_style_box(_frame(), box_rect())
 
 
-func _hills(shift: float, base: float, tall: float, col: Color, every: float) -> void:
+func box_rect() -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(W, H))
+
+
+## Rounds the scene's corners off: the card's own colour outside them.
+func _corners(col: Color, r: float) -> void:
+	for c: Array in [[Vector2(0, 0), Vector2(r, r), PI], [Vector2(W, 0), Vector2(W - r, r), PI * 1.5], [Vector2(W, H), Vector2(W - r, H - r), 0.0], [Vector2(0, H), Vector2(r, H - r), PI * 0.5]]:
+		var pts := PackedVector2Array([c[0]])
+		for i in 9:
+			var a := float(c[2]) + PI * 0.5 * float(i) / 8.0
+			pts.append((c[1] as Vector2) + Vector2(cos(a), sin(a)) * r)
+		draw_colored_polygon(pts, col)
+
+
+func _hills(shift: float, base: float, tall: float, col: Color, every: float, flat: bool) -> void:
 	var pts := PackedVector2Array([Vector2(0.0, GROUND)])
-	for i in 41:
-		var x := W * float(i) / 40.0
+	for i in 61:
+		var x := W * float(i) / 60.0
 		var u := (x + shift) / every * TAU
-		pts.append(Vector2(x, GROUND - base + sin(u) * tall * 0.5 - absf(sin(u * 0.5)) * tall * 0.5))
+		var h := sin(u) * tall * 0.5 - absf(sin(u * 0.5)) * tall * 0.5
+		if flat:   # flat-topped mesas
+			h = clampf(sin(u) * 1.8, -1.0, 1.0) * tall * 0.5 - tall * 0.2
+		pts.append(Vector2(x, GROUND - base + h))
 	pts.append(Vector2(W, GROUND))
 	draw_colored_polygon(pts, col)
+	var top := pts.slice(1, pts.size() - 1)
+	draw_polyline(top, Color(TSUI.INK, 0.2), 2.5, true)
+
+
+## A tree, a pine or a cactus by the trail, standing on `foot`.
+func _prop(what: String, foot: Vector2, s: float, th: Dictionary) -> void:
+	var ink := Color(TSUI.INK, 0.55)   # softer than what's on the trail: they're further back
+	var leaf: Color = (th["leaf"] as Color).lerp(th["near"], 0.3)
+	match what:
+		"pine":
+			draw_rect(Rect2(foot + Vector2(-5, -18) * s, Vector2(10, 18) * s), BARK)
+			for k in 3:
+				var base := foot.y - (14.0 + k * 22.0) * s
+				var half := (34.0 - k * 8.0) * s
+				var tri := PackedVector2Array([Vector2(foot.x - half, base), Vector2(foot.x, base - 40.0 * s), Vector2(foot.x + half, base)])
+				draw_colored_polygon(tri, leaf.darkened(k * -0.06))
+				tri.append(tri[0])
+				draw_polyline(tri, ink, 2.5, true)
+		"cactus":
+			var arms := [[Vector2(0, 0), Vector2(0, -70)], [Vector2(0, -28), Vector2(-20, -28)], [Vector2(-20, -28), Vector2(-20, -50)], [Vector2(0, -38), Vector2(18, -38)], [Vector2(18, -38), Vector2(18, -58)]]
+			for pass_i in 2:
+				var w := (20.0 if pass_i == 0 else 14.0) * s
+				var col: Color = ink if pass_i == 0 else leaf
+				for a: Array in arms:
+					var p0: Vector2 = foot + (a[0] as Vector2) * s
+					var p1: Vector2 = foot + (a[1] as Vector2) * s
+					draw_line(p0, p1, col, w, true)
+					draw_circle(p1, w * 0.5, col, true, -1.0, true)
+		_:   # a round, leafy tree
+			draw_rect(Rect2(foot + Vector2(-6, -34) * s, Vector2(12, 34) * s), BARK)
+			draw_rect(Rect2(foot + Vector2(-6, -34) * s, Vector2(12, 34) * s), ink, false, 2.5)
+			var blobs := [[Vector2(-16, -46), 20.0], [Vector2(14, -48), 19.0], [Vector2(0, -64), 23.0]]
+			for b: Array in blobs:
+				draw_circle(foot + (b[0] as Vector2) * s, (float(b[1]) + 2.5) * s, ink, true, -1.0, true)
+			for b: Array in blobs:
+				draw_circle(foot + (b[0] as Vector2) * s, float(b[1]) * s, leaf, true, -1.0, true)
+			draw_circle(foot + Vector2(-6, -70) * s, 6.0 * s, Color(1, 1, 1, 0.35), true, -1.0, true)
 
 
 func _draw_thing(th: Dictionary) -> void:
