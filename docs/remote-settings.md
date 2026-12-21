@@ -34,9 +34,11 @@ cache), and remember it offline. Needs a build with this feature (1.3.3 on).
 | Key | Shipped | What it does |
 |---|---|---|
 | `analytics_enabled` | true | Kill switch: false sends no analytics (GameAnalytics, and Firebase on Android) and hides Settings' Share usage data and the consent card (docs/analytics.md) |
-| `interstitial_from_level` | 30 | Players who haven't bought anything see an ad between levels from this level |
-| `interstitial_every_n_wins` | 3 | ...on every Nth win |
-| `interstitial_every_win_from_level` | 60 | From this level non-payers see an ad after every win; payers' first interstitials start here, every Nth win (same as Duckdoku) |
+| `interstitial_from_level` | 25 | Players who haven't bought anything see an ad between levels from this level |
+| `interstitial_every_n_wins` | 3 | ...on every Nth win. (Up to 1.4.2 the level is 30, and payers use this number too) |
+| `interstitial_payer_from_level` | 60 | Payers without No Ads see an ad between levels from this level. After 1.4.2 |
+| `interstitial_payer_every_n_wins` | 5 | ...on every Nth win. After 1.4.2 |
+| `interstitial_every_win_from_level` | 60 | Only read up to 1.4.2: from this level non-payers see an ad after every win, and payers' first start here |
 | `ad_win_coins_per_day` | 1000000 | Double Coins ads a day (win card, level 5 on). No limit from 1.3.5 (it was 5); the file sets 1000000 so older builds have none either |
 | `ad_chest_per_day` | 3 | "30 min off" ads a day for chests |
 | `ad_build_per_day` | 3 | "30 min off" ads a day for camp/ship builds |

@@ -3405,11 +3405,11 @@ func _pay_win() -> void:
 	TSProfile.save()
 
 
-## Rolled once per win (in _pay_win), as in Duckdoku. A non-payer sees an ad
-## every Nth win from interstitial_from_level and after every win from
-## interstitial_every_win_from_level. A payer without the No Ads pass sees none
-## until that second level, then one every Nth win. The count persists so the
-## rhythm survives a restart.
+## Rolled once per win (in _pay_win). A non-payer sees an ad every Nth win
+## (interstitial_every_n_wins) from interstitial_from_level on; a payer without
+## the No Ads pass every interstitial_payer_every_n_wins from
+## interstitial_payer_from_level. The count persists so the rhythm survives a
+## restart.
 func _roll_interstitial() -> bool:
 	# Level 1 never rolls one, even if remote config lowers interstitial_from_level.
 	# The first win is not followed by an ad.
@@ -3417,17 +3417,12 @@ func _roll_interstitial() -> bool:
 		return false
 	if TSProfile.no_ads:
 		return false
-	var every_win_from: int = TSTunables.get_int("interstitial_every_win_from_level")
-	if TSProfile.is_payer:
-		if current_level < every_win_from:
-			return false
-	elif current_level >= every_win_from:
-		return true
-	elif current_level < TSTunables.get_int("interstitial_from_level"):
+	var who := "interstitial_payer_" if TSProfile.is_payer else "interstitial_"
+	if current_level < TSTunables.get_int(who + "from_level"):
 		return false
 	TSProfile.interstitial_win_count += 1
 	TSProfile.save()
-	return TSProfile.interstitial_win_count % maxi(TSTunables.get_int("interstitial_every_n_wins"), 1) == 0
+	return TSProfile.interstitial_win_count % maxi(TSTunables.get_int(who + "every_n_wins"), 1) == 0
 
 
 ## An ad that comes due while the player holds a pass from an earlier

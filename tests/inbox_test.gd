@@ -126,7 +126,7 @@ func _run() -> void:
 	TSInbox.messages = []
 
 	# Remote settings ride in the same file.
-	_check("no settings: the shipped numbers", TSTunables.get_int("interstitial_from_level") == 30)
+	_check("no settings: the shipped numbers", TSTunables.get_int("interstitial_from_level") == 25)
 	var taken := TSInbox.take(JSON.stringify({"messages": [], "settings_name": "ads-l10", "settings": {
 		"interstitial_from_level": 10, "interstitial_every_n_wins": 2.0, "social_enabled": true,
 		"ad_chest_per_day": -1, "ad_build_per_day": 2.5, "coins_per_star": "500", "piece_budget_extra": 99999999, "no_such_key": 7}}))
@@ -135,7 +135,7 @@ func _run() -> void:
 	_check("a huge number is capped", TSTunables.get_int("piece_budget_extra") == TSTunables.MAX_REMOTE)
 	_check("a broken file changes nothing", not TSInbox.take("{oops") and TSTunables.get_int("interstitial_from_level") == 10)
 	TSInbox.take("{\"messages\": []}")
-	_check("a key taken out goes back to its default", TSTunables.get_int("interstitial_from_level") == 30 and not TSTunables.get_bool("social_enabled") and TSTunables.remote_name == "")
+	_check("a key taken out goes back to its default", TSTunables.get_int("interstitial_from_level") == 25 and not TSTunables.get_bool("social_enabled") and TSTunables.remote_name == "")
 	# The minimum version.
 	_check("version order", TSInbox.older("1.3.3", "1.3.4") and TSInbox.older("1.3", "1.3.1") and not TSInbox.older("1.3.4", "1.3.4") and not TSInbox.older("1.4", "1.3.9"))
 	TSInbox.take(JSON.stringify({"messages": [], "min_version_android": "9.9", "min_version_ios": "8.8"}))

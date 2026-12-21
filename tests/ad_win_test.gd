@@ -41,6 +41,16 @@ func _shows(text: String) -> bool:
 	return (_win_card["box"] as Node).find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == text)
 
 
+## The ads that come due over `wins` wins at `level`, from a fresh count.
+func _ads_in(level: int, wins: int) -> int:
+	current_level = level
+	TSProfile.interstitial_win_count = 0
+	var n := 0
+	for i in wins:
+		n += int(_roll_interstitial())
+	return n
+
+
 func _run() -> void:
 	_debug_win()
 	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
@@ -116,6 +126,21 @@ func _run() -> void:
 	await get_tree().create_timer(2.0).timeout
 	_check("the bonus plate ends on the doubled bonus (+%s)" % TSProfile.fmt_coins(_win_prize * 2), _shows("+" + TSProfile.fmt_coins(_win_prize * 2)))
 	TSProfile.no_ads = false
+	# How often: every 3rd win from level 25, for a payer every 5th from 60, none with No Ads.
+	var was_level := current_level
+	var was_payer := TSProfile.is_payer
+	TSProfile.is_payer = false
+	_check("no ads between levels before level 25", _ads_in(24, 15) == 0)
+	_check("from 25, one every 3rd win", _ads_in(25, 15) == 5)
+	_check("and still every 3rd past level 60", _ads_in(80, 15) == 5)
+	TSProfile.is_payer = true
+	_check("a payer sees none before level 60", _ads_in(59, 15) == 0)
+	_check("then one every 5th win", _ads_in(60, 15) == 3)
+	TSProfile.no_ads = true
+	_check("and none at all with No Ads", _ads_in(80, 15) == 0)
+	TSProfile.no_ads = false
+	TSProfile.is_payer = was_payer
+	current_level = was_level
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)

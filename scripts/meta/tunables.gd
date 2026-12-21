@@ -8,9 +8,10 @@ extends RefCounted
 ## apply() is for tests and tools, and beats the file.
 
 const DEFAULTS := {
-	"interstitial_from_level": 30, # non-payers see a post-level ad every Nth win from this level on
+	"interstitial_from_level": 25, # non-payers see a post-level ad every Nth win from this level on
 	"interstitial_every_n_wins": 3,
-	"interstitial_every_win_from_level": 60, # from here non-payers see one after every win (payers' first start here, every Nth win)
+	"interstitial_payer_from_level": 60, # payers without No Ads: from this level on...
+	"interstitial_payer_every_n_wins": 5, # ...every Nth win
 	"coins_per_star": 100, # base win payout per star
 	"materials_earned_percent": 120, # materials from wins, chests, the mine and the Battle Pass, in percent (100 = the base amounts)
 	"skips_earned_percent": 200, # time skips from chests, login and Daily Egg streaks and the Battle Pass, in percent (100 = the base amounts)
