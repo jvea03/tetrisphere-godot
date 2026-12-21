@@ -1,9 +1,10 @@
 class_name TSLocale
 extends Node
 
-## First-session copy (locale/first_session.csv) as Godot translations.
-## Loaded here, not via the editor importer, so a headless run and a phone
-## build resolve tr() the same way. Duckdoku can take this script and the CSV
+## First-session copy (locale/first_session.txt) as Godot translations.
+## (Comma-separated, but named .txt: Godot imports a .csv and leaves the file
+## itself out of an exported build.) Loaded here, not via the editor importer, so a
+## headless run and a phone build resolve tr() the same way. Duckdoku can take this script and the CSV
 ## together. Filipino, Spanish, Brazilian Portuguese, Indonesian and Hindi in
 ## that file are machine translations for a native speaker to review.
 ##
@@ -12,10 +13,12 @@ extends Node
 ## Android's old "in" to Indonesian, es* to Spanish, hi* to Hindi, and
 ## everything else to English.
 
-const CSV_PATH := "res://locale/first_session.csv"
+const CSV_PATH := "res://locale/first_session.txt"
 const SUPPORTED := ["en", "es", "pt_BR", "tl", "id", "hi"]
 
 static var loaded := false
+## Each key's English, for the languages the table has no column for (TSLang).
+static var english := {}
 
 
 func _ready() -> void:
@@ -32,7 +35,7 @@ static func load_csv(path: String = CSV_PATH) -> void:
 		push_warning("TSLocale: missing " + path)
 		return
 	var text := FileAccess.get_file_as_string(path)
-	if text.begins_with("\uFEFF"):
+	if text != "" and text.unicode_at(0) == 0xFEFF:   # as a number: a "\\uFEFF" in the script comes out empty in an exported build
 		text = text.substr(1)
 	var lines := text.split("\n")
 	var header: PackedStringArray = []
@@ -51,6 +54,7 @@ static func load_csv(path: String = CSV_PATH) -> void:
 		for i in mini(header.size(), cells.size()):
 			row[header[i]] = cells[i]
 		messages.append(row)
+		english[str(row.get("keys", ""))] = str(row.get("en", ""))
 	if header.is_empty() or header[0] != "keys":
 		push_warning("TSLocale: " + path + " has no keys column")
 		return

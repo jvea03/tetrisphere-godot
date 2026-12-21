@@ -163,7 +163,8 @@ class Translator extends Translation:
 		return out
 
 	func _get_message(src: StringName, _context: StringName) -> StringName:
-		return StringName(translated(String(src)))
+		var text := String(src)
+		return StringName(translated(str(TSLocale.english.get(text, text))))   # a first-session key goes by its English
 
 	func translated(text: String) -> String:
 		if text == "":

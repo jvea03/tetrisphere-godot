@@ -24,6 +24,16 @@ func _ready() -> void:
 				print("WIDE  %s %s: %s" % [lang, s, wide])
 			screen.queue_free()
 			await get_tree().process_frame
+		# The win card's ad button, with a big win on it (a screen of its own: main.tscn).
+		var ad := TSUI.button(TSAdReward.text("Double Coins (+%s)" % TSProfile.fmt_coins(12345)), TSUI.SKY, 28, Vector2(0, 76))
+		TSUI.ad_icon(ad)
+		add_child(ad)
+		await get_tree().process_frame
+		print("%s win ad button: %d wide" % [lang, ad.get_combined_minimum_size().x])
+		if ad.get_combined_minimum_size().x > 640.0:
+			bad += 1
+			print("WIDE  %s win card: %s" % [lang, _words(ad)])
+		ad.queue_free()
 	print("ALL PASSED" if bad == 0 else "%d failure(s)" % bad)
 	get_tree().quit(1 if bad else 0)
 

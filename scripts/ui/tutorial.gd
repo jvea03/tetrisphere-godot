@@ -14,7 +14,7 @@ extends Control
 ## traps them behind the dark panels.
 ##
 ## "text" is the English sentence TSLang translates. A step may also pass
-## "key" (TUT_AIM and the rest in locale/first_session.csv): that wins for a
+## "key" (TUT_AIM and the rest in locale/first_session.txt): that wins for a
 ## device language the table covers, and the English sentence is what shows
 ## when it does not, so Spanish and French from lang/ still apply.
 

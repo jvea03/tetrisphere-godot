@@ -47,7 +47,7 @@ Level %d Complete! | ¡Nivel %d completado! | Niveau %d réussi!
 Boss Defeated! | ¡Jefe derrotado! | Boss vaincu!
 Challenge Beaten! | ¡Desafío superado! | Défi réussi!
 You saved a Milky! | ¡Salvaste a un Milky! | Tu as sauvé un Milky!
-Double Coins (+%s) | Duplicar monedas (+%s) | Doubler les pièces (+%s)
+Double Coins (+%s) | x2 monedas (+%s) | x2 pièces (+%s)
 Next Level | Siguiente nivel | Niveau suivant
 Back to Home | Volver al inicio | Retour à l'accueil
 Aced it! | ¡Perfecto! | Parfait!
@@ -172,3 +172,6 @@ Uh-oh! | ¡Oh, no! | Oh oh!
 Yay! | ¡Yupi! | Youpi!
 I'm free! | ¡Soy libre! | Libre!
 Thanks! | ¡Gracias! | Merci!
+# The first tutorial, over the ball
+Tap | Toca | Touche
+2× tap | 2 toques | 2 touches

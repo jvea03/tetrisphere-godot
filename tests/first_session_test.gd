@@ -38,6 +38,9 @@ func _ready() -> void:
 
 func _run() -> void:
 	_check("the translation table loaded", TSLocale.loaded)
+	# Every build must carry the file: named for no importer, and listed in each export preset.
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	_check("it goes into every exported build", TSLocale.CSV_PATH.ends_with(".txt") and presets.count("\ninclude_filter=") == 3 and presets.count("locale/*.txt") == 3)
 	var samples := [
 		["en_US", "en", "Tap"],
 		["fil_PH", "tl", "I-tap"],
@@ -57,6 +60,14 @@ func _run() -> void:
 		_check("TUT_AIM in %s" % sample[1], tr("TUT_AIM") == sample[2])
 		_check("consent copy resolves in %s" % sample[1], tr("CONSENT_BODY") != "CONSENT_BODY" and tr("CONSENT_BODY").contains("GameAnalytics"))
 		_check("notify copy resolves in %s" % sample[1], tr("NOTIFY_YES") != "NOTIFY_YES")
+	# French has no column in the table: the game's own French list covers the keys.
+	TSLang.logging = true
+	TSLang.apply("fr")
+	for key: String in TSLocale.english:
+		if key != "":
+			_check("%s in French: %s" % [key, tr(key).left(40)], tr(key) != key and tr(key) != str(TSLocale.english[key]))
+	_check("Loading... in French", TSLang.t(tr("CUT_LOADING") + "...").begins_with("Chargement"))
+	TSLang.apply("en")
 	TSLocale.apply_locale("en")
 	_check("english cutscene line", tr("CUT_1").contains("eggs"))
 	_check("english skip", tr("TUT_SKIP") == "Skip")
