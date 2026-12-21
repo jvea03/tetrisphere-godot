@@ -25,8 +25,8 @@ SUBTITLE = "Cozy Cute Animal Rescue Game"   # <= 30
 # subtitle (cozy, cute, animal, rescue, game): Apple combines them for free.
 KEYWORDS = {
     "en-US": "pet,kawaii,kitty,puppy,relax,chill,brain,teaser,logic,casual,3d,rotate,daily,collect,offline,boss",
-    "es-MX": "cat,dog,bunny,kitten,hamster,penguin,sphere,spin,critters,blast,tile,stack,zen,calm,satisfying,iq",
-    "fr-CA": "cat,dog,bunny,kitten,hamster,penguin,sphere,spin,critters,blast,tile,stack,zen,calm,satisfying,iq",
+    "es-MX": "cat,dog,bunny,kitten,hamster,penguin,sphere,spin,critters,blast,tile,stack,zen,calm,hatch,crack",
+    "fr-CA": "cat,dog,bunny,kitten,hamster,penguin,sphere,spin,critters,blast,tile,stack,zen,calm,hatch,crack",
 }
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED"}
 

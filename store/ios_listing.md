@@ -21,6 +21,29 @@ from store/aso.md without the reminders line (iOS reminders not yet checked on a
 iPhone); review notes heading says 1.4.2 and Clubs "coming soon"; the search fields
 below set with tools/asc_aso.py, adding es-MX and fr-CA (English text and screenshots).
 
+## 1.4.3 (build 21): what to set (21 Dec 2026)
+
+- **What's New:** the 1.4.3 English notes in store/aso.md.
+- **Description:** the one below (cozy opening line, Big Bad Woof, the animals people
+  search for, the three languages).
+- **Keywords and subtitle:** `tools/asc_aso.py 6819941762` (`--check` first). The
+  subtitle and the en-US keywords stay. In es-MX and fr-CA, `hatch,crack` replace
+  `satisfying,iq`: the game ranks 5th to 9th for "egg" plus another word and nowhere
+  for "satisfying puzzle", and both words combine with "egg" in the name.
+- **es-MX and fr-CA stay in English for now.** The game opens in English until a player
+  picks a language, and the new keywords have been live only four days. Look again
+  after 1 January.
+- **Screenshots:** the New Year set (below). They go live with the version, so a few
+  days before the 29th is fine.
+- **Promotional text on 29 December** (no review needed), 160/170:
+
+      Happy New Year! Light up the sky in Fireworks Shows, send critters on expeditions, build a dance floor and karaoke stage, and collect Firework, Goldie and more.
+
+US ranks on 21 Dec: "egg block puzzle" 5th, "egg escape" 6th, "egg puzzle" 6th, "egg
+match" 9th, "block puzzle match" 25th (70th on the 18th), "animal rescue puzzle" 158th.
+Not in the results for cat, bunny, hamster, penguin, sphere, spin, critters, zen,
+satisfying or kawaii + puzzle.
+
 ## Search fields (written 11 Dec 2026, set on 1.4.2 on 15 Dec 2026)
 
 On 1.4.1 the game is 6th for its own name ("egg escape", behind five "Steal Egg"
@@ -48,9 +71,7 @@ US ranks on 18 Dec 2026 (iTunes Search API, 1.4.2 a few days live): "egg escape"
 "cozy puzzle", "cute puzzle", "kawaii puzzle", "cute animal rescue" and "animal rescue
 game". Too soon to judge the new subtitle; recheck about 1 January.
 
-**Promotional text, New Year** (153/170). No review needed: set it on 29 December.
-
-    Happy New Year! The critters fly to a starry New Year planet: build a whole new camp, send critters on expeditions and collect Firework, Goldie and more.
+**Promotional text, New Year:** see "1.4.3 (build 21)" above.
 
 **Description, en-US:** the same two lines as on Play (store/aso.md, "Search update"):
 the opening line gets "cozy, relaxing", and the first critter bullet names kitties,
@@ -125,7 +146,7 @@ Apple matches singular and plural, and combines keywords with the name and subti
 The Play Store's (store/aso.md), adapted: no Wi-Fi/Play wording, the ads and
 purchases line kept from the live iOS text. About 2,000 characters.
 
-    Crack eggs, match blocks and rescue the cutest critters in this relaxing block puzzle game!
+    Crack eggs, match blocks and rescue the cutest critters in this cozy, relaxing block puzzle game!
 
     Your ship crash-landed on a strange planet, and the critters are stuck inside giant eggs. Spin each egg all the way around, aim your falling block and match three or more to dig a path through the shell. Open an escape hole and catch your critter as it pops out!
 
@@ -136,11 +157,11 @@ purchases line kept from the live iOS text. About 2,000 characters.
     • Hundreds of levels that grow into a real brain teaser
 
     BOSS BATTLES
-    • Face the Shell Keeper: match beside its weak spots to crack its shell and free the critter inside
+    • Beat the Big Bad Woof: match beside its weak spots to crack the egg and free the critter inside
     • Chain-reaction levels where one match sets off a cascade of blasts
 
     CLEVER BLOCKERS
-    • Armoured stones, tie-downs, geodes, creeping vines, locks and keys, prisms and fog
+    • Fog, creeping vines, geodes, prisms, armoured stones, tie-downs, locks and keys
     • Each new blocker arrives with a quick, hands-on lesson
 
     HANDY BOOSTERS
@@ -148,7 +169,7 @@ purchases line kept from the live iOS text. About 2,000 characters.
     • No timers on regular levels – think as long as you like
 
     COLLECT CUTE CRITTERS
-    • Collect and level up 100+ adorable hand-drawn critters
+    • Rescue kitties, puppies, bunnies, pandas and 100+ more adorable hand-drawn critters
     • Complete themed Collection Sets for bonus coins
     • Open chests full of coins, materials and rewards
 
@@ -169,10 +190,11 @@ purchases line kept from the live iOS text. About 2,000 characters.
     RELAX AND UNWIND
     • Soft pastel art and calm music
     • Play offline, any time (leaderboards and stickers need a connection)
+    • Play in English, Spanish or French: pick yours in Settings
 
     If you love block puzzles, match 3 games, logic puzzles and cozy brain teasers, Egg Escape is made for you. Can you save every critter?
 
-    Egg Escape: Puzzle Break is free to play, with optional in-app purchases and ads. Remove the ads with the No Ads Pass.
+    Egg Escape is free to play, with optional in-app purchases and ads. Remove the ads with the No Ads Pass.
 
 Updated 4 Dec 2026 for 1.4.0 (boss battles, chain-reaction levels, the catch,
 Invite Friends, 100+ critters: 104 in the Collection). Set on 1.4.1 (build 19,

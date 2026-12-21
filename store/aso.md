@@ -7,6 +7,29 @@ or five times across the full description, read naturally. Google Play
 indexes all three; it penalises lists of keywords, and its policy bars words
 like "free", "best" or "#1" in the title.
 
+## Listing plan for 1.4.3 (21 Dec 2026)
+
+Checked 21 Dec: Play still shows the November Christmas text, with the old short
+description and "Shell Keeper" (the game says Big Bad Woof since 1.4.2). The 18 Dec
+search lines never went in; they are now part of the all-year text above.
+
+Ranks, US, 21 Dec: App Store "egg escape" 6th, "egg puzzle" 6th (was 8th), "egg block
+puzzle" 5th, "egg match" 9th, "block puzzle match" 25th (was 70th), "animal rescue
+puzzle" 158th. Play "egg escape" 3rd, "egg escape block puzzle" 1st; not on the first
+page for "egg puzzle" or any cozy, cute or rescue search. 3 iOS ratings.
+
+| When | Play | App Store |
+|---|---|---|
+| Now | New short description; all-year description above with the Christmas block kept | nothing (text needs a version) |
+| With 1.4.3 | Release notes; add "• Play in English, Spanish or French" under RELAX AND UNWIND | What's New, description, keywords, New Year screenshots |
+| Once 1.4.3 is live | Spanish and French listings below | es-MX and fr-CA stay English (store/ios_listing.md) |
+| 26 Dec | Drop the 12 Days line | |
+| 29 Dec | New Year listing below: text block, feature graphic, screenshots | New Year promotional text |
+| 26 Jan | Back to all-year | All-year screenshots with the next version |
+
+The game opens in English until a player picks a language, so the Spanish and French
+descriptions tell them to choose it in Settings.
+
 ## App name (30 max)
 
     Egg Escape: Block Puzzle Match
@@ -17,13 +40,13 @@ works, but "block puzzle" is the bigger search.
 
 ## Short description (80 max)
 
-    Spin the egg, match blocks & rescue cute critters! A relaxing block puzzle game.
+    Cozy animal rescue puzzle! Spin the egg, match blocks & save cute critters.
 
-(80 characters. "Free" was swapped for "rescue": Play flags words that read as a price.)
+(75 characters. No "free": Play flags words that read as a price.)
 
 ## Full description (4000 max)
 
-    Crack eggs, match blocks and rescue the cutest critters in this relaxing block puzzle game!
+    Crack eggs, match blocks and rescue the cutest critters in this cozy, relaxing block puzzle game!
 
     Your ship crash-landed on a strange planet, and the critters are stuck inside giant eggs. Spin each egg all the way around, aim your falling block and match three or more to dig a path through the shell. Open an escape hole and catch your critter as it pops out!
 
@@ -34,11 +57,11 @@ works, but "block puzzle" is the bigger search.
     • Hundreds of levels that grow into a real brain teaser
 
     👑 BOSS BATTLES
-    • Face the Shell Keeper: match beside its weak spots to crack its shell and free the critter inside
+    • Beat the Big Bad Woof: match beside its weak spots to crack the egg and free the critter inside
     • Chain-reaction levels where one match sets off a cascade of blasts
 
     🪨 CLEVER BLOCKERS
-    • Armoured stones, tie-downs, geodes, creeping vines, locks and keys, prisms and fog
+    • Fog, creeping vines, geodes, prisms, armoured stones, tie-downs, locks and keys
     • Each new blocker arrives with a quick, hands-on lesson
 
     💣 HANDY BOOSTERS
@@ -46,7 +69,7 @@ works, but "block puzzle" is the bigger search.
     • No timers on regular levels – think as long as you like
 
     🐣 COLLECT CUTE CRITTERS
-    • Collect and level up 100+ adorable hand-drawn critters
+    • Rescue kitties, puppies, bunnies, pandas and 100+ more adorable hand-drawn critters
     • Complete themed Collection Sets for bonus coins
     • Open chests full of coins, materials and rewards
 
@@ -70,7 +93,8 @@ works, but "block puzzle" is the bigger search.
 
     If you love block puzzles, match 3 games, logic puzzles and cozy brain teasers, Egg Escape is made for you. Can you save every critter?
 
-(About 2,200 characters; updated 4 Dec 2026 for 1.4.0: boss battles,
+(About 2,250 characters; updated 21 Dec 2026 for 1.4.3: the boss is the Big Bad Woof, as in the game, and
+the 18 Dec search lines are in. Before that, 4 Dec 2026 for 1.4.0: boss battles,
 chain-reaction levels, the catch, Invite Friends, 100+ critters (104 in the
 Collection). Room to add a seasonal line, e.g. "NEW: the
 Christmas planet is here!", when a season starts.)
@@ -405,11 +429,11 @@ Rescue Game"); Play gets the same angle here, plus Spanish and French listings f
 the coming translated build. The title stays: "Block Puzzle Match" is the long-term
 term and Play weighs the title most.
 
-### English: short description (75/80), set now
+### English: short description (75/80)
 
     Cozy animal rescue puzzle! Spin the egg, match blocks & save cute critters.
 
-### English: full description, two lines changed, set now
+### English: full description, two lines changed
 
 The first line (adds "cozy"; Play reads the opening line most):
 
@@ -447,7 +471,7 @@ full description (about 2,050 characters):
     • Cientos de niveles que se vuelven un verdadero reto mental
 
     👑 BATALLAS CONTRA JEFES
-    • Enfréntate al jefe del cascarón: rómpelo y libera a la criatura que lleva dentro
+    • Enfréntate al Guau Feroz: rompe el huevo y libera a la criatura que lleva dentro
     • Niveles de reacción en cadena donde una combinación desata una lluvia de explosiones
 
     💣 AYUDAS ÚTILES
@@ -474,6 +498,7 @@ full description (about 2,050 characters):
     🌙 RELÁJATE
     • Arte pastel suave y música tranquila
     • Juega sin conexión cuando quieras (las clasificaciones y los stickers necesitan internet)
+    • Juega en español: elígelo en Ajustes
 
     Si te encantan los puzzles de bloques, los juegos de combinar 3 y los retos de lógica, Egg Escape es para ti. ¿Puedes salvar a todas las criaturas?
 
@@ -495,7 +520,7 @@ full description (about 2,200 characters):
     • Des centaines de niveaux qui deviennent un vrai casse-tête
 
     👑 COMBATS DE BOSS
-    • Affronte le boss de la coquille : brise-la et libère la bestiole cachée à l'intérieur
+    • Affronte le Grand Méchant Ouaf : brise l'œuf et libère la bestiole cachée à l'intérieur
     • Des niveaux en réaction en chaîne où un seul groupe déclenche une cascade d'explosions
 
     💣 BONUS BIEN UTILES
@@ -522,6 +547,7 @@ full description (about 2,200 characters):
     🌙 DÉTENDS-TOI
     • Des couleurs pastel douces et une musique apaisante
     • Joue hors ligne quand tu veux (les classements et les autocollants demandent une connexion)
+    • Joue en français : choisis-le dans les Réglages
 
     Si tu aimes les puzzles de blocs, les jeux de match 3 et les casse-têtes de logique, Egg Escape est fait pour toi. Sauras-tu sauver toutes les bestioles ?
 
@@ -532,19 +558,25 @@ the all-year description (in place of the Christmas one):
 
     🎆 HAPPY NEW YEAR!
     • The critters fly to a starry New Year planet with a whole new camp to build
-    • Send your critters on expeditions for coins, materials and rocket fuel
+    • Light up the sky in the new Fireworks Shows
+    • Send critters on expeditions, run the trail and dig in the mine for coins, materials and rocket fuel
+    • Put your critters to work on the dance floor and the karaoke stage
     • New season critters, including Firework and Goldie, and four New Year stickers
 
 Spanish and French, once those listings exist:
 
     🎆 ¡FELIZ AÑO NUEVO!
     • Las criaturas viajan a un planeta estrellado con un campamento nuevo por construir
-    • Manda a tus criaturas de expedición por monedas, materiales y combustible
+    • Ilumina el cielo en los nuevos shows de fuegos artificiales
+    • Expediciones, un sendero por recorrer y un juego en la mina: gana monedas, materiales y combustible
+    • Pista de baile y escenario de karaoke para tus criaturas
     • Nuevas criaturas de temporada y cuatro stickers de Año Nuevo
 
     🎆 BONNE ANNÉE !
     • Les bestioles s'envolent vers une planète étoilée avec un tout nouveau campement à bâtir
-    • Envoie tes bestioles en expédition pour gagner des pièces, des matériaux et du carburant
+    • Illumine le ciel dans les nouveaux feux d'artifice
+    • Expéditions, sentier à parcourir et jeu dans la mine : gagne pièces, matériaux et carburant
+    • Piste de danse et scène de karaoké pour tes bestioles
     • De nouvelles bestioles de saison et quatre autocollants du Nouvel An
 
 **Feature graphic:** `store/feature_newyear_1024x500.png`.
