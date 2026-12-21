@@ -208,7 +208,7 @@ Release name: `1.4.3 (21) – New Year games`
     <fr-FR>
     Nouveaux niveaux, nouvelles langues et Nouvel An !
 
-    • Niveaux de brume et de lianes, un nouveau bloc et des boss la nuit
+    • Niveaux de brouillard et de lianes, un nouveau bloc et des boss la nuit
     • Joue en français ou en espagnol : choisis dans Réglages
     • Les bestioles jouent de nouvelles scènes et sautent de joie aux gros combos
     • Des bestioles avec leur propre nom et de nouvelles tâches au camp
@@ -218,7 +218,7 @@ Release name: `1.4.3 (21) – New Year games`
     <fr-CA>
     Nouveaux niveaux, nouvelles langues et Nouvel An !
 
-    • Niveaux de brume et de lianes, un nouveau bloc et des boss la nuit
+    • Niveaux de brouillard et de lianes, un nouveau bloc et des boss la nuit
     • Joue en français ou en espagnol : choisis dans Réglages
     • Les bestioles jouent de nouvelles scènes et sautent de joie aux gros combos
     • Des bestioles avec leur propre nom et de nouvelles tâches au camp
