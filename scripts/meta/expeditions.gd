@@ -36,7 +36,7 @@ const REWARDS := {
 const CRITTER_SPEED := 0.25
 const LEVEL_SPEED := 0.1
 ## Fuel the season's trophy needs.
-const FUEL_GOAL := 500
+const FUEL_GOAL := 10000
 ## Day 6 of unix time (1970-01-07) was a Wednesday.
 const WEDNESDAY_DAY := 6
 

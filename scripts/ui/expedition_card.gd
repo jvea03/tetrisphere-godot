@@ -258,7 +258,7 @@ func _fuel_tank() -> void:
 	v.add_child(row)
 	row.add_child(TSUI.label("Fuel tank", 24))
 	row.add_child(TSUI.spacer(0, true))
-	row.add_child(TSUI.label("%d / %d" % [mini(TSProfile.fuel, TSExpeditions.FUEL_GOAL), TSExpeditions.FUEL_GOAL], 24))
+	row.add_child(TSUI.label("%s / %s" % [TSProfile.fmt_coins(mini(TSProfile.fuel, TSExpeditions.FUEL_GOAL)), TSProfile.fmt_coins(TSExpeditions.FUEL_GOAL)], 24))
 	var bar := TSUI.bar(Color(1.0, 0.62, 0.25), 22)
 	bar.max_value = 1.0
 	bar.step = 0.0

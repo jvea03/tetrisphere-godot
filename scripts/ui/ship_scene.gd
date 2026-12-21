@@ -1269,7 +1269,7 @@ func _draw_expedition_nodes(inner: Rect2) -> void:
 	if TSProfile.is_part_fixed(TSProfile.CAMP_FUEL_TANK) and inner.grow(60.0).has_point(tank):   # unbuilt, its build node is there instead
 		_node_hits.append([Rect2(tank + Vector2(-55.0, -160.0) * _zoom, Vector2(110.0, 170.0) * _zoom), TANK_HIT])
 		var full := TSExpeditions.fuel_full()
-		var text := "%d/%d" % [mini(TSProfile.fuel, TSExpeditions.FUEL_GOAL), TSExpeditions.FUEL_GOAL]
+		var text := "%s/%s" % [TSProfile.fmt_coins(mini(TSProfile.fuel, TSExpeditions.FUEL_GOAL)), TSProfile.fmt_coins(TSExpeditions.FUEL_GOAL)]
 		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		var pill := Rect2(tank + Vector2(-(tw + 44.0) * 0.5, 8.0), Vector2(tw + 44.0, 28.0))
 		_round_rect(ci, pill, 14.0, BUTTER if full else Color(1.0, 0.98, 0.93), INK)

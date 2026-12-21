@@ -205,7 +205,9 @@ func _ready() -> void:
 	TSProfile.expedition_runs["fuel"]["end"] = 0
 	TSExpeditions.collect("fuel")
 	_check("the fuel that fills the tank wins the trophy", TSExpeditions.fuel_full() and TSProfile.has_planet_trophy() and not TSProfile.season_complete_pending.is_empty())
-	_check("the season's goal can be met in a season: 4 weeks pay more than the goal", (TSExpeditions.REWARDS["fuel"] as Array).reduce(func(x: int, y: int) -> int: return x + y, 0) * 4 > TSExpeditions.FUEL_GOAL)
+	# a level 5 team of three, sent straight back out each time, for the season's 28 days (no perks, no trail)
+	var trips := TSProfile.BATTLE_PASS_DAYS * 86400.0 / (float(TSExpeditions.HOURS[4]) * 3600.0 / (1.0 + 2.0 * TSExpeditions.CRITTER_SPEED))
+	_check("the season's goal can be met in a season, going again and again at level 5", trips * TSExpeditions.reward("fuel", 5) > TSExpeditions.FUEL_GOAL)
 	TSProfile.season_complete_pending = {}
 	TSProfile.intro_seen = true
 	TSProfile.tutorial_seen = true
