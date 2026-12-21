@@ -346,6 +346,8 @@ const TRAIL_PAY := {"coins": 10, "materials": 1, "fuel": 7}
 
 ## Runs left before the reset.
 static func trail_left() -> int:
+	if not TSProfile.expeditions_open():   # next season
+		return 0
 	if TSProfile.mine_bonus_no_wait:
 		return TRAIL_ROUNDS
 	if TSProfile.recharge_slot(TSProfile.trail_at) != TSProfile.recharge_slot(TSProfile._now_unix()):

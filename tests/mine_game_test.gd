@@ -21,6 +21,9 @@ func _check(label: String, cond: bool) -> void:
 
 func _ready() -> void:
 	TSProfile.use_test_profile(20)
+	TSProfile.expeditions_season = TSProfile.battle_pass_season_number() + 1
+	_check("before their season, the mine has no bonus rounds", TSProfile.mine_bonus_left() == 0 and not TSProfile.start_mine_bonus() and TSExpeditions.trail_left() == 0)
+	TSProfile.expeditions_season = 1   # open, for the rest
 	_test_offer()
 	_game = TSMineGame.new()
 	add_child(_game)

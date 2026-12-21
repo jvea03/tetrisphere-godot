@@ -1456,6 +1456,8 @@ static var mine_bonus_no_wait: bool = false
 
 ## Rounds left before the recharge.
 static func mine_bonus_left() -> int:
+	if not expeditions_open():   # the mine's game starts with them, next season
+		return 0
 	if mine_bonus_no_wait:
 		return MINE_BONUS_ROUNDS
 	if recharge_slot(mine_bonus_at) != recharge_slot(_now_unix()):   # recharged since (or the clock went back: don't lock it out)
@@ -1578,7 +1580,7 @@ static func builder_count() -> int:
 ## Why a step can't start now: "" if it can, else "locked", "max", "busy" (it
 ## is already being built), "builder" (every critter is busy), "materials" or
 ## "coins".
-## Expeditions and the Fuel Tank open from this Battle Pass season on (season
+## Expeditions (and their trail), the Fuel Tank and the mine's bonus rounds open from this Battle Pass season on (season
 ## 3, from Dec 29 2026); until then the flag shows a locked card and the tank
 ## can't be built.
 static var expeditions_season := 3   # tests may open them early

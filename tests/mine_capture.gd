@@ -8,6 +8,7 @@ var _game: TSMineGame
 
 func _ready() -> void:
 	TSProfile.use_test_profile(12)
+	TSProfile.expeditions_season = 1   # the mine's game, before its season too
 	if OS.get_cmdline_user_args().has("es"):
 		TSLang.apply("es")
 	TSProfile.home_tutorial_seen = true

@@ -104,6 +104,16 @@ func _run() -> void:
 	_check("none of it counts toward the collection level", TSProfile.collection_points() == points)
 
 	# The mine under the ship: a node of its own; tapping it empties it.
+	# Before next season it has no game: just the haul, and nothing at all when empty.
+	TSProfile.expeditions_season = TSProfile.battle_pass_season_number() + 1
+	TSProfile.mine_since = TSProfile._now_unix() - 7200
+	_collect_mine()
+	_check("before next season the mine has its haul and no game", _mine["root"].visible and not (_mine["game"] as TSMineGame).visible and not (_mine["bonus"] as Label).visible)
+	_mine["open"] = false
+	(_mine["root"] as Control).visible = false
+	_collect_mine()
+	_check("and nothing opens when it is empty", not _mine["root"].visible)
+	TSProfile.expeditions_season = 1
 	TSProfile.mine_since = TSProfile._now_unix() - 7200
 	var held := TSProfile.mine_stored()
 	mats = TSProfile.materials

@@ -1266,7 +1266,7 @@ func _draw_expedition_nodes(inner: Rect2) -> void:
 		if text != "" or TSExpeditions.any_ready():
 			_node_hits.append([Rect2(p - Vector2(r + 8.0, r + 8.0), Vector2(2.0 * r + 16.0, 2.0 * r + 40.0)), FLAG_HIT])
 	var tank := _world.position + FUEL_TANK * _zoom
-	if TSProfile.is_part_fixed(TSProfile.CAMP_FUEL_TANK) and inner.grow(60.0).has_point(tank):   # unbuilt, its build node is there instead
+	if _tank_up() and inner.grow(60.0).has_point(tank):   # unbuilt, its build node is there instead
 		_node_hits.append([Rect2(tank + Vector2(-55.0, -160.0) * _zoom, Vector2(110.0, 170.0) * _zoom), TANK_HIT])
 		var full := TSExpeditions.fuel_full()
 		var text := TSLang.t("%s/%s" % [TSProfile.fmt_coins(mini(TSProfile.fuel, TSExpeditions.FUEL_GOAL)), TSProfile.fmt_coins(TSExpeditions.FUEL_GOAL)])
@@ -1344,10 +1344,17 @@ func _dirt_patch(ci: Control, c: Vector2, r: float) -> void:
 	for p: Array in [[-0.62, 0.06, 0.07], [0.5, 0.1, 0.055], [0.2, -0.12, 0.045], [-0.3, 0.14, 0.05]]:
 		_ellipse(ci, c + Vector2(float(p[0]), float(p[1])) * r, float(p[2]) * r, float(p[2]) * r * 0.55, DIRT.darkened(0.16), false)
 
+## Whether the fuel tank stands. An older save may have it built before
+## expeditions open; it isn't there till then.
+func _tank_up() -> bool:
+	return _lv(TSProfile.CAMP_FUEL_TANK) >= 1 and TSProfile.expeditions_open()
+
+
 ## The fuel tank: a round-topped tank on short legs, a gauge window up its
 ## front showing how full it is (TSExpeditions.fuel_fraction) -- the fuel
 ## sloshing gently -- and a dial on top. A camp spot of one level
-## (TSProfile.CAMP_FUEL_TANK): unbuilt, an empty concrete pad marked out for it.
+## (TSProfile.CAMP_FUEL_TANK): unbuilt, or before its season, an empty concrete
+## pad marked out for it.
 func _draw_fuel_tank(ci: Control) -> void:
 	var foot := FUEL_TANK
 	var k := _depth_scale(foot.y)
@@ -1355,7 +1362,7 @@ func _draw_fuel_tank(ci: Control) -> void:
 		if not _spot_open(TSProfile.CAMP_FUEL_TANK):
 			return
 	_dirt_patch(ci, foot + Vector2(0.0, 4.0) * k, 96.0 * k)
-	if _lv(TSProfile.CAMP_FUEL_TANK) < 1:
+	if not _tank_up():
 		_ellipse(ci, foot + Vector2(0.0, 2.0) * k, 62.0 * k, 16.0 * k, Color(0.8, 0.8, 0.86))
 		for n in 8:
 			var a := TAU * float(n) / 8.0
@@ -4266,7 +4273,7 @@ func _say(ci: CanvasItem, at: Vector2, text: String, size_px: int, age := 1.0) -
 ## pulsing along it once there's some in the tank. Not on the launch pad,
 ## which has its own hose (_draw_pad).
 func _draw_fuel_line(ci: Control) -> void:
-	if _lv(TSProfile.CAMP_FUEL_TANK) < 1 or _stage == 2:
+	if not _tank_up() or _stage == 2:
 		return
 	var k := _depth_scale(FUEL_TANK.y)
 	var a := FUEL_TANK + Vector2(44.0, -6.0) * k

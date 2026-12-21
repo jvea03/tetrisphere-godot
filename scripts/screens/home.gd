@@ -830,6 +830,8 @@ func _expedition_back(kind: String, amount: int) -> void:
 ## yet its popup still opens, for the bonus rounds left (or the wait for them).
 func _collect_mine() -> void:
 	var n := TSProfile.collect_mine()
+	if n <= 0 and not TSProfile.expeditions_open():
+		return   # no bonus rounds till next season: nothing to show
 	if n > 0:
 		TSSfx.play("coin")
 		_refresh_materials()
@@ -858,6 +860,7 @@ func _collect_mine() -> void:
 ## back for more.
 func _refresh_mine_bonus() -> void:
 	var line: Label = _mine["bonus"]
+	line.visible = TSProfile.expeditions_open()
 	var wait := TSProfile.mine_bonus_wait()
 	if wait > 0:
 		line.text = TSLang.t("Come back in %s for more rounds!") % TSShipScene._short_time(wait)
