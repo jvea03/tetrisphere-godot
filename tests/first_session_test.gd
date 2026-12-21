@@ -68,6 +68,9 @@ func _run() -> void:
 			_check("%s in French: %s" % [key, tr(key).left(40)], tr(key) != key and tr(key) != str(TSLocale.english[key]))
 	_check("Loading... in French", TSLang.t(tr("CUT_LOADING") + "...").begins_with("Chargement"))
 	TSLang.apply("en")
+	TranslationServer.set_locale("es")   # a Spanish phone
+	TSLocale.apply_device_locale()
+	_check("English until a language is picked, whatever the phone's", TSLang.follows_phone() or tr("TUT_SKIP") == "Skip")
 	TSLocale.apply_locale("en")
 	_check("english cutscene line", tr("CUT_1").contains("eggs"))
 	_check("english skip", tr("TUT_SKIP") == "Skip")

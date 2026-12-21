@@ -178,6 +178,54 @@ Release name: `1.3.2 (10) – Faster start`
     Thanks for playing!
     </en-US>
 
+## Release notes for version code 21 (1.4.3)
+
+What's new since 1.4.2 (20). Google Play: every language under 500 characters. The App Store's What's New
+(iOS build 21) can use the same text.
+
+Release name: `1.4.3 (21) – New Year games`
+
+    <en-US>
+    New levels, new languages, and a New Year!
+
+    • Fog and vine levels, a new piece, and boss fights by night
+    • Play in Spanish or French: pick yours in Settings
+    • Critters act out new scenes, and jump for joy at big combos
+    • Critters have names of their own, and new jobs at camp
+    • From December 29: Fireworks Shows, expeditions with a trail to run, a game in the mine, a dance floor and karaoke
+    • Fixes for clocks, streaks and leaderboards after playing offline
+    </en-US>
+    <es-419>
+    ¡Niveles nuevos, idiomas nuevos y Año Nuevo!
+
+    • Niveles con niebla y enredaderas, una pieza nueva y jefes de noche
+    • Juega en español o francés: elígelo en Ajustes
+    • Las criaturas hacen escenas nuevas y saltan de alegría con los combos grandes
+    • Criaturas con nombre propio y tareas nuevas en el campamento
+    • Desde el 29 de diciembre: fuegos artificiales, expediciones, un juego en la mina, pista de baile y karaoke
+    • Arreglos en el reloj, las rachas y las clasificaciones
+    </es-419>
+    <fr-FR>
+    Nouveaux niveaux, nouvelles langues et Nouvel An !
+
+    • Niveaux de brume et de lianes, un nouveau bloc et des boss la nuit
+    • Joue en français ou en espagnol : choisis dans Réglages
+    • Les bestioles jouent de nouvelles scènes et sautent de joie aux gros combos
+    • Des bestioles avec leur propre nom et de nouvelles tâches au camp
+    • Dès le 29 décembre : feux d'artifice, expéditions, jeu dans la mine, piste de danse et karaoké
+    • Corrections : horloge, séries et classements
+    </fr-FR>
+    <fr-CA>
+    Nouveaux niveaux, nouvelles langues et Nouvel An !
+
+    • Niveaux de brume et de lianes, un nouveau bloc et des boss la nuit
+    • Joue en français ou en espagnol : choisis dans Réglages
+    • Les bestioles jouent de nouvelles scènes et sautent de joie aux gros combos
+    • Des bestioles avec leur propre nom et de nouvelles tâches au camp
+    • Dès le 29 décembre : feux d'artifice, expéditions, jeu dans la mine, piste de danse et karaoké
+    • Corrections : horloge, séries et classements
+    </fr-CA>
+
 ## Release notes for version code 20 (1.4.2)
 
 What's new since 1.4.1 (19). Google Play, 488 of 500 characters.

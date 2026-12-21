@@ -8,7 +8,9 @@ extends Node
 ## together. Filipino, Spanish, Brazilian Portuguese, Indonesian and Hindi in
 ## that file are machine translations for a native speaker to review.
 ##
-## The device locale is read once at launch (OS.get_locale). fil and tl map
+## The game starts in English until the player picks a language in Settings
+## (TSLang); the phone's is followed only with tetrisphere/follow_phone_language
+## on. Then the device locale is read once at launch (OS.get_locale): fil and tl map
 ## to Filipino, any Portuguese to pt_BR (the only Portuguese we ship), id and
 ## Android's old "in" to Indonesian, es* to Spanish, hi* to Hindi, and
 ## everything else to English.
@@ -89,8 +91,9 @@ static func match_locale(raw: String) -> String:
 	return "en"
 
 
+## English, unless the game follows the phone's language (TSLang.follows_phone).
 static func apply_device_locale() -> void:
-	TranslationServer.set_locale(match_locale(OS.get_locale()))
+	TranslationServer.set_locale(match_locale(OS.get_locale()) if TSLang.follows_phone() else "en")
 
 
 static func apply_locale(code: String) -> void:
