@@ -148,9 +148,9 @@ func _run() -> void:
 	current_level = was_level
 	TSProfile.is_payer = was_payer
 	TSProfile.interstitial_win_count = 0
-	_check("no interstitials before level 30 (%s)" % counts, counts["free 20"] == 0 and counts["payer 20"] == 0)
-	_check("from level 30, every 3rd win for non-payers; none yet for payers", counts["free 40"] == 4 and counts["payer 40"] == 0)
-	_check("from level 60, every win for non-payers and every 3rd for payers", counts["free 70"] == 12 and counts["payer 70"] == 4)
+	_check("no interstitials before level 25 (%s)" % counts, counts["free 20"] == 0 and counts["payer 20"] == 0)
+	_check("from level 25, every 3rd win for non-payers; none yet for payers", counts["free 40"] == 4 and counts["payer 40"] == 0)
+	_check("from level 60, still every 3rd for non-payers, and every 5th for payers", counts["free 70"] == 4 and counts["payer 70"] == 2)
 
 	# losing, then the coin refill
 	lives = 0
