@@ -659,11 +659,12 @@ const EARLY_PIECES := 2
 const LATE_CUT_AFTER := 50
 const LATE_PIECES_PERCENT := 85   # to the nearest whole piece
 ## Past STREAK_CUT_AFTER, a player on a long win streak gets fewer pieces: one
-## less from a 5-win streak, two from 7, three from 9, four from 11
+## less from a 5-win streak, two from 7, three from 9, four from 11, five from
+## 13, six from 15
 ## (STREAK_CUTS: streak -> pieces off, the longest that applies). Only levels that count toward the streak;
 ## see game.gd _start.
 const STREAK_CUT_AFTER := 50
-const STREAK_CUTS := [[11, 4], [9, 3], [7, 2], [5, 1]]
+const STREAK_CUTS := [[15, 6], [13, 5], [11, 4], [9, 3], [7, 2], [5, 1]]
 static var _budgets: Dictionary = {}
 
 
