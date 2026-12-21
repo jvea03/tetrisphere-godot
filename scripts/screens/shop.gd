@@ -369,7 +369,7 @@ func _pass_card() -> Control:
 	more.add_child(TSUI.label("Plus coins, boosters, and more on every tier!", 18, TSUI.INK))
 	v.add_child(more)
 	# The perks, two to a line.
-	var perks := ["Pass-only critters", "A 4th chest slot", "Chests %d%% faster" % TSChests.TIMER_DISCOUNT_PERCENT, "+%d%% coins all season" % TSProfile.BATTLE_PASS_COIN_BONUS_PERCENT]
+	var perks := ["Pass-only critters", "A 4th chest slot", "Chests %d%% faster" % TSChests.TIMER_DISCOUNT_PERCENT, "Expeditions %d%% faster" % TSExpeditions.SPEED_UP_PERCENT, "+%d%% coins all season" % TSProfile.BATTLE_PASS_COIN_BONUS_PERCENT]
 	var pg := GridContainer.new()
 	pg.columns = 2
 	pg.add_theme_constant_override("h_separation", 16)
@@ -471,6 +471,7 @@ func _member_card(mc: Dictionary) -> Control:
 		"time":
 			perks.append("+%d time skips every day, by mail" % int(info["daily"]["skips"]))
 			perks.append("Builds and chests %d%% faster" % TSProfile.MEMBER_TIME_PERCENT)
+			perks.append("Expeditions %d%% faster" % TSExpeditions.SPEED_UP_PERCENT)
 	for perk in perks:
 		var line := TSUI.hbox(6)
 		line.add_child(TSIcon.make("check", 24))

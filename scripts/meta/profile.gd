@@ -2477,8 +2477,10 @@ static func seconds_until_weekly_reset() -> int:
 const STREAK_REWARD_INTERVAL := 7
 const STREAK_REWARD_BOMBS := 5
 const STREAK_REWARD_SKIPS := 10   # time skips with the 7th day's bombs
-const DAILY_LOGIN_REWARD_COINS := 100
+const DAILY_LOGIN_REWARD_COINS := 200
 const STREAK_MILESTONE_REWARD_COINS := 500
+const DAILY_EGG_REWARD_COINS := 500           # each day of the Daily Egg streak
+const DAILY_EGG_MILESTONE_REWARD_COINS := 1000 # and every 7th day of it
 
 # -- win streak ----------------------------------------------------------------
 # Levels won in a row, from TSNav.FEATURES_UNLOCK_LEVEL on, once
@@ -2708,7 +2710,7 @@ static func can_claim_daily_reward() -> bool:
 
 
 static func daily_reward_amount() -> int:
-	return boost_earned_coins(STREAK_MILESTONE_REWARD_COINS if daily_streak_count % STREAK_REWARD_INTERVAL == 0 else DAILY_LOGIN_REWARD_COINS)
+	return boost_earned_coins(DAILY_EGG_MILESTONE_REWARD_COINS if daily_streak_count % STREAK_REWARD_INTERVAL == 0 else DAILY_EGG_REWARD_COINS)
 
 
 static func claim_daily_reward() -> int:

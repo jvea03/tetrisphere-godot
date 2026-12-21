@@ -743,6 +743,7 @@ func _premium_lines() -> PackedStringArray:
 		lines.append("Stickers to send on the leaderboards: %s." % ", ".join(stickers))
 	lines.append("A 4th chest slot, with two chests unlocking at once.")
 	lines.append("Chests unlock %d%% faster." % TSChests.TIMER_DISCOUNT_PERCENT)
+	lines.append("Expeditions come back %d%% sooner." % TSExpeditions.SPEED_UP_PERCENT)
 	lines.append("+%d%% on every coin you earn, all season." % TSProfile.BATTLE_PASS_COIN_BONUS_PERCENT)
 	lines.append("Bonus Chests after the last tier hold %dx the coins and materials." % TSProfile.BONUS_CHEST_PREMIUM_TIMES)
 	return lines

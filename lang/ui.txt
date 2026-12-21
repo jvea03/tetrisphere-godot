@@ -474,6 +474,7 @@ A free %s fix or upgrade at tier %d. | Una reparación o mejora gratis en la eta
 Stickers to send on the leaderboards: %s. | Stickers para enviar en las clasificaciones: %s. | Des autocollants à envoyer dans les classements : %s.
 A 4th chest slot, with two chests unlocking at once. | Un 4.º espacio para cofres, con dos cofres desbloqueándose a la vez. | Une 4e place de coffre, avec deux coffres déverrouillés à la fois.
 Chests unlock %d%% faster. | Los cofres se desbloquean un %d%% más rápido. | Les coffres s'ouvrent %d %% plus vite.
+Expeditions come back %d%% sooner. | Las expediciones vuelven un %d%% antes. | Les expéditions reviennent %d %% plus tôt.
 +%d%% on every coin you earn, all season. | +%d%% en cada moneda que ganes, toda la temporada. | +%d %% sur chaque pièce gagnée, toute la saison.
 Bonus Chests after the last tier hold %dx the coins and materials. | Los cofres extra tras la última etapa traen x%d monedas y materiales. | Les coffres bonus après le dernier palier contiennent %d fois plus de pièces et de matériaux.
 You are on tier %d, so buying now unlocks right away: %s coins, %d bombs, %d building materials and %d time skips. | Estás en la etapa %d; si compras ahora recibes al instante: %s monedas, %d bombas, %d materiales y %d saltos de tiempo. | Tu es au palier %d : en achetant maintenant, tu reçois tout de suite %s pièces, %d bombes, %d matériaux et %d sauts de temps.
@@ -639,6 +640,7 @@ Plus coins, boosters, and more on every tier! | ¡Y monedas, potenciadores y má
 Pass-only critters | Criaturas solo del pase | Bestioles exclusives
 A 4th chest slot | 4.º espacio para cofres | Une 4e place de coffre
 Chests %d%% faster | Cofres %d%% más rápidos | Coffres %d %% plus rapides
+Expeditions %d%% faster | Expediciones %d%% más rápidas | Expéditions %d %% plus rapides
 +%d%% coins all season | +%d%% monedas toda la temporada | +%d %% de pièces toute la saison
 Unlocks tier 1's rewards right away! | ¡Desbloquea al instante la etapa 1! | Débloque tout de suite le palier 1!
 Unlocks your %d tiers' rewards right away! | ¡Desbloquea al instante tus %d etapas! | Débloque tout de suite tes %d paliers!

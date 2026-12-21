@@ -88,6 +88,18 @@ func _ready() -> void:
 		outsiders_after = outsiders_after or not (s["critters"] as Array).has(order[n])
 	_check("builds take critters outside the week's team first, keeping the team free to go", outsider >= 0 and not (s["critters"] as Array).has(order[0]) and order.has(a) and not outsiders_after)
 
+	# Time Saver and the Battle Pass: each 10% off.
+	var plain := TSExpeditions.duration(3, [a])
+	var had_members: Array = TSProfile.memberships.duplicate()
+	var had_pass := TSProfile.battle_pass_purchased
+	TSProfile.battle_pass_purchased = false
+	plain = TSExpeditions.duration(3, [a])
+	TSProfile.memberships = ["time"]
+	var saver := TSExpeditions.duration(3, [a])
+	_check("Time Saver: expeditions 10%% faster (%d -> %d)" % [plain, saver], absi(saver - roundi(plain * 0.9)) <= 1)
+	TSProfile.memberships = had_members
+	TSProfile.battle_pass_purchased = had_pass
+
 	# Send, wait, collect.
 	_check("send the coin hunt", TSExpeditions.send("coins", [a, b]))
 	_check("it's out, not back", TSExpeditions.is_out("coins") and not TSExpeditions.is_back("coins"))

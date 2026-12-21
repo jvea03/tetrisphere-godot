@@ -200,7 +200,20 @@ static func speed(level: int, team: Array) -> float:
 ## How long it takes, in seconds.
 static func duration(level: int, team: Array) -> int:
 	var base: float = HOURS[clampi(level, 1, LEVELS) - 1] * 3600.0
-	return maxi(60, roundi(base / speed(level, team)))
+	return maxi(60, roundi(base / speed(level, team) * (1.0 - faster_percent() / 100.0)))
+
+
+## Time off every expedition: SPEED_UP_PERCENT with Time Saver, and as much
+## again with this season's Battle Pass.
+const SPEED_UP_PERCENT := 10
+
+static func faster_percent() -> int:
+	var pct := 0
+	if TSProfile.has_membership("time"):
+		pct += SPEED_UP_PERCENT
+	if TSProfile.battle_pass_active():
+		pct += SPEED_UP_PERCENT
+	return pct
 
 
 ## What a level pays, before play's boosts.
