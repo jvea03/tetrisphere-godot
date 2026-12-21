@@ -942,7 +942,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	if _has_piece_limit() and _streak_level():
 		_pieces_pending = TSProfile.win_streak_pieces()   # the streak's tier 2 on: shown flying in with its rocks
 		pieces_left += _pieces_pending
-		pieces_left -= TSLevels.streak_piece_cut(current_level, TSProfile.win_streak)   # a long run past level 50: a piece or two fewer
+		pieces_left = TSLevels.after_streak_cut(pieces_left, current_level, TSProfile.win_streak)   # a long run past level 50: some fewer
 	selected = TSBoard.HOLE
 	_dealt.clear()
 	cur_type = _fair(_deal())

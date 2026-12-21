@@ -41,6 +41,7 @@ func _test_ad_rewards() -> void:
 	var was := TSClock.offset
 	TSProfile.ad_rewards_used = {}
 	_check("pieces off on a long streak past level 50: 1 at 5 wins, up to 6 from 15; none at level 50", [4, 5, 7, 9, 11, 12, 13, 14, 15, 30].map(func(s: int) -> int: return TSLevels.streak_piece_cut(51, s)) == [0, 1, 2, 3, 4, 4, 5, 5, 6, 6] and TSLevels.streak_piece_cut(50, 30) == 0)
+	_check("but never below 8", TSLevels.after_streak_cut(12, 51, 15) == 8 and TSLevels.after_streak_cut(22, 51, 15) == 16 and TSLevels.after_streak_cut(7, 51, 15) == 7 and TSLevels.after_streak_cut(12, 50, 15) == 12)
 	_check("ads a day: Double Coins without a limit, 3 speed a chest, 3 speed a build", TSProfile.ad_rewards_left("win_coins") >= 1000000 and TSProfile.ad_rewards_left("chest") == 3 and TSProfile.ad_rewards_left("build") == 3)
 	for k in 3:
 		TSProfile.use_ad_reward("chest")

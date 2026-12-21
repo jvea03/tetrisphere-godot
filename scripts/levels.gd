@@ -665,6 +665,7 @@ const LATE_PIECES_PERCENT := 85   # to the nearest whole piece
 ## see game.gd _start.
 const STREAK_CUT_AFTER := 50
 const STREAK_CUTS := [[15, 6], [13, 5], [11, 4], [9, 3], [7, 2], [5, 1]]
+const STREAK_MIN_PIECES := 8   # the cut never leaves a level fewer than this
 static var _budgets: Dictionary = {}
 
 
@@ -698,6 +699,12 @@ static func streak_piece_cut(level: int, streak: int) -> int:
 		if streak >= int(cut[0]):
 			return int(cut[1])
 	return 0
+
+
+## `pieces` (the streak's bonus in it) with a win streak's cut taken off, down to
+## STREAK_MIN_PIECES at the least.
+static func after_streak_cut(pieces: int, level: int, streak: int) -> int:
+	return maxi(pieces - streak_piece_cut(level, streak), mini(pieces, STREAK_MIN_PIECES))
 
 
 ## Challenge levels: an Extreme egg against a CHALLENGE_SECONDS clock, set
