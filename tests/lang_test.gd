@@ -105,6 +105,7 @@ func _names(lang: String) -> void:
 	TSLang.missing = {}
 	for i in TSProfile.CRITTER_COUNT:
 		TSLang.t(TSProfile.critter_name(i))
+		TSLang.t(TSCritterBios.bio(TSProfile.critter_key(i)))
 	for planet in ["autumn", "christmas", "newyear", "valentine"]:
 		TSProfile.planet_theme = planet
 		TSLang.t(TSProfile.season_title(planet))

@@ -234,3 +234,104 @@ Nutcracker Nils | Cascanueces Nils | Casse-noisette Nils
 Duchess Odette | Duquesa Odette | Duchesse Odette
 Skater | Patineta | Skateur
 Snowman | Muñeco de nieve | Bonhomme de neige
+
+# The rest of the 2027 critters' names
+Clover | Trébol | Trèfle
+Mossy | Musguito | Moussu
+Shamrock | Trebolín | P'tit trèfle
+Lambkin | Corderito | Agnelet
+Jelly Bean | Gominola | Bonbec
+Eggbert | Huevencio | Coquibert
+Daffodil | Narciso | Jonquille
+Ribbit | Croac | Coâ
+Fern | Helechito | Fougère
+Sprig | Ramita | Brindille
+Sandy | Arenilla | Sablé
+Crabby | Cangrejín | P'tit crabe
+Wavey | Olita | Vaguelette
+Shelly | Caracolita | Coquillette
+Popper | Cotillón | Cotillon
+Cotton | Algodoncito | Coton
+Ferris | Norita | =
+Stego | Estego | Stégo
+Ptero | = | Ptéro
+Rexy | = | =
+Amber | Ámbar | Ambre
+Crayon | Crayoncito | =
+Doodle | Garabato | Gribouille
+Scout | = | =
+Matey | Marinerito | Moussaillon
+Krakie | Krakencito | Krakinou
+Webster | Telarín | Tisserin
+Candy Corn | Caramelito | Bonbon maïs
+Count Fluff | Conde Pelusa | Comte Duvet
+Acorn | Bellotita | Noisette
+Corn Cob | Mazorquita | P'tit maïs
+Peppermint | Mentita | Menthe
+Tinsel | Espumillón | Guirlande
+Confetti | Confeti | Confetti
+Streamer | Serpentina | Serpentin
+Maskie | Mascarita | Masquinou
+Chime | Campanita | Carillon
+
+# The line about each 2027 critter
+A walking four-leaf clover. Luck follows it everywhere. | Un trébol de cuatro hojas con patas. La suerte le sigue a todas partes. | Un trèfle à quatre feuilles qui marche. La chance le suit partout.
+Grows a little moss garden on its head. Mushrooms included. | Cultiva un jardincito de musgo en la cabeza. Setas incluidas. | Cultive un petit jardin de mousse sur sa tête. Champignons compris.
+Carries a golden horseshoe and shares the luck around. | Lleva una herradura dorada y reparte la suerte. | Porte un fer à cheval doré et partage sa chance.
+Guards the pot of gold at the end of the rainbow. | Guarda la olla de oro al final del arcoíris. | Garde le chaudron d'or au pied de l'arc-en-ciel.
+Wears its shamrock crown everywhere, even to bed. | Lleva su corona de tréboles a todas partes, hasta a la cama. | Porte sa couronne de trèfles partout, même au lit.
+Bounces through the meadow in a crown of spring flowers. | Brinca por el prado con una corona de flores de primavera. | Bondit dans la prairie avec une couronne de fleurs de printemps.
+Sweet, shiny and always carrying one more candy. | Dulce, brillante y siempre con un caramelo de más. | Toute douce, toute brillante, et toujours un bonbon en réserve.
+Has a map, a magnifying glass and a basket of pastel eggs. | Tiene un mapa, una lupa y una cesta de huevos de colores pastel. | A une carte, une loupe et un panier d'œufs pastel.
+The royal egg of the meadow. Guards its golden egg closely. | El huevo real del prado. No pierde de vista su huevo dorado. | L'œuf royal de la prairie. Veille de près sur son œuf doré.
+Wears a daffodil like a sun hat and brightens every corner. | Lleva un narciso como sombrero y alegra cada rincón. | Porte une jonquille en guise de chapeau et égaie chaque recoin.
+Hugs its favourite rainforest leaf and loves a good splash. | Abraza su hoja favorita de la selva y le encanta chapotear. | Serre sa feuille préférée de la jungle et adore barboter.
+Wears a fan of teal fern fronds, with flowers tucked in. | Lleva un abanico de helechos verde azulado con flores entre las hojas. | Porte un éventail de fougères bleu-vert piqué de fleurs.
+Winks at everyone. Its big beak is mostly for show. | Le guiña el ojo a todo el mundo. Su gran pico es más bien de adorno. | Fait des clins d'œil à tout le monde. Son grand bec, c'est surtout pour la frime.
+A crowned sloth who rules the treetops. Slowly. | Un perezoso con corona que reina en las copas de los árboles. Despacito. | Un paresseux couronné qui règne sur la cime des arbres. Lentement.
+A little twig on its head grows a new leaf every spring. | A la ramita de su cabeza le sale una hoja nueva cada primavera. | La brindille sur sa tête fait une nouvelle feuille chaque printemps.
+Half sandcastle, all heart. Guards its little red flag. | Mitad castillo de arena, todo corazón. Vigila su banderita roja. | Moitié château de sable, un cœur entier. Garde son petit drapeau rouge.
+Waves its pincers hello. It's friendlier than it looks. | Saluda con las pinzas. Es más simpático de lo que parece. | Dit bonjour avec ses pinces. Plus gentil qu'il n'en a l'air.
+Watches over the pond and blows its whistle for snack time. | Vigila el estanque y toca el silbato a la hora de la merienda. | Surveille l'étang et siffle l'heure du goûter.
+A rolling wave with a seashell crown. Never sits still. | Una ola con corona de conchas marinas. Nunca se queda quieta. | Une vague avec une couronne de coquillages. Ne tient jamais en place.
+Found a pearl in its shell and shows it to everyone. | Encontró una perla en su caparazón y se la enseña a todo el mundo. | A trouvé une perle dans sa coquille et la montre à tout le monde.
+Pops its party popper at every little celebration. | Lanza confeti a la mínima celebración. | Fait sauter les cotillons à la moindre petite fête.
+Spun from cotton candy. Sweet, fluffy and a bit sticky. | Hecho de algodón de azúcar. Dulce, esponjoso y un poco pegajoso. | Tout en barbe à papa. Doux, moelleux et un peu collant.
+Juggles three balls at once and hasn't dropped one yet. | Hace malabares con tres bolas y aún no se le ha caído ninguna. | Jongle avec trois balles et n'en a encore jamais fait tomber.
+Runs the fair with a gold cane and a very curly moustache. | Dirige la feria con un bastón dorado y un bigote muy rizado. | Dirige la fête foraine avec une canne dorée et une moustache très bouclée.
+A butter-yellow blob with a golden Ferris wheel and a gold star. | Una bolita color mantequilla con una noria dorada y una estrella de oro. | Une boule jaune beurre avec une grande roue dorée et une étoile d'or.
+A baby stegosaurus with plates in peach and butter yellow. | Un bebé estegosaurio con placas color melocotón y mantequilla. | Un bébé stégosaure aux plaques pêche et jaune beurre.
+Glides over the dig site on wide wings, chasing clouds. | Planea sobre la excavación con sus grandes alas, persiguiendo nubes. | Plane au-dessus des fouilles sur ses grandes ailes, à la poursuite des nuages.
+Digs all day with a pickaxe and finds the best bones. | Cava todo el día con su pico y encuentra los mejores huesos. | Creuse toute la journée avec sa pioche et trouve les meilleurs os.
+A tiny T. rex with a tiny crown and a very big roar. | Un T. rex chiquitín con una corona chiquitina y un rugido enorme. | Un tout petit T. rex avec une toute petite couronne et un énorme rugissement.
+A drop of amber with a fern and a dragonfly inside. | Una gota de ámbar con un helecho y una libélula dentro. | Une goutte d'ambre avec une fougère et une libellule dedans.
+Colours everything in sight, usually purple. | Colorea todo lo que ve, casi siempre de morado. | Colorie tout ce qui passe, le plus souvent en violet.
+Covered in little doodles. Adds a new one every day. | Va lleno de garabatos. Añade uno nuevo cada día. | Couvert de petits gribouillis. En ajoute un chaque jour.
+Knows the answer and loves it when you raise your hand. | Sabe la respuesta y le encanta que levantes la mano. | Connaît la réponse et adore quand on lève la main.
+A wise owl who has read every book in the school library. | Un búho sabio que ha leído todos los libros de la biblioteca del colegio. | Un sage hibou qui a lu tous les livres de la bibliothèque de l'école.
+Earned every merit badge on its sash, plus a gold star. | Se ha ganado todas las insignias de su banda, y una estrella de oro. | A gagné tous les badges de son écharpe, et une étoile d'or en plus.
+Peers through a spyglass looking for the next island. | Mira por el catalejo en busca de la próxima isla. | Scrute l'horizon à la longue-vue, en quête de la prochaine île.
+Repeats everything you say, then adds a squawk. | Repite todo lo que dices y luego suelta un graznido. | Répète tout ce qu'on dit, puis ajoute un cri rauque.
+A cuddly baby kraken with eight very huggy tentacles. | Un bebé kraken achuchable con ocho tentáculos para abrazar. | Un bébé kraken tout doux avec huit tentacules à câlins.
+Commands the fleet from the cove, telescope in hand. | Dirige la flota desde la cala, con el catalejo en la mano. | Commande la flotte depuis la crique, longue-vue en main.
+Swabs the deck with a mop and a bucket. Gold anchor too. | Friega la cubierta con fregona y cubo. Y lleva un ancla de oro. | Lave le pont avec un balai et un seau. Et une ancre en or.
+A cozy little bat in an orange scarf. Sleeps upside down. | Un murciélago chiquitín con bufanda naranja. Duerme boca abajo. | Une petite chauve-souris bien au chaud dans son écharpe orange. Dort la tête en bas.
+Spins the softest webs and wears a warm knit beanie. | Teje las telarañas más suaves y lleva un gorro de lana calentito. | Tisse les toiles les plus douces et porte un bonnet de laine bien chaud.
+Carries a pumpkin pail and shares its treats. | Lleva un cubo de calabaza y comparte sus dulces. | Porte un seau citrouille et partage ses friandises.
+A fluffy vampire who's cute, not scary. Mostly. | Un vampiro peludito que da más ternura que miedo. Casi siempre. | Un vampire tout duveteux, plus mignon qu'effrayant. En général.
+Lights the way through the hollow with its little lantern. | Ilumina el camino por el valle con su farolillo. | Éclaire le chemin du vallon avec sa petite lanterne.
+Collects acorns for winter. Forgets where it put them. | Recoge bellotas para el invierno. Olvida dónde las guardó. | Ramasse des glands pour l'hiver. Oublie où ils sont rangés.
+Fresh from the field, still wrapped in green husks. | Recién llegado del campo, aún envuelto en hojas verdes. | Tout frais cueilli, encore emmitouflé dans ses feuilles vertes.
+Up at sunrise to feed the animals and pick the crops. | Se levanta al alba para dar de comer a los animales y recoger la cosecha. | Debout à l'aube pour nourrir les animaux et récolter les légumes.
+Brings a cornucopia overflowing with the harvest. | Trae un cuerno de la abundancia rebosante de la cosecha. | Apporte une corne d'abondance qui déborde de récoltes.
+Watches over the fields with a little crow for company. | Vigila los campos en compañía de un pequeño cuervo. | Veille sur les champs en compagnie d'un petit corbeau.
+A peppermint swirl wrapped up like a present. | Un remolino de menta envuelto como un regalo. | Un tourbillon de menthe emballé comme un cadeau.
+Sparkles from head to toe, with a gold star on top. | Brilla de pies a cabeza, con una estrella de oro arriba. | Scintille de la tête aux pieds, avec une étoile d'or au sommet.
+Builds wooden toys all year for the big night. | Hace juguetes de madera todo el año para la gran noche. | Fabrique des jouets en bois toute l'année pour la grande nuit.
+Stands guard at the workshop in a tall blue coat. | Hace guardia en el taller con su elegante abrigo azul. | Monte la garde à l'atelier dans son grand manteau bleu.
+A knitted mitten that keeps everyone's hands warm. | Una manopla de punto que calienta las manos de todo el mundo. | Une moufle tricotée qui tient chaud aux mains de tout le monde.
+Tosses confetti in the air whenever the clock strikes. | Lanza confeti al aire cada vez que suena el reloj. | Lance des confettis en l'air chaque fois que l'horloge sonne.
+Unspools curly ribbons wherever it goes. | Va soltando cintas rizadas por donde pasa. | Déroule des rubans bouclés partout où il passe.
+Wears a gold mask to the masquerade and brings a spare. | Va al baile con una máscara dorada y lleva otra de repuesto. | Porte un masque doré au bal masqué et en apporte un de rechange.
+Glides across the ballroom in a blush-rose gown. | Se desliza por el salón de baile con un vestido rosa pálido. | Glisse sur la piste de bal dans une robe rose poudré.
+Rings in the new year at midnight, right on time. | Da la bienvenida al año nuevo a medianoche, puntual como siempre. | Sonne la nouvelle année à minuit, pile à l'heure.
