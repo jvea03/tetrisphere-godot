@@ -665,7 +665,7 @@ const LATE_PIECES_PERCENT := 85   # to the nearest whole piece
 ## see game.gd _start.
 const STREAK_CUT_AFTER := 50
 const STREAK_CUTS := [[15, 6], [13, 5], [11, 4], [9, 3], [7, 2], [5, 1]]
-const STREAK_MIN_PIECES := 8   # the cut never leaves a level fewer than this
+const STREAK_MIN_PIECES := 7   # the cut never leaves a level fewer than this
 static var _budgets: Dictionary = {}
 
 
