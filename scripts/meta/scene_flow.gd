@@ -125,6 +125,7 @@ func _exit_tree() -> void:
 	for text: String in TSLang.missing:
 		print("UNTRANSLATED: ", text.c_escape())
 	TSSfx.release()   # the app is quitting: let go of the music and sounds
+	TSLang.release()
 
 
 func _ready() -> void:

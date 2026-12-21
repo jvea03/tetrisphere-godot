@@ -239,6 +239,33 @@ func _ready() -> void:
 	var sent: bool = home._expeditions._team.size() > 0
 	home._expeditions._on_send()
 	_check("Send sends the picked team", sent and TSExpeditions.is_out("coins"))
+	TSProfile.expedition_runs["materials"] = TSProfile.expedition_runs["coins"]
+	TSProfile.expedition_runs.erase("coins")
+	home._expeditions.close_card()
+	home._expeditions.open("")
+	_check("opened again, it shows the one that is out", home._expeditions._kind == "materials")
+	TSProfile.expedition_runs["coins"] = TSProfile.expedition_runs["materials"]
+	TSProfile.expedition_runs.erase("materials")
+	home._expeditions._pick("coins")
+	# The trail: a run goes on though the team gets back; closing the card mid-run keeps the pickups.
+	TSProfile.mine_bonus_no_wait = false
+	TSProfile.trail_at = 0
+	home._expeditions._tick()
+	var tr: TSTrailGame = home._expeditions._trail
+	tr.waiting = false
+	tr.playing = true
+	home._expeditions._on_trail_started()
+	home._expeditions._on_trail_picked(1)
+	TSProfile.expedition_runs["coins"]["end"] = 0
+	home._expeditions._tick()
+	_check("back in the middle of a run: the run goes on", is_instance_valid(tr) and tr.playing and home._expeditions._trail == tr)
+	var told := [0]
+	var heard := func(_k: String, n: int) -> void: told[0] += n
+	home._expeditions.collected.connect(heard)
+	home._expeditions.close_card()
+	_check("the card closed mid-run: it ends, and Home hears what it picked up", not tr.playing and told[0] == home._expeditions._trail_paid and told[0] > 0)
+	home._expeditions.collected.disconnect(heard)
+	home._expeditions.open("coins")
 	TSProfile.expedition_runs["coins"]["end"] = 0
 	home._expeditions._tick()
 	var before := TSProfile.coin_count

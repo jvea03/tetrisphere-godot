@@ -26,6 +26,7 @@ func _ready() -> void:
 	await get_tree().create_timer(1.5).timeout
 	await _shot("home")
 	home.queue_free()
+	TSClock.offset = float(Time.get_unix_time_from_datetime_string("2027-01-03T12:00:00")) - Time.get_unix_time_from_system()   # the network has set it right by now
 	var screen: Control = load("res://scenes/fireworks_show.tscn").instantiate()
 	add_child(screen)
 	await get_tree().create_timer(1.2).timeout

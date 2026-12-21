@@ -83,7 +83,8 @@ func build() -> void:
 	var sets_tab: Button = _tabs.get_meta("buttons")[1]
 	sets_tab.add_child(_sets_badge)
 	sets_tab.resized.connect(func() -> void:
-		_sets_badge.position = Vector2(sets_tab.size.x * 0.5 + 36.0, (sets_tab.size.y - _sets_badge.size.y) * 0.5))
+		var word := TSToon.hand_font().get_string_size(TSLang.t(sets_tab.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		_sets_badge.position = Vector2(sets_tab.size.x * 0.5 + word * 0.5 + 8.0, (sets_tab.size.y - _sets_badge.size.y) * 0.5))
 	_sets_list = TSUI.vbox(12)
 	_sets_scroll = TSUI.scroll(_sets_list)
 	_sets_scroll.visible = false

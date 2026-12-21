@@ -335,3 +335,10 @@ Unspools curly ribbons wherever it goes. | Va soltando cintas rizadas por donde 
 Wears a gold mask to the masquerade and brings a spare. | Va al baile con una máscara dorada y lleva otra de repuesto. | Porte un masque doré au bal masqué et en apporte un de rechange.
 Glides across the ballroom in a blush-rose gown. | Se desliza por el salón de baile con un vestido rosa pálido. | Glisse sur la piste de bal dans une robe rose poudré.
 Rings in the new year at midnight, right on time. | Da la bienvenida al año nuevo a medianoche, puntual como siempre. | Sonne la nouvelle année à minuit, pile à l'heure.
+# The title in front of a critter's name as it levels up (TSProfile.PROGRESS_TITLES)
+Seasoned %s | %s con experiencia | %s d'expérience
+Veteran %s | %s de élite | %s d'élite
+Master %s | %s, leyenda | %s, légende
+Seasoned Dr. Floss | Dra. Floss con experiencia | Dr Floss d'expérience
+Veteran Dr. Floss | Dra. Floss de élite | Dr Floss d'élite
+Master Dr. Floss | Dra. Floss, leyenda | Dr Floss, légende

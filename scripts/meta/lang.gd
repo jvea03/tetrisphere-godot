@@ -57,6 +57,15 @@ static func apply(to := "") -> void:
 	TranslationServer.set_locale(lang)
 
 
+## The game is quitting: Godot must not still hold the Translator, a script
+## object, when the scripts are taken down (it crashed on the way out).
+static func release() -> void:
+	if _translator != null:
+		TranslationServer.remove_translation(_translator)
+		_translator = null
+	current = "en"
+
+
 static func t(text: String) -> String:
 	return text if _translator == null else _translator.translated(text)
 

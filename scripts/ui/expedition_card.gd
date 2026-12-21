@@ -80,27 +80,29 @@ func is_open() -> bool:
 	return (_d["root"] as Control).visible
 
 
-## Opens on `kind`'s tab -- or, for "", on one that's back, else one that
-## can go, else the first.
+## Opens on `kind`'s tab -- or, for "", on one that's back, else the one that's
+## out, else one that can go, else the first.
 func open(kind := "") -> void:
 	if kind == "":
 		kind = TSExpeditions.KINDS[0]
+		var best := -1
 		for k: String in TSExpeditions.KINDS:
+			var rank := 0
 			if TSExpeditions.is_back(k):
+				rank = 3
+			elif TSExpeditions.is_out(k):
+				rank = 2
+			elif TSExpeditions.is_open(k) and not TSExpeditions.eligible(TSExpeditions.next_level(k)).is_empty():
+				rank = 1
+			if rank > best:
+				best = rank
 				kind = k
-				break
-		if not TSExpeditions.is_back(kind):
-			for k: String in TSExpeditions.KINDS:
-				if TSExpeditions.is_open(k) and not TSExpeditions.is_out(k) and not TSExpeditions.eligible(TSExpeditions.next_level(k)).is_empty():
-					kind = k
-					break
 	_pick(kind)
 	TSUI.reveal(_d["root"], _d["panel"])
 
 
 func close_card() -> void:
-	if is_instance_valid(_trail):
-		_trail.stop()
+	_cut_run()
 	TSUI.conceal(_d["root"])
 
 
@@ -136,6 +138,10 @@ func _state_key() -> String:
 func _tick() -> void:
 	if not is_open():
 		return
+	if is_instance_valid(_trail) and _trail.playing:   # a run under way is finished first, though the team is back
+		if is_instance_valid(_time_label):
+			_time_label.text = "Back in %s" % _dur(TSExpeditions.seconds_left(_kind))
+		return
 	if _state_key() != _state:
 		_reset_team()
 		_fill()
@@ -169,8 +175,7 @@ func _fill() -> void:
 	_time_label = null
 	_week = null
 	_week_time = null
-	if is_instance_valid(_trail):
-		_trail.stop()
+	_cut_run()
 	_trail = null
 	_trail_line = null
 	_bar = null
@@ -414,6 +419,7 @@ func _tile(c: int, level: int) -> Control:
 	v.add_child(icon)
 	var text: String = {"": "Lv %d" % TSProfile.critter_level_of(c), "locked": "Not owned", "level": "Lv %d" % TSProfile.critter_level_of(c), "away": "Away", "building": "Building"}[why]
 	var l := TSUI.label(text, 20, TSUI.RED_DOT if why == "level" else (TSUI.MUTED if why != "" else TSUI.INK), HORIZONTAL_ALIGNMENT_CENTER)
+	TSLang.fit(l, TILE.x - 14.0)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
 	if picked:   # a tick in the corner
@@ -578,6 +584,19 @@ func _on_trail_started() -> void:
 func _on_trail_picked(_total: int) -> void:
 	_trail_paid += TSExpeditions.trail_pay(_kind)
 	_refresh_trail_line()
+
+
+## A run left half way (the card closed, another tab): it ends there, and what
+## it picked up is saved and shown on Home.
+func _cut_run() -> void:
+	if not is_instance_valid(_trail):
+		return
+	var going := _trail.playing
+	_trail.stop()
+	if going:
+		TSExpeditions.end_trail(_trail.kind, _trail.total)
+		if _trail_paid > 0:
+			collected.emit(_trail.kind, _trail_paid)
 
 
 func _on_trail_over(total: int) -> void:
