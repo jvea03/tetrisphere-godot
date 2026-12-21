@@ -1434,9 +1434,9 @@ static var mine_bonus_played: int = 0
 ## the six hours' runs started, and how many since.
 static var trail_at: int = 0
 static var trail_played: int = 0
-## PLAYTEST: no limit on rounds in debug builds (the editor, a debug install).
-## Never in a release build. Set to false to bring the limit back everywhere.
-static var mine_bonus_no_wait: bool = OS.is_debug_build()
+## PLAYTEST: true lifts the limit on the mine's rounds and the trail's runs. Keep it
+## false; for playtesting, OS.is_debug_build() lifts it in debug builds only.
+static var mine_bonus_no_wait: bool = false
 
 
 ## Rounds left before the reset.
