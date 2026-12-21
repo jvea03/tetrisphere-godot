@@ -3353,7 +3353,7 @@ static var battle_pass_paid_claimed: Array = []
 ## as many as the player earns. How many this season's pass has paid out:
 static var battle_pass_bonus_claimed: int = 0
 const BONUS_CHEST_STARS := 50
-const BONUS_CHEST_COINS := 1000
+const BONUS_CHEST_COINS := 2000
 const BONUS_CHEST_MATERIALS := 150
 const BONUS_CHEST_PREMIUM_TIMES := 2   # the premium track doubles each chest
 
@@ -3722,7 +3722,8 @@ static func _is_past_pass_critter(i: int) -> bool:
 ## Free track: coins on the odd tiers, 500 at tier 1 and +100 a tier; 2 bombs every 5th tier
 ## (unless that tier hands out a critter).
 const BATTLE_PASS_FREE_COINS_BASE := 500
-const BATTLE_PASS_PAID_COINS_BASE := 1000
+const BATTLE_PASS_PAID_COINS_BASE := 2000
+const BATTLE_PASS_PAID_COINS_STEP := 200   # premium coins: twice what they were (1000 + 100 a tier)
 const BATTLE_PASS_COINS_STEP := 100
 
 ## Every tier pays coins or building materials, taking turns: coins on the odd
@@ -3752,11 +3753,11 @@ static func battle_pass_free_reward(tier: int, season_n := 0) -> Dictionary:
 	return r
 
 
-## Premium track: coins on the odd tiers, 1000 at tier 1 and +100 a tier, and bombs every tier --
+## Premium track: coins on the odd tiers, 2000 at tier 1 and +200 a tier, and bombs every tier --
 ## 1 a tier, 3 on every 5th, 5 on the 10th and 20th -- unless the tier hands
 ## out a critter or a ship part.
 static func battle_pass_paid_reward(tier: int, season_n := 0) -> Dictionary:
-	var r := _pass_currency(tier, BATTLE_PASS_PAID_COINS_BASE + BATTLE_PASS_COINS_STEP * (tier - 1), 200 + 40 * tier, 10)
+	var r := _pass_currency(tier, BATTLE_PASS_PAID_COINS_BASE + BATTLE_PASS_PAID_COINS_STEP * (tier - 1), 200 + 40 * tier, 10)
 	if _tickets_season(season_n) and PASS_TICKET_PAID_TIERS.has(tier):
 		r["pass_tickets"] = 1
 	var season := season_rewards(season_n)
