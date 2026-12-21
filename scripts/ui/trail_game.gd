@@ -11,7 +11,7 @@ extends Control
 ## at once to clear in one jump -- then a finish line, and the team cheers.
 ##
 ## Each pickup is `picked` for the card to pay (TSExpeditions.trail_pay);
-## there are TSExpeditions.TRAIL_ROUNDS runs every six hours, as the mine's
+## there are TSExpeditions.TRAIL_ROUNDS runs every four hours, as the mine's
 ## bonus rounds go.
 
 signal started                 # the first tap of a run that was ready

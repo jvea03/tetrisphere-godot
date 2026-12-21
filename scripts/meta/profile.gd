@@ -1424,14 +1424,29 @@ static func collect_mine() -> int:
 static var mine_ahead: int = 0
 
 
-## MINE_BONUS_ROUNDS rounds, all back MINE_BONUS_RESET_SECONDS after the first
-## of them was started (mine_bonus_at). They can be played one after another.
+## The mine's rounds and the expedition trail's runs come back together every
+## RECHARGE_SECONDS, counted from the daily reset (local midnight): at 12, 4 and
+## 8, morning and evening, whenever they were played.
+const RECHARGE_SECONDS := 4 * 3600
+
+
+## Which of those stretches a moment is in.
+static func recharge_slot(at: int) -> int:
+	return floori(float(at + TSClock.local_unix() - int(TSClock.now())) / RECHARGE_SECONDS)
+
+
+## Seconds until the next recharge.
+static func recharge_wait() -> int:
+	return RECHARGE_SECONDS - posmod(TSClock.local_unix(), RECHARGE_SECONDS)
+
+
+## MINE_BONUS_ROUNDS rounds till the next recharge (mine_bonus_at: when one
+## was last started). They can be played one after another.
 const MINE_BONUS_ROUNDS := 3
-const MINE_BONUS_RESET_SECONDS := 6 * 3600
 static var mine_bonus_at: int = 0
 static var mine_bonus_played: int = 0
-## The expedition trail's runs (TSExpeditions.trail_left): when the first of
-## the six hours' runs started, and how many since.
+## The expedition trail's runs (TSExpeditions.trail_left): when one was last
+## started, and how many since the recharge.
 static var trail_at: int = 0
 static var trail_played: int = 0
 ## PLAYTEST: true lifts the limit on the mine's rounds and the trail's runs. Keep it
@@ -1439,13 +1454,11 @@ static var trail_played: int = 0
 static var mine_bonus_no_wait: bool = false
 
 
-## Rounds left before the reset.
+## Rounds left before the recharge.
 static func mine_bonus_left() -> int:
 	if mine_bonus_no_wait:
 		return MINE_BONUS_ROUNDS
-	var now := _now_unix()
-	# Six hours on -- or the clock went back: don't lock it out.
-	if mine_bonus_at > now or now - mine_bonus_at >= MINE_BONUS_RESET_SECONDS:
+	if recharge_slot(mine_bonus_at) != recharge_slot(_now_unix()):   # recharged since (or the clock went back: don't lock it out)
 		mine_bonus_played = 0
 	return maxi(MINE_BONUS_ROUNDS - mine_bonus_played, 0)
 
@@ -1458,16 +1471,15 @@ static func mine_bonus_open() -> bool:
 static func mine_bonus_wait() -> int:
 	if mine_bonus_left() > 0:
 		return 0
-	return maxi(mine_bonus_at + MINE_BONUS_RESET_SECONDS - _now_unix(), 0)
+	return recharge_wait()
 
 
-## A round starts; the first starts the six hours. False if there's none left
+## A round starts. False if there's none left
 ## or the mine has nothing to give.
 static func start_mine_bonus() -> bool:
 	if not mine_bonus_open():
 		return false
-	if mine_bonus_played == 0:
-		mine_bonus_at = _now_unix()
+	mine_bonus_at = _now_unix()
 	mine_bonus_played += 1
 	save()
 	return true

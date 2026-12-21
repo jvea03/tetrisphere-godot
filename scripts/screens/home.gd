@@ -873,7 +873,7 @@ const MINE_AGAIN_SECONDS := 1.4
 
 ## The next round, ready and waiting for its first tap, while the popup is open
 ## and there's one left: chop logs and break rocks, +1 material each from the
-## mine (TSProfile.take_mine_piece), three rounds every six hours.
+## mine (TSProfile.take_mine_piece), three rounds every four hours.
 func _next_mine_round() -> void:
 	var game: TSMineGame = _mine["game"]
 	if not _mine.get("open", false) or game.playing or Time.get_ticks_msec() < int(_mine.get("again", 0)):

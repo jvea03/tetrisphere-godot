@@ -2,7 +2,7 @@
 # rocks pressed in the middle and let go in the middle as the marker comes
 # back, +1 material each, a random log or rock next, harder each time, and
 # one miss ends it. What it gives comes out of the mine (its cap), not on
-# top of it. There are three rounds every six hours.
+# top of it. There are three rounds every four hours.
 # Run with:
 #   Godot.exe --path . res://tests/mine_game_test.tscn
 extends Node
@@ -54,16 +54,29 @@ func _test_offer() -> void:
 	var started := 0
 	while started < 10 and TSProfile.start_mine_bonus():
 		started += 1
-	_check("three rounds can be played one after another, then none for six hours", started == 3 and TSProfile.mine_bonus_left() == 0 and TSProfile.mine_bonus_wait() > 6 * 3600 - 5)
-	TSProfile.mine_bonus_at = now - 6 * 3600 + 60
-	_check("a minute short of six hours: still none", not TSProfile.mine_bonus_open())
-	TSProfile.mine_bonus_at = now - 6 * 3600 - 1
-	_check("six hours after the first, all three are back", TSProfile.mine_bonus_open() and TSProfile.mine_bonus_left() == 3 and TSProfile.mine_bonus_wait() == 0)
+	_check("three rounds can be played one after another, then none till the recharge", started == 3 and TSProfile.mine_bonus_left() == 0 and TSProfile.mine_bonus_wait() > 0 and TSProfile.mine_bonus_wait() <= 4 * 3600)
+	var offset := TSClock.offset
+	var midnight := TSClock.now() - TSClock.local_unix() % 86400 + 86400   # the next daily reset
+	var set_now := func(hours: float) -> void: TSClock.offset += midnight + hours * 3600.0 - TSClock.now()
+	set_now.call(-0.01)
+	TSProfile.mine_bonus_at = TSProfile._now_unix()
+	TSProfile.mine_bonus_played = 3
+	_check("just before the daily reset: none, and under a minute to go (%d s)" % TSProfile.mine_bonus_wait(), TSProfile.mine_bonus_left() == 0 and TSProfile.mine_bonus_wait() <= 60)
+	var back := true
+	for h in range(0, 24, 4):   # midnight, 4, 8, noon, 4, 8
+		set_now.call(h + 0.01)
+		back = back and TSProfile.mine_bonus_left() == 3 and TSProfile.mine_bonus_wait() == 0
+		TSProfile.mine_bonus_at = TSProfile._now_unix()
+		TSProfile.mine_bonus_played = 3
+		set_now.call(h + 3.99)
+		back = back and TSProfile.mine_bonus_left() == 0 and TSProfile.mine_bonus_wait() <= 60
+	_check("all three are back at the reset and every 4 hours from it, and not before", back)
+	TSClock.offset = offset
+	TSProfile.mine_bonus_at = 0
 	TSProfile.start_mine_bonus()
-	var first := TSProfile.mine_bonus_at - 3600
-	TSProfile.mine_bonus_at = first
-	_check("the second round doesn't restart the six hours", TSProfile.start_mine_bonus() and TSProfile.mine_bonus_at == first and TSProfile.mine_bonus_left() == 1)
-	TSProfile.mine_bonus_at = now + 9999
+	_check("a round used leaves two", TSProfile.mine_bonus_left() == 2)
+	now = TSProfile._now_unix()
+	TSProfile.mine_bonus_at = now + 99999
 	_check("a clock that went back doesn't lock it out", TSProfile.mine_bonus_left() == 3)
 	# Pieces taken count against the cap: the mine then has that much less.
 	var before := TSProfile.materials

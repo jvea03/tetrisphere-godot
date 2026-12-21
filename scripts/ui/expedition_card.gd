@@ -530,7 +530,7 @@ func _open_info() -> void:
 	_info_text.text = "\n\n".join([
 		TSLang.t("Send up to %d %s critters at Lv %d or higher. More critters, and higher levels, get back sooner.") % [TSExpeditions.MAX_TEAM, str(s["name"]), level],
 		TSLang.t("Levels 1 to %d go once a week. After that, level %d can go again and again.") % [TSExpeditions.LEVELS - 1, TSExpeditions.LEVELS],
-		TSLang.t("While a team is out, tap the trail to run along with it: jump the rocks and logs, pick up what it's out for, and make it to the finish line in 30 seconds. It gets harder as you go! %d runs every 6 hours.") % TSExpeditions.TRAIL_ROUNDS,
+		TSLang.t("While a team is out, tap the trail to run along with it: jump the rocks and logs, pick up what it's out for, and make it to the finish line in 30 seconds. It gets harder as you go! %d runs every 4 hours.") % TSExpeditions.TRAIL_ROUNDS,
 	])
 	TSSfx.play("tap")
 	TSUI.reveal(_info["root"], _info["panel"])

@@ -132,7 +132,7 @@ func _run() -> void:
 	_check("and the popup counts the haul and all three rounds", TSProfile.materials == mats + held + 3 and (_mine["body"] as Label).text == "+%d materials collected!" % (held + 3))
 	_collect_mine()
 	_check("opened with none left, no game, just when to come back", not game.visible and (_mine["art"] as Control).visible and bonus.text.begins_with("Come back in"))
-	TSProfile.mine_bonus_at -= TSProfile.MINE_BONUS_RESET_SECONDS
+	TSProfile.mine_bonus_at -= TSProfile.RECHARGE_SECONDS
 	_tick()
 	_check("the rounds come back while it's open: the game appears", game.visible and game.waiting)
 	game.stop()

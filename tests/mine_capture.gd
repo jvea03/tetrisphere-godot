@@ -36,7 +36,7 @@ func _ready() -> void:
 	_game._break_left = TSMineGame.BREAK_SECONDS * 0.5
 	await _shot("break", "rock", 60, 0.5)
 	_game._break_left = 0.0
-	TSProfile.mine_bonus_at = TSProfile._now_unix() - 4000
+	TSProfile.mine_bonus_at = TSProfile._now_unix()
 	TSProfile.mine_bonus_played = 3
 	_home._collect_mine()
 	await _save("wait")

@@ -17,7 +17,7 @@ extends Control
 ## one way only: the sweet spot shrinks. The marker always goes at the same
 ## steady pace (SPEED). One miss ends the round, as does the mine
 ## running out: each one is taken out of the mine (TSProfile.take_mine_piece),
-## not extra. There are three rounds every six hours.
+## not extra. There are three rounds every four hours.
 
 signal started                 # the first tap of a round that was ready
 signal broke(total: int)       # one more log or rock: `total` so far
