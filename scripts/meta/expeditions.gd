@@ -31,7 +31,7 @@ const HOURS := [1.0, 2.0, 3.0, 4.0, 6.0]
 const REWARDS := {
 	"coins": [400, 800, 1300, 2000, 3000],
 	"materials": [50, 100, 160, 240, 350],
-	"fuel": [40, 60, 80, 100, 120],
+	"fuel": [320, 480, 640, 800, 960],
 }
 const CRITTER_SPEED := 0.25
 const LEVEL_SPEED := 0.1
@@ -342,7 +342,7 @@ static func fuel_full() -> bool:
 ## debug build while TSProfile.mine_bonus_no_wait is on).
 const TRAIL_ROUNDS := 3
 const TRAIL_RESET_SECONDS := 6 * 3600
-const TRAIL_PAY := {"coins": 10, "materials": 1, "fuel": 1}
+const TRAIL_PAY := {"coins": 10, "materials": 1, "fuel": 7}
 
 
 ## Runs left before the reset.
