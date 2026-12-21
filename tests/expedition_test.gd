@@ -94,6 +94,7 @@ func _ready() -> void:
 	_check("its critters are away (and can't build)", TSExpeditions.is_away(a) and not TSProfile.free_builders().has(a) and not TSProfile.free_builders().has(b))
 	_check("an away critter can't go on another", TSExpeditions.block(a, 1) == "away" and TSExpeditions.eligible(1) == [c3])
 	_check("one at a time per expedition", TSExpeditions.send_block("coins", [c3]) == "out")
+	_check("and only one expedition out at all", TSExpeditions.out_kind() == "coins" and TSExpeditions.send_block("materials", [c3]) == "busy" and not TSExpeditions.send("materials", [c3]) and not TSExpeditions.any_ready())
 	_check("nothing to collect yet", TSExpeditions.collect("coins") == 0)
 	TSProfile.expedition_runs["coins"]["end"] = TSProfile._now_unix() - 1
 	_check("time's up: back", TSExpeditions.is_back("coins") and TSExpeditions.any_back())

@@ -130,7 +130,7 @@ func _locked() -> bool:
 
 
 func _state_key() -> String:
-	return "%s %s %s %s %d %d" % [_locked(), _kind, TSExpeditions.is_out(_kind), TSExpeditions.is_back(_kind), TSExpeditions.levels_done(_kind), TSExpeditions.week_index()]
+	return "%s %s %s %s %s %d %d" % [_locked(), _kind, TSExpeditions.out_kind(), TSExpeditions.is_out(_kind), TSExpeditions.is_back(_kind), TSExpeditions.levels_done(_kind), TSExpeditions.week_index()]
 
 
 func _tick() -> void:
@@ -231,6 +231,8 @@ func _fill() -> void:
 	pay.add_child(TSUI.label("+%s" % TSProfile.fmt_coins(TSExpeditions.reward(kind, level)), 28))
 	if out:
 		_out_view(kind)
+	elif TSExpeditions.out_kind() != "":
+		_busy_view(TSExpeditions.out_kind())
 	else:
 		_pick_view(kind, level)
 
@@ -330,6 +332,28 @@ func _out_view(kind: String) -> void:
 	TSUI.juice(skips)
 	TSUI.juice(_ad)
 	_tick()
+
+
+## Another expedition's out: one at a time. Its team, and a button over to it.
+func _busy_view(other: String) -> void:
+	var card := TSUI.card(Color(0.95, 0.93, 1.0), 22, 14, 0)
+	_body.add_child(card)
+	var v := TSUI.vbox(8)
+	card.add_child(v)
+	var team := TSUI.hbox(8)
+	team.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(team)
+	for c in TSExpeditions.run(other)["critters"]:
+		team.add_child(TSIcon.make("critter", 72, int(c)))
+	var back := TSExpeditions.is_back(other)
+	var text := ("Your team is back from the %s! Collect it to send the next one." if back else "Your team is out on the %s. One expedition at a time!") % TSLang.t(str(TSExpeditions.NAMES[other]))
+	v.add_child(TSUI.wrap(TSUI.label(text, 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER), 540))
+	var go := TSUI.button("Collect" if back else "See them", TSUI.GREEN if back else TSUI.SKY, 28, Vector2(0, 72))
+	go.pressed.connect(func() -> void:
+		TSSfx.play("tap")
+		_pick(other))
+	_body.add_child(go)
+	TSUI.juice(go)
 
 
 ## Not out: the week's critters to pick a team from, how long it'll take, and Send.

@@ -114,6 +114,15 @@ static func is_back(kind: String) -> bool:
 	return is_out(kind) and seconds_left(kind) <= 0
 
 
+## The expedition out (or back and not yet collected), if any: only one goes
+## at a time. "" with none.
+static func out_kind() -> String:
+	for k: String in KINDS:
+		if is_out(k):
+			return k
+	return ""
+
+
 ## Any expedition back and waiting to be collected.
 static func any_back() -> bool:
 	for k: String in KINDS:
@@ -125,8 +134,10 @@ static func any_back() -> bool:
 ## Any expedition that could be sent now: not out, levels left, and a
 ## critter able to go.
 static func any_ready() -> bool:
+	if out_kind() != "":
+		return false
 	for k: String in KINDS:
-		if is_open(k) and not is_out(k) and not all_done(k) and not eligible(next_level(k)).is_empty():
+		if is_open(k) and not is_out(k) and not eligible(next_level(k)).is_empty():
 			return true
 	return false
 
@@ -213,6 +224,8 @@ static func send_block(kind: String, team: Array) -> String:
 		return "tank"
 	if is_out(kind):
 		return "out"
+	if out_kind() != "":   # another one's out: one at a time
+		return "busy"
 	if team.is_empty():
 		return "empty"
 	if team.size() > MAX_TEAM:

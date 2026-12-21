@@ -30,6 +30,8 @@ func _ready() -> void:
 	card.open("materials")
 	await _save("pick")
 	TSExpeditions.send("coins", crew.slice(0, 3))
+	card.open("materials")
+	await _save("busy")
 	card.open("coins")
 	await _save("out")
 	# a run under way: jump now and then, for a while

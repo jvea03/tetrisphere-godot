@@ -781,6 +781,9 @@ Treasure Hunt | Búsqueda del tesoro | Chasse au trésor
 Supply Run | Viaje de suministros | Ravitaillement
 Fuel Dig | Excavación de combustible | Forage de carburant
 Back in %s | Vuelven en %s | Retour dans %s
+Your team is out on the %s. One expedition at a time! | Tu equipo está de expedición: %s. ¡Una expedición a la vez! | Ton équipe est en expédition : %s. Une expédition à la fois!
+Your team is back from the %s! Collect it to send the next one. | ¡Tu equipo volvió de la expedición: %s! Recógela para enviar la siguiente. | Ton équipe est revenue de l'expédition : %s! Récupère-la pour envoyer la suivante.
+See them | Verlos | Les voir
 This week: the %s set | Esta semana: %s | Cette semaine : %s
 New expeditions in %s | Nuevas expediciones en %s | Nouvelles expéditions dans %s
 All done! | ¡Todo listo! | Tout est fait!
