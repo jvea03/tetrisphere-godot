@@ -582,6 +582,8 @@ func _ready() -> void:
 		var layer := _area_layer(Rect2(at - Vector2(SPOT_REACH, SPOT_REACH), Vector2(SPOT_REACH * 2.0, SPOT_REACH + 140.0)), painter, at.y)
 		layer.set_meta("at", at)
 		_painters.append(layer)
+	# The fuel line from the tank to the ship, under everything past the tank.
+	_spot_layer(_draw_fuel_line, FUEL_TANK.y - 1.0)
 	# The expeditions' flag, once the camp is open (nodes_enabled).
 	_spot_layer(_draw_flag, FLAG.y)
 	# The season's dressing on some worksites, over each one (snow and lights at Christmas).
@@ -4257,3 +4259,51 @@ func _say(ci: CanvasItem, at: Vector2, text: String, size_px: int, age := 1.0) -
 	ci.draw_rect(Rect2(Vector2(-6.0, box.end.y - 4.0), Vector2(12.0, 4.0)), Color(1.0, 0.99, 0.95))   # the tail joins the bubble
 	ci.draw_string(font, Vector2(-w * 0.5, box.end.y - 10.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, INK)
 	ci.draw_set_transform(Vector2.ZERO)
+
+
+## The fuel line: a pipe along the ground from the fuel tank to the ship's
+## tail, clamped down here and there, a valve wheel by the tank, and fuel
+## pulsing along it once there's some in the tank. Not on the launch pad,
+## which has its own hose (_draw_pad).
+func _draw_fuel_line(ci: Control) -> void:
+	if _lv(TSProfile.CAMP_FUEL_TANK) < 1 or _stage == 2:
+		return
+	var k := _depth_scale(FUEL_TANK.y)
+	var a := FUEL_TANK + Vector2(44.0, -6.0) * k
+	var b := _ship_at + Vector2(-172.0, -28.0)
+	var mid := a.lerp(b, 0.5) + Vector2(-20.0, 18.0)
+	var pts := PackedVector2Array()
+	for n in 25:
+		var u := float(n) / 24.0
+		pts.append(a.lerp(mid, u).lerp(mid.lerp(b, u), u))
+	ci.draw_polyline(pts, SHADOW, 16.0 * k, true)
+	ci.draw_polyline(pts, INK, 13.0 * k, true)
+	ci.draw_polyline(pts, Color(0.8, 0.8, 0.88), 8.0 * k, true)
+	var shine := PackedVector2Array()
+	for p in pts:
+		shine.append(p + Vector2(0.0, -2.0) * k)
+	ci.draw_polyline(shine, Color(1, 1, 1, 0.7), 2.5 * k, true)
+	# clamps holding it down
+	for n in [6, 12, 18]:
+		var p: Vector2 = pts[n]
+		var along: Vector2 = (pts[n + 1] - pts[n - 1]).normalized()
+		var across := along.orthogonal() * 9.0 * k
+		ci.draw_line(p - across, p + across, INK, 7.0 * k, true)
+		ci.draw_line(p - across * 0.8, p + across * 0.8, Color(0.62, 0.6, 0.72), 3.5 * k, true)
+	# fuel pulsing along to the ship
+	if TSExpeditions.fuel_fraction() > 0.0:
+		for i in 4:
+			var u := fposmod(_t * 0.25 + i * 0.25, 1.0)
+			var at := pts[int(u * 23.0)].lerp(pts[int(u * 23.0) + 1], fposmod(u * 23.0, 1.0))
+			ci.draw_circle(at, 3.2 * k, FUEL, true, -1.0, true)
+	# where it goes into the ship: a socket
+	ci.draw_circle(b, 10.0 * k, INK, true, -1.0, true)
+	ci.draw_circle(b, 6.5 * k, Color(0.7, 0.7, 0.8), true, -1.0, true)
+	# the valve wheel by the tank
+	var v := pts[2] + Vector2(0.0, -12.0) * k
+	ci.draw_line(pts[2], v, INK, 5.0 * k, true)
+	ci.draw_arc(v, 9.0 * k, 0.0, TAU, 16, INK, 6.0 * k, true)
+	ci.draw_arc(v, 9.0 * k, 0.0, TAU, 16, Color(1.0, 0.45, 0.5), 3.0 * k, true)
+	for s in 2:
+		var d := Vector2.RIGHT.rotated(s * PI * 0.5) * 9.0 * k
+		ci.draw_line(v - d, v + d, INK, 2.5 * k, true)
