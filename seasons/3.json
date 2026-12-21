@@ -20,6 +20,7 @@
     "banner": "res://icons/battle_pass_banner_newyear.png"
   },
   "sites": "newyear",
+  "events": ["shootingstar", "shootingstar", "confetti", "snowballs", "snowman"],
   "antics": ["flip", "sneeze", "spin", "trip", "wave", "doze", "jelly", "hiccup", "moonwalk", "puff"],
   "hazard": {
     "kind": "firework",

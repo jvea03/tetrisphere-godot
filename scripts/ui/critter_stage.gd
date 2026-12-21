@@ -12,6 +12,10 @@ extends Control
 ## snowmen in winter, flowers and kites in spring, ice cream and beach balls in
 ## summer, leaf piles and pumpkins in autumn, a ghost at Halloween, presents
 ## at Christmas. Over half the time it is one of the season's.
+##
+## Who comes out suits what they do (FANS: a pirate digs up the treasure), this
+## planet's season's new critters before any others (_cast). A big combo
+## (cheer()) has whoever is out jump for joy, or brings three out to.
 
 const SIZE := Vector2(720.0, 260.0)
 const FEET := 238.0       # where the ground is in the strip
@@ -31,6 +35,8 @@ const EVENTS := {
 	"plane": [7.0, 1], "pencil": [6.5, 1], "treasure": [7.0, 1], "parrot": [6.5, 1],
 	"boo": [6.5, 2], "pumpkin_carry": [7.0, 1], "pie": [6.5, 1], "toast": [6.5, 2],
 	"angel": [7.0, 1], "wrap": [7.0, 1], "confetti": [6.5, 1], "clink": [6.5, 2],
+	"shootingstar": [8.0, 1],   # New Year 2027 (seasons/3.json)
+	"cheer": [3.4, 3],          # a big combo (cheer()); never drawn by chance
 }
 const GENERIC := ["parade", "chase", "ball", "dance", "tumble", "butterfly", "balloon"]
 const SEASONAL := {
@@ -43,6 +49,66 @@ const SEASONAL := {
 const BOSS := ["panic", "cower", "flee"]
 const SWEAT := Color(0.6, 0.84, 1.0)
 const FLEE_FREEZE := 2.0   # in "flee", when they see the Keeper
+## Who each one suits, by critter name (TSProfile.CRITTERS): one of them takes
+## the lead, and the other parts too while there are enough.
+const FANS := {
+	"parade": ["Mayor", "Party", "King", "Princess", "Scout", "Nutcracker"],
+	"chase": ["Puppy", "Kitty", "Jogger", "Whiskers", "Super Pup", "Labby", "Zippy", "Mischief"],
+	"ball": ["Puppy", "Labby", "Super Pup", "Buff", "Jogger", "Juggler", "Popper"],
+	"dance": ["Groovy", "Party", "Princess", "Shades", "Maskie", "Duchess", "Streamer"],
+	"tumble": ["Panda", "Mischief", "Zippy", "Skater", "Juggler"],
+	"butterfly": ["Fairy", "Blossom", "Violet", "Kitty", "Rosie", "Explorer", "Daffodil"],
+	"balloon": ["Party", "Baby", "Popcorn", "Popper", "Ferris", "Cotton"],
+	"snowballs": ["Flurry", "Polar", "Snowman", "Skier", "Boarder", "Cocoa", "Mittens"],
+	"snowman": ["Snowman", "Flurry", "Polar", "Knitter", "Frost Queen", "Mittens"],
+	"sled": ["Sledder", "Boarder", "Skier", "Polar", "Zippy"],
+	"presents": ["Santa", "Elf", "Rudy", "Ginger", "Postie", "Toy Maker", "Tinsel"],
+	"flowers": ["Gardy", "Blossom", "Sprout", "Violet", "Rosie", "Daffodil", "Fern"],
+	"kite": ["Sunny", "Sprout", "Baby", "Zippy", "Lambkin"],
+	"rain": ["Puddles", "Ribbit", "Sprout", "Hood"],
+	"icecream": ["Berry", "Donut", "Tourist", "Sunny", "Choco", "Cotton", "Sandy"],
+	"beachball": ["Surfer", "Sharky", "Sunny", "Shades", "Tourist", "Sandy", "Crabby", "Lifeguard"],
+	"sprinkler": ["Puppy", "Puddles", "Scrubby", "Diver", "Wavey"],
+	"leaves": ["Autumn", "Turkey", "Hood", "Camper", "Acorn", "Scarecrow"],
+	"pumpkin": ["Patch", "Pie", "Autumn", "Pilgrim", "Pumpkin Pal", "Farmer"],
+	"ghost": ["Ghosty", "Witch", "Imp", "Shadow", "Bat", "Count Fluff"],
+	"clover": ["Clover", "Shamrock", "Lucky Charm", "Mossy", "Sprout"],
+	"rainbow": ["Rainbow", "Gold Keeper", "Lucky Charm", "Clover"],
+	"eggroll": ["Egg Hunter", "Eggbert", "Jelly Bean", "Chick"],
+	"hop": ["Bunny", "Lambkin", "Jelly Bean", "Chick"],
+	"vine": ["Canopy King", "Sprig", "Fern", "Explorer"],
+	"whistle": ["Toucan", "Ribbit", "Chick"],
+	"splash": ["Wavey", "Crabby", "Sharky", "Diver", "Lifeguard"],
+	"surf": ["Surfer", "Wavey", "Sandy", "Shades"],
+	"ringtoss": ["Juggler", "Popper", "Carnival King", "Ferris"],
+	"cotton": ["Cotton", "Popper", "Baby"],
+	"digbone": ["Digger", "Stego", "Amber", "Puppy", "Explorer"],
+	"roar": ["Rexy", "Dino", "Rawr", "Stego", "Dragon"],
+	"plane": ["Doodle", "Scout", "Teacher", "Grad"],
+	"pencil": ["Crayon", "Doodle", "Teacher", "Professor", "Artist", "Bookworm"],
+	"treasure": ["Pirate", "Matey", "Admiral", "Deckhand", "Krakie"],
+	"parrot": ["Parrot", "Matey", "Pirate", "Admiral"],
+	"boo": ["Ghosty", "Bat", "Count Fluff", "Webster", "Witch"],
+	"pumpkin_carry": ["Pumpkin Pal", "Candy Corn", "Patch"],
+	"pie": ["Pie", "Farmer", "Chef", "Corn Cob", "Turkey"],
+	"toast": ["Harvest Queen", "Farmer", "Acorn", "Gent"],
+	"angel": ["Mittens", "Peppermint", "Tinsel", "Flurry", "Polar"],
+	"wrap": ["Toy Maker", "Tinsel", "Elf", "Santa"],
+	"confetti": ["Confetti", "Streamer", "Party", "Firework"],
+	"clink": ["Duchess", "Maskie", "Chime", "Gent", "Party"],
+	"shootingstar": ["Firework", "Goldie", "Party", "Flurry", "Wizard", "Captain", "Fairy"],
+}
+## How often the lead is one of the season's new critters: when one of them
+## suits it, and when none does (or it suits no one in particular).
+const SEASON_FAN_CHANCE := 0.75
+const SEASON_LEAD_CHANCE := 0.4
+# The shooting star, in seconds: it comes down, hits, and is picked up.
+const STAR_FALLS := 1.6
+const STAR_HITS := 2.3
+const STAR_LIES := 3.1     # done bouncing, it lies there while the critter sees stars
+const STAR_PICKED := 4.4
+const STAR_GOLD := Color(1.0, 0.86, 0.34)
+const CHEER_SECONDS := 2.0   # the jumping, for critters already out
 const SEASON_CHANCE := 0.6
 const FIRST_WAIT := Vector2(6.0, 12.0)
 const GAP := Vector2(12.0, 24.0)
@@ -71,6 +137,7 @@ var _rng := RandomNumberGenerator.new()
 var _was: Array = []      # per critter: [x, lift] last frame (dust, landings)
 var _landed: Array = []   # per critter: when it last touched down
 var _dust: Array = []     # [where, when]: little puffs kicked up behind running feet
+var _cheer_at := -99.0    # when (_t) the critters out began to cheer
 const SQUASH_SECONDS := 0.13
 
 
@@ -125,6 +192,7 @@ func _process(delta: float) -> void:
 	for icon: TSIcon in _actors:
 		icon.visible = true
 	_pose()
+	_jump_for_joy()
 	_feel(delta)
 	queue_redraw()
 
@@ -166,18 +234,14 @@ func start(which := "") -> void:
 		event = list[_rng.randi_range(0, list.size() - 1)]
 	_len = float(EVENTS[event][0])
 	_t = 0.0
+	_cheer_at = 0.0 if event == "cheer" else -99.0
 	_dir = 1.0 if _rng.randf() < 0.5 else -1.0
 	_tint = TINTS[_rng.randi_range(0, TINTS.size() - 1)]
 	_bits.clear()
 	for k in 16:
 		_bits.append(Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(0.6, 1.0), _rng.randf_range(0.0, TAU)))
-	var pool: Array = []
-	for i in TSProfile.CRITTERS.size():
-		if not TSProfile.CRITTERS[i].get("hidden", false):
-			pool.append(i)
-	pool.shuffle()
-	for k in int(EVENTS[event][1]):
-		var icon := TSIcon.make("critter", PX, pool[k])
+	for c: int in _cast(event, int(EVENTS[event][1])):
+		var icon := TSIcon.make("critter", PX, c)
 		icon.size = Vector2.ONE * PX
 		icon.pivot_offset = icon.size * 0.5
 		add_child(icon)
@@ -187,10 +251,76 @@ func start(which := "") -> void:
 	queue_redraw()
 
 
+## The critters for `what`: `n`, all different. The lead is one it suits
+## (FANS), a new critter of this planet's season before any other; the rest
+## are suited to it too while there are any. Only critters the player could
+## know: not ones held back for a later season.
+func _cast(what: String, n: int) -> Array:
+	var fresh := TSProfile.season_new_critters(TSProfile.planet_season if TSProfile.planet_season > 0 else TSProfile.battle_pass_season_number())
+	var fans: Array = []
+	var season_fans: Array = []
+	var others: Array = []
+	var names: Array = FANS.get(what, [])
+	for i in TSProfile.CRITTERS.size():
+		var new: bool = fresh.has(i)
+		if not new and not TSProfile.is_critter_listed(i):
+			continue
+		if not names.has(TSProfile.CRITTERS[i]["name"]):
+			others.append(i)
+		elif new:
+			season_fans.append(i)
+		else:
+			fans.append(i)
+	for list: Array in [fresh, fans, season_fans, others]:
+		_mix(list)
+	var order: Array = []
+	if not season_fans.is_empty() and (fans.is_empty() or _rng.randf() < SEASON_FAN_CHANCE):
+		order = season_fans + fans
+	elif not fans.is_empty():
+		order = fans + season_fans
+	elif _rng.randf() < SEASON_LEAD_CHANCE or what == "cheer":
+		order = fresh.duplicate()
+	var out: Array = []
+	for c: int in order + others:
+		if out.size() < n and not out.has(c):
+			out.append(c)
+	return out
+
+
+func _mix(list: Array) -> void:
+	for i in range(list.size() - 1, 0, -1):
+		var j := _rng.randi_range(0, i)
+		var was: Variant = list[i]
+		list[i] = list[j]
+		list[j] = was
+
+
+## A big combo: whoever is out jumps for joy, or with no one out three run in
+## to cheer. Not on a boss egg (they're too scared).
+func cheer() -> void:
+	if boss or not allowed:
+		return
+	if not playing:
+		start("cheer")
+	elif event != "cheer" and _t - _cheer_at > CHEER_SECONDS:
+		_cheer_at = _t
+
+
+## Critters out on something else, cheering: big hops on top of what they do.
+func _jump_for_joy() -> void:
+	if event == "cheer" or _t - _cheer_at > CHEER_SECONDS:
+		return
+	for k in _actors.size():
+		var icon: TSIcon = _actors[k]
+		icon.position.y -= absf(sin((_t - _cheer_at) * PI * 2.5 + float(k) * 0.5)) * 34.0
+
+
+
 func _end() -> void:
 	playing = false
 	_clear()
-	_wait = _rng.randf_range(GAP.x, GAP.y)
+	if event != "cheer":   # a cheer doesn't put off the next one
+		_wait = _rng.randf_range(GAP.x, GAP.y)
 	queue_redraw()
 
 
@@ -331,6 +461,35 @@ func _pose() -> void:
 					_put(k, at[0], _hop(PI * 2.2, 16.0, float(k) * PI * 0.5), turn, face)
 		"tumble":   # rolls across like a ball, bouncing
 			_put(0, _across(u), _hop(6.0, 26.0), _dir * _t * 9.0, _dir)
+		"cheer":   # in from both sides at a run, jumping for joy, and off
+			for k in 3:
+				var from_far := k == 1
+				var spot := _side(from_far, 0.23 if k == 2 else 0.09)
+				var at := _in_out(spot, 0.5, from_far)
+				if _t > _len - 0.5:   # back the way they came
+					at = [lerpf(spot, -PX if spot < SIZE.x * 0.5 else SIZE.x + PX, (_t - _len + 0.5) / 0.5), true, -1.0 if spot < SIZE.x * 0.5 else 1.0]
+				if bool(at[1]):
+					_put(k, at[0], _hop(16.0, 10.0, float(k)), 0.0, float(at[2]))
+				else:
+					var beat := (_t - 0.5) * PI * 2.0 + float(k) * 0.7
+					_put(k, spot, absf(sin(beat)) * 44.0, sin(beat) * 0.16, 1.0 if spot < SIZE.x * 0.5 else -1.0)
+		"shootingstar":   # strolls in, a star comes down on its head; dizzy, then off with the star, glowing
+			var spot := _side(false, 0.15)
+			if _t < STAR_FALLS or _t > _len - 1.3:
+				var at := _in_out(spot, 1.3)
+				var glad := _t > STAR_FALLS
+				_put(0, at[0], _hop(9.0, 20.0 if glad else 7.0), 0.0, _dir)
+			elif _t < STAR_HITS:   # what's that? up on its toes
+				_put(0, spot, 0.0, -_dir * 0.1, _dir, Vector2(0.97, 1.05))
+			elif _t < STAR_HITS + 0.45:   # bonk: squashed flat, and springs back
+				var w := (_t - STAR_HITS) / 0.45
+				var sq := cos(w * PI * 2.5) * (1.0 - w) * 0.42
+				_put(0, spot, -PX * sq * 0.5, 0.0, _dir, Vector2(1.0 + sq, 1.0 - sq))
+			elif _t < STAR_PICKED:   # seeing stars
+				var w := (_t - STAR_HITS - 0.45) / (STAR_PICKED - STAR_HITS - 0.45)
+				_put(0, spot + sin(_t * 5.0) * 5.0 * (1.0 - w), 0.0, sin(_t * 5.0) * 0.2 * (1.0 - w), _dir)
+			else:   # it's a star!
+				_put(0, spot, _hop(8.0, 40.0), 0.0, _dir)
 		"sled":   # whizzes across on a sled
 			_put(0, _across(u * 1.05), absf(sin(_t * 7.0)) * 4.0, -_dir * 0.08, _dir)
 		"butterfly":   # chases a butterfly across, jumping for it
@@ -500,8 +659,12 @@ func _draw() -> void:
 		var age := (_t - float(d[1])) / 0.5
 		draw_circle(d[0] + Vector2(0.0, -age * 10.0), 4.0 + age * 6.0, Color(1.0, 0.98, 0.95, 0.75 * (1.0 - age)), true, -1.0, true)
 	var u := _t / _len
+	if _t - _cheer_at < CHEER_SECONDS + 0.8:
+		_confetti(_t - _cheer_at - (0.5 if event == "cheer" else 0.0))
 	_draw_season_prop()
 	match event:
+		"shootingstar":
+			_draw_shooting_star()
 		"parade":
 			var hand := _hand(0, 0.38, 0.55)
 			var top := hand + Vector2(0.0, -66.0)
@@ -786,6 +949,86 @@ func _balloon(at: Vector2, colour: Color) -> void:
 	draw_arc(Vector2.ZERO, 23.0, 0.0, TAU, 28, INK, 2.5, true)
 	draw_circle(Vector2(-8.0, -8.0), 5.0, Color(1, 1, 1, 0.7), true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Confetti going up from over each critter, `age` seconds ago, and fluttering down.
+func _confetti(age: float) -> void:
+	if age < 0.0 or age > 2.2:
+		return
+	for i in _actors.size():
+		if not (_actors[i] as TSIcon).visible:
+			continue
+		var from := Vector2(_head(i).x, FEET - PX - 6.0)
+		for k in _bits.size():
+			var b: Vector3 = _bits[k]
+			var p := from + Vector2(b.x * 85.0 * (1.0 - exp(-age * 2.5)) + sin(age * 6.0 + b.z) * 5.0, -b.y * 260.0 * age + 190.0 * age * age)
+			p.y = minf(p.y, FEET - 2.0)
+			draw_set_transform(p, b.z + age * 7.0, Vector2(1.0, 0.35 + 0.65 * absf(sin(age * 8.0 + b.z))))
+			draw_rect(Rect2(-5.0, -3.5, 10.0, 7.0), Color(TINTS[(k + i) % TINTS.size()], clampf((2.2 - age) / 0.6, 0.0, 1.0)))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _star(at: Vector2, r: float, rot := 0.0, alpha := 1.0) -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var a := rot - PI * 0.5 + float(k) * TAU / 10.0
+		pts.append(at + Vector2(cos(a), sin(a)) * (r if k % 2 == 0 else r * 0.52))
+	draw_colored_polygon(pts, Color(STAR_GOLD, alpha))
+	pts.append(pts[0])
+	draw_polyline(pts, Color(INK, alpha), 2.5 if r > 9.0 else 1.5, true)
+
+
+## The shooting star: down in a streak onto the critter's head, a bounce, lying
+## there twinkling, then held up over the head, the two of them glowing.
+func _draw_shooting_star() -> void:
+	if _t < STAR_FALLS:
+		return
+	var spot := _side(false, 0.15)
+	var hit := Vector2(spot, FEET - PX - 8.0)
+	var rest := Vector2(spot + _dir * 74.0, FEET - 14.0)
+	if _t < STAR_HITS:
+		var w := (_t - STAR_FALLS) / (STAR_HITS - STAR_FALLS)
+		var from := hit + Vector2(_dir * 330.0, -150.0)
+		var at := from.lerp(hit, w * w)
+		var back := (from - hit).normalized()
+		var side := back.orthogonal()
+		var tail := 130.0 * minf(w * 2.0, 1.0)
+		for k in 3:   # the tail, in three bands narrowing to a point
+			var wide := 13.0 - float(k) * 4.0
+			draw_colored_polygon(PackedVector2Array([at + side * wide, at - side * wide, at + back * (tail - float(k) * 22.0 + 4.0)]),
+				Color([TINTS[1], STAR_GOLD, Color.WHITE][k], 0.75 * minf(w * 4.0, 1.0)))
+		_star(at, 17.0, -_dir * _t * 14.0, minf(w * 4.0, 1.0))
+		return
+	var since := _t - STAR_HITS
+	if since < 0.4:   # the hit: a flash and rays
+		var w := since / 0.4
+		draw_circle(hit, 14.0 + 40.0 * w, Color(1.0, 0.97, 0.75, 0.8 * (1.0 - w)), true, -1.0, true)
+		for k in 9:
+			var a := PI + PI * float(k) / 8.0
+			var d := Vector2(cos(a), sin(a))
+			draw_line(hit + d * (20.0 + 34.0 * w), hit + d * (34.0 + 50.0 * w), Color(STAR_GOLD, 1.0 - w), 4.0, true)
+	if _t < STAR_PICKED:
+		if since > 0.45:   # little stars round its head
+			var head := _head(0) + Vector2(0.0, 0.0)
+			for k in 4:
+				var a := _t * 5.0 + float(k) * TAU / 4.0
+				_star(head + Vector2(cos(a) * 36.0, -8.0 + sin(a) * 9.0), 7.0, a, clampf((STAR_PICKED - _t) / 0.4, 0.0, 1.0))
+		if _t < STAR_LIES:   # off its head and down beside it
+			var w := since / (STAR_LIES - STAR_HITS)
+			_star(hit.lerp(rest, w) - Vector2(0.0, sin(w * PI) * 60.0), 17.0, _dir * w * TAU)
+		else:
+			_star(rest, 17.0 + sin(_t * 8.0) * 1.5)
+		return
+	var icon: TSIcon = _actors[0]
+	var mid := icon.position + Vector2.ONE * PX * 0.5
+	var glow := clampf((_t - STAR_PICKED) / 0.5, 0.0, 1.0)
+	for k in 9:   # soft at the edge, and inside the strip
+		draw_circle(mid, 57.0 - float(k) * 3.5 + sin(_t * 6.0) * 2.0, Color(1.0, 0.92, 0.5, 0.075 * glow), true, -1.0, true)
+	_star(rest.lerp(_head(0) + Vector2(0.0, -20.0), smoothstep(0.0, 1.0, glow)), 17.0, sin(_t * 5.0) * 0.2)
+	for k in 5:   # stardust trailing off it
+		var age := fposmod(_t * 1.1 + float(k) / 5.0, 1.0)
+		var b: Vector3 = _bits[k]
+		_star(mid + Vector2(b.x * 44.0, -PX * 0.5 + age * 60.0), 5.0, b.z + _t * 3.0, glow * (1.0 - age))
 
 
 func _butterfly(at: Vector2) -> void:

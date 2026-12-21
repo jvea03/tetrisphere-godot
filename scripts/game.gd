@@ -140,6 +140,8 @@ var _fireworks_quad: MeshInstance3D
 var _stage: TSCritterStage     # now and then, critters up to something on the ground behind the egg
 var _stage_quad: MeshInstance3D
 const STAGE_DEPTH := 84.0      # behind the egg, in front of the paper (90)
+const BIG_CHAIN := 3             # a combo the critters back there cheer: this many waves...
+const BIG_CLEAR := 10            # ...or this many pieces
 const STAGE_FEET := 0.86       # their ground, down the screen at most: on the snow or grass between the egg and the booster buttons
 const CAMERA_FOV := 48.0      # across the width, on a portrait phone
 const WIDE_ASPECT := 0.75     # wider than this (width / height), the camera fits the height
@@ -1315,6 +1317,7 @@ func _rocks_land(targets: Array) -> void:
 		lose_reason = "SHELL OVERLOADED"
 		_lose()
 	view.rebuild()
+	_cheer_combo(res)
 	_refresh_piece()
 	_refresh_hud()
 	_crack_geodes(res)
@@ -1658,9 +1661,17 @@ func _finish_drop(res: Dictionary) -> void:
 		_point_to_match()
 
 	view.rebuild()
+	_cheer_combo(res)
 	_refresh_piece()
 	_refresh_hud()
 	_crack_geodes(res)
+
+
+## A combo big enough (BIG_CHAIN waves, or BIG_CLEAR pieces) has the critters
+## behind the egg cheer (TSCritterStage.cheer).
+func _cheer_combo(res: Dictionary) -> void:
+	if state == State.PLAYING and _stage != null and (int(res["chain"]) >= BIG_CHAIN or int(res["pieces"]) >= BIG_CLEAR):
+		_stage.cheer()
 
 
 ## Whether this egg counts its pieces: all but the first few levels
@@ -6476,6 +6487,7 @@ func _make_stage() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA   # as a viewport on clear holds it: glows and fades keep their colour
 	mat.albedo_texture = vp.get_texture()
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_stage_quad.material_override = mat
