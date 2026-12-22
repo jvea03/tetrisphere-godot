@@ -23,6 +23,13 @@ below set with tools/asc_aso.py, adding es-MX and fr-CA (English text and screen
 
 ## 1.4.3 (build 21): what to set (21 Dec 2026)
 
+Done 21 Dec 2026 (submitted, release after approval): What's New, the description below
+(also on es-MX and fr-CA), subtitle and keywords via asc_aso.py, the New Year
+screenshots in all three sets (raw screens re-rendered with TZ=America/New_York), and
+the review notes' heading and ad timing (every 3rd win from level 25 for non-buyers,
+every 5th from 60 for buyers without No Ads). The promotional text is still to change
+on 29 December.
+
 - **What's New:** the 1.4.3 English notes in store/aso.md.
 - **Description:** the one below (cozy opening line, Big Bad Woof, the animals people
   search for, the three languages).
