@@ -204,8 +204,7 @@ Release name: `1.3.2 (10) – Faster start`
 
 ## Release notes for version code 21 (1.4.3)
 
-What's new since 1.4.2 (20). Google Play: every language under 500 characters. The App Store's What's New
-(iOS build 21) can use the same text.
+What's new since 1.4.2 (20). Google Play: every language under 500 characters. Play refuses notes in a language the store listing doesn't have, so until the Spanish and French listings are added, paste the en-US block only. The App Store's What's New (iOS build 21) can use the same text.
 
 Release name: `1.4.3 (21) – New Year games`
 
@@ -223,30 +222,30 @@ Release name: `1.4.3 (21) – New Year games`
     ¡Niveles nuevos, idiomas nuevos y Año Nuevo!
 
     • Niveles con niebla y enredaderas, una pieza nueva y jefes de noche
-    • Juega en español o francés: elígelo en Ajustes
-    • Las criaturas hacen escenas nuevas y saltan de alegría con los combos grandes
-    • Criaturas con nombre propio y tareas nuevas en el campamento
-    • Desde el 29 de diciembre: fuegos artificiales, expediciones, un juego en la mina, pista de baile y karaoke
-    • Arreglos en el reloj, las rachas y las clasificaciones
+    • Juega en español o francés: elige tu idioma en Ajustes
+    • Las criaturas hacen escenas nuevas y saltan de alegría con los grandes combos
+    • Cada criatura tiene su nombre y hay tareas nuevas en el campamento
+    • Desde el 29 de diciembre: fuegos artificiales, expediciones, juego en la mina, baile y karaoke
+    • Arreglos: reloj, rachas y clasificaciones
     </es-419>
     <fr-FR>
     Nouveaux niveaux, nouvelles langues et Nouvel An !
 
     • Niveaux de brouillard et de lianes, un nouveau bloc et des boss la nuit
-    • Joue en français ou en espagnol : choisis dans Réglages
+    • Joue en français ou en espagnol : choisis ta langue dans Réglages
     • Les bestioles jouent de nouvelles scènes et sautent de joie aux gros combos
-    • Des bestioles avec leur propre nom et de nouvelles tâches au camp
-    • Dès le 29 décembre : feux d'artifice, expéditions, jeu dans la mine, piste de danse et karaoké
+    • Chaque bestiole a son nom, et le camp a de nouvelles tâches
+    • Dès le 29 décembre : feux d'artifice, expéditions, jeu dans la mine, danse et karaoké
     • Corrections : horloge, séries et classements
     </fr-FR>
     <fr-CA>
     Nouveaux niveaux, nouvelles langues et Nouvel An !
 
     • Niveaux de brouillard et de lianes, un nouveau bloc et des boss la nuit
-    • Joue en français ou en espagnol : choisis dans Réglages
+    • Joue en français ou en espagnol : choisis ta langue dans Réglages
     • Les bestioles jouent de nouvelles scènes et sautent de joie aux gros combos
-    • Des bestioles avec leur propre nom et de nouvelles tâches au camp
-    • Dès le 29 décembre : feux d'artifice, expéditions, jeu dans la mine, piste de danse et karaoké
+    • Chaque bestiole a son nom, et le camp a de nouvelles tâches
+    • Dès le 29 décembre : feux d'artifice, expéditions, jeu dans la mine, danse et karaoké
     • Corrections : horloge, séries et classements
     </fr-CA>
 
