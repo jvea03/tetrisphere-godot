@@ -88,6 +88,12 @@ func _run() -> void:
 	_report_left("home")
 	_check("...and not once the level is over", _last("level_quit").is_empty())
 	state = State.PLAYING
+	_left_sent = {}
+	TSAnalytics.recent.clear()
+	play_seconds = 8.0
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED)
+	var paused := _last("level_quit")
+	_check("backgrounding mid-level sends level_quit (how background)", paused.get("how") == "background" and paused.get("level") == "20")
 
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)

@@ -18,6 +18,11 @@ const COLLECTION_UNLOCK_LEVEL := 5 # and the camp's build spots on Home
 const FULL_WIN_CARD_LEVEL := 19 # before it, the win card has no X and no coins ad: Next Level, and Home from level 5
 const CLUBS_UNLOCK_LEVEL := 25
 const FEATURES_UNLOCK_LEVEL := 15 # chest tray + Battle Pass + Eggsperience (with their Home walkthrough)
+## After this level is won (`last_level` is then one higher), Home or the win
+## card may ask for notification permission. Level 1's win is the crash story,
+## levels 2-3 still teach sliding and bombs, and level 4's win is the Home
+## detour -- so the ask waits until the Level 5 win.
+const NOTIFY_ASK_AFTER_LEVEL := 5
 const DAILY_UNLOCK_LEVEL := 21 # the Daily Egg tile on Home
 const LEGACY_COLLECTION_UNLOCK_LEVEL := 5
 const LEGACY_FEATURES_UNLOCK_LEVEL := 7
@@ -43,6 +48,12 @@ static func clubs_unlocked() -> bool:
 
 static func features_unlocked() -> bool:
 	return TSProfile.last_level >= FEATURES_UNLOCK_LEVEL or TSProfile.unlock_floor >= LEGACY_FEATURES_UNLOCK_LEVEL
+
+
+## Whether the one-time reminders ask may show: Level 5 has been won, Level 1
+## is behind the player, and they have not already been asked.
+static func notify_ask_due() -> bool:
+	return not TSProfile.notify_asked and not TSProfile.before_first_win() and TSProfile.last_level > NOTIFY_ASK_AFTER_LEVEL
 
 
 static func daily_unlocked() -> bool:

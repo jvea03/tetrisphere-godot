@@ -358,6 +358,10 @@ func _notification(what: int) -> void:
 		_save_state()
 		_save_queue()
 		flush()
+		# The game scene reports level_quit on this same pause, after autoloads.
+		# Save and send again once that has landed, so a swipe-kill on iOS
+		# still has the quit on disk even if the first flush left without it.
+		_pause_flush.call_deferred()
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		var away := int(Time.get_unix_time_from_system()) - _paused_at
 		if _paused_at > 0 and away > SESSION_TIMEOUT:
@@ -408,6 +412,20 @@ func _push_for(ev: Dictionary, session_id: String, session_num: int, at: int) ->
 
 ## Sends what is waiting. Safe to call any time: it does nothing while a
 ## request is in flight, offline (the events stay queued) or switched off.
+## Writes the waiting events to disk. The game calls this after it records a
+## mid-level quit on pause, because this autoload is notified first.
+func persist_queue() -> void:
+	if enabled:
+		_save_queue()
+
+
+func _pause_flush() -> void:
+	if not enabled:
+		return
+	_save_queue()
+	flush()
+
+
 func flush() -> void:
 	if enabled and _errors != null:
 		for message in _errors.take():

@@ -252,6 +252,7 @@ var _pause: Dictionary
 var _win_card: Dictionary
 var _lose_card: Dictionary
 var _ad_card: Dictionary
+var _notify_card: Dictionary   # the one-time reminders ask, after the Level 5 win
 var _ad_reward := ""        # a booster id ("bomb", "swap", "rocks"), "life" or "next_level"
 var _ad_watching := false
 var _tutorial: TSTutorial
@@ -1050,6 +1051,10 @@ func _snapshot() -> Dictionary:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_report_left("background")
+		# Autoloads see the pause first, so GameAnalytics may already have saved
+		# its queue before this quit was recorded. Write it again now, then send.
+		GA.persist_queue()
+		GA.flush()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		if state == State.PLAYING and not _escaping and not TSSession.has_saved_game:
 			TSSession.write(_snapshot())
@@ -3593,6 +3598,8 @@ func _build_dialogs(root: Control) -> void:
 	_lose_card = TSUI.dialog(root, 580)
 	Billing.purchase_result.connect(_on_lose_purchase)
 	_ad_card = TSUI.dialog(root, 560)
+	_notify_card = TSUI.dialog(root, 560)
+	_notify_card["root"].z_index = 60
 
 
 func _toggle_row(icon: String, text: String, prop: String) -> Control:
@@ -3626,14 +3633,14 @@ func _open_pause() -> void:
 
 
 func _any_card_open() -> bool:
-	for d in [_pause, _win_card, _lose_card, _ad_card]:
+	for d in [_pause, _win_card, _lose_card, _ad_card, _notify_card]:
 		if not d.is_empty() and d["root"].visible:
 			return true
 	return false
 
 
 func _close_cards() -> void:
-	for d in [_pause, _win_card, _lose_card, _ad_card]:
+	for d in [_pause, _win_card, _lose_card, _ad_card, _notify_card]:
 		if not d.is_empty():
 			d["root"].visible = false
 
@@ -3723,6 +3730,11 @@ func _show_win_card() -> void:
 	if _streak_level() and TSProfile.win_streak > 0:
 		box.add_child(_streak_line())
 	box.add_child(rewards)
+	if _welcome_back_tease_due():
+		var tease := TSUI.card(TSUI.BUTTER, 22, 12, 2)
+		tease.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tease.add_child(TSUI.wrap(TSUI.label("A welcome-back gift is waiting tomorrow!", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+		box.add_child(tease)
 	if _win_coins + _win_prize > 0 and not early and TSProfile.ad_rewards_left("win_coins") > 0:
 		var double := TSUI.button(TSAdReward.text("Double Coins (+%s)" % TSProfile.fmt_coins(_win_coins + _win_prize)), TSUI.SKY, 28, Vector2(0, 76))
 		TSUI.ad_icon(double)
@@ -3742,6 +3754,7 @@ func _show_win_card() -> void:
 		box.add_child(home)
 	TSUI.juice(box)
 	TSUI.reveal(_win_card["root"], _win_card["panel"])
+	_maybe_notify_ask()
 	TSFX.confetti(_hud)
 	TSSfx.play("popper")
 	if _win_first or is_challenge or board.boss_max > 0:
@@ -4070,6 +4083,65 @@ func _early_win() -> bool:
 	if TSProfile.unlock_floor >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL:
 		return current_level < TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
 	return current_level < TSNav.FULL_WIN_CARD_LEVEL
+
+
+## Day-1 players on levels 3-5: tomorrow's welcome-back gift, so they know a
+## reward is waiting. Level 1's win is the crash story; level 2 is still the
+## slide lesson's first win.
+func _welcome_back_tease_due() -> bool:
+	return not is_daily and not is_challenge and current_level >= 3 and current_level <= 5 and TSInbox.welcome_back_tease_due()
+
+
+## After the Level 5 win (and later wins until asked): the reminders prompt,
+## so iOS and Android 13+ can schedule tomorrow's 6 pm gift reminder.
+func _maybe_notify_ask() -> void:
+	if is_daily or is_challenge or not TSNav.notify_ask_due() or not Notify.available():
+		return
+	_open_notify_ask.call_deferred()
+
+
+func _open_notify_ask() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree() or not TSNav.notify_ask_due() or _notify_card.is_empty():
+		return
+	TSProfile.notify_asked = true
+	TSProfile.save()
+	if Notify.has_permission():
+		return
+	var box: VBoxContainer = _notify_card["box"]
+	for c in box.get_children():
+		c.queue_free()
+	box.add_child(TSUI.title(tr("NOTIFY_TITLE"), 38))
+	var art := TSIcon.make("chest" if TSNav.features_unlocked() else "mail", 140, 0, "rare" if TSNav.features_unlocked() else "")
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(art)
+	var body := "We can remind you tomorrow when your welcome-back gift is ready."
+	if TSNav.features_unlocked():
+		var when_en := "an expedition is back" if TSProfile.expeditions_open() else "a build is done"
+		body = "We can let you know when a chest is ready, %s or a new Daily Egg hatches." % when_en
+		var when_key := "NOTIFY_WHEN_EXPEDITION" if TSProfile.expeditions_open() else "NOTIFY_WHEN_BUILD"
+		var when_tr := tr(when_key)
+		var body_tr := tr("NOTIFY_BODY")
+		if body_tr != "" and body_tr != "NOTIFY_BODY" and body_tr.find("%s") >= 0 and when_tr != "" and when_tr != when_key:
+			body = body_tr % when_tr
+	else:
+		var early_tr := tr("NOTIFY_BODY_EARLY")
+		if early_tr != "" and early_tr != "NOTIFY_BODY_EARLY":
+			body = early_tr
+	box.add_child(TSUI.wrap(TSUI.label(body, 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	var yes_tr := tr("NOTIFY_YES")
+	var yes := TSUI.button("Yes, remind me" if yes_tr == "" or yes_tr == "NOTIFY_YES" else yes_tr, TSUI.GREEN, 30, Vector2(0, 84))
+	yes.pressed.connect(func():
+		TSProfile.set_toggle("notifications_enabled", true)
+		TSUI.conceal(_notify_card["root"])
+		Notify.request_permission())
+	box.add_child(yes)
+	var no := TSUI.button(tr("NOTIFY_NO"), TSUI.GREY, 22, Vector2(0, 64))
+	no.pressed.connect(func(): TSUI.conceal(_notify_card["root"]))
+	box.add_child(no)
+	TSUI.juice(box)
+	TSUI.reveal(_notify_card["root"], _notify_card["panel"])
 
 
 ## The win card's rewarded ad: the win's coins again (ad_win_coins_per_day a
@@ -5287,11 +5359,11 @@ func _slide_any(drag: Vector2) -> void:
 
 
 ## Whether the walkthrough is waiting for something done on the egg itself --
-## the slide lesson's hold-and-drag, the bomb lesson's double-tap -- so
+## the slide lesson's hold-and-drag, Level 1's aim and drop -- so
 ## touches must reach the board. Its dark panels still block everything
 ## outside the spotlight.
 func _lesson_wants_board() -> bool:
-	return _tutorial.on_step("slide") or _tutorial.on_step("blast") or _tutorial.on_step("aim") or _tutorial.on_step("drop")
+	return _tutorial.on_step("slide") or _tutorial.on_step("aim") or _tutorial.on_step("drop")
 
 
 ## A piece of `kind` showing on the surface that can slide, preferring one
@@ -5367,9 +5439,9 @@ func _snap_camera() -> void:
 	_process(0.0)
 
 
-## Level 3's lesson, hands-on: bombs arrive here. The spotlight waits for the
-## player to arm one, then for them to double-tap the egg, then says how to
-## get more.
+## Level 3's lesson: bombs arrive here. One card, no gated steps -- tap the
+## bomb, then double-tap the egg -- so the player can try it without sitting
+## through a three-step lock.
 func _start_bomb_tutorial() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -5379,11 +5451,8 @@ func _start_bomb_tutorial() -> void:
 		TSProfile.bomb_tutorial_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
-		{"id": "arm_bomb", "gate": true, "rect": _btn_bomb.get_global_rect,
-			"text": ("Bombs! They're free on this level -- use as many as you like, and keep %d for later. Tap the bomb to arm one." % TSProfile.BOMB_UNLOCK_GRANT) if _free_booster("bomb") else "Bombs! Each one blasts a hole in the egg. Tap the bomb to arm one."},
-		{"id": "blast", "gate": true, "rect": _ball_rect,
-			"text": "Armed! Now double-tap the egg: the bomb blasts every piece around the spot."},
-		{"rect": _btn_bomb.get_global_rect, "text": "Boom! Bombs never cost a heart. After this level, when you run out, the empty button offers more."},
+		{"rect": _btn_bomb.get_global_rect,
+			"text": ("Bombs! Tap the bomb, then double-tap the egg to blast a hole. They're free on this level -- keep %d for later." % TSProfile.BOMB_UNLOCK_GRANT) if _free_booster("bomb") else "Bombs! Tap the bomb, then double-tap the egg to blast a hole."},
 	])
 
 
@@ -5403,6 +5472,9 @@ func _hearts_rect() -> Rect2:
 func on_back_requested() -> bool:
 	if _ad_card["root"].visible:
 		_close_ad()
+		return true
+	if not _notify_card.is_empty() and _notify_card["root"].visible:
+		TSUI.conceal(_notify_card["root"])
 		return true
 	if _tutorial.visible or _win_card["root"].visible or _lose_card["root"].visible:
 		return true

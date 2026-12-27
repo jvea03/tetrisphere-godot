@@ -149,9 +149,11 @@ func build() -> void:
 		_open_board_results.call_deferred()
 	elif walkthrough or sale_up:
 		pass   # one pop-up at a time
+	elif TSInbox.welcome_back_waiting():
+		_open_inbox.call_deferred()   # day 2+: the gift is why they landed here
 	elif TSPrivacyRegion.needs_prompt() and not TSProfile.before_first_win():
 		_open_analytics_consent.call_deferred()   # the UK and nearby: asked before any analytics, and only after Level 1 is won
-	elif not TSProfile.notify_asked and features and Notify.available() and not TSProfile.before_first_win():
+	elif TSNav.notify_ask_due() and Notify.available():
 		_open_notify_ask.call_deferred()
 	elif OS.get_name() == "Android" and TSProfile.review_due():
 		if Engine.has_singleton("EggReview"):
@@ -1748,12 +1750,14 @@ func _open_review() -> void:
 	TSUI.reveal(_review["root"], _review["panel"])
 
 
-## Once the chest tray is open (and its walkthrough done): would they like a
-## heads-up when a chest is ready? Yes brings up Android 13's own prompt; on
-## older phones, which need none, the reminders are simply on. Asked once.
+## After the Level 5 win: would they like a heads-up when a gift or chest is
+## ready? Yes brings up Android 13's own prompt; on older phones, which need
+## none, the reminders are simply on. Asked once. Early players hear about
+## tomorrow's welcome-back gift; once Home's features are open, the chest /
+## Daily Egg copy is used.
 func _open_notify_ask() -> void:
 	await _settled()
-	if not is_inside_tree() or TSProfile.before_first_win():
+	if not is_inside_tree() or not TSNav.notify_ask_due():
 		return
 	TSProfile.notify_asked = true
 	TSProfile.save()
@@ -1763,17 +1767,10 @@ func _open_notify_ask() -> void:
 	for c in box.get_children():
 		c.queue_free()
 	box.add_child(TSUI.title(tr("NOTIFY_TITLE"), 38))
-	var art := TSIcon.make("chest", 140, 0, "rare")
+	var art := TSIcon.make("chest" if TSNav.features_unlocked() else "mail", 140, 0, "rare" if TSNav.features_unlocked() else "")
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(art)
-	var when_en := "an expedition is back" if TSProfile.expeditions_open() else "a build is done"
-	var body := "We can let you know when a chest is ready, %s or a new Daily Egg hatches." % when_en
-	var when_key := "NOTIFY_WHEN_EXPEDITION" if TSProfile.expeditions_open() else "NOTIFY_WHEN_BUILD"
-	var when_tr := tr(when_key)
-	var body_tr := tr("NOTIFY_BODY")
-	if body_tr != "" and body_tr != "NOTIFY_BODY" and body_tr.find("%s") >= 0 and when_tr != "" and when_tr != when_key:
-		body = body_tr % when_tr
-	box.add_child(TSUI.wrap(TSUI.label(body, 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	box.add_child(TSUI.wrap(TSUI.label(_notify_ask_body(), 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var yes_tr := tr("NOTIFY_YES")
 	var yes := TSUI.button("Yes, remind me" if yes_tr == "" or yes_tr == "NOTIFY_YES" else yes_tr, TSUI.GREEN, 30, Vector2(0, 84))
 	yes.pressed.connect(func():
@@ -1786,6 +1783,22 @@ func _open_notify_ask() -> void:
 	box.add_child(no)
 	TSUI.juice(box)
 	TSUI.reveal(_review["root"], _review["panel"])
+
+
+func _notify_ask_body() -> String:
+	if not TSNav.features_unlocked():
+		var early_tr := tr("NOTIFY_BODY_EARLY")
+		if early_tr != "" and early_tr != "NOTIFY_BODY_EARLY":
+			return early_tr
+		return "We can remind you tomorrow when your welcome-back gift is ready."
+	var when_en := "an expedition is back" if TSProfile.expeditions_open() else "a build is done"
+	var body := "We can let you know when a chest is ready, %s or a new Daily Egg hatches." % when_en
+	var when_key := "NOTIFY_WHEN_EXPEDITION" if TSProfile.expeditions_open() else "NOTIFY_WHEN_BUILD"
+	var when_tr := tr(when_key)
+	var body_tr := tr("NOTIFY_BODY")
+	if body_tr != "" and body_tr != "NOTIFY_BODY" and body_tr.find("%s") >= 0 and when_tr != "" and when_tr != when_key:
+		body = body_tr % when_tr
+	return body
 
 
 ## The question asked in the UK, the EEA and Switzerland before any analytics

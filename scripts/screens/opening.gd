@@ -61,11 +61,15 @@ func _advance() -> void:
 ## Still before Home's features: straight back into the next egg, not Home, so
 ## Play Next is the whole early game. A save that already had the Collection
 ## (and so already opened on Home) still does. In 1.3.1, new players who came
-## back landed on Home and some left again without starting one.
+## back landed on Home and some left again without starting one. A returning
+## day-2+ player whose welcome-back gift is ready still lands on Home, even
+## before Level 15, so they can claim it.
 static func _straight_in() -> bool:
 	if TSProfile.test_level > 0:   # a level test (`-- fresh level=N`)
 		return true
 	if TSNav.first_visit_due():   # left before Home's first visit was over
+		return false
+	if TSInbox.welcome_back_waiting():   # day 2+: Home, so the gift (and login streak) can be claimed
 		return false
 	if TSProfile.unlock_floor >= TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL:
 		return TSProfile.last_level < TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
