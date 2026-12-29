@@ -219,6 +219,8 @@ A quick rating on Google Play helps other puzzle fans find us. Thank you for pla
 Rate Egg Escape | Calificar Egg Escape | Noter Egg Escape
 Stay in the loop? | ¿Te avisamos? | On te tient au courant?
 We can let you know when a chest is ready, %s or a new Daily Egg hatches. | Podemos avisarte cuando un cofre esté listo, %s o salga un nuevo huevo diario. | On peut te prévenir quand un coffre est prêt, quand %s ou quand un nouvel œuf du jour arrive.
+We can remind you tomorrow when your welcome-back gift is ready. | Podemos recordarte mañana cuando tu regalo de bienvenida esté listo. | On peut te rappeler demain quand ton cadeau de retour sera prêt.
+A welcome-back gift is waiting tomorrow! | ¡Mañana te espera un regalo de bienvenida! | Un cadeau de retour t'attend demain!
 an expedition is back | vuelva una expedición | une expédition revient
 a build is done | termine una obra | un chantier est terminé
 Yes, remind me | Sí, avísame | Oui, préviens-moi

@@ -1,8 +1,8 @@
 # Checks the game screen's side of the menus on a throwaway profile: a win
 # pays and advances the level, a ball parked on the way Home comes back
 # exactly as it was, the lose card's refill and the out-of-bombs buy work,
-# the Daily Egg leaves level progress alone, and the level 2 sliding and
-# level 3 bomb lessons wait for the real thing. Run with:
+# the Daily Egg leaves level progress alone, the level 2 sliding lesson waits
+# for a real slide, and the level 3 bomb lesson is one short card. Run with:
 #   Godot.exe --path . res://tests/flow_test.tscn
 extends "res://scripts/game.gd"
 
@@ -284,30 +284,23 @@ func _run() -> void:
 	_tutorial._finish()
 	_check("and it is marked seen", TSProfile.slide_tutorial_seen)
 
-	# Level 3's bomb lesson: bombs arrive, then arm one, then blast.
+	# Level 3's bomb lesson: one card, no gated arm-then-blast steps.
 	TSProfile.bomb_tutorial_seen = false
 	TSProfile.bombs_unlocked = false
 	TSProfile.bomb_count = 0
 	_start_level(3)
 	for _i in 4:
 		await get_tree().process_frame
-	_check("level 3 brings %d bombs and opens the bomb lesson" % TSProfile.BOMB_UNLOCK_GRANT, _tutorial.on_step("arm_bomb") and TSProfile.bomb_count == TSProfile.BOMB_UNLOCK_GRANT)
-	_toggle_bomb()
-	for _i in 3:
-		await get_tree().process_frame
-	_check("arming a bomb moves the lesson on to the blast", bomb_armed and _tutorial.on_step("blast"))
-	var blast_at := _screen_of(cursor)
-	_touch(blast_at, true)
-	_touch(blast_at, false)
-	_touch(blast_at, true)
-	_touch(blast_at, false)   # a double tap on the egg, through the spotlight
-	for _i in 120:   # the bomb falls onto the egg (about 0.4 s) before it goes off
-		await get_tree().process_frame
-		if not _rocks_flying:
-			break
-	_check("the blast moves it on to the last card, and the lesson's bomb is free", _tutorial.visible and not _tutorial.on_step("blast") and TSProfile.bomb_count == TSProfile.BOMB_UNLOCK_GRANT)
+	_check("level 3 brings %d bombs and opens the bomb lesson" % TSProfile.BOMB_UNLOCK_GRANT, _tutorial.visible and TSProfile.bomb_count == TSProfile.BOMB_UNLOCK_GRANT)
+	_check("the bomb lesson is one card, not a gated arm step", not _tutorial.on_step("arm_bomb") and not _tutorial.on_step("blast") and _tutorial.steps.size() == 1)
+	_check("and it still says to tap the bomb, then double-tap the egg", str(_tutorial._text.text).contains("double-tap") and str(_tutorial._text.text).contains("bomb"))
 	_tutorial._finish()
 	_check("and it is marked seen", TSProfile.bomb_tutorial_seen)
+	_check("with the lesson done, a bomb can still be armed", TSProfile.bomb_count == TSProfile.BOMB_UNLOCK_GRANT)
+	_toggle_bomb()
+	_check("arming a bomb still works after the short lesson", bomb_armed)
+	_toggle_bomb()
+	_check("and it can be stowed again", not bomb_armed)
 
 	# A bomb falls on the very cell double-tapped, wherever the piece was aimed.
 	TSProfile.bomb_count += 1

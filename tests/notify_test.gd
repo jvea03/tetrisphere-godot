@@ -65,6 +65,12 @@ func _ready() -> void:
 	TSProfile.first_play_date = TSClock.date_string()
 	var back := _find(N.reminders(), N.DAILY)
 	_check("a new player's first day: tomorrow's welcome-back gift", str(back.get("title", "")).contains("welcome-back") and int(back["seconds"]) > 86400 - TSClock.local_unix() % 86400)
+	TSProfile.notify_asked = false
+	TSProfile.last_level = 5
+	_check("reminders ask is not due on the level 4 Home visit", not TSNav.notify_ask_due())
+	TSProfile.last_level = 6
+	_check("reminders ask is due after the level 5 win", TSNav.notify_ask_due())
+	TSProfile.notify_asked = true
 	TSProfile.first_play_date = "2026-01-01"
 	for r in N.reminders():
 		var at := (TSClock.local_unix() % 86400 + int(r["seconds"])) % 86400 / 3600

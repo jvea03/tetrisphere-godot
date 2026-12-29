@@ -181,6 +181,10 @@ func _run() -> void:
 	var wb_gift: Array = TSInbox.welcome_back_gifts()
 	_check("day 2: the gift", wb_ids.call() == ["welcome-back"] and int(wb_gift[0]["rewards"]["coins"]) == 1000)
 	_check("and it's in the Inbox", TSInbox.active().any(func(m: Dictionary) -> bool: return m["id"] == "welcome-back"))
+	_check("and it is waiting to be claimed", TSInbox.welcome_back_waiting())
+	TSProfile.inbox_done["welcome-back"] = true
+	_check("once collected, it is no longer waiting", not TSInbox.welcome_back_waiting())
+	TSProfile.inbox_done = {}
 	TSProfile.first_play_date = Time.get_date_string_from_unix_time(TSClock.local_unix() - 86400 * (TSInbox.WELCOME_BACK_DAYS + 1))
 	_check("not after the first week", wb_ids.call().is_empty())
 	TSProfile.first_play_date = ""

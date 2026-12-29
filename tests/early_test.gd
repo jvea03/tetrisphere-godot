@@ -56,6 +56,22 @@ func _run() -> void:
 	TSProfile.last_level = TSNav.LEGACY_COLLECTION_UNLOCK_LEVEL
 	_check("an older save still opens on Home from the old collection level", not OPENING._straight_in())
 	TSProfile.unlock_floor = 0
+	TSProfile.last_level = 8
+	TSProfile.inbox_done = {}
+	TSProfile.first_play_date = Time.get_date_string_from_unix_time(TSClock.local_unix() - 86400)
+	_check("day 2 with the welcome-back gift waiting: opening goes Home before level 15", TSInbox.welcome_back_waiting() and not OPENING._straight_in())
+	TSProfile.inbox_done["welcome-back"] = true
+	_check("once that gift is claimed, Play Next is the early run again", not TSInbox.welcome_back_waiting() and OPENING._straight_in())
+	TSProfile.inbox_done = {}
+	TSProfile.first_play_date = TSClock.date_string()
+	_check("day 1 still goes straight into the next egg", not TSInbox.welcome_back_waiting() and OPENING._straight_in())
+	TSProfile.notify_asked = false
+	TSProfile.last_level = 5
+	_check("the reminders ask waits until level 5 is won", not TSNav.notify_ask_due())
+	TSProfile.last_level = 6
+	_check("after the level 5 win, the reminders ask is due", TSNav.notify_ask_due())
+	TSProfile.notify_asked = true
+	TSProfile.first_play_date = ""
 	TSProfile.last_level = 2
 
 	_debug_win()
@@ -67,6 +83,17 @@ func _run() -> void:
 	_check("which starts level 3", current_level == 3 and state == State.PLAYING)
 
 	_close_cards()
+	TSProfile.first_play_date = TSClock.date_string()
+	TSProfile.inbox_done = {}
+	_debug_win()
+	await get_tree().create_timer(7.0).timeout
+	var tease := false
+	for l: Label in (_win_card["box"] as Node).find_children("*", "Label", true, false):
+		if l.text.contains("welcome-back gift"):
+			tease = true
+	_check("level 3's day-1 win card teases tomorrow's welcome-back gift", tease)
+	_close_cards()
+	TSProfile.first_play_date = ""
 	for n: int in [4, 5]:
 		TSProfile.last_level = n
 		_start_level(n)

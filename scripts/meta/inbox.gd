@@ -92,6 +92,25 @@ static func welcome_back_gifts() -> Array:
 	return []
 
 
+## Day 1, gift still unclaimed: the win card can tease tomorrow's reward.
+static func welcome_back_tease_due() -> bool:
+	return first_play_date_is_today() and not TSProfile.inbox_done.has("welcome-back")
+
+
+static func first_play_date_is_today() -> bool:
+	return TSProfile.first_play_date != "" and TSProfile.days_since_first_play() == 0
+
+
+## Day 2+ and the welcome-back gift is still in the Inbox, uncollected.
+static func welcome_back_waiting() -> bool:
+	if TSProfile.inbox_done.has("welcome-back"):
+		return false
+	for m: Dictionary in welcome_back_gifts():
+		if str(m.get("id", "")) == "welcome-back":
+			return true
+	return false
+
+
 ## Invite a friend's gifts: the welcome gift for entering a friend's code, and
 ## each reward tier reached by friends at level 10 (TSProfile.INVITE_TIERS).
 static func invite_gifts() -> Array:
