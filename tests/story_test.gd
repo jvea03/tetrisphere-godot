@@ -53,10 +53,9 @@ func _streak_cards(level: int) -> int:
 
 
 func _run() -> void:
-	_check("the first visit opens the story", tutorial.visible and str(tutorial.steps[0]["text"]).contains("rebuild the camp and fix up the ship"))
-	_check("it has nothing else queued behind it (no camp or chest lessons yet)", tutorial.steps.size() == 2)
-	tutorial._advance()
-	await get_tree().create_timer(0.5).timeout
+	_check("the first visit opens the story", tutorial.visible and str(tutorial.steps[0]["text"]).contains("crash-landed"))
+	_check("it has nothing else queued behind it (no camp or chest lessons yet)", tutorial.steps.size() == 1)
+	_check("its one card leads on", tutorial._next.text == "Let's Go!")
 	tutorial._advance()
 	await get_tree().create_timer(0.5).timeout
 	_check("it finishes and is remembered", not tutorial.visible and TSProfile.ship_story_seen)
@@ -70,14 +69,21 @@ func _run() -> void:
 	_start_walkthrough()
 	await get_tree().create_timer(0.6).timeout
 	_check("after level 4, the story first", tutorial.visible and str(tutorial.steps[0]["text"]).contains("crash-landed"))
-	tutorial._advance()
-	await get_tree().create_timer(0.4).timeout
-	_check("its last card leads on", tutorial._next.text == "Next")
+	_check("its one card leads on", tutorial._next.text == "Let's Go!")
 	tutorial._advance()
 	await get_tree().create_timer(4.0).timeout
-	_check("then camp building", tutorial.visible and str(tutorial.steps[0]["text"]).begins_with("Build your camp!"))
+	_check("then a gated campfire callout", tutorial.visible and tutorial.steps[0].get("gate", false) and str(tutorial.steps[0]["text"]).contains("campfire"))
+	_check("with no Next button", not tutorial._next.visible)
 	_moved_on = 0
-	tutorial._advance()
+	TSProfile.coin_count = 100000
+	TSProfile.materials = 10000
+	_open_part(TSProfile.CAMP_FIRE)
+	await get_tree().create_timer(0.5).timeout
+	_check("tapping the campfire plus lights it at once", TSProfile.part_level_of(TSProfile.CAMP_FIRE) >= 1)
+	_check("and the payoff waits before the Collection", _moved_on == 0 and _campfire_payoff != null)
+	for b in _campfire_payoff.find_children("*", "Button", true, false):
+		if (b as Button).text == "Meet a New Friend":
+			(b as Button).pressed.emit()
 	await get_tree().create_timer(0.5).timeout
 	_check("then the Collection", _moved_on == 1 and TSProfile.camp_callout_seen)
 	TSProfile.collection_gift_claimed = true
@@ -90,8 +96,6 @@ func _run() -> void:
 	_start_walkthrough()
 	await get_tree().create_timer(0.6).timeout
 	_check("a first visit at level 7 still opens with the story", tutorial.visible and str(tutorial.steps[0]["text"]).contains("crash-landed"))
-	tutorial._advance()
-	await get_tree().create_timer(0.4).timeout
 	tutorial._advance()
 	await get_tree().create_timer(1.0).timeout
 	_check("and goes straight on to the chest lesson", tutorial.visible and str(tutorial.steps[0]["text"]).contains("free chest"))

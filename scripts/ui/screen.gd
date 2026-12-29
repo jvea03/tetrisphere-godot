@@ -159,8 +159,11 @@ func _build_nav() -> void:
 	var row := TSUI.hbox(4)
 	nav.add_child(row)
 	var mine := _tab_index(tab_id())
+	var calm_early := TSProfile.last_level <= 5
 	for i in TABS.size():
 		var tab: Dictionary = TABS[i]
+		if calm_early and (tab["id"] == "leaderboard" or tab["id"] == "clubs"):
+			continue
 		var active := i == mine
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
@@ -199,7 +202,7 @@ func _build_nav() -> void:
 			dot.offset_right -= 26.0
 			dot.offset_top += 8.0
 			dot.offset_bottom += 8.0
-			dot.visible = TSProfile.shop_free_waiting()
+			dot.visible = TSProfile.shop_free_waiting() and not calm_early
 		if active:
 			continue
 		var dir := signi(i - mine)

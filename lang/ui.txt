@@ -22,6 +22,7 @@ Nice! | ¡Qué bien! | Super!
 Awesome! | ¡Increíble! | Génial!
 Hooray! | ¡Hurra! | Hourra!
 Let's go! | ¡Vamos! | C'est parti!
+Let's Go! | ¡Vamos! | C'est parti!
 Close | Cerrar | Fermer
 Cancel | Cancelar | Annuler
 Save | Guardar | Enregistrer
@@ -250,6 +251,16 @@ Inbox | Buzón | Boîte de réception
 No messages right now. News and gifts from us show up here! | No hay mensajes por ahora. ¡Aquí verás nuestras noticias y regalos! | Aucun message pour l'instant. Nos nouvelles et nos cadeaux apparaissent ici!
 A gift tomorrow! | ¡Mañana, un regalo! | Un cadeau demain!
 Come back tomorrow to open a welcome-back gift: 1,000 coins, 2 Bombs and 2 Any Pieces. See you then! | Vuelve mañana para abrir un regalo de bienvenida: 1,000 monedas, 2 bombas y 2 comodines. ¡Nos vemos! | Reviens demain pour ouvrir un cadeau : 1,000 pièces, 2 bombes et 2 jokers. À demain!
+Tomorrow's Mystery Egg | El huevo misterioso de mañana | L'œuf mystère de demain
+Opens tomorrow | Se abre mañana | S'ouvre demain
+Come back tomorrow to crack it open! | ¡Vuelve mañana para abrirlo! | Reviens demain pour l'ouvrir!
+See You Tomorrow! | ¡Hasta mañana! | À demain!
+Tomorrow | Mañana | Demain
+DAY 2 WELCOME BACK! | ¡DÍA 2, QUÉ BUENO VERTE! | JOUR 2, TE REVOILÀ!
+Your Mystery Egg Cracked Open! | ¡Tu huevo misterioso se abrió! | Ton œuf mystère s'est ouvert!
+Collect Gift! | ¡Recoge el regalo! | Récupère le cadeau!
+x2 Bombs | x2 bombas | x2 bombes
+x2 Any | x2 comodines | x2 jokers
 Welcome back! | ¡Qué bueno verte de nuevo! | Content de te revoir!
 You came back! Here's your gift to help free more critters. | ¡Volviste! Aquí tienes tu regalo para liberar más criaturas. | Te revoilà! Voici ton cadeau pour libérer d'autres bestioles.
 Welcome, friend! | ¡Te damos la bienvenida! | Bienvenue!
@@ -366,6 +377,12 @@ The Battle Pass is open! Hearts left on a win become stars, and stars climb the 
 And the 7-Day Eggsperience: three quests a day for a week, with coins for every day you finish. | Y la Huevoaventura de 7 días: tres misiones al día durante una semana, con monedas por cada día que completes. | Et l'Œufpérience de 7 jours : trois quêtes par jour pendant une semaine, avec des pièces pour chaque journée terminée.
 Our ship crash-landed on this planet! To get off it, we have to rebuild the camp and fix up the ship. | ¡Nuestra nave se estrelló en este planeta! Para salir de aquí tenemos que levantar el campamento y reparar la nave. | Notre vaisseau s'est écrasé sur cette planète! Pour repartir, il faut bâtir le camp et réparer le vaisseau.
 Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly! | Rescata a las criaturas de sus huevos, gana monedas y materiales, y el campamento crecerá. ¡Y luego, a volar! | Libère les bestioles de leurs œufs, gagne des pièces et des matériaux, et le camp grandira. Ensuite, on s'envole!
+Our ship crash-landed! Rescue critters from eggs to earn materials, rebuild your camp, and fix the ship so we can fly! | ¡Nuestra nave se estrelló! Rescata criaturas de los huevos para ganar materiales, reconstruye el campamento y repara la nave para volar. | Notre vaisseau s'est écrasé! Libère des bestioles des œufs pour gagner des matériaux, reconstruis le camp et répare le vaisseau pour voler!
+Tap + to light your campfire! You already have enough materials. | ¡Toca + para encender la fogata! Ya tienes materiales de sobra. | Touche + pour allumer le feu de camp! Tu as déjà assez de matériaux.
+Campfire Lit! | ¡Fogata encendida! | Feu de camp allumé!
+Your camp is coming alive! | ¡Tu campamento cobra vida! | Ton camp prend vie!
+Meet a New Friend | Conoce a un amigo | Rencontre un ami
+cozy! | ¡qué rico! | douillet!
 The Daily Egg is here! A new egg every day -- crack it for coins and a streak. | ¡Llegó el huevo diario! Un huevo nuevo cada día: ábrelo para ganar monedas y sumar a tu racha. | L'œuf du jour est là! Un nouvel œuf chaque jour : ouvre-le pour gagner des pièces et prolonger ta série.
 Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship. | ¡Construye tu campamento! Toca un signo más para construir o mejorar. Cada grupo de lugares terminado sube el nivel del campamento: en el nivel 5 se abre tu nave. | Construis ton camp! Touche un plus pour construire ou améliorer. Chaque groupe d'endroits terminé augmente le niveau du camp : au niveau 5, ton vaisseau s'ouvre.
 

@@ -49,6 +49,11 @@ Challenge Beaten! | ¡Desafío superado! | Défi réussi!
 You saved a Milky! | ¡Salvaste a un Milky! | Tu as sauvé un Milky!
 Double Coins (+%s) | x2 monedas (+%s) | x2 pièces (+%s)
 Next Level | Siguiente nivel | Niveau suivant
+See Your Camp | Ve tu campamento | Vois ton camp
+Next unlock: Bombs at Level 3 | Siguiente: bombas en el nivel 3 | Prochain : bombes au niveau 3
+Next up: Bombs on Level 3! | ¡Siguen las bombas en el nivel 3! | Ensuite : les bombes au niveau 3!
+Next up: Your Camp at Level 4! | ¡Sigue tu campamento en el nivel 4! | Ensuite : ton camp au niveau 4!
+Your Camp is ready! Meet a friend inside | ¡Tu campamento está listo! Conoce a un amigo | Ton camp est prêt! Rencontre un ami
 Back to Home | Volver al inicio | Retour à l'accueil
 Aced it! | ¡Perfecto! | Parfait!
 Ace! | ¡Perfecto! | Parfait!

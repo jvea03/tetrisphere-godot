@@ -405,21 +405,23 @@ func _build_critter_feature(i: int) -> void:
 func _feature_row(i: int, owned: bool, rarity: int) -> VBoxContainer:
 	var row := TSUI.hbox(16)
 	_feature.add_child(row)
+	var reveal_gift := i == TUTORIAL_CRITTER and not TSProfile.collection_tutorial_seen
+	var show_color := owned or reveal_gift
 	var tint: Color = TSUI.RARITY_COLORS[rarity]
 	var stage := PanelContainer.new()
 	stage.custom_minimum_size = Vector2(210, 210)
-	var face := TSUI.sb(TSProfile.critter_color(i).lerp(tint, 0.3).lerp(Color.WHITE, 0.2) if owned else Color(0.9, 0.88, 0.88), 36, 5, 5, 0)
-	face.border_color = tint.darkened(0.15) if owned else TSUI.GREY.darkened(0.2)
-	if owned and i == TSProfile.avatar():
+	var face := TSUI.sb(TSProfile.critter_color(i).lerp(tint, 0.3).lerp(Color.WHITE, 0.2) if show_color else Color(0.9, 0.88, 0.88), 36, 5, 5, 0)
+	face.border_color = (TSUI.GOLD.darkened(0.1) if reveal_gift else tint.darkened(0.15)) if show_color else TSUI.GREY.darkened(0.2)
+	if (owned and i == TSProfile.avatar()) or reveal_gift:
 		face.shadow_color = Color(TSUI.GOLD, 0.9)
 		face.shadow_size = 10
 	stage.add_theme_stylebox_override("panel", face)
 	var burst := Burst.new()
-	burst.colour = Color(Color.WHITE, 0.5) if owned else Color(Color.WHITE, 0.4)
-	burst.sparkles = [0, 0, 5, 9][rarity] if owned else 0
+	burst.colour = Color(Color.WHITE, 0.55) if show_color else Color(Color.WHITE, 0.4)
+	burst.sparkles = 6 if reveal_gift else ([0, 0, 5, 9][rarity] if owned else 0)
 	stage.add_child(burst)
 	var art := TSIcon.make("critter", 176, i)
-	art.silhouette = not owned
+	art.silhouette = not show_color
 	stage.add_child(art)
 	row.add_child(stage)
 	_feature_tile = stage
