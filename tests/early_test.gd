@@ -78,6 +78,15 @@ func _run() -> void:
 	await get_tree().create_timer(7.0).timeout   # past the catch escape, the longest
 	var live := _live_buttons()
 	_check("level 2's win card has one way on: Next Level", live.size() == 1 and (live[0] as Button).text == "Next Level")
+	var saved := false
+	var strip := false
+	for l: Label in (_win_card["box"] as Node).find_children("*", "Label", true, false):
+		if l.text == "You saved a Milky!":
+			saved = true
+		if l.text.contains("Bombs"):
+			strip = true
+	_check("level 2's first-try card leads with the rescue", saved)
+	_check("and points on to the bombs unlock", strip)
 	_on_next_pressed()
 	await get_tree().create_timer(0.5).timeout
 	_check("which starts level 3", current_level == 3 and state == State.PLAYING)
@@ -96,12 +105,35 @@ func _run() -> void:
 	TSProfile.first_play_date = ""
 	for n: int in [4, 5]:
 		TSProfile.last_level = n
+		if n == 5:
+			TSProfile.first_play_date = TSClock.date_string()
+			TSProfile.inbox_done = {}
 		_start_level(n)
 		_debug_win()
 		await get_tree().create_timer(7.0).timeout
 		var words := _live_buttons().map(func(b: Button) -> String: return b.text)
-		_check("level %d's win card: %s" % [n, words], words == (["Next Level"] if n == 4 else ["Next Level", "Home"]))
+		_check("level %d's win card: %s" % [n, words], words == (["See Your Camp"] if n == 4 else ["Next Level", "Home"]))
+		if n == 4:
+			var camp := false
+			for l: Label in (_win_card["box"] as Node).find_children("*", "Label", true, false):
+				if l.text.contains("Your Camp is ready"):
+					camp = true
+			_check("level 4's card says the camp is ready", camp)
+		if n == 5:
+			var egg := false
+			var old_tease := false
+			var saved5 := false
+			for l: Label in (_win_card["box"] as Node).find_children("*", "Label", true, false):
+				if l.text.contains("Mystery Egg"):
+					egg = true
+				if l.text.contains("welcome-back gift"):
+					old_tease = true
+				if l.text == "You saved a Milky!":
+					saved5 = true
+			_check("level 5's day-1 win card shows Tomorrow's Mystery Egg", egg and not old_tease)
+			_check("and still leads with the rescue on a first-try win", saved5)
 		_close_cards()
+	TSProfile.first_play_date = ""
 	TSProfile.last_level = TSNav.FULL_WIN_CARD_LEVEL
 	_start_level(TSNav.FULL_WIN_CARD_LEVEL)
 	_debug_win()

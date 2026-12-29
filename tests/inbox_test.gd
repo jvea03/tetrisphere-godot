@@ -177,6 +177,15 @@ func _run() -> void:
 	_check("an old save gets no welcome-back", wb_ids.call().is_empty())
 	TSProfile.first_play_date = TSClock.date_string()
 	_check("day 1: the note, no reward", wb_ids.call() == ["welcome-back-note"] and (TSInbox.welcome_back_gifts()[0]["rewards"] as Dictionary).is_empty())
+	_open_inbox()
+	await get_tree().process_frame
+	var egg_card := false
+	for l: Label in (_inbox["box"] as Node).find_children("*", "Label", true, false):
+		if l.text.contains("Mystery Egg"):
+			egg_card = true
+	_check("day 1's Inbox note is the Mystery Egg card", egg_card)
+	TSUI.conceal(_inbox["root"])
+	await get_tree().create_timer(0.4).timeout
 	TSProfile.first_play_date = Time.get_date_string_from_unix_time(TSClock.local_unix() - 86400)
 	var wb_gift: Array = TSInbox.welcome_back_gifts()
 	_check("day 2: the gift", wb_ids.call() == ["welcome-back"] and int(wb_gift[0]["rewards"]["coins"]) == 1000)

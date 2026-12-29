@@ -293,7 +293,7 @@ var _leaves: Array = THEMES["autumn"]["leaves"]   # this planet's crown colours
 
 ## The jobs, in the order critters take them.
 const JOBS := [
-	"pilot", "walk", "mechanic", "dig", "fish", "campfire", "nap", "bounce",
+	"pilot", "walk", "mechanic", "dig", "fish", "campfire", "campfire_b", "nap", "bounce",
 	"peek", "flag", "kite", "telescope", "carry", "paint", "juggle", "sweep",
 	"chase", "read", "dance", "crater", "swing", "perch", "bubbles", "stroll",
 ]
@@ -304,7 +304,8 @@ const GROUND_SIZE := 76.0        # a ground critter's size where it is nearest
 const FEET := {
 	"flag": Vector2(1600, 770), "dig": Vector2(1400, 832), "paint": Vector2(1200, 830),
 	"telescope": Vector2(1990, 700), "kite": Vector2(280, 760), "read": Vector2(700, 880),
-	"fish": Vector2(800, 1016), "sweep": Vector2(1470, 1230), "campfire": FIRE + Vector2(-90, 12),
+	"fish": Vector2(800, 1016), "sweep": Vector2(1470, 1230), "campfire": FIRE + Vector2(-128, 36),
+	"campfire_b": FIRE + Vector2(118, 36),
 	"dance": Vector2(2390, 1000), "juggle": Vector2(2150, 1020), "crater": CRATER,
 }
 ## The walkers: [from x, to x, feet y, speed].
@@ -568,6 +569,7 @@ func _ready() -> void:
 	var order := _job_order()
 	for i in mini(owned.size(), order.size()):
 		_add_crew(int(owned[i]), "walk" if owned.size() == 1 else str(order[i]), i)
+	_prefer_campfire_friends()
 	# The camp spots and the solar panels, each sorted in where it stands.
 	for spot in [[_draw_campfire, FIRE], [_draw_tent, TENT], [_draw_bench, BENCH], [_draw_garden, GARDEN], [_draw_well, WELL], [_draw_lookout, LOOKOUT], [_draw_solar, SOLAR],
 			[_draw_hammock, HAMMOCK], [_draw_picnic, PICNIC], [_draw_clothesline, CLOTHESLINE], [_draw_mailbox, MAILBOX], [_draw_windmill, WINDMILL],
@@ -1068,6 +1070,7 @@ func is_gliding() -> bool:
 func refresh_parts() -> void:
 	for i in TSProfile.PART_COUNT:
 		_levels[i] = TSProfile.part_level_of(i)
+	_prefer_campfire_friends()
 	if launch_stage() != _stage:
 		_set_pose()
 		_pad_layer.set_meta("depth", _ship_depth - 2.0)
@@ -1492,6 +1495,54 @@ func _sync_crew_jobs() -> void:
 	# as on a first visit with one critter.
 	if _crew.all(func(e: Dictionary) -> bool: return str(e["job"]) == "stage"):
 		_add_crew(TSProfile.avatar(), "walk", 0)
+	_prefer_campfire_friends()
+
+
+## After the campfire is lit, Blu sits by it on the first Home visits, and
+## Doc Hart joins the other side once adopted.
+func _prefer_campfire_friends() -> void:
+	if _lv(TSProfile.CAMP_FIRE) < 1:
+		return
+	if TSProfile.last_level <= 6:
+		_assign_crew_job(TSProfile.avatar(), "campfire")
+	if TSProfile.is_critter_unlocked(24) and not TSExpeditions.is_away(24) and not TSExpeditions.is_building(24):
+		_assign_crew_job(24, "campfire_b")
+
+
+func _assign_crew_job(who: int, job: String) -> void:
+	var mine: Dictionary = {}
+	var holder: Dictionary = {}
+	for entry: Dictionary in _crew:
+		if int(entry.get("who", -1)) == who:
+			mine = entry
+		if str(entry.get("job", "")) == job:
+			holder = entry
+	if mine.is_empty() or str(mine.get("job", "")) == job:
+		return
+	if not holder.is_empty() and int(holder.get("who", -1)) != who:
+		var other_job := str(mine["job"])
+		_jobs.erase(str(holder["job"]))
+		holder["job"] = other_job
+		holder["feet"] = _feet(other_job, 0.0)
+		_jobs[other_job] = holder
+	_jobs.erase(str(mine["job"]))
+	mine["job"] = job
+	mine["feet"] = _feet(job, 0.0)
+	_jobs[job] = mine
+	if job == "campfire_b" and who == 24:
+		_ensure_cozy_bubble(mine)
+
+
+func _ensure_cozy_bubble(entry: Dictionary) -> void:
+	var icon: TSIcon = entry["icon"]
+	if icon.has_meta("cozy"):
+		return
+	var bub := TSUI.pill("cozy!", TSUI.PAPER, 16)
+	bub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bub.z_index = 2
+	icon.add_child(bub)
+	icon.set_meta("cozy", bub)
+	bub.position = Vector2(icon.size.x * 0.35, -18.0)
 
 
 ## The camp jobs in the order critters take them: flying the ship, then the
@@ -1605,6 +1656,8 @@ func _sync_builders() -> void:
 ## Nodes past an edge of the open area: an arrow at that edge, with how many,
 ## that glides the world to the nearest.
 func _draw_edge_arrow(side: Vector2, area: Rect2, count: int, nearest: int) -> void:
+	if TSProfile.last_level <= 5:
+		return
 	var ci := _nodes
 	# Left and right arrows sit high, in the sky, clear of the ship's ring of
 	# nodes; up is top middle, down the bottom right corner.
@@ -3733,8 +3786,8 @@ func _draw_overlay() -> void:
 				ci.draw_line(tip, bob, Color(INK, 0.7), 2.0, true)
 				ci.draw_circle(bob, 7.0, Color(1.0, 0.45, 0.55), true, -1.0, true)
 				ci.draw_arc(bob, 7.0, 0.0, TAU, 12, INK, 2.5, true)
-			"campfire":
-				var end := FIRE + Vector2(-6.0, -40.0)
+			"campfire", "campfire_b":
+				var end := FIRE + Vector2(-6.0 if c["job"] == "campfire" else 6.0, -40.0)
 				ci.draw_line(centre + Vector2(10, -2) * k, end, WOOD, 4.5, true)
 				var toast := Color(1.0, 0.98, 0.94).lerp(Color(0.86, 0.62, 0.4), 0.5 + 0.5 * sin(t * 0.7))
 				ci.draw_rect(Rect2(end + Vector2(-9, -7), Vector2(18, 14)), toast)

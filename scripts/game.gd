@@ -15,7 +15,7 @@ const NEXT_TRAY_W := 92.0
 # Bombs aren't earned in play: chains only score. (Any chain of 2 or a clear of
 # 5 used to earn one -- some four a level; a test device sat on 172.)
 const HOLD_PX := 24.0      # cell size of the held-piece preview
-const NEXT_PX := 16.0
+const NEXT_PX := 19.0
 const PIECE_COLUMN_X := 20.0   # the next piece and the holding tray, down the left
 const TRAY_SIZE := 124.0       # the holding tray: room for any piece at HOLD_PX
 const GOAL_PILL_COLOR := Color(1.0, 0.94, 0.78)     # the goal pill: a butter cream, under its gold GOAL tag
@@ -537,13 +537,15 @@ func _build_hud() -> void:
 	next_tray.position = Vector2(PIECE_COLUMN_X + (TRAY_SIZE - NEXT_TRAY_W) * 0.5, _next_mid_y - NEXT_TRAY_H * 0.5)
 	next_tray.size = Vector2(NEXT_TRAY_W, NEXT_TRAY_H)
 	var next_style := _tray_style()
-	# Softer than the big tray, so the piece that drops now stands out: a pale,
-	# see-through fill, a faded rim, a shallower lip and no shadow.
-	next_style.bg_color = Color(1.0, 0.97, 0.93, 0.7)
-	next_style.border_color = Color(TSToon.INK, 0.4)
-	next_style.set_border_width_all(3)
-	next_style.border_width_top = 6
-	next_style.shadow_size = 0
+	# Clearer than the old pale tray, so the next piece reads at a glance on
+	# the early boards; still a little quieter than the holding tray.
+	next_style.bg_color = Color(1.0, 0.98, 0.94, 0.96)
+	next_style.border_color = Color(TSToon.INK, 0.9)
+	next_style.set_border_width_all(4)
+	next_style.border_width_top = 7
+	next_style.shadow_color = Color(TSToon.INK, 0.16)
+	next_style.shadow_size = 4
+	next_style.shadow_offset = Vector2(0.0, 2.0)
 	next_tray.add_theme_stylebox_override("panel", next_style)
 	next_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(next_tray)
@@ -824,6 +826,7 @@ func _start_level(level_number: int) -> void:
 		is_first_attempt = false
 		TSSession.retried_level = -1
 	_refresh_hud()
+	_peek_cell = Vector2i(-1, -1)
 	if TSProfile.win_streak_counts(level_number) and TSProfile.win_streak_rocks() > 0:
 		_streak_rocks_due = true
 		_streak_rocks.call_deferred()
@@ -880,6 +883,7 @@ func _start_boss_fight(after: int) -> void:
 ## A fresh ball: the baked one when the level has one (levels 1-50), else
 ## generated from the seed.
 func _start(seed_value: int, baked: Dictionary = {}) -> void:
+	_peek_cell = Vector2i(-1, -1)
 	if not TSSession.has_saved_game:
 		TSSession.forget()   # a fresh ball: nothing to continue
 	level = _rules_now()
@@ -1945,6 +1949,8 @@ const MISS_GREY := Color(0.62, 0.6, 0.64)
 var _miss_x: Control
 var _miss_x_cols: Array = []
 var _miss_x_on := false   # the aim is a miss: the X shows whenever nothing covers it
+var _peek: Control
+var _peek_cell := Vector2i(-1, -1)   # the shell cell the Level 1-3 Milky peeks from
 
 
 func _show_miss_x(cols: Array) -> void:
@@ -1956,6 +1962,17 @@ func _show_miss_x(cols: Array) -> void:
 		_miss_x.draw.connect(func() -> void:
 			var r := _miss_x.size.x * 0.5
 			var c := _miss_x.size * 0.5
+			# A free miss (levels 1-5, and the first misses on 6/7/12/15) is a
+			# soft dashed ring, not a white X that reads as "wrong" or "close".
+			if _miss_is_free():
+				var ring_r := r * 0.62
+				_miss_x.draw_circle(c, ring_r, Color(1.0, 0.97, 0.92, 0.22), true, -1.0, true)
+				for k in 8:
+					var a0 := TAU * float(k) / 8.0 + 0.10
+					var a1 := TAU * (float(k) + 0.62) / 8.0
+					_miss_x.draw_arc(c, ring_r, a0, a1, 10, Color(TSToon.INK, 0.50), r * 0.16, true)
+					_miss_x.draw_arc(c, ring_r, a0, a1, 10, Color(1.0, 0.96, 0.88, 0.92), r * 0.09, true)
+				return
 			# Two rounded strokes, white and inked, over a soft shadow.
 			for layer in [[Vector2(0, r * 0.08), Color(TSToon.INK, 0.18), 0.4], [Vector2.ZERO, Color(TSToon.INK, 0.6), 0.36], [Vector2.ZERO, Color(1, 1, 1, 0.8), 0.22]]:
 				var off: Vector2 = layer[0]
@@ -2213,7 +2230,7 @@ func _draw_piece(box: Control, kind: int, offsets: Array, px: float) -> Vector2:
 		max_x = maxi(max_x, v.x)
 		min_y = mini(min_y, v.y)
 		max_y = maxi(max_y, v.y)
-	var ink := maxi(2, int(round(px * 0.1)))
+	var ink := maxi(3, int(round(px * 0.15)))
 	var round_px := int(round(px * 0.35))
 	for o in offsets:
 		var v: Vector2i = o
@@ -2900,6 +2917,7 @@ func _process(delta: float) -> void:
 	_animate_boosters(delta)
 	_place_aim_bubble()
 	_place_miss_x()
+	_place_peeking_milky()
 	_fly_sleigh()
 	_fly_fireworks(delta)
 	_place_stage()
@@ -3727,14 +3745,19 @@ func _show_win_card() -> void:
 		v.add_child(chest_text)
 		row.add_child(v)
 	# The win streak, just above what was earned.
+	if not is_daily and not is_challenge and current_level >= 1 and current_level <= 4:
+		box.add_child(_early_progress_strip(current_level))
 	if _streak_level() and TSProfile.win_streak > 0:
 		box.add_child(_streak_line())
 	box.add_child(rewards)
 	if _welcome_back_tease_due():
-		var tease := TSUI.card(TSUI.BUTTER, 22, 12, 2)
-		tease.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tease.add_child(TSUI.wrap(TSUI.label("A welcome-back gift is waiting tomorrow!", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
-		box.add_child(tease)
+		if current_level == 5:
+			box.add_child(TSMysteryEgg.win_card_tease())
+		else:
+			var tease := TSUI.card(TSUI.BUTTER, 22, 12, 2)
+			tease.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tease.add_child(TSUI.wrap(TSUI.label("A welcome-back gift is waiting tomorrow!", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+			box.add_child(tease)
 	if _win_coins + _win_prize > 0 and not early and TSProfile.ad_rewards_left("win_coins") > 0:
 		var double := TSUI.button(TSAdReward.text("Double Coins (+%s)" % TSProfile.fmt_coins(_win_coins + _win_prize)), TSUI.SKY, 28, Vector2(0, 76))
 		TSUI.ad_icon(double)
@@ -3745,6 +3768,8 @@ func _show_win_card() -> void:
 		next_text = "Back to Home"
 	elif is_challenge:
 		next_text = "Continue"
+	elif current_level == 4:
+		next_text = "See Your Camp"
 	var next := TSUI.button(next_text, TSUI.GREEN, 34, Vector2(0, 90))
 	next.pressed.connect(_on_next_pressed)
 	box.add_child(next)
@@ -3874,6 +3899,15 @@ func _bump_star_count(amount: Label) -> void:
 ## A level won on the first try: the critter bigger, in a gold halo with
 ## stars twinkling round it.
 func _fill_first_win_top(box: VBoxContainer) -> void:
+	if current_level <= 5 and not is_daily and not is_challenge:
+		var hero := _hero_stage(Vector2(440, 240))
+		_stage_center(hero, TSUI.halo(TSIcon.make("milky", 190, _creature.kind + 1, "rescued"), 250.0, TSUI.GOLD))
+		for s in [[Vector2(66, 48), 28.0, 0.0], [Vector2(360, 186), 24.0, 0.6], [Vector2(82, 188), 20.0, 1.1]]:
+			_twinkle_star(hero, s[0], s[1], s[2])
+		_ace_corner_badge(hero, Vector2(382, 42))
+		box.add_child(hero)
+		box.add_child(TSUI.label("You saved a Milky!", 30, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+		return
 	var hero := _hero_stage(Vector2(440, 320))
 	_stage_center(hero, TSUI.halo(TSIcon.make("milky", 230, _creature.kind + 1, "rescued"), 320.0, TSUI.GOLD))
 	for s in [[Vector2(58, 70), 34.0, 0.0], [Vector2(352, 230), 28.0, 0.6], [Vector2(78, 236), 24.0, 1.1]]:
@@ -6652,3 +6686,174 @@ func _catch_cheer(at: Vector2, words: Array = ["Yay!", "I'm free!", "Thanks!"]) 
 	tw.tween_property(cheer, "rotation", 0.0, 0.1)
 	tw.parallel().tween_property(cheer, "position:y", cheer.position.y - 40.0, 0.7)
 	tw.tween_property(cheer, "modulate:a", 0.0, 0.3)
+
+
+func _ace_corner_badge(stage: Control, center: Vector2) -> void:
+	var stamp := PanelContainer.new()
+	var face := StyleBoxFlat.new()
+	face.bg_color = Color(1.0, 0.98, 0.96, 0.92)
+	face.border_color = TSUI.CORAL.darkened(0.15)
+	face.set_border_width_all(3)
+	face.set_corner_radius_all(12)
+	face.content_margin_left = 10.0
+	face.content_margin_right = 10.0
+	face.content_margin_top = 2.0
+	face.content_margin_bottom = 2.0
+	stamp.add_theme_stylebox_override("panel", face)
+	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stamp.add_child(TSUI.label("Ace!", 24, TSUI.CORAL.darkened(0.15), HORIZONTAL_ALIGNMENT_CENTER))
+	stage.add_child(stamp)
+	await get_tree().process_frame
+	if not is_instance_valid(stamp) or not stamp.is_inside_tree():
+		return
+	stamp.size = stamp.get_combined_minimum_size()
+	stamp.position = center - stamp.size * 0.5
+	stamp.pivot_offset = stamp.size * 0.5
+	stamp.rotation = -0.18
+
+
+func _early_progress_strip(lv: int) -> Control:
+	var strip := TSUI.card(Color(1.0, 0.97, 0.88), 18, 10, 0)
+	var row := TSUI.hbox(12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	strip.add_child(row)
+	var icon_kind := "bomb" if lv <= 2 else "home"
+	var text := ""
+	var frac := 0.5
+	match lv:
+		1:
+			text = "Next unlock: Bombs at Level 3"
+			frac = 0.5
+		2:
+			text = "Next up: Bombs on Level 3!"
+			frac = 1.0
+		3:
+			text = "Next up: Your Camp at Level 4!"
+			frac = 0.75
+		4:
+			text = "Your Camp is ready! Meet a friend inside"
+			frac = 1.0
+	var ic := TSIcon.make(icon_kind, 34)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+	var col := TSUI.vbox(4)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.add_child(TSUI.label(text, 20, TSUI.INK))
+	if lv <= 3:
+		var track := Panel.new()
+		track.custom_minimum_size = Vector2(0, 12)
+		track.add_theme_stylebox_override("panel", TSUI.sb(Color(0.92, 0.86, 0.76), 6, 2, 0, 0))
+		var fill := Panel.new()
+		fill.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+		fill.anchor_right = frac
+		fill.add_theme_stylebox_override("panel", TSUI.sb(TSUI.GREEN if frac >= 1.0 else TSUI.GOLD, 6, 2, 0, 0))
+		track.add_child(fill)
+		col.add_child(track)
+	row.add_child(col)
+	return strip
+
+
+## Levels 1-3: a Milky peeking from a cracked window on one shell cell, so the
+## rescue is visible while the egg turns. Hidden once that cell is dug through
+## or faces away from the camera.
+func _place_peeking_milky() -> void:
+	var show := current_level >= 1 and current_level <= 3 and not is_daily and not is_challenge \
+		and state == State.PLAYING and not _any_card_open() and not _tutorial.visible
+	if not show:
+		if _peek != null:
+			_peek.visible = false
+		return
+	if _hud == null:
+		return
+	if _peek == null:
+		_peek = Control.new()
+		_peek.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_peek.size = Vector2(168, 124)
+		_peek.draw.connect(_draw_peeking_milky)
+		_hud.add_child(_peek)
+		_hud.move_child(_peek, 0)
+	if _peek_cell.x < 0:
+		_peek_cell = _front_peek_cell()
+	if board.height(_peek_cell.x, _peek_cell.y) <= 0:
+		_peek.visible = false
+		return
+	var local := TSBoardView.cell_transform(_peek_cell.x, _peek_cell.y, float(board.height(_peek_cell.x, _peek_cell.y))).origin
+	var world: Vector3 = view.to_global(local)
+	var facing := world.normalized().dot(_camera.position.normalized())
+	if facing < 0.18 or _camera.is_position_behind(world):
+		_peek.visible = false
+		return
+	var at := _camera.unproject_position(world)
+	var scale := clampf(facing, 0.45, 1.0)
+	_peek.visible = true
+	_peek.modulate.a = clampf((facing - 0.18) / 0.35, 0.0, 1.0)
+	_peek.scale = Vector2.ONE * scale
+	_peek.pivot_offset = _peek.size * 0.5
+	_peek.position = at - _peek.size * 0.5
+	_peek.queue_redraw()
+
+
+func _front_peek_cell() -> Vector2i:
+	var cam := _camera.position.normalized()
+	var best := Vector2i(0, TSBoard.ROWS / 2)
+	var best_dot := -2.0
+	for c in TSBoard.COLS:
+		for r in range(2, 6):
+			var local := TSBoardView.cell_transform(c, r, float(board.height(c, r))).origin
+			var d := view.to_global(local).normalized().dot(cam)
+			if d > best_dot:
+				best_dot = d
+				best = Vector2i(c, r)
+	return best
+
+
+func _draw_peeking_milky() -> void:
+	var c := _peek.size * 0.5
+	var ink := TSToon.INK
+	var k := 1.32
+	var crack := PackedVector2Array([
+		c + Vector2(-46, -10) * k,
+		c + Vector2(-30, -28) * k,
+		c + Vector2(-8, -22) * k,
+		c + Vector2(12, -32) * k,
+		c + Vector2(36, -20) * k,
+		c + Vector2(46, 2) * k,
+		c + Vector2(32, 22) * k,
+		c + Vector2(4, 28) * k,
+		c + Vector2(-28, 22) * k,
+		c + Vector2(-42, 8) * k,
+	])
+	_peek.draw_colored_polygon(crack, Color(0.24, 0.16, 0.22, 0.94))
+	var mc := c + Vector2(0, 6) * k
+	var mpts := PackedVector2Array()
+	for i in 24:
+		var a := TAU * float(i) / 24.0
+		mpts.append(mc + Vector2(cos(a) * 30.0, sin(a) * 24.0) * k)
+	_peek.draw_colored_polygon(mpts, Color(1.0, 0.87, 0.34))
+	var mout := mpts.duplicate()
+	mout.append(mpts[0])
+	_peek.draw_polyline(mout, ink, 3.2, true)
+	for side in [-1.0, 1.0]:
+		var leaf := PackedVector2Array([
+			mc + Vector2(0, -23) * k,
+			mc + Vector2(side * 12, -33) * k,
+			mc + Vector2(side * 16, -26) * k,
+			mc + Vector2(side * 5, -21) * k,
+		])
+		_peek.draw_colored_polygon(leaf, Color(0.42, 0.82, 0.42))
+		var lo := leaf.duplicate()
+		lo.append(leaf[0])
+		_peek.draw_polyline(lo, ink, 2.4, true)
+	for side in [-1.0, 1.0]:
+		var eye := mc + Vector2(side * 10.5, -2.0) * k
+		_peek.draw_circle(eye, 5.2 * k, ink, true, -1.0, true)
+		_peek.draw_circle(eye + Vector2(-1.6, -1.8) * k, 2.0 * k, Color.WHITE, true, -1.0, true)
+		_peek.draw_circle(mc + Vector2(side * 18.0, 4.5) * k, 4.0 * k, Color(1.0, 0.56, 0.64, 0.8), true, -1.0, true)
+	_peek.draw_arc(mc + Vector2(0, 2.5) * k, 4.2 * k, 0.15, PI - 0.15, 8, ink, 2.6, true)
+	var cout := crack.duplicate()
+	cout.append(crack[0])
+	_peek.draw_polyline(cout, ink, 4.0, true)
+	_peek.draw_line(crack[1], crack[1] + Vector2(-12, -10) * k, ink, 2.6, true)
+	_peek.draw_line(crack[4], crack[4] + Vector2(14, -8) * k, ink, 2.6, true)
+	_peek.draw_line(crack[7], crack[7] + Vector2(6, 12) * k, ink, 2.6, true)

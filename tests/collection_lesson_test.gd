@@ -42,6 +42,12 @@ func _check(label: String, cond: bool) -> void:
 func _run() -> void:
 	_check("a new player gets the walkthrough: two cards", _tutorial.visible and _tutorial.steps.size() == 2)
 	_check("with the coins, and Doc already on the stage", TSProfile.coin_count == 600 + TSProfile.COLLECTION_GIFT_COINS and _sel_critter == TUTORIAL_CRITTER)
+	var doc_art: TSIcon = null
+	if _feature_tile != null:
+		for c in _feature_tile.get_children():
+			if c is TSIcon and (c as TSIcon).icon == "critter":
+				doc_art = c
+	_check("Doc Hart is shown in full colour on the gift card", doc_art != null and not doc_art.silhouette)
 	_check("the first asks for Buy", _tutorial.steps[0].get("gate", false) and str(_tutorial._text.text).ends_with("Tap Buy to adopt %s." % TSProfile.critter_name(TUTORIAL_CRITTER)))
 	await get_tree().create_timer(0.8).timeout
 	var rect := _feature_btn.get_global_rect()

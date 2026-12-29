@@ -28,6 +28,7 @@ var hunt_btn: Button
 var hunt_dot: Panel
 var snowball_btn: Button
 var fireworks_btn: Button      # New Year: the player's first Fireworks Show (TSFireworksShow.tile_due)
+var mystery_btn: Button        # Tomorrow's Mystery Egg, on the left rail after Level 5
 var snowball_dot: Panel
 var inbox_btn: Button
 var inbox_badge: Control
@@ -150,7 +151,7 @@ func build() -> void:
 	elif walkthrough or sale_up:
 		pass   # one pop-up at a time
 	elif TSInbox.welcome_back_waiting():
-		_open_inbox.call_deferred()   # day 2+: the gift is why they landed here
+		_show_mystery_day2.call_deferred()   # day 2+: crack the Mystery Egg, then claim the gift
 	elif TSPrivacyRegion.needs_prompt() and not TSProfile.before_first_win():
 		_open_analytics_consent.call_deferred()   # the UK and nearby: asked before any analytics, and only after Level 1 is won
 	elif TSNav.notify_ask_due() and Notify.available():
@@ -182,6 +183,7 @@ func _tick() -> void:
 	_refresh_chest_tray()
 	_refresh_sale_icon()
 	_refresh_inbox()
+	_refresh_mystery_badge()
 	_tick_boards()
 	if _mine.get("open", false):
 		_next_mine_round()   # the rounds may just have come back
@@ -630,6 +632,9 @@ func _build_side_tiles() -> void:
 	streak_badge = TSUI.pill("0", TSUI.BUTTER, 18)
 	streak_badge.position = Vector2(56, -12)
 	streak_btn.add_child(streak_badge)
+	mystery_btn = TSMysteryEgg.home_badge(false)
+	mystery_btn.pressed.connect(_on_mystery_pressed)
+	side.add_child(mystery_btn)
 	daily_btn = _side_tile("calendar", _on_daily_pressed)
 	daily_dot = TSUI.dot(daily_btn)
 	pass_btn = _side_tile("pass", func(): SceneFlow.go("res://scenes/battle_pass.tscn"))
@@ -676,7 +681,8 @@ func _side_tile(icon: String, on_press: Callable) -> Button:
 
 func _refresh_side() -> void:
 	streak_badge.get_meta("label").text = str(TSProfile.login_streak_count)
-	streak_btn.visible = not TSProfile.has_claimed_all_streak_rewards_today()
+	streak_btn.visible = not TSProfile.has_claimed_all_streak_rewards_today() and TSProfile.last_level > 5
+	_refresh_mystery_badge()
 	daily_btn.visible = TSNav.daily_unlocked() and not TSProfile.is_daily_completed_today()
 	daily_dot.visible = daily_btn.visible and TSProfile.daily_streak_last_date != TSClock.date_string()
 	pass_dot.visible = TSProfile.has_claimable_battle_pass_reward() or TSProfile.has_unclaimed_quests()
@@ -686,6 +692,103 @@ func _refresh_side() -> void:
 	snowball_dot.visible = TSSnowball.has_alert()
 	fireworks_btn.visible = TSFireworksShow.tile_due()
 	_refresh_inbox()
+
+
+func _mystery_badge_due() -> bool:
+	if TSProfile.last_level <= 5:
+		return false
+	return TSInbox.welcome_back_tease_due() or TSInbox.welcome_back_waiting()
+
+
+func _refresh_mystery_badge() -> void:
+	if mystery_btn == null:
+		return
+	var due := _mystery_badge_due()
+	mystery_btn.visible = due
+	if not due:
+		return
+	var cracked := TSInbox.welcome_back_waiting()
+	if bool(mystery_btn.get_meta("cracked", false)) != cracked:
+		var fresh := TSMysteryEgg.home_badge(cracked)
+		fresh.pressed.connect(_on_mystery_pressed)
+		var at := mystery_btn.get_index()
+		side.add_child(fresh)
+		side.move_child(fresh, at)
+		mystery_btn.queue_free()
+		mystery_btn = fresh
+		mystery_btn.set_meta("cracked", cracked)
+
+
+func _on_mystery_pressed() -> void:
+	if TSInbox.welcome_back_waiting():
+		_show_mystery_day2()
+	else:
+		_open_inbox()
+
+
+func _show_mystery_day2() -> void:
+	if not is_inside_tree() or not TSInbox.welcome_back_waiting():
+		return
+	if get_node_or_null("MysteryDay2") != null:
+		return
+	var card := TSMysteryEgg.day2_reveal_card(_collect_mystery_gift)
+	card.name = "MysteryDay2"
+	card.z_index = 40
+	add_child(card)
+
+
+func _collect_mystery_gift() -> void:
+	for m: Dictionary in TSInbox.welcome_back_gifts():
+		if str(m.get("id", "")) == "welcome-back":
+			var before := TSProfile.coin_count
+			TSInbox.claim(m)
+			_refresh_materials()
+			_refresh_inbox()
+			if TSProfile.coin_count != before and coin_pill != null:
+				coin_pill.receive(play_btn.get_global_rect(), before, TSProfile.coin_count)
+			break
+	_refresh_mystery_badge()
+
+
+var _campfire_payoff: Control
+
+
+func _show_campfire_payoff() -> void:
+	if not is_inside_tree() or _campfire_payoff != null:
+		return
+	_world.refresh_parts()
+	if play_btn != null and play_btn.get_parent() != null:
+		play_btn.get_parent().visible = false
+	var toast := TSUI.card(TSUI.PAPER, 24, 16, 4)
+	toast.z_index = 25
+	toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	toast.offset_left = -280.0
+	toast.offset_right = 280.0
+	toast.offset_top = -340.0
+	toast.offset_bottom = -165.0
+	var v := TSUI.vbox(10)
+	toast.add_child(v)
+	var row := TSUI.hbox(12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(TSIcon.make("flame", 44))
+	var col := TSUI.vbox(2)
+	col.add_child(TSUI.label("Campfire Lit!", 26, TSUI.INK))
+	col.add_child(TSUI.label("Your camp is coming alive!", 19, TSUI.MUTED))
+	row.add_child(col)
+	v.add_child(row)
+	var btn := TSUI.button("Meet a New Friend", TSUI.GREEN, 26, Vector2(0, 62))
+	btn.pressed.connect(func():
+		TSProfile.camp_callout_seen = true
+		TSProfile.save()
+		if is_instance_valid(_campfire_payoff):
+			_campfire_payoff.queue_free()
+			_campfire_payoff = null
+		if play_btn != null and play_btn.get_parent() != null:
+			play_btn.get_parent().visible = true
+		_on_to_collection())
+	v.add_child(btn)
+	add_child(toast)
+	_campfire_payoff = toast
 
 
 func _open_streaks() -> void:
@@ -939,14 +1042,37 @@ func _on_mine_ad() -> void:
 
 
 ## A node was tapped: a finished build is collected on the spot; anything else
-## opens its card.
+## opens its card. The first-visit campfire lights on that tap (see below).
 func _open_part(i: int) -> void:
 	_part_index = i
 	if TSProfile.is_part_build_done(i):
 		_finish_build(i)
 		return
+	if _first_campfire_tap(i):
+		return
 	_fill_part_card()
 	TSUI.reveal(_part["root"], _part["panel"])
+
+
+## The Level 4 detour's first campfire: one tap lights it. Instant, not the
+## usual 30 s, so the Home stop stays a reward beat rather than a wait.
+func _first_campfire_tap(i: int) -> bool:
+	if i != TSProfile.CAMP_FIRE or not TSNav.first_visit_due():
+		return false
+	if TSProfile.part_level_of(i) >= 1:
+		_show_campfire_payoff()
+		return true
+	if TSProfile.part_build_block(i) != "":
+		return false
+	var camp_before := TSProfile.camp_level()
+	if not TSProfile.improve_part(i):
+		return false
+	_refresh_materials()
+	_built(i, camp_before)
+	if tutorial.visible:
+		tutorial.gate_passed()
+	_show_campfire_payoff()
+	return true
 
 
 ## "45s", "2m 05s", "1h 20m".
@@ -1412,6 +1538,24 @@ func _build_play() -> void:
 	shine.show_behind_parent = false
 	play_btn.add_child(shine)
 	play_btn.move_child(shine, 0)
+	if TSProfile.last_level <= 5:
+		var glow := Panel.new()
+		var gs := StyleBoxFlat.new()
+		gs.draw_center = false
+		gs.border_color = Color(TSUI.GOLD, 0.9)
+		gs.set_border_width_all(6)
+		gs.set_corner_radius_all(34)
+		gs.shadow_color = Color(TSUI.GOLD, 0.65)
+		gs.shadow_size = 14
+		glow.add_theme_stylebox_override("panel", gs)
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		glow.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glow.offset_left = -8.0
+		glow.offset_right = 8.0
+		glow.offset_top = -8.0
+		glow.offset_bottom = 8.0
+		play_btn.add_child(glow)
+		play_btn.move_child(glow, 0)
 	var level := TSProfile.last_level
 	var resuming := TSSession.has_saved_game and not bool(TSSession.state.get("daily", false))
 	if resuming:
@@ -1964,6 +2108,8 @@ func _fill_inbox() -> void:
 
 
 func _inbox_card(m: Dictionary) -> Control:
+	if str(m.get("id", "")) == "welcome-back-note":
+		return TSMysteryEgg.inbox_card(func(): TSUI.conceal(_inbox["root"]))
 	var card := TSUI.card(TSUI.PAPER, 22, 14, 2)
 	var v := TSUI.vbox(8)
 	card.add_child(v)
@@ -2983,7 +3129,9 @@ func _start_walkthrough() -> bool:
 	elif TSProfile.must_name():
 		_start_naming()
 	elif TSNav.first_visit_due():
-		if TSProfile.camp_callout_seen:
+		if TSProfile.part_level_of(TSProfile.CAMP_FIRE) >= 1 and not TSProfile.camp_callout_seen:
+			_show_campfire_payoff()
+		elif TSProfile.camp_callout_seen:
 			_on_to_collection()
 		else:
 			_start_camp_callout()
@@ -3021,8 +3169,7 @@ func _start_ship_story() -> void:
 		var ship: Rect2 = _world.ship_screen_rect()
 		return Rect2(_world.get_global_rect().position + ship.position, ship.size)
 	tutorial.start([
-		{"rect": spot, "text": "Our ship crash-landed on this planet! To get off it, we have to rebuild the camp and fix up the ship."},
-		{"rect": spot, "text": "Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly!"}.merged({"next": "Next"} if TSNav.first_visit_due() else {}),
+		{"rect": spot, "text": "Our ship crash-landed! Rescue critters from eggs to earn materials, rebuild your camp, and fix the ship so we can fly!", "next": "Let's Go!"},
 	])
 
 
@@ -3052,14 +3199,24 @@ func _start_camp_callout() -> void:
 	if not is_inside_tree():
 		return
 	tutorial.finished.connect(func():
+		if TSNav.first_visit_due() and TSProfile.part_level_of(TSProfile.CAMP_FIRE) < 1 and not tutorial.ended_by_skip:
+			_start_camp_callout.call_deferred()
+			return
 		TSProfile.camp_callout_seen = true
 		TSProfile.save()
 		if TSNav.first_visit_due():
-			_on_to_collection.call_deferred(), CONNECT_ONE_SHOT)
+			if TSProfile.part_level_of(TSProfile.CAMP_FIRE) >= 1:
+				_show_campfire_payoff()
+			else:
+				_on_to_collection.call_deferred()
+	, CONNECT_ONE_SHOT)
 	var plus := func() -> Rect2:
 		var at: Vector2 = _world.get_global_rect().position + _world.node_screen_position(TSProfile.CAMP_FIRE)
 		return Rect2(at - Vector2(48, 48), Vector2(96, 96))
-	tutorial.start([{"rect": plus, "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}.merged({"next": "Next"} if TSNav.first_visit_due() else {})])
+	if TSNav.first_visit_due():
+		tutorial.start([{"rect": plus, "text": "Tap + to light your campfire! You already have enough materials.", "gate": true}])
+	else:
+		tutorial.start([{"rect": plus, "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}])
 
 
 ## The first visit's last stop: the Collection, which runs its own walkthrough.
