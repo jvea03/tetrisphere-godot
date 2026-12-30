@@ -72,7 +72,7 @@ static func start() -> bool:
 	if slot < 0:
 		return false
 	done_through = slot
-	TSProfile.save()
+	TSProfile.record_quest_event("mini_game")
 	return true
 
 

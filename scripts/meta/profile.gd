@@ -1483,7 +1483,8 @@ static func start_mine_bonus() -> bool:
 		return false
 	mine_bonus_at = _now_unix()
 	mine_bonus_played += 1
-	save()
+	record_quest_event("mine_round")
+	record_quest_event("mini_game")
 	return true
 
 
@@ -3911,6 +3912,11 @@ static func claim_battle_pass_paid(tier: int) -> Dictionary:
 ##   "booster"      a booster used: a bomb, Any Piece or Rocks
 ##   "chest"        a chest opened
 ##   "login", "collection_level", "critter_spend"
+##   "mine_round"   a round of the mine's game started
+##   "trail_run"    a run along an expedition's trail started
+##   "mini_game"    either of those, or a Fireworks Show
+## "needs" hides a quest until the player has that game (_quest_open). New
+## quests go at the end: saves keep what's done by its place in the list.
 const DAILY_QUESTS := [
 	{"name": "Log in", "points": 2, "stat": "login", "target": 1},
 	{"name": "Win 1 level", "points": 3, "stat": "win", "target": 1},
@@ -3919,6 +3925,7 @@ const DAILY_QUESTS := [
 	{"name": "Complete a Daily Egg", "points": 10, "stat": "daily_puzzle", "target": 1},
 	{"name": "Open 3 chests", "points": 10, "stat": "chest", "target": 3},
 	{"name": "Send a sticker", "points": 3, "stat": "sticker", "target": 1},
+	{"name": "Play a mini game", "points": 5, "stat": "mini_game", "target": 1, "needs": "mine"},
 ]
 const WEEKLY_QUESTS := [
 	{"name": "Log in 5 days", "points": 12, "stat": "login", "target": 5},
@@ -3930,6 +3937,8 @@ const WEEKLY_QUESTS := [
 	{"name": "Win 7 levels without losing a life", "points": 30, "stat": "flawless", "target": 7},
 	{"name": "Send 5 stickers", "points": 10, "stat": "sticker", "target": 5},
 	{"name": "Win a challenge level", "points": 20, "stat": "challenge", "target": 1},
+	{"name": "Play 10 rounds in the mine", "points": 15, "stat": "mine_round", "target": 10, "needs": "mine"},
+	{"name": "Run 5 expedition trails", "points": 15, "stat": "trail_run", "target": 5, "needs": "trail"},
 ]
 ## Each new week ADDS its set; older weeks' quests stay listed for this long,
 ## within their season (a new season starts the list again).
@@ -3945,6 +3954,17 @@ static var quest_daily_claimed: Array = []
 ## weekend.
 static var quest_daily_boost: Dictionary = {}
 static var quest_weekly: Dictionary = {}
+
+
+## Whether the player has the mini game a quest asks for: the mine's (every
+## camp has the mine), or a trail, with one of the week's critters to send on an
+## expedition. Both start with the expeditions' season.
+static func _quest_open(needs: String) -> bool:
+	if needs == "":
+		return true
+	if not expeditions_open():
+		return false
+	return needs != "trail" or (TSExpeditions.out_kind() != "" or (TSExpeditions.week_set()["critters"] as Array).any(is_critter_unlocked))
 
 
 static func _quest_week_number(key: String) -> int:
@@ -4130,6 +4150,8 @@ static func _quest_rows(defs: Array, progress: Dictionary, done: Array, claimed:
 	var rows: Array = []
 	for i in defs.size():
 		var q: Dictionary = defs[i].duplicate()
+		if not done[i] and int(progress.get(q["stat"], 0)) <= 0 and not _quest_open(str(q.get("needs", ""))):
+			continue
 		q["progress"] = mini(int(progress.get(q["stat"], 0)), int(q["target"]))
 		q["done"] = bool(done[i])
 		q["claimed"] = bool(claimed[i])
