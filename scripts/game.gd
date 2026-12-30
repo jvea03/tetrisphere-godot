@@ -1948,8 +1948,9 @@ func _show_aim() -> void:
 
 
 # -- a miss's X ------------------------------------------------------------------------
-# A drop that won't match shows its footprint grey, with an X over it.
+# A drop that won't match shows its footprint grey, with a red X over it.
 const MISS_GREY := Color(0.62, 0.6, 0.64)
+const MISS_RED := Color(0.96, 0.27, 0.32)
 var _miss_x: Control
 var _miss_x_cols: Array = []
 var _miss_x_on := false   # the aim is a miss: the X shows whenever nothing covers it
@@ -1965,19 +1966,9 @@ func _show_miss_x(cols: Array) -> void:
 		_miss_x.draw.connect(func() -> void:
 			var r := _miss_x.size.x * 0.5
 			var c := _miss_x.size * 0.5
-			# A free miss (levels 1-5, and the first misses on 6/7/12/15) is a
-			# soft dashed ring, not a white X that reads as "wrong" or "close".
-			if _miss_is_free():
-				var ring_r := r * 0.62
-				_miss_x.draw_circle(c, ring_r, Color(1.0, 0.97, 0.92, 0.22), true, -1.0, true)
-				for k in 8:
-					var a0 := TAU * float(k) / 8.0 + 0.10
-					var a1 := TAU * (float(k) + 0.62) / 8.0
-					_miss_x.draw_arc(c, ring_r, a0, a1, 10, Color(TSToon.INK, 0.50), r * 0.16, true)
-					_miss_x.draw_arc(c, ring_r, a0, a1, 10, Color(1.0, 0.96, 0.88, 0.92), r * 0.09, true)
-				return
-			# Two rounded strokes, white and inked, over a soft shadow.
-			for layer in [[Vector2(0, r * 0.08), Color(TSToon.INK, 0.18), 0.4], [Vector2.ZERO, Color(TSToon.INK, 0.6), 0.36], [Vector2.ZERO, Color(1, 1, 1, 0.8), 0.22]]:
+			# Two rounded strokes, red with an inked edge, over a soft shadow: the
+			# same on every level, whether or not the miss would cost a heart.
+			for layer in [[Vector2(0, r * 0.08), Color(TSToon.INK, 0.18), 0.4], [Vector2.ZERO, Color(TSToon.INK, 0.95), 0.42], [Vector2.ZERO, MISS_RED, 0.27]]:
 				var off: Vector2 = layer[0]
 				var w: float = r * float(layer[2])
 				for d in [Vector2(1, 1), Vector2(1, -1)]:
