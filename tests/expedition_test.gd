@@ -157,6 +157,19 @@ func _ready() -> void:
 	_check("the fifth again, for its five-level pay", int(TSExpeditions.run("coins")["level"]) == TSExpeditions.LEVELS)
 	TSProfile.expedition_runs["coins"]["end"] = 0
 	_check("and it pays again", TSExpeditions.collect("coins") == TSProfile.boost_earned_coins(TSExpeditions.reward("coins", TSExpeditions.LEVELS)) and TSProfile.coin_count > coins_before and TSExpeditions.next_level("coins") == TSExpeditions.LEVELS)
+	# Any level brought home can go again, for its own pay, and keeps the rest open.
+	TSProfile.expedition_done["coins"] = 2
+	_check("levels 1 to 3 are open, 4 isn't", TSExpeditions.is_level_open("coins", 1) and TSExpeditions.is_level_open("coins", 3) and not TSExpeditions.is_level_open("coins", 4) and TSExpeditions.send_block("coins", [a], 4) == "level" and not TSExpeditions.send("coins", [a], 4))
+	for again in 2:
+		_check("level 1 goes again", TSExpeditions.send("coins", [a], 1) and int(TSExpeditions.run("coins")["level"]) == 1)
+		TSProfile.expedition_runs["coins"]["end"] = 0
+		_check("for level 1's pay, and level 3 is still next", TSExpeditions.collect("coins") == TSProfile.boost_earned_coins(TSExpeditions.reward("coins", 1)) and TSExpeditions.next_level("coins") == 3)
+	for c: int in crew:
+		TSProfile.critter_level[c] = 2
+	_check("nobody at Lv 3: level 2 is offered, and a team is ready", TSExpeditions.best_level("coins") == 2 and TSExpeditions.any_ready())
+	for c: int in crew:
+		TSProfile.critter_level[c] = 6
+	TSProfile.expedition_done["coins"] = TSExpeditions.LEVELS
 	TSProfile.expedition_week -= 1   # as if last week's
 	_check("a new week starts it over at level 1", TSExpeditions.next_level("coins") == 1 and not TSExpeditions.all_done("coins"))
 	# One that set out last week still pays, but doesn't count toward this week.
@@ -235,10 +248,20 @@ func _ready() -> void:
 	for c in home._expeditions._team.duplicate():
 		(home._expeditions._tile(c, 1) as Button).pressed.emit()
 	_check("everyone can be taken off the team, and stays off", home._expeditions._team.is_empty() and home._expeditions._send.disabled)
+	TSProfile.expedition_done["coins"] = 2
 	home._expeditions._pick("coins")
+	_check("the card offers the highest level open", home._expeditions._level == 3)
+	(home._expeditions._level_button(1, false, true, true) as Button).pressed.emit()
+	_check("tapping a finished level picks it, with a team", home._expeditions._level == 1 and not home._expeditions._team.is_empty() and not home._expeditions._send.disabled)
+	_check("a level not open can't be tapped", (home._expeditions._level_button(5, false, false, true) as Button).disabled)
+	TSLang.apply("es")
+	home._expeditions._open_info()
+	var info: String = home._expeditions._info_text.text
+	TSLang.apply("en")
+	_check("the info sheet is all in Spanish", info.contains("Completa un nivel") and info.contains("Mientras un equipo") and info.contains("Envía hasta"))
 	var sent: bool = home._expeditions._team.size() > 0
 	home._expeditions._on_send()
-	_check("Send sends the picked team", sent and TSExpeditions.is_out("coins"))
+	_check("Send sends the picked team", sent and TSExpeditions.is_out("coins") and int(TSExpeditions.run("coins")["level"]) == 1)
 	TSProfile.expedition_runs["materials"] = TSProfile.expedition_runs["coins"]
 	TSProfile.expedition_runs.erase("coins")
 	home._expeditions.close_card()

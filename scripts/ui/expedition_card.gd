@@ -26,6 +26,7 @@ var _trail_line: Label
 var _trail_again := 0         # ticks msec: the next run waits till then
 var _body: VBoxContainer
 var _kind := "coins"
+var _level := 0          # the level picked, of those open; 0: the card's own pick
 var _team: Array = []
 var _auto_team := true   # _team is the card's own pick, not yet changed by the player
 var _state := ""             # what the body shows, so the tick rebuilds it only when that changes
@@ -92,7 +93,7 @@ func open(kind := "") -> void:
 				rank = 3
 			elif TSExpeditions.is_out(k):
 				rank = 2
-			elif TSExpeditions.is_open(k) and not TSExpeditions.eligible(TSExpeditions.next_level(k)).is_empty():
+			elif TSExpeditions.is_open(k) and not TSExpeditions.eligible(TSExpeditions.best_level(k)).is_empty():
 				rank = 1
 			if rank > best:
 				best = rank
@@ -106,8 +107,9 @@ func close_card() -> void:
 	TSUI.conceal(_d["root"])
 
 
-## The next view picks a team by itself -- until the player changes it.
+## The next view picks a level and a team by itself -- until the player changes them.
 func _reset_team() -> void:
+	_level = 0
 	_team = []
 	_auto_team = true
 
@@ -192,11 +194,13 @@ func _fill() -> void:
 		return
 	var kind := _kind
 	var done := TSExpeditions.levels_done(kind)
-	var level := mini(TSExpeditions.next_level(kind), TSExpeditions.LEVELS)
+	if not TSExpeditions.is_level_open(kind, _level):
+		_level = TSExpeditions.best_level(kind)
+	var level := _level
 	var out := TSExpeditions.is_out(kind)
 	if out:
 		level = int(TSExpeditions.run(kind)["level"])
-	# The expedition: its picture, name, level pips and what it pays.
+	# The expedition: its picture, name, levels to pick from and what it pays.
 	var head := TSUI.hbox(16)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	_body.add_child(head)
@@ -209,13 +213,10 @@ func _fill() -> void:
 	hv.add_child(TSUI.label(str(TSExpeditions.NAMES[kind]), 32))
 	var pips := TSUI.hbox(6)
 	hv.add_child(pips)
-	for n in TSExpeditions.LEVELS:
-		var pip := Panel.new()
-		pip.custom_minimum_size = Vector2(30, 14)
-		var col := TSUI.MINT if n < done else (TSUI.BUTTER if n == level - 1 else TSUI.GREY)
-		pip.add_theme_stylebox_override("panel", TSUI.sb(col, 99, 2, 0, 0))
-		pips.add_child(pip)
-	pips.add_child(TSUI.label("Lv %d" % level if not TSExpeditions.all_done(kind) else "Lv %d again!" % level, 22, TSUI.MUTED))
+	var can_pick := not out and TSExpeditions.is_open(kind)
+	for n in range(1, TSExpeditions.LEVELS + 1):
+		pips.add_child(_level_button(n, n == level, n <= done, can_pick))
+	pips.add_child(TSUI.label(("Lv %d again!" if level <= done else "Lv %d") % level, 22, TSUI.MUTED))
 	if kind == "fuel" and not TSExpeditions.is_open(kind) and not out:
 		_body.add_child(TSUI.wrap(TSUI.label("Build the Fuel Tank by the ship first -- it's one of your camp's first spots. Then dig for the fuel your ship needs this season.", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER), 560))
 		return
@@ -240,6 +241,35 @@ func _fill() -> void:
 		_busy_view(TSExpeditions.out_kind())
 	else:
 		_pick_view(kind, level)
+
+
+## A level to pick: mint once brought home (it can go again), butter for the
+## next one, a padlock on those not open yet, and a green ring on the one picked.
+func _level_button(n: int, picked: bool, done: bool, can_pick: bool) -> Button:
+	var open_now := done or TSExpeditions.is_level_open(_kind, n)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(54, 54)
+	b.focus_mode = Control.FOCUS_NONE
+	var face := TSUI.sb(TSUI.MINT if done else (TSUI.BUTTER if open_now else TSUI.GREY), 99, 6 if picked else 2, 0, 0)
+	if picked:
+		face.border_color = Color(0.3, 0.7, 0.36)
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, face)
+	var mark: Control = TSUI.label(str(n), 26, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER) if open_now else TSIcon.make("lock", 26)
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	middle.add_child(mark)
+	b.add_child(middle)
+	b.disabled = not (open_now and can_pick)
+	b.pressed.connect(func() -> void:
+		TSSfx.play("tap")
+		if n != _level:
+			_reset_team()
+			_level = n
+			_fill())
+	return b
 
 
 ## Not open yet: a padlocked flag, when they open, and what they'll bring.
@@ -452,12 +482,12 @@ func _update_send(level: int) -> void:
 		_time_label.text = "Pick who goes" if not TSExpeditions.eligible(level).is_empty() else "No %s critters at Lv %d free this week" % [str(TSExpeditions.week_set()["name"]), level]
 	else:
 		_time_label.text = "Takes %s" % _dur(TSExpeditions.duration(level, _team))
-	_send.disabled = TSExpeditions.send_block(_kind, _team) != ""
+	_send.disabled = TSExpeditions.send_block(_kind, _team, _level) != ""
 	TSUI.restyle(_send, TSUI.GREEN if not _send.disabled else TSUI.GREY)
 
 
 func _on_send() -> void:
-	if not TSExpeditions.send(_kind, _team):
+	if not TSExpeditions.send(_kind, _team, _level):
 		return
 	TSSfx.play("upgrade")
 	_reset_team()
@@ -532,11 +562,11 @@ func _pill(color: Color, px: int) -> Label:
 ## How expeditions work: this week's set, who can go, and the trail.
 func _open_info() -> void:
 	var s := TSExpeditions.week_set()
-	var level := mini(TSExpeditions.next_level(_kind), TSExpeditions.LEVELS)
+	var level := maxi(_level, 1)
 	_info_text.text = "\n\n".join([
-		TSLang.t("Send up to %d %s critters at Lv %d or higher. More critters, and higher levels, get back sooner.") % [TSExpeditions.MAX_TEAM, str(s["name"]), level],
-		TSLang.t("Levels 1 to %d go once a week. After that, level %d can go again and again.") % [TSExpeditions.LEVELS - 1, TSExpeditions.LEVELS],
-		TSLang.t("While a team is out, tap the trail to run along with it: jump the rocks and logs, pick up what it's out for, and make it to the finish line in 30 seconds. It gets harder as you go! %d runs every 4 hours.") % TSExpeditions.TRAIL_ROUNDS,
+		TSLang.t("Send up to %d %s critters at Lv %d or higher. More critters, and higher levels, get back sooner." % [TSExpeditions.MAX_TEAM, str(s["name"]), level]),
+		TSLang.t("Finish a level to open the next one. Tap any level you've finished to send a team again, as often as you like. Levels start over each week."),
+		TSLang.t("While a team is out, tap the trail to run along with it: jump the rocks and logs, pick up what it's out for, and make it to the finish line in 30 seconds. It gets harder as you go! %d runs every 4 hours." % TSExpeditions.TRAIL_ROUNDS),
 	])
 	TSSfx.play("tap")
 	TSUI.reveal(_info["root"], _info["panel"])

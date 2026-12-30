@@ -7,8 +7,8 @@ extends RefCounted
 ## Each week (starting Wednesday, local midnight) one Collection set
 ## (TSSets.SETS, in turn) is the week's team: only its critters can go. There
 ## are three expeditions -- coins, materials and fuel -- each with LEVELS
-## levels, run in order, each paying more than the last: levels 1 to 4 once a
-## week, the last as often as a team can go.
+## levels, each paying more than the last. Bringing one home opens the next, and
+## any level open can go again, as often as a team can be sent, for the same pay.
 ## A level needs critters at least that level. Up to MAX_TEAM go together, and
 ## the expedition comes back sooner (speed()):
 ## - each critter after the first adds CRITTER_SPEED,
@@ -85,14 +85,28 @@ static func levels_done(kind: String) -> int:
 	return clampi(int(TSProfile.expedition_done.get(kind, 0)), 0, LEVELS)
 
 
-## The level to send next (1..LEVELS). Once all are done the last one goes
-## again, as often as a team can be sent (until the week starts over).
+## The highest level open (1..LEVELS): the one after the last brought home.
+## Every level up to it can be sent, again and again, until the week starts over.
 static func next_level(kind: String) -> int:
 	return mini(levels_done(kind) + 1, LEVELS)
 
 
 static func all_done(kind: String) -> bool:
 	return levels_done(kind) >= LEVELS
+
+
+static func is_level_open(kind: String, level: int) -> bool:
+	return level >= 1 and level <= next_level(kind)
+
+
+## The level to offer first: the highest one open that a critter can go on now
+## (the highest open, if none can go at all).
+static func best_level(kind: String) -> int:
+	var top := next_level(kind)
+	for level in range(top, 0, -1):
+		if not eligible(level).is_empty():
+			return level
+	return top
 
 
 ## The expedition out now: {level, critters, start, end, week}, or {}.
@@ -131,13 +145,13 @@ static func any_back() -> bool:
 	return false
 
 
-## Any expedition that could be sent now: not out, levels left, and a
-## critter able to go.
+## Any expedition that could be sent now: none out, and a critter able to go
+## on a level that's open.
 static func any_ready() -> bool:
 	if out_kind() != "":
 		return false
 	for k: String in KINDS:
-		if is_open(k) and not is_out(k) and not eligible(next_level(k)).is_empty():
+		if is_open(k) and not is_out(k) and not eligible(best_level(k)).is_empty():
 			return true
 	return false
 
@@ -228,9 +242,9 @@ static func is_open(kind: String) -> bool:
 	return kind != "fuel" or TSProfile.is_part_fixed(TSProfile.CAMP_FUEL_TANK)
 
 
-## Why the team can't go: "" if it can, else "season" (not open till next season), "tank" (no Fuel Tank yet), "out",
+## Why the team can't go on level `level` (0: the highest open): "" if it can, else "level" (not open yet), "season" (not open till next season), "tank" (no Fuel Tank yet), "out",
 ## "empty", "team" (too many) or "critter" (one can't go).
-static func send_block(kind: String, team: Array) -> String:
+static func send_block(kind: String, team: Array, level := 0) -> String:
 	if not TSProfile.expeditions_open():
 		return "season"
 	if not is_open(kind):
@@ -243,18 +257,22 @@ static func send_block(kind: String, team: Array) -> String:
 		return "empty"
 	if team.size() > MAX_TEAM:
 		return "team"
-	var level := next_level(kind)
+	if level == 0:
+		level = next_level(kind)
+	if not is_level_open(kind, level):
+		return "level"
 	for c in team:
 		if not (week_set()["critters"] as Array).has(int(c)) or block(int(c), level) != "":
 			return "critter"
 	return ""
 
 
-## Sends the team off on the expedition's next level.
-static func send(kind: String, team: Array) -> bool:
-	if send_block(kind, team) != "":
+## Sends the team off on one of the expedition's open levels (0: the highest).
+static func send(kind: String, team: Array, level := 0) -> bool:
+	if send_block(kind, team, level) != "":
 		return false
-	var level := next_level(kind)
+	if level == 0:
+		level = next_level(kind)
 	var now := TSProfile._now_unix()
 	var ids: Array = team.map(func(c: Variant) -> int: return int(c))
 	TSProfile.expedition_runs[kind] = {"level": level, "critters": ids, "start": now, "end": now + duration(level, ids), "week": week_index()}

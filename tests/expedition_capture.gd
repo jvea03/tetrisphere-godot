@@ -29,6 +29,10 @@ func _ready() -> void:
 	var card: TSExpeditionCard = _home._expeditions
 	card.open("materials")
 	await _save("pick")
+	TSProfile.expedition_done = {"materials": 2}
+	card.open("materials")
+	(card._level_button(1, false, true, true) as Button).pressed.emit()
+	await _save("again")
 	TSExpeditions.send("coins", crew.slice(0, 3))
 	card.open("materials")
 	await _save("busy")

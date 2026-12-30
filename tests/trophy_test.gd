@@ -17,6 +17,7 @@ func _check(label: String, cond: bool) -> void:
 func _ready() -> void:
 	TSProfile.use_test_profile(60)
 	TSProfile.planet_theme = "christmas"
+	TSProfile.planet_season = 2   # whatever today's season
 	TSProfile.planet_number = 3
 	TSProfile.season_trophies = []
 	TSProfile.season_complete_pending = {}
