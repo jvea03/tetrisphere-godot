@@ -117,6 +117,20 @@ static func draw(s: TSShipScene, ci: CanvasItem, theme: String, part: int, lv: i
 	ci.draw_set_transform(-off)
 
 
+## A flame standing at (0, 0), `w` to each side at its widest: round at the
+## foot, drawn up to a tip that sways and licks.
+static func flame(s: TSShipScene, ci: CanvasItem, w: float, h: float, color: Color, outline := true) -> void:
+	var tall := h * (1.0 + 0.1 * sin(s._t * 11.0))
+	var pts: Array = []
+	for j in 25:
+		var a := PI * 0.5 + TAU * float(j) / 24.0
+		var up := (1.0 - sin(a)) * 0.5   # 0 at the foot, 1 at the tip
+		var wide := cos(a) * w * pow(1.0 - up, 0.55) * 1.35
+		pts.append(Vector2(wide + sin(s._t * 7.0 + up * 3.0) * w * 0.3 * up * up, 6.0 - up * tall))
+	pts.pop_back()   # the last is the first again
+	s._blob(ci, pts, color, outline)
+
+
 ## The card's icon for a spot on a planet with sites (unit square, TSIcon's helpers).
 static func icon(ic: TSIcon, theme: String, part: int, broken: bool) -> void:
 	match theme:

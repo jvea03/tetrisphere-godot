@@ -180,5 +180,5 @@ Yay! | ¡Yupi! | Youpi!
 I'm free! | ¡Soy libre! | Libre!
 Thanks! | ¡Gracias! | Merci!
 # The first tutorial, over the ball
-Tap | Toca | Touche
-2× tap | 2 toques | 2 touches
+Tap the glowing spot | Toca donde brilla | Touche l'endroit qui brille
+Double-tap to drop it! | ¡Toca dos veces para soltarla! | Touche deux fois pour la lâcher!

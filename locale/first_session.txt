@@ -3,8 +3,8 @@
 # were machine-translated and have not been reviewed by a native speaker.
 # Device locales: fil/tl -> tl, es* -> es, pt* -> pt_BR, id/in -> id, hi* -> hi, anything else -> en.
 keys,en,es,pt_BR,tl,id,hi
-TUT_AIM,Tap,Toca,Toque,I-tap,Ketuk,टैप
-TUT_DROP,2× tap,2 toques,2 toques,2 tap,2 ketuk,2 टैप
+TUT_AIM,Tap the glowing spot,Toca donde brilla,Toque onde brilha,I-tap ang kumikinang,Ketuk yang bersinar,चमकती जगह पर टैप करें
+TUT_DROP,Double-tap to drop it!,¡Toca dos veces para soltarla!,Toque duas vezes para soltar!,I-double tap para ihulog!,Ketuk dua kali untuk menjatuhkan!,गिराने के लिए दो बार टैप करें!
 TUT_NICE,Nice!,¡Bien!,Boa!,Ayos!,Bagus!,बढ़िया!
 TUT_SKIP,Skip,Saltar,Pular,Laktawan,Lewati,छोड़ें
 TUT_NEXT,Next,Siguiente,Próximo,Susunod,Lanjut,आगे

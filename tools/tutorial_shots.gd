@@ -103,7 +103,10 @@ func _show(path: String, name: String, most: int) -> void:
 			if _out != "":
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(_out.path_join("t%02d_%s_%d.png" % [_n, name, index]))
-			if tut.steps[index].has("action"):
+			if tut.on_step("aim"):   # level 1: a real tap where the arrow points
+				inst._tap(inst._pointer.position + Vector2(0.0, 50.0))
+				print("   a tap on the glow aims there: %s" % ("yes" if not tut.on_step("aim") else "BAD no"))
+			elif tut.steps[index].has("action"):
 				tut._finish()
 			else:
 				tut._advance()

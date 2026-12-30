@@ -42,16 +42,16 @@ func _run() -> void:
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
 	_check("it goes into every exported build", TSLocale.CSV_PATH.ends_with(".txt") and presets.count("\ninclude_filter=") == 3 and presets.count("locale/*.txt") == 3)
 	var samples := [
-		["en_US", "en", "Tap"],
-		["fil_PH", "tl", "I-tap"],
-		["tl", "tl", "I-tap"],
-		["es_MX", "es", "Toca"],
-		["pt_BR", "pt_BR", "Toque"],
-		["pt_PT", "pt_BR", "Toque"],
-		["id_ID", "id", "Ketuk"],
-		["in", "id", "Ketuk"],
-		["hi_IN", "hi", "टैप"],
-		["fr_FR", "en", "Tap"],
+		["en_US", "en", "Tap the glowing spot"],
+		["fil_PH", "tl", "I-tap ang kumikinang"],
+		["tl", "tl", "I-tap ang kumikinang"],
+		["es_MX", "es", "Toca donde brilla"],
+		["pt_BR", "pt_BR", "Toque onde brilha"],
+		["pt_PT", "pt_BR", "Toque onde brilha"],
+		["id_ID", "id", "Ketuk yang bersinar"],
+		["in", "id", "Ketuk yang bersinar"],
+		["hi_IN", "hi", "चमकती जगह पर टैप करें"],
+		["fr_FR", "en", "Tap the glowing spot"],
 	]
 	for sample in samples:
 		var matched: String = TSLocale.match_locale(sample[0])

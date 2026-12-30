@@ -473,6 +473,7 @@ const EDGE_INSET := 44.0        # how far inside node_area an edge arrow sits
 ## Home turns the nodes on (once the camp is open to the player) and says
 ## which part of the screen its menus leave open, in this control's space.
 var nodes_enabled := false
+var nodes_hushed := false       # the nodes hidden and untappable for a moment (the first campfire just lit)
 var node_area := Rect2()
 var _nodes: Control             # the build nodes and edge arrows, over the world
 var _node_hits: Array = []      # [rect, part] for the nodes drawn last frame
@@ -1082,6 +1083,8 @@ func refresh_parts() -> void:
 func _draw_nodes() -> void:
 	_node_hits.clear()
 	_edge_hits.clear()
+	if nodes_hushed:
+		return
 	var area := _area()
 	var inner := area.grow(-NODE_R - 6.0)
 	# The mine under the ship, whenever the nodes are out.

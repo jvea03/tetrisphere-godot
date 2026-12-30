@@ -757,6 +757,7 @@ func _show_campfire_payoff() -> void:
 	if not is_inside_tree() or _campfire_payoff != null:
 		return
 	_world.refresh_parts()
+	_world.nodes_hushed = true   # the fire in plain view: its next + would sit right on it
 	if play_btn != null and play_btn.get_parent() != null:
 		play_btn.get_parent().visible = false
 	var toast := TSUI.card(TSUI.PAPER, 24, 16, 4)
@@ -1065,8 +1066,10 @@ func _first_campfire_tap(i: int) -> bool:
 	if TSProfile.part_build_block(i) != "":
 		return false
 	var camp_before := TSProfile.camp_level()
+	var before := TSProfile.coin_count
 	if not TSProfile.improve_part(i):
 		return false
+	coin_pill.spend(before, TSProfile.coin_count)
 	_refresh_materials()
 	_built(i, camp_before)
 	if tutorial.visible:

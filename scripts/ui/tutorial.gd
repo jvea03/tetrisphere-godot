@@ -40,6 +40,7 @@ var _caption: PanelContainer
 var _text: Label
 var _next: Button
 var _skip: Button
+var _buttons: HBoxContainer
 var _glyph_row: Control
 var _glyph: FingerGlyph
 
@@ -65,7 +66,7 @@ func _init() -> void:
 	_glyph_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_glyph_row)
 	_glyph = FingerGlyph.new()
-	_glyph.custom_minimum_size = Vector2(88, 88)
+	_glyph.custom_minimum_size = Vector2(130, 118)
 	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_glyph_row.add_child(_glyph)
 	_glyph_row.visible = false
@@ -74,6 +75,7 @@ func _init() -> void:
 	var row := TSUI.hbox(12)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(row)
+	_buttons = row
 	# Wide enough for the translated Skip / Next / Got it (the English words are shorter).
 	_skip = TSUI.button("Skip", TSUI.GREY, 22, Vector2(200, 56), 4)
 	_next = TSUI.button("Next", TSUI.PINK, 22, Vector2(200, 56), 4)
@@ -173,9 +175,12 @@ func _show_step() -> void:
 	var english := str(step["text"])
 	_text.text = _spoken(key if key != "" else english, english)
 	_glyph.kind = str(step.get("icon", ""))
-	_glyph_row.visible = _glyph.kind != ""
-	if _glyph.kind != "":
-		_glyph.queue_redraw()
+	var hands_on := _glyph.kind != ""   # a hand over one short line, big and centred
+	_glyph_row.visible = hands_on
+	_glyph.restart()
+	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if hands_on else HORIZONTAL_ALIGNMENT_LEFT
+	_text.add_theme_font_size_override("font_size", 34 if hands_on else 26)
+	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER if hands_on else BoxContainer.ALIGNMENT_END
 	var next_raw := str(step.get("next", ""))
 	var next_key := next_raw
 	var next_en := next_raw
@@ -191,11 +196,14 @@ func _show_step() -> void:
 	var gated: bool = step.get("gate", false)
 	_next.visible = not gated
 	_skip.visible = not gated and not step.has("action") and step_index < steps.size() - 1   # on the last card "Got it!" is all there is
+	_buttons.visible = _next.visible or _skip.visible   # none yet: no empty space for them
 	if gated:
 		var shown := step_index
 		get_tree().create_timer(GATE_SKIP_SECONDS).timeout.connect(func():
 			if visible and step_index == shown and steps[step_index].get("gate", false):
-				_skip.visible = true)
+				_skip.visible = true
+				_buttons.visible = true
+				_place())
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if gated else Control.MOUSE_FILTER_STOP
 	for m in _masks:
 		m.mouse_filter = Control.MOUSE_FILTER_STOP if gated else Control.MOUSE_FILTER_IGNORE
@@ -257,21 +265,54 @@ func _on_resized() -> void:
 			_place()
 
 
-## A fingertip and one ring ("tap") or two ("double"), drawn in the caption.
+## A cartoon hand tapping once ("tap") or twice ("double"), over and over: it
+## dips, and a ring spreads from the fingertip at each tap.
 class FingerGlyph extends Control:
+	const LOOP := 1.7
+	const DIP := 0.24         # one tap, down and up
+	const RING := 0.55        # how long its ring spreads
+	const SECOND := 0.32      # the second tap of a double, this long after the first
+	const GLOVE := Color(1.0, 0.97, 0.9)
 	var kind := ""
+	var _t := 0.0
+
+	func restart() -> void:
+		_t = 0.0
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if kind != "" and is_visible_in_tree():
+			_t = fmod(_t + delta, LOOP)
+			queue_redraw()
 
 	func _draw() -> void:
 		if kind == "":
 			return
-		var s := size
-		if s.x < 1.0:
-			s = custom_minimum_size
-		var c := Vector2(s.x * 0.5, s.y * 0.62)
-		draw_circle(c, 16.0, TSUI.PINK)
-		draw_arc(c, 16.0, 0.0, TAU, 24, TSUI.INK, 3.5, true)
-		# A short stem so it reads as a finger, not a dot.
-		draw_line(c + Vector2(-6, -4), c + Vector2(-8, -28), TSUI.INK, 7.0, true)
-		var rings := 2 if kind == "double" else 1
-		for i in rings:
-			draw_arc(c, 28.0 + float(i) * 12.0, -2.4, 0.8, 18, TSUI.SKY.darkened(0.15), 3.5, true)
+		var tip := Vector2(size.x * 0.42, 34.0)
+		var up := 1.0   # 1 lifted, 0 touching
+		var taps := [0.35, 0.35 + SECOND] if kind == "double" else [0.35]
+		for at: float in taps:
+			var since := _t - at
+			if absf(since) < DIP * 0.5:
+				up = minf(up, absf(since) / (DIP * 0.5))
+			if since >= 0.0 and since < RING:
+				var k := since / RING
+				draw_arc(tip, 12.0 + 20.0 * k, 0.0, TAU, 32, Color(TSUI.SKY.darkened(0.2), 1.0 - k), 5.0, true)
+		draw_set_transform(tip + Vector2(3.0, 12.0) * up, -0.22)
+		for ink: bool in [true, false]:   # the outline first, then the glove inside it
+			var w := 4.0 if ink else 0.0
+			var c := TSUI.INK if ink else GLOVE
+			_bar(Vector2(0, 8), Vector2(0, 46), 9.0 + w, c)       # the pointing finger
+			_bar(Vector2(-14, 44), Vector2(-4, 58), 7.5 + w, c)   # the thumb
+			_bar(Vector2(4, 50), Vector2(29, 50), 13.0 + w, c)    # the palm
+			_bar(Vector2(8, 58), Vector2(26, 58), 13.0 + w, c)
+		for x: float in [12.0, 24.0]:   # the folded fingers
+			draw_line(Vector2(x, 40), Vector2(x, 51), TSUI.INK, 3.0, true)
+		_bar(Vector2(4, 74), Vector2(30, 74), 10.0, TSUI.INK)     # the cuff
+		_bar(Vector2(4, 74), Vector2(30, 74), 6.0, TSUI.PINK)
+
+	## A thick line with round ends.
+	func _bar(a: Vector2, b: Vector2, r: float, c: Color) -> void:
+		draw_line(a, b, c, r * 2.0, true)
+		draw_circle(a, r, c, true, -1.0, true)
+		draw_circle(b, r, c, true, -1.0, true)

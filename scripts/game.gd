@@ -5192,12 +5192,16 @@ func _start_tutorial() -> void:
 		return
 	_lesson_aim = cursor
 	_lesson_glow = board.match_preview(current_offsets(), cursor, cur_type, _current_depth())
+	# The match in the middle of the view, and the held piece round the back of
+	# the egg till the first tap: beside the match it glows too, like a second target.
+	_face(_piece_centre())
+	cursor.x = board.wrap_col(cursor.x + TSBoard.COLS / 2)
+	_clamp_cursor()
 	var guard := 0
 	while _covers_lesson() and guard < 10:
 		cursor.x = board.wrap_col(cursor.x + 2)
 		_clamp_cursor()
 		guard += 1
-	_face(Vector2(_lesson_aim))
 	_snap_camera()
 	_refresh_piece()
 	_tutorial.finished.connect(func():
@@ -5207,12 +5211,12 @@ func _start_tutorial() -> void:
 		if not skipped:
 			_cheer_first_move()
 		_point_first(), CONNECT_ONE_SHOT)
-	# Icon and one short word. The glow and the arrow mark the target; the
+	# A tapping hand and one short line. The glow and the arrow mark the target; the
 	# player has to tap it, then double-tap. A cheer follows the pop and does
 	# not hold the egg.
 	_tutorial.start([
-		{"id": "aim", "gate": true, "rect": _ball_rect, "icon": "tap", "key": "TUT_AIM", "text": "Tap"},
-		{"id": "drop", "gate": true, "rect": _ball_rect, "icon": "double", "key": "TUT_DROP", "text": "2× tap"},
+		{"id": "aim", "gate": true, "rect": _ball_rect, "icon": "tap", "key": "TUT_AIM", "text": "Tap the glowing spot"},
+		{"id": "drop", "gate": true, "rect": _ball_rect, "icon": "double", "key": "TUT_DROP", "text": "Double-tap to drop it!"},
 	])
 	_refresh_piece()
 	# _snap_camera runs _process, which hides the arrow while the lesson is not

@@ -66,9 +66,9 @@ static func _sparkler_fire(s: TSShipScene, ci: CanvasItem, lv: int) -> void:
 		for j in 9:
 			var a := TAU * float(j) / 9.0
 			s._ellipse(ci, Vector2(cos(a) * 46.0, sin(a) * 12.0 + 6.0), 11.0, 7.0, TSSites.LILAC.lightened(0.3))
-	var flick := 1.0 + 0.1 * sin(s._t * 11.0)
-	s._blob(ci, [Vector2(-20, 0), Vector2(0, -50.0 * flick), Vector2(20, 0)], Color(0.86, 0.5, 1.0))
-	s._blob(ci, [Vector2(-10, 0), Vector2(0, -26.0 * flick), Vector2(10, 0)], TSSites.BUTTER, false)
+	TSSites.flame(s, ci, 24.0, 66.0, Color(0.86, 0.5, 1.0))
+	TSSites.flame(s, ci, 15.0, 42.0, Color(1.0, 0.62, 0.36), false)
+	TSSites.flame(s, ci, 8.0, 23.0, TSSites.BUTTER, false)
 	if lv >= 3:
 		for leg in [-1.0, 1.0]:
 			ci.draw_line(Vector2(leg * 48.0, 8.0), Vector2(0, -140.0), TSSites.INK, 4.0, true)

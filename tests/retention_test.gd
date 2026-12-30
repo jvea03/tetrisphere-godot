@@ -51,6 +51,28 @@ func _run() -> void:
 	home.queue_free()
 	await get_tree().process_frame
 
+	# The first visit: one tap lights the campfire, and nothing covers it.
+	TSProfile.collection_gift_claimed = false
+	TSProfile.collection_tutorial_seen = false
+	TSProfile.camp_callout_seen = false
+	TSProfile.unlock_floor = 0
+	TSProfile.part_level[TSProfile.CAMP_FIRE] = 0
+	var camp: Control = load("res://scenes/home.tscn").instantiate()
+	add_child(camp)
+	for _i in 8:
+		await get_tree().process_frame
+	camp._open_part(TSProfile.CAMP_FIRE)
+	for _i in 3:
+		await get_tree().process_frame
+	_check("one tap lights the first campfire", TSNav.first_visit_due() and TSProfile.part_level_of(TSProfile.CAMP_FIRE) == 1 and camp._campfire_payoff != null)
+	_check("no build button over the fire, or tappable, while it is celebrated", camp._world.nodes_hushed and camp._world._node_hits.is_empty())
+	_check("the coins it cost are paid", TSProfile.coin_count < 2020)
+	camp.queue_free()
+	await get_tree().process_frame
+	TSProfile.collection_gift_claimed = true
+	TSProfile.collection_tutorial_seen = true
+	TSProfile.camp_callout_seen = true
+
 	TSProfile.last_level = 6
 	TSProfile.first_play_date = TSClock.date_string()
 	TSProfile.inbox_done = {}
