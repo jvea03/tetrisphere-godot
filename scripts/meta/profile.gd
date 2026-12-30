@@ -4667,19 +4667,22 @@ static func save() -> void:
 	_write_save(cfg)
 
 
-## Never written over in place: the new save goes to SAVE_TMP first, then the
-## old one steps aside to SAVE_BAK and the new one takes its place, so a
-## phone killing the app mid-write always leaves one whole save on disk.
 ## Debug builds' Settings > Restart Progress: the save (and its spare copies)
-## moved aside to "<save>.reset-<time>" -- kept, not deleted -- the parked
-## ball forgotten, and nothing saved again this run, so the game starts over
-## as a new player when it is next opened.
+## moved aside to "<save>.reset-<time>" -- kept, not deleted -- with the online
+## account, inbox and sticker files, the parked ball forgotten, and nothing
+## saved again this run, so the game next opens as a fresh install does. In a
+## date preview a FRESH_MARK is left, or its next run would start from a copy
+## of the real save (which isn't touched).
 static func debug_reset_progress() -> void:
 	var main := _save_file()
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
-	for path in [main, main + ".bak", main + ".tmp"]:
+	for path in [main, main + ".bak", main + ".tmp", "user://online_auth.json", "user://inbox_cache.json", "user://stickers.cfg"]:
 		if FileAccess.file_exists(path):
 			DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".reset-" + stamp))
+	if main != SAVE_PATH:
+		var mark := FileAccess.open(main + FRESH_MARK, FileAccess.WRITE)
+		if mark != null:
+			mark.close()
 	TSSession.clear()
 	persist = false
 
@@ -4696,6 +4699,9 @@ static func debug_warp(n: int) -> void:
 	save()
 
 
+## Never written over in place: the new save goes to <save>.tmp first, then the
+## old one steps aside to <save>.bak and the new one takes its place, so a
+## phone killing the app mid-write always leaves one whole save on disk.
 static func _write_save(cfg: ConfigFile) -> void:
 	var main := _save_file()
 	var tmp := main + ".tmp"
@@ -4710,15 +4716,25 @@ static func _write_save(cfg: ConfigFile) -> void:
 			dir.remove(bak.get_file())
 		dir.rename(main.get_file(), bak.get_file())
 	dir.rename(tmp.get_file(), main.get_file())
+	if main != SAVE_PATH and dir.file_exists(main.get_file() + FRESH_MARK):
+		dir.remove(main.get_file() + FRESH_MARK)   # there's a save again
+
+
+## Beside a preview save just restarted: start as a new player.
+const FRESH_MARK := ".fresh"
+
+
+## Where to read the save from, first choice first. A preview's first run
+## starts from the real save (read, never written) -- unless it was restarted.
+static func _save_paths(main: String) -> Array:
+	if main != SAVE_PATH and not FileAccess.file_exists(main) and not FileAccess.file_exists(main + FRESH_MARK):
+		return [SAVE_PATH, SAVE_PATH + ".bak"]
+	return [main, main + ".tmp", main + ".bak"]
 
 
 static func _read_save() -> ConfigFile:
 	var main := _save_file()
-	# A preview's first run starts from the real save (read, never written).
-	var paths := [main, main + ".tmp", main + ".bak"]
-	if main != SAVE_PATH and not FileAccess.file_exists(main):
-		paths = [SAVE_PATH, SAVE_PATH + ".bak"]
-	for path in paths:
+	for path in _save_paths(main):
 		if not FileAccess.file_exists(path):
 			continue
 		var cfg := ConfigFile.new()

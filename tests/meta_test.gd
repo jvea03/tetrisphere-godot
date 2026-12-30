@@ -31,6 +31,12 @@ func _ready() -> void:
 	_test_soon()
 	_test_meta_events()
 	_test_ad_rewards()
+	# A date preview starts from the real save, but not once it was restarted.
+	var pv := "user://meta_test_preview.cfg"
+	_check("a preview with no save starts from the real one", TSProfile._save_paths(pv)[0] == TSProfile.SAVE_PATH)
+	FileAccess.open(pv + TSProfile.FRESH_MARK, FileAccess.WRITE).close()
+	_check("Restart Progress: it starts fresh instead", not TSProfile._save_paths(pv).has(TSProfile.SAVE_PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(pv + TSProfile.FRESH_MARK))
 	print("")
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(0 if _failures == 0 else 1)
