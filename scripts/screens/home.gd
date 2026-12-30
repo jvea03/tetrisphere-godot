@@ -106,10 +106,11 @@ func build() -> void:
 	Online.catch_up()   # stars won offline, before the game was closed; and the inviter's news
 	if TSProfile.invite_code != "":
 		# `here`, not self: the reply can land after Home is gone (Play was tapped).
-		var here := self
+		var here: WeakRef = weakref(self)
 		Online.fetch_invited_friends(func(ok: bool) -> void:
-			if ok and Online.still_open(here):
-				here._refresh_inbox())
+			var home: Variant = here.get_ref()
+			if ok and Online.still_open(home):
+				home._refresh_inbox())
 	TSInbox.fetch(self, func() -> void:
 		_refresh_inbox()
 		TSProfile.verify_name()   # the file may rule a name out
@@ -117,10 +118,11 @@ func build() -> void:
 			_start_naming()   # asked on this visit, not the next
 		_check_update())
 	# Gifts sent to this player alone (the Firebase console).
-	var gift_home := self
+	var gift_home: WeakRef = weakref(self)
 	Online.check_gifts(func() -> void:
-		if Online.still_open(gift_home):
-			gift_home._refresh_inbox())
+		var home: Variant = gift_home.get_ref()
+		if Online.still_open(home):
+			home._refresh_inbox())
 	_check_update.call_deferred()
 	# The leaderboards: finished boards placed (prizes). Stickers wait for the
 	# player to open Ranks.
@@ -2181,18 +2183,20 @@ func _open_invite() -> void:
 	TSUI.conceal(_inbox["root"])
 	_fill_invite()
 	TSUI.reveal(_invite["root"], _invite["panel"])
-	var here := self
+	var here: WeakRef = weakref(self)
 	Online.ensure_invite_code(func(_code: String) -> void:
-		if not Online.still_open(here):
+		var home: Variant = here.get_ref()
+		if not Online.still_open(home):
 			return
-		if here._invite["root"].visible:
-			here._fill_invite()
+		if home._invite["root"].visible:
+			home._fill_invite()
 		Online.fetch_invited_friends(func(ok: bool) -> void:
-			if not ok or not Online.still_open(here):
+			var still: Variant = here.get_ref()
+			if not ok or not Online.still_open(still):
 				return
-			here._refresh_inbox()
-			if here._invite["root"].visible:
-				here._fill_invite()))
+			still._refresh_inbox()
+			if still._invite["root"].visible:
+				still._fill_invite()))
 
 
 func _close_invite() -> void:
@@ -2251,9 +2255,9 @@ func _fill_invite() -> void:
 			TSAnalytics.event("invite_copy")
 			TSSfx.play("ding")
 			copy.text = "Copied! Paste it to a friend"
-			get_tree().create_timer(2.0).timeout.connect(func() -> void:
-				if is_instance_valid(copy):
-					copy.text = "Copy Invite"))
+			var back := copy.create_tween()   # the button's own: gone with it
+			back.tween_interval(2.0)
+			back.tween_property(copy, "text", "Copy Invite", 0.0))
 		pv.add_child(copy)
 	else:
 		pv.add_child(TSUI.wrap(TSUI.label("Getting your code..." if Online.enabled() else "Go online to get your code.", 26, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
@@ -2323,20 +2327,21 @@ func _fill_invite() -> void:
 				_fill_invite()
 				return
 			enter.disabled = true
-			var here := self
+			var here: WeakRef = weakref(self)
 			Online.redeem_invite(typed, func(result: String) -> void:
-				if not Online.still_open(here):
+				var home: Variant = here.get_ref()
+				if not Online.still_open(home):
 					return
-				here._invite_note = {"ok": "", "own": "That's your own code!", "unknown": "That code wasn't found. Check it and try again.",
+				home._invite_note = {"ok": "", "own": "That's your own code!", "unknown": "That code wasn't found. Check it and try again.",
 					"used": "You've already entered a friend's code.", "new_only": "Friend codes are for new players, in their first week.",
 					"device": "A friend's code was already entered on this phone.", "unavailable": "Couldn't connect. Try again when you're online."}.get(result, "")
 				if result == "ok":
 					TSAnalytics.event("invite_redeem")
-					here._refresh_inbox()
-					TSUI.conceal(here._invite["root"])
-					here._open_inbox()   # the welcome gift waits there
+					home._refresh_inbox()
+					TSUI.conceal(home._invite["root"])
+					home._open_inbox()   # the welcome gift waits there
 				else:
-					here._fill_invite())
+					home._fill_invite())
 		enter.pressed.connect(go)
 		entry.text_submitted.connect(func(_t: String) -> void: go.call())
 	TSUI.juice(box)
@@ -2825,11 +2830,13 @@ func _build_settings() -> void:
 	restore.pressed.connect(func():
 		restore.disabled = true
 		restore.text = "Restoring..."
+		var asked: WeakRef = weakref(restore)
 		Billing.restore_finished.connect(func(restored: Array):
-			if not is_instance_valid(restore):
+			var b := asked.get_ref() as Button
+			if b == null:
 				return
-			restore.disabled = false
-			restore.text = "Restored: No Ads Pass" if Billing.NO_ADS in restored else ("No Ads Pass already active" if TSProfile.no_ads else "Nothing to restore"), CONNECT_ONE_SHOT)
+			b.disabled = false
+			b.text = "Restored: No Ads Pass" if Billing.NO_ADS in restored else ("No Ads Pass already active" if TSProfile.no_ads else "Nothing to restore"), CONNECT_ONE_SHOT)
 		Billing.restore_purchases())
 	# The privacy policy, opened in the phone's browser (Play wants it
 	# reachable from inside the app as well as from the store listing).

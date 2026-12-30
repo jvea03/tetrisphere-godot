@@ -2225,6 +2225,7 @@ func _make_fireworks() -> void:
 const SHOOTING_STARS := 24   # over the whole world: one in view every couple of seconds
 const SHOOT_SECONDS := 1.3
 const SHOOT_PATH := Vector2(420.0, 1000.0)
+const SHOOT_SMALLEST := 1.5   # smaller, far down the map, the engine can't fill it (an error)
 const SHOOT_GOLD := Color(1.0, 0.82, 0.3)
 func _draw_shooting_stars() -> void:
 	var ci := _shooting
@@ -2261,13 +2262,18 @@ func _star_hash(n: int, salt: float) -> float:
 	return fposmod(sin(float(n) * 127.1 + salt * 311.7) * 43758.5453, 1.0)
 
 
-## A five-pointed star: gold with an ink rim, or bare and bright at night.
-func _shooting_star(ci: CanvasItem, at: Vector2, r: float, turn: float, night: bool) -> void:
-	if r < 0.6:
-		return
+static func _star_shape(at: Vector2, r: float, turn: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for k in 10:
 		pts.append(at + Vector2.from_angle(turn + TAU * k / 10.0) * (r if k % 2 == 0 else r * 0.5))
+	return pts
+
+
+## A five-pointed star: gold with an ink rim, or bare and bright at night.
+func _shooting_star(ci: CanvasItem, at: Vector2, r: float, turn: float, night: bool) -> void:
+	if r < SHOOT_SMALLEST:
+		return
+	var pts := _star_shape(at, r, turn)
 	ci.draw_colored_polygon(pts, SHOOT_GOLD.lightened(0.25) if night else SHOOT_GOLD)
 	pts.append(pts[0])
 	if not night:

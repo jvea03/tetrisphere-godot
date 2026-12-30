@@ -100,8 +100,10 @@ static func show_player(parent: Control, entry: Dictionary, changed: Callable) -
 			for other: Button in buttons:
 				other.disabled = true
 			status.text = "Sending..."
+			var line: WeakRef = weakref(status)
 			Online.send_sticker(str(entry.get("uid", "")), id, func(ok: bool) -> void:
-				if not is_instance_valid(status):
+				var said := line.get_ref() as Label
+				if said == null:
 					return
 				if ok:
 					# Sticker quests (daily, weekly, the 7-day event) count each player once a
@@ -110,10 +112,10 @@ static func show_player(parent: Control, entry: Dictionary, changed: Callable) -
 					if not _counted.has(key):
 						_counted[key] = true
 						TSProfile.record_quest_event("sticker")
-					status.text = "Sent \"%s\" to %s!" % [TSStickers.sticker_name(id), entry["name"]]
+					said.text = "Sent \"%s\" to %s!" % [TSStickers.sticker_name(id), entry["name"]]
 					TSSfx.play("pop1")
 				else:
-					status.text = "Couldn't send it. Check your connection."
+					said.text = "Couldn't send it. Check your connection."
 					for other: Button in buttons:
 						other.disabled = false))
 		grid.add_child(b)

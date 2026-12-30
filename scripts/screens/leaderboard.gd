@@ -543,15 +543,16 @@ func _send_sticker(id: String, from_face: Control, row: Control, entry: Dictiona
 	var now := int(TSClock.now())
 	_note_sent(uid, now)
 	var who := str(entry["name"])
-	var here := self
+	var here: WeakRef = weakref(self)
 	Online.send_sticker(uid, id, func(ok: bool) -> void:
-		if not Online.still_open(here):
+		var screen: Variant = here.get_ref()
+		if not Online.still_open(screen):
 			return
 		if ok:
 			TSProfile.record_quest_event("sticker")   # the sticker quests; the cooldown stops farming
 		else:
-			here._note_sent(uid, 0)
-			here._sticker_toast("Couldn't send that to %s. Try again in a bit." % who))
+			screen._note_sent(uid, 0)
+			screen._sticker_toast("Couldn't send that to %s. Try again in a bit." % who))
 	if not is_instance_valid(row):
 		return
 	var s := TSIcon.make("sticker", 76, 0, id)

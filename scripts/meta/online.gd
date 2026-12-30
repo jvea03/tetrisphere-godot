@@ -580,8 +580,8 @@ func push_invite_level() -> void:
 
 
 ## A screen an HTTP reply might return to. False once it has been freed or has
-## left the tree. Callers must capture the screen in the lambda (`var here := self`)
-## and ask this, not `is_inside_tree()`: that call on a freed node is a SIGSEGV
+## left the tree. Callers must capture the screen weakly (`var here := weakref(self)`,
+## then here.get_ref(): capturing it outright logs an error once it is freed) and ask this, not `is_inside_tree()`: that call on a freed node is a SIGSEGV
 ## in a release export. Godot 4.7.1's validated call does not check the pointer
 ## (Play: Node::is_inside_tree inside GodotLib_step, BuildId 5a324c51…). A freed
 ## capture arrives here as null, which this rejects without touching it.

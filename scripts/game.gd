@@ -3566,9 +3566,9 @@ func _shield(root: Control, seconds: float) -> void:
 	cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	cover.name = "Shield"
 	root.add_child(cover)
-	get_tree().create_timer(seconds).timeout.connect(func() -> void:
-		if is_instance_valid(cover):
-			cover.queue_free())
+	var lift := cover.create_tween()   # the cover's own: gone with it, as a timer would not be
+	lift.tween_interval(seconds)
+	lift.tween_callback(cover.queue_free)
 
 
 # -- cards: pause, win, lose, ads --------------------------------------------------

@@ -32,16 +32,20 @@ static func watch(host: Control, button: Button, grant: Callable, shown: Callabl
 	var idle := button.text
 	button.disabled = true
 	button.text = "Ad playing..." if ads.simulated else "Loading ad..."
+	# Weakly: the card may be filled again, or gone, by the time the ad ends.
+	var pressed: WeakRef = weakref(button)
+	var over: WeakRef = weakref(host)
 	ads.rewarded_result.connect(func(earned: bool) -> void:
 		if earned and grant.is_valid():
 			grant.call()
-		if not is_instance_valid(button) or not button.is_inside_tree():
+		var b := pressed.get_ref() as Button
+		if b == null or not b.is_inside_tree():
 			return
 		if earned:
 			if shown.is_valid():
 				shown.call()
 			return
-		button.disabled = false
-		button.text = idle
-		TSUI.note(host, button, "The ad didn't finish -- no reward this time."), CONNECT_ONE_SHOT)
+		b.disabled = false
+		b.text = idle
+		TSUI.note(over.get_ref(), b, "The ad didn't finish -- no reward this time."), CONNECT_ONE_SHOT)
 	ads.show_rewarded(placement)
