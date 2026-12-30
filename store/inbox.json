@@ -229,6 +229,26 @@
       },
       "from": "2026-12-04",
       "until": "2026-12-31"
+    },
+    {
+      "id": "newyear-2026-eve",
+      "title": "Happy New Year's Eve!",
+      "body": "One more sleep until 2027! Here are 3,000 coins to end the year with. Thank you for freeing so many critters with us.",
+      "rewards": {
+        "coins": 3000
+      },
+      "from": "2026-12-31",
+      "until": "2027-01-01"
+    },
+    {
+      "id": "newyear-2027-day",
+      "title": "Happy New Year!",
+      "body": "Welcome to 2027! Start the year with 5,000 coins from all of us at camp. Thank you for playing Egg Escape!",
+      "rewards": {
+        "coins": 5000
+      },
+      "from": "2027-01-01",
+      "until": "2027-01-02"
     }
   ]
 }
