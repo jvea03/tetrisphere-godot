@@ -252,20 +252,14 @@ func _test_quests() -> void:
 				return q
 		return {}
 	var opens := TSProfile.expeditions_season
-	var had := TSProfile.critter_unlocked.duplicate()
 	TSProfile.expeditions_season = 999
-	_check("no mini-game quests before the games start", named.call(TSProfile.daily_quest_rows(), "Play a mini game").is_empty() and named.call(TSProfile.weekly_quest_groups()[0]["rows"], "Run 5 expedition trails").is_empty())
+	_check("no mini-game quests before the games start", named.call(TSProfile.daily_quest_rows(), "Play a mini game").is_empty() and named.call(TSProfile.weekly_quest_groups()[0]["rows"], "Play 20 mini games").is_empty())
 	TSProfile.expeditions_season = 0
-	TSProfile.critter_unlocked.fill(false)
-	_check("no trail quest with no critter to send", named.call(TSProfile.weekly_quest_groups()[0]["rows"], "Run 5 expedition trails").is_empty())
-	TSProfile.critter_unlocked[int(TSExpeditions.week_set()["critters"][0])] = true
-	_check("with one, it is up", not named.call(TSProfile.weekly_quest_groups()[0]["rows"], "Run 5 expedition trails").is_empty())
-	TSProfile.critter_unlocked = had
 	TSProfile.mine_bonus_at = 0
 	TSProfile.mine_ahead = 0
 	_check("the mini-game quest is up", int(named.call(TSProfile.daily_quest_rows(), "Play a mini game").get("progress", -1)) == 0)
 	var played := TSProfile.start_mine_bonus()
-	_check("a mine round finishes it, and counts toward the week's ten", played and bool(named.call(TSProfile.daily_quest_rows(), "Play a mini game")["done"]) and int(named.call(TSProfile.weekly_quest_groups()[0]["rows"], "Play 10 rounds in the mine")["progress"]) == 1)
+	_check("a mine round finishes it, and counts toward the week's twenty", played and bool(named.call(TSProfile.daily_quest_rows(), "Play a mini game")["done"]) and int(named.call(TSProfile.weekly_quest_groups()[0]["rows"], "Play 20 mini games")["progress"]) == 1)
 	TSProfile.expeditions_season = opens
 
 

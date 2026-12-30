@@ -392,7 +392,6 @@ static func start_trail(kind: String) -> bool:
 	TSProfile.trail_at = TSProfile._now_unix()
 	TSProfile.trail_played += 1
 	TSAnalytics.design("Expedition:Trail:" + kind.capitalize())
-	TSProfile.record_quest_event("trail_run")
 	TSProfile.record_quest_event("mini_game")
 	return true
 

@@ -432,8 +432,7 @@ Complete a Daily Egg | Completa un huevo diario | Termine un œuf du jour
 Open %d chests | Abre %d cofres | Ouvre %d coffres
 Play a challenge level | Juega un nivel de desafío | Joue un niveau de défi
 Play a mini game | Juega un minijuego | Joue à un mini-jeu
-Play %d rounds in the mine | Juega %d rondas en la mina | Joue %d manches à la mine
-Run %d expedition trails | Corre %d senderos de expedición | Cours sur %d sentiers d'expédition
+Play %d mini games | Juega %d minijuegos | Joue à %d mini-jeux
 Win a challenge level | Gana un nivel de desafío | Gagne un niveau de défi
 Log in | Inicia sesión | Connecte-toi
 Log in %d days | Entra al juego %d días | Connecte-toi %d jours

@@ -185,10 +185,10 @@ func _ready() -> void:
 	_check("no trail with no team out", not TSExpeditions.trail_open("coins") and not TSExpeditions.start_trail("coins"))
 	TSExpeditions.send("coins", [a])
 	_check("a team out: three runs", TSExpeditions.trail_open("coins") and TSExpeditions.trail_left() == TSExpeditions.TRAIL_ROUNDS)
-	var runs := TSProfile.lifetime_of("trail_run")
+	var runs := TSProfile.lifetime_of("mini_game")
 	for i in TSExpeditions.TRAIL_ROUNDS:
 		TSExpeditions.start_trail("coins")
-	_check("each run counts toward the trail quest", TSProfile.lifetime_of("trail_run") == runs + TSExpeditions.TRAIL_ROUNDS)
+	_check("each run counts toward the mini-game quests", TSProfile.lifetime_of("mini_game") == runs + TSExpeditions.TRAIL_ROUNDS)
 	_check("then none, and a wait till the recharge", not TSExpeditions.start_trail("coins") and TSExpeditions.trail_wait() == TSProfile.recharge_wait())
 	var had := TSProfile.coin_count
 	var got_pick := TSExpeditions.trail_pay("coins")
