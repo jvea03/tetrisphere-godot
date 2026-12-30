@@ -3,7 +3,8 @@ extends Control
 
 ## The expedition trail: an endless runner in the Expeditions card, played
 ## while a team is out. The team runs along the trail, the lead critter in
-## front and the others behind; a tap makes them jump. Rocks, logs and stumps
+## front and the others behind; a tap makes them hop, and the longer the press
+## the higher they jump. Rocks, logs and stumps
 ## come at them -- one bump ends the run -- and what the expedition is out
 ## for (coins, materials or fuel) floats along the way, low and high, to be
 ## run through. A run lasts RUN_SECONDS, getting harder all the way (difficulty()):
@@ -28,7 +29,11 @@ const FOLLOW_GAP := 66.0          # between the runners
 const HIT_R := 30.0               # the lead's bump circle
 const PICK_R := 18.0
 const GRAVITY := 2700.0
-const JUMP := 1000.0              # up-speed of a jump: about 185 high, 0.74 s
+const JUMP := 1000.0              # up-speed of a jump: held, about 185 high, 0.74 s
+const HOP_MIN := 58.0             # let go early, it still rises this far: over any rock, log or stump
+const CUT := 380.0                # and what up-speed is left then: a quick tap goes about 90 high
+const EARLY := 0.14               # a press this long before landing jumps on landing
+const PICK_REACH := 56.0          # how near the lead's middle a pickup is caught
 const SPEED := 300.0              # px a second at the start
 const RUN_SECONDS := 30.0         # a run made it to the finish
 const MAX_SPEED := 640.0
@@ -67,6 +72,9 @@ var waiting := false           # ready: nothing moves till the first tap
 var speed := SPEED
 var _y := 0.0                  # the lead's height off the ground (up is negative)
 var _vy := 0.0
+var _held := false             # the press that jumped is still down
+var _rising := false           # going up, and not yet cut short
+var _press_at := -9.0          # when the last press came (_t)
 var _trail: Array = []         # [run distance, _y] lately, for the followers to copy
 var _dist := 0.0               # how far the run has gone
 var _next_at := 0.0            # the run distance of the next thing to come
@@ -130,6 +138,9 @@ func ready_up() -> void:
 	speed = SPEED
 	_y = 0.0
 	_vy = 0.0
+	_held = false
+	_rising = false
+	_press_at = -9.0
 	_dist = 0.0
 	_trail.clear()
 	_things.clear()
@@ -159,44 +170,74 @@ func idle() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	var tap := (event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT) \
-		or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)
-	if not tap:
+	var down: bool
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		down = (event as InputEventMouseButton).pressed
+	elif event is InputEventScreenTouch:
+		down = (event as InputEventScreenTouch).pressed
+	else:
 		return
 	accept_event()
+	_held = down
+	if not down:
+		return
 	if waiting:
 		waiting = false
 		playing = true
 		started.emit()
+	_press_at = _t
 	if playing and _y >= -0.5:
-		_vy = -JUMP
-		TSSfx.play("whoosh", 1.3)
+		_jump()
+
+
+func _jump() -> void:
+	_vy = -JUMP
+	_rising = true
+	_press_at = -9.0
+	TSSfx.play("whoosh", 1.3)
+
+
+## One step of the jump: up while the press is held, cut short once it is let
+## go (but never too low to clear what's on the trail), then down.
+func _fall(delta: float) -> void:
+	if _rising and not _held and _y <= -HOP_MIN:
+		_vy = maxf(_vy, -CUT)
+		_rising = false
+	_vy += GRAVITY * delta
+	if _vy >= 0.0:
+		_rising = false
+	_y = minf(_y + _vy * delta, 0.0)
+	if _y >= 0.0:
+		_vy = 0.0
+
+
+## The run moves on: faster, things nearer, new ones coming in.
+func _advance(delta: float) -> void:
+	_time += delta
+	speed = lerpf(SPEED, MAX_SPEED, difficulty())
+	var step := speed * delta
+	_dist += step
+	for th: Dictionary in _things:
+		th["x"] = float(th["x"]) - step
+	_things = _things.filter(func(th: Dictionary) -> bool: return float(th["x"]) + float(th["w"]) > -40.0 and not th.get("got", false))
+	var left := RUN_SECONDS - _time
+	if left > 2.2:
+		while _dist + W + 60.0 >= _next_at:
+			_spawn()
+	elif not _finish_put:   # the finish line, coming in to meet the lead at the end
+		_finish_put = true
+		_things.append({"x": LEAD_X + speed * left, "y": GROUND, "w": 24.0, "h": 150.0, "what": "finish", "alt": 0.0})
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	if playing:
-		_time += delta
-		speed = lerpf(SPEED, MAX_SPEED, difficulty())
-		var step := speed * delta
-		_dist += step
-		for th: Dictionary in _things:
-			th["x"] = float(th["x"]) - step
-		_things = _things.filter(func(th: Dictionary) -> bool: return float(th["x"]) + float(th["w"]) > -40.0 and not th.get("got", false))
-		var left := RUN_SECONDS - _time
-		if left > 2.2:
-			while _dist + W + 60.0 >= _next_at:
-				_spawn()
-		elif not _finish_put:   # the finish line, coming in to meet the lead at the end
-			_finish_put = true
-			_things.append({"x": LEAD_X + speed * left, "y": GROUND, "w": 24.0, "h": 150.0, "what": "finish", "alt": 0.0})
-		if left <= 0.0:
+		_advance(delta)
+		if _time >= RUN_SECONDS:
 			_finish()
-		_vy += GRAVITY * delta
 		var was_up := _y < -0.5
-		_y = minf(_y + _vy * delta, 0.0)
+		_fall(delta)
 		if _y >= 0.0:
-			_vy = 0.0
 			if was_up:   # landed: a puff each side
 				for i in 5:
 					_dust.append({"p": Vector2(LEAD_X + _rng.randf_range(-30.0, 30.0), GROUND - 4.0), "r": _rng.randf_range(6.0, 10.0), "life": 0.5, "vx": _rng.randf_range(-60.0, 60.0)})
@@ -206,6 +247,8 @@ func _process(delta: float) -> void:
 		_trail.append([_dist, _y])
 		while _trail.size() > 2 and float(_trail[0][0]) < _dist - FOLLOW_GAP * 3.0 - 40.0:
 			_trail.pop_front()
+		if _y >= 0.0 and _t - _press_at <= EARLY:   # pressed just before landing
+			_jump()
 		_collide()
 	elif _over:
 		_tumble = minf(_tumble + delta * 2.5, 1.0)
@@ -223,7 +266,7 @@ func _process(delta: float) -> void:
 
 
 ## What comes next: a rock, a log or a stump, often with pickups over it, or
-## a line of pickups along the ground or up high.
+## a line of pickups along the ground, a hop up, or up high.
 func _spawn() -> void:
 	var x := _next_at - _dist + LEAD_X
 	var hard := difficulty()
@@ -243,10 +286,11 @@ func _spawn() -> void:
 		# the next, closer (in time) the harder it gets, never closer than a jump and a landing
 		_next_at += size.x + speed * _rng.randf_range(0.85, 1.6 - 0.55 * hard) + 60.0
 	else:
-		var high := _rng.randf() < 0.35
-		var n := _rng.randi_range(3, 5)
+		# along the ground to run through, a hop up, or high up for a long press
+		var up: float = [34.0, 34.0, 92.0, 150.0][_rng.randi() % 4]
+		var n := _rng.randi_range(3, 5) if up < 50.0 else _rng.randi_range(3, 4)
 		for i in n:
-			_things.append({"x": x + i * 44.0, "y": GROUND - (150.0 if high else 34.0), "w": PICK_R * 2.0, "h": PICK_R * 2.0, "what": "pick", "alt": _rng.randf()})
+			_things.append({"x": x + i * 44.0, "y": GROUND - up, "w": PICK_R * 2.0, "h": PICK_R * 2.0, "what": "pick", "alt": _rng.randf()})
 		_next_at += n * 44.0 + speed * _rng.randf_range(0.45, 0.8 - 0.3 * hard)
 
 
@@ -279,7 +323,7 @@ func _collide() -> void:
 		if th["what"] == "finish":
 			continue
 		if th["what"] == "pick":
-			if c.distance_to(r.get_center()) < HIT_R + PICK_R:
+			if c.distance_to(r.get_center()) < PICK_REACH:
 				th["got"] = true
 				total += 1
 				_spray(r.get_center(), 6, _pick_colour())

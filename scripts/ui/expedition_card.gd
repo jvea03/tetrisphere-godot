@@ -566,7 +566,7 @@ func _open_info() -> void:
 	_info_text.text = "\n\n".join([
 		TSLang.t("Send up to %d %s critters at Lv %d or higher. More critters, and higher levels, get back sooner." % [TSExpeditions.MAX_TEAM, str(s["name"]), level]),
 		TSLang.t("Finish a level to open the next one. Tap any level you've finished to send a team again, as often as you like. Levels start over each week."),
-		TSLang.t("While a team is out, tap the trail to run along with it: jump the rocks and logs, pick up what it's out for, and make it to the finish line in 30 seconds. It gets harder as you go! %d runs every 4 hours." % TSExpeditions.TRAIL_ROUNDS),
+		TSLang.t("While a team is out, tap the trail to run along with it: tap to hop, hold to jump higher, clear the rocks and logs, pick up what it's out for, and make it to the finish line in 30 seconds. It gets harder as you go! %d runs every 4 hours." % TSExpeditions.TRAIL_ROUNDS),
 	])
 	TSSfx.play("tap")
 	TSUI.reveal(_info["root"], _info["panel"])
@@ -596,7 +596,7 @@ func _refresh_trail_line() -> void:
 	elif TSExpeditions.trail_left() <= 0:
 		_trail_line.text = TSLang.t("Come back in %s for more runs!") % TSShipScene._short_time(TSExpeditions.trail_wait())
 	else:
-		_trail_line.text = TSLang.t("Tap to run! Runs left: %s") % ("%d/%d" % [TSExpeditions.trail_left(), TSExpeditions.TRAIL_ROUNDS])
+		_trail_line.text = TSLang.t("Tap to hop, hold to jump high! Runs left: %s") % ("%d/%d" % [TSExpeditions.trail_left(), TSExpeditions.TRAIL_ROUNDS])
 
 
 var _trail_paid := 0
