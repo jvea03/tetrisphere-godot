@@ -266,7 +266,8 @@ func _on_resized() -> void:
 
 
 ## A cartoon hand tapping once ("tap") or twice ("double"), over and over: it
-## dips, and a ring spreads from the fingertip at each tap.
+## dips, and a ring spreads from the fingertip at each tap. Or swiping
+## ("swipe"): pressed down, it sweeps left, a trail behind it.
 class FingerGlyph extends Control:
 	const LOOP := 1.7
 	const DIP := 0.24         # one tap, down and up
@@ -290,7 +291,16 @@ class FingerGlyph extends Control:
 			return
 		var tip := Vector2(size.x * 0.42, 34.0)
 		var up := 1.0   # 1 lifted, 0 touching
-		var taps := [0.35, 0.35 + SECOND] if kind == "double" else [0.35]
+		var slide := 0.0
+		if kind == "swipe":
+			var u := smoothstep(0.3, 1.1, _t)
+			slide = lerpf(38.0, -38.0, u if _t < 1.35 else 1.0 - smoothstep(1.35, 1.65, _t))
+			up = 1.0 - smoothstep(0.1, 0.3, _t) + smoothstep(1.1, 1.3, _t)
+			tip.x += slide
+			if _t > 0.3 and _t < 1.3:
+				var from := Vector2(size.x * 0.42 + 38.0, tip.y)
+				draw_line(from, tip, Color(TSUI.SKY.darkened(0.1), 0.75 * (1.0 - smoothstep(1.05, 1.3, _t))), 12.0, true)
+		var taps: Array = [] if kind == "swipe" else [0.35, 0.35 + SECOND] if kind == "double" else [0.35]
 		for at: float in taps:
 			var since := _t - at
 			if absf(since) < DIP * 0.5:

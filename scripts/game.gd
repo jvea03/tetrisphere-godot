@@ -826,7 +826,6 @@ func _start_level(level_number: int) -> void:
 		is_first_attempt = false
 		TSSession.retried_level = -1
 	_refresh_hud()
-	_peek_cell = Vector2i(-1, -1)
 	if TSProfile.win_streak_counts(level_number) and TSProfile.win_streak_rocks() > 0:
 		_streak_rocks_due = true
 		_streak_rocks.call_deferred()
@@ -883,7 +882,6 @@ func _start_boss_fight(after: int) -> void:
 ## A fresh ball: the baked one when the level has one (levels 1-50), else
 ## generated from the seed.
 func _start(seed_value: int, baked: Dictionary = {}) -> void:
-	_peek_cell = Vector2i(-1, -1)
 	if not TSSession.has_saved_game:
 		TSSession.forget()   # a fresh ball: nothing to continue
 	level = _rules_now()
@@ -1550,6 +1548,8 @@ func _track_pointer() -> void:
 		return
 	var at := _lesson_aim if lesson else cursor
 	var cells := board.footprint_cells(current_offsets(), at)
+	# Spun out of sight round the back, the match takes its arrow with it.
+	_pointer.modulate.a = 1.0 if not lesson or cos(_lesson_theta - _cam_theta) > 0.1 else 0.0
 	var x := 0.0
 	var top := INF
 	for c in cells:
@@ -1913,6 +1913,10 @@ func _animate_swap_in() -> void:
 # not a piece hanging in the air. Bright when the drop will match, dim when it
 # will not: a miss costs a life, so the player should never have to guess.
 func _show_aim() -> void:
+	if _tutorial.on_step("spin"):   # level 1's first step: only the match to spin round to
+		aim_combo = 0
+		_light_match(_lesson_glow)
+		return
 	var cols := board.footprint_cells(current_offsets(), cursor)
 	var depths: Array = []
 	for _c in cols:
@@ -1949,8 +1953,7 @@ const MISS_GREY := Color(0.62, 0.6, 0.64)
 var _miss_x: Control
 var _miss_x_cols: Array = []
 var _miss_x_on := false   # the aim is a miss: the X shows whenever nothing covers it
-var _peek: Control
-var _peek_cell := Vector2i(-1, -1)   # the shell cell the Level 1-3 Milky peeks from
+var _peek: TSIcon   # levels 1-3: the critter peeking over the goal pill
 
 
 func _show_miss_x(cols: Array) -> void:
@@ -2923,6 +2926,7 @@ func _process(delta: float) -> void:
 	_place_stage()
 	_tick_challenge(delta)
 	_storm(delta)
+	_check_spin_lesson()
 	_track_pointer()
 	if state == State.PLAYING and not _any_card_open():
 		play_seconds += delta
@@ -3056,6 +3060,10 @@ func _touch_input(event: InputEvent) -> void:
 		match was:
 			Gesture.PENDING:
 				_tap(touch.position)
+			Gesture.TURNING:
+				# Level 1's match, brought round: the egg settles with it in the middle.
+				if _tutorial.on_step("aim") and absf(wrapf(_lesson_theta - _cam_target_theta, -PI, PI)) < 1.0:
+					_cam_target_theta = _lesson_theta
 			Gesture.SLIDING:
 				# The lesson never strands anyone: a drag that let go without the
 				# line moving slides it anyway, the nearest way it can go.
@@ -3107,6 +3115,8 @@ func _turn(pixels: Vector2) -> void:
 # there (it would otherwise re-centre on the tapped cell and shift a cell or
 # two, so the double-tap meant to drop it would drop it somewhere else).
 func _tap(pos: Vector2) -> void:
+	if _tutorial.on_step("spin"):
+		return   # the egg is spun first
 	var now := Time.get_ticks_msec()
 	var on_piece := _on_aimed_piece(_cell_at(pos))
 	# (A bomb lands exactly where the second tap is, so it keeps to taps near the first.)
@@ -5177,9 +5187,15 @@ func _shown_blast_piece() -> int:
 	return TSBoard.HOLE
 
 
-## Level 1's walkthrough, hands-on: the egg is already turned to a match, the
-## arrow and the glow stay on it, and the player has to aim there and then
-## double-tap a pop. The next piece and the hearts wait for a later hint.
+## How far round (radians) level 1's lesson starts from its match, and how
+## near the front the player has to swipe it.
+const SPIN_LESSON_TURN := 1.25
+const SPIN_LESSON_NEAR := 0.35
+var _lesson_theta := 0.0
+
+## Level 1's walkthrough, hands-on: a match glows at the egg's side, the arrow
+## on it; the player swipes the egg round to it, aims there and then
+## double-taps a pop. The next piece and the hearts wait for a later hint.
 ## Skip is the walkthrough's own (a gated step offers it after a few seconds).
 func _start_tutorial() -> void:
 	await get_tree().process_frame
@@ -5202,6 +5218,8 @@ func _start_tutorial() -> void:
 		cursor.x = board.wrap_col(cursor.x + 2)
 		_clamp_cursor()
 		guard += 1
+	_lesson_theta = _cam_target_theta
+	_cam_target_theta = wrapf(_lesson_theta - SPIN_LESSON_TURN, -PI, PI)   # the match round the right side: the player brings it to the front
 	_snap_camera()
 	_refresh_piece()
 	_tutorial.finished.connect(func():
@@ -5212,9 +5230,10 @@ func _start_tutorial() -> void:
 			_cheer_first_move()
 		_point_first(), CONNECT_ONE_SHOT)
 	# A tapping hand and one short line. The glow and the arrow mark the target; the
-	# player has to tap it, then double-tap. A cheer follows the pop and does
+	# player has to swipe it round to the front, tap it, then double-tap. A cheer follows the pop and does
 	# not hold the egg.
 	_tutorial.start([
+		{"id": "spin", "gate": true, "rect": _ball_rect, "icon": "swipe", "key": "TUT_SPIN", "text": "Swipe to spin the egg"},
 		{"id": "aim", "gate": true, "rect": _ball_rect, "icon": "tap", "key": "TUT_AIM", "text": "Tap the glowing spot"},
 		{"id": "drop", "gate": true, "rect": _ball_rect, "icon": "double", "key": "TUT_DROP", "text": "Double-tap to drop it!"},
 	])
@@ -5247,7 +5266,7 @@ func _cheer_first_move() -> void:
 
 ## Level 1's lesson is showing, so the arrow stays on the glowing match.
 func _in_first_lesson() -> bool:
-	return _tutorial != null and (_tutorial.on_step("aim") or _tutorial.on_step("drop"))
+	return _tutorial != null and (_tutorial.on_step("spin") or _tutorial.on_step("aim") or _tutorial.on_step("drop"))
 
 
 ## The held piece covers the lesson's glowing match, and a drop there would pop.
@@ -5266,23 +5285,27 @@ func _covers_lesson() -> bool:
 	return board.combo_preview(current_offsets(), cursor, cur_type, _current_depth()) >= TSBoard.MIN_MATCH
 
 
+## The spin step is done once the player has turned the match to the front.
+func _check_spin_lesson() -> void:
+	if _tutorial != null and _tutorial.on_step("spin") and absf(wrapf(_lesson_theta - _cam_theta, -PI, PI)) < SPIN_LESSON_NEAR:
+		_tutorial.gate_passed()
+		_refresh_piece()
+
+
 ## The aim step advances once the piece sits on the glow.
 func _check_aim_lesson() -> void:
 	if _tutorial.on_step("aim") and _covers_lesson():
 		_tutorial.gate_passed()
 
 
-## The first pop on level 1 ends the lesson (aim and drop, if either is still
-## up) and, if the egg is still going, points out the next piece.
+## The first pop on level 1 ends the lesson (whichever steps are still up) and, if the egg is still going, points out the next piece.
 func _on_first_pop(chain: int) -> void:
 	if not _forgiving() or chain <= 0:
 		return
 	var first := not _popped
 	_popped = true
-	if _in_first_lesson():
+	while _in_first_lesson():
 		_tutorial.gate_passed()
-		if _in_first_lesson():
-			_tutorial.gate_passed()
 	if not TSProfile.goal_tutorial_seen:
 		_start_goal_card()
 
@@ -5397,11 +5420,11 @@ func _slide_any(drag: Vector2) -> void:
 
 
 ## Whether the walkthrough is waiting for something done on the egg itself --
-## the slide lesson's hold-and-drag, Level 1's aim and drop -- so
+## the slide lesson's hold-and-drag, Level 1's spin, aim and drop -- so
 ## touches must reach the board. Its dark panels still block everything
 ## outside the spotlight.
 func _lesson_wants_board() -> bool:
-	return _tutorial.on_step("slide") or _tutorial.on_step("aim") or _tutorial.on_step("drop")
+	return _tutorial.on_step("slide") or _in_first_lesson()
 
 
 ## A piece of `kind` showing on the surface that can slide, preferring one
@@ -6758,106 +6781,34 @@ func _early_progress_strip(lv: int) -> Control:
 	return strip
 
 
-## Levels 1-3: a Milky peeking from a cracked window on one shell cell, so the
-## rescue is visible while the egg turns. Hidden once that cell is dug through
-## or faces away from the camera.
+## Levels 1-3: the critter in the egg peeks up from behind the goal pill, so it
+## is plain who the hole is for: worried at first, happy once the hole has begun.
+## It bobs, and ducks down for a moment now and then.
+const PEEK_PX := 80.0
+
 func _place_peeking_milky() -> void:
 	var show := current_level >= 1 and current_level <= 3 and not is_daily and not is_challenge \
-		and state == State.PLAYING and not _any_card_open() and not _tutorial.visible
+		and state == State.PLAYING and _goal_pill != null and _goal_pill.visible
 	if not show:
 		if _peek != null:
 			_peek.visible = false
 		return
-	if _hud == null:
-		return
-	if _peek == null:
-		_peek = Control.new()
+	var mood := "" if _creature.hope > 0.0 else "sad"
+	if _peek == null or _peek.variant != mood or _peek.index != _creature.kind + 1:
+		if _peek != null:
+			_peek.queue_free()
+		_peek = TSIcon.make("milky", PEEK_PX, _creature.kind + 1, mood)
 		_peek.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_peek.size = Vector2(168, 124)
-		_peek.draw.connect(_draw_peeking_milky)
-		_hud.add_child(_peek)
-		_hud.move_child(_peek, 0)
-	if _peek_cell.x < 0:
-		_peek_cell = _front_peek_cell()
-	if board.height(_peek_cell.x, _peek_cell.y) <= 0:
-		_peek.visible = false
-		return
-	var local := TSBoardView.cell_transform(_peek_cell.x, _peek_cell.y, float(board.height(_peek_cell.x, _peek_cell.y))).origin
-	var world: Vector3 = view.to_global(local)
-	var facing := world.normalized().dot(_camera.position.normalized())
-	if facing < 0.18 or _camera.is_position_behind(world):
-		_peek.visible = false
-		return
-	var at := _camera.unproject_position(world)
-	var scale := clampf(facing, 0.45, 1.0)
+		_peek.size = Vector2(PEEK_PX, PEEK_PX)
+		# In a plain holder (the pill would stretch it), drawn behind the pill.
+		var holder := Control.new()
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.show_behind_parent = true
+		_goal_pill.add_child(holder)
+		holder.add_child(_peek)
+		_peek.tree_exited.connect(holder.queue_free)
 	_peek.visible = true
-	_peek.modulate.a = clampf((facing - 0.18) / 0.35, 0.0, 1.0)
-	_peek.scale = Vector2.ONE * scale
-	_peek.pivot_offset = _peek.size * 0.5
-	_peek.position = at - _peek.size * 0.5
-	_peek.queue_redraw()
-
-
-func _front_peek_cell() -> Vector2i:
-	var cam := _camera.position.normalized()
-	var best := Vector2i(0, TSBoard.ROWS / 2)
-	var best_dot := -2.0
-	for c in TSBoard.COLS:
-		for r in range(2, 6):
-			var local := TSBoardView.cell_transform(c, r, float(board.height(c, r))).origin
-			var d := view.to_global(local).normalized().dot(cam)
-			if d > best_dot:
-				best_dot = d
-				best = Vector2i(c, r)
-	return best
-
-
-func _draw_peeking_milky() -> void:
-	var c := _peek.size * 0.5
-	var ink := TSToon.INK
-	var k := 1.32
-	var crack := PackedVector2Array([
-		c + Vector2(-46, -10) * k,
-		c + Vector2(-30, -28) * k,
-		c + Vector2(-8, -22) * k,
-		c + Vector2(12, -32) * k,
-		c + Vector2(36, -20) * k,
-		c + Vector2(46, 2) * k,
-		c + Vector2(32, 22) * k,
-		c + Vector2(4, 28) * k,
-		c + Vector2(-28, 22) * k,
-		c + Vector2(-42, 8) * k,
-	])
-	_peek.draw_colored_polygon(crack, Color(0.24, 0.16, 0.22, 0.94))
-	var mc := c + Vector2(0, 6) * k
-	var mpts := PackedVector2Array()
-	for i in 24:
-		var a := TAU * float(i) / 24.0
-		mpts.append(mc + Vector2(cos(a) * 30.0, sin(a) * 24.0) * k)
-	_peek.draw_colored_polygon(mpts, Color(1.0, 0.87, 0.34))
-	var mout := mpts.duplicate()
-	mout.append(mpts[0])
-	_peek.draw_polyline(mout, ink, 3.2, true)
-	for side in [-1.0, 1.0]:
-		var leaf := PackedVector2Array([
-			mc + Vector2(0, -23) * k,
-			mc + Vector2(side * 12, -33) * k,
-			mc + Vector2(side * 16, -26) * k,
-			mc + Vector2(side * 5, -21) * k,
-		])
-		_peek.draw_colored_polygon(leaf, Color(0.42, 0.82, 0.42))
-		var lo := leaf.duplicate()
-		lo.append(leaf[0])
-		_peek.draw_polyline(lo, ink, 2.4, true)
-	for side in [-1.0, 1.0]:
-		var eye := mc + Vector2(side * 10.5, -2.0) * k
-		_peek.draw_circle(eye, 5.2 * k, ink, true, -1.0, true)
-		_peek.draw_circle(eye + Vector2(-1.6, -1.8) * k, 2.0 * k, Color.WHITE, true, -1.0, true)
-		_peek.draw_circle(mc + Vector2(side * 18.0, 4.5) * k, 4.0 * k, Color(1.0, 0.56, 0.64, 0.8), true, -1.0, true)
-	_peek.draw_arc(mc + Vector2(0, 2.5) * k, 4.2 * k, 0.15, PI - 0.15, 8, ink, 2.6, true)
-	var cout := crack.duplicate()
-	cout.append(crack[0])
-	_peek.draw_polyline(cout, ink, 4.0, true)
-	_peek.draw_line(crack[1], crack[1] + Vector2(-12, -10) * k, ink, 2.6, true)
-	_peek.draw_line(crack[4], crack[4] + Vector2(14, -8) * k, ink, 2.6, true)
-	_peek.draw_line(crack[7], crack[7] + Vector2(6, 12) * k, ink, 2.6, true)
+	var t := Time.get_ticks_msec() / 1000.0
+	var duck := smoothstep(0.96, 1.0, sin(t * 1.1))   # down and up again, every six seconds or so
+	var holder_w := (_peek.get_parent() as Control).size.x
+	_peek.position = Vector2(holder_w - PEEK_PX + 20.0, -PEEK_PX * 0.78 + sin(t * 2.6) * 2.5 + duck * 44.0)

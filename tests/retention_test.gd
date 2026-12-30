@@ -91,7 +91,7 @@ func _run() -> void:
 	add_child(game)
 	for _i in 12:
 		await get_tree().process_frame
-	_check("Level 2 draws the peeking Milky", game._peek != null)
+	_check("Level 2: the egg's own critter peeks over the goal", game._peek != null and game._peek.visible and game._peek.index == game._creature.kind + 1)
 	game._show_miss_x([Vector2i(0, 3)])
 	await get_tree().process_frame
 	_check("and a free miss uses the miss cue", game._miss_x != null and game._miss_x.visible)

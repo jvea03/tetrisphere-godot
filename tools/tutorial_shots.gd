@@ -103,7 +103,14 @@ func _show(path: String, name: String, most: int) -> void:
 			if _out != "":
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(_out.path_join("t%02d_%s_%d.png" % [_n, name, index]))
-			if tut.on_step("aim"):   # level 1: a real tap where the arrow points
+			if tut.on_step("spin"):   # level 1: swipe the match round to the front
+				for _k in 40:
+					if tut.on_step("spin"):
+						inst._turn(Vector2(-12.0, 0.0))
+						await get_tree().create_timer(0.03).timeout
+				print("   a swipe left brings the match round: %s" % ("yes" if not tut.on_step("spin") else "BAD no"))
+				inst._cam_target_theta = inst._lesson_theta
+			elif tut.on_step("aim"):   # level 1: a real tap where the arrow points
 				inst._tap(inst._pointer.position + Vector2(0.0, 50.0))
 				print("   a tap on the glow aims there: %s" % ("yes" if not tut.on_step("aim") else "BAD no"))
 			elif tut.steps[index].has("action"):

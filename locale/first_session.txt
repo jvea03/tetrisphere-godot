@@ -3,6 +3,7 @@
 # were machine-translated and have not been reviewed by a native speaker.
 # Device locales: fil/tl -> tl, es* -> es, pt* -> pt_BR, id/in -> id, hi* -> hi, anything else -> en.
 keys,en,es,pt_BR,tl,id,hi
+TUT_SPIN,Swipe to spin the egg,Desliza para girar el huevo,Deslize para girar o ovo,I-swipe para paikutin ang itlog,Geser untuk memutar telur,अंडा घुमाने के लिए स्वाइप करें
 TUT_AIM,Tap the glowing spot,Toca donde brilla,Toque onde brilha,I-tap ang kumikinang,Ketuk yang bersinar,चमकती जगह पर टैप करें
 TUT_DROP,Double-tap to drop it!,¡Toca dos veces para soltarla!,Toque duas vezes para soltar!,I-double tap para ihulog!,Ketuk dua kali untuk menjatuhkan!,गिराने के लिए दो बार टैप करें!
 TUT_NICE,Nice!,¡Bien!,Boa!,Ayos!,Bagus!,बढ़िया!

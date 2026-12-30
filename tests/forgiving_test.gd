@@ -67,12 +67,36 @@ func _run() -> void:
 	for e in TSAnalytics.recent:
 		if e[0] == "level_start" and e[1].get("level") == "1":
 			started += 1
-		if e[0] == "tutorial_step" and e[1].get("name") == "aim":
+		if e[0] == "tutorial_step" and e[1].get("name") == "spin":
 			aim_step = e[1]
 	_check("level 1 still sends level_start once", started == 1 and _last_analytics("level_start").get("level") == "1")
-	_check("the lesson is hands-on: aim, arrow up over the glow", _tutorial.on_step("aim") and _pointer != null and _pointer.visible and _lesson_aim.x >= 0)
-	_check("and reports tutorial_step (aim, level 1)", aim_step.get("name") == "aim" and aim_step.get("step") == 0 and aim_step.get("level") == "1")
+	_check("the lesson is hands-on: spin first, arrow up over the glow", _tutorial.on_step("spin") and _pointer != null and _pointer.visible and _lesson_aim.x >= 0)
+	_check("and reports tutorial_step (spin, level 1)", aim_step.get("name") == "spin" and aim_step.get("step") == 0 and aim_step.get("level") == "1")
 	var cells: Array = board.footprint_cells(current_offsets(), _lesson_aim)
+	# The match starts round the side: a tap does nothing, a real swipe brings it to the front.
+	_tap(_screen_of_cell(cells[0]))
+	_check("a tap doesn't skip the spin", _tutorial.on_step("spin"))
+	var press := InputEventScreenTouch.new()
+	press.pressed = true
+	press.position = _ball_rect().get_center() + Vector2(150.0, 0.0)
+	_touch_input(press)
+	var finger := press.position
+	for _i in 80:
+		if not _tutorial.on_step("spin"):
+			break
+		var drag := InputEventScreenDrag.new()
+		drag.relative = Vector2(-10.0, 0.0)
+		finger += drag.relative
+		drag.position = finger
+		_touch_input(drag)
+		await get_tree().process_frame
+	_check("swiping the egg round moves on to the aim", _tutorial.on_step("aim"))
+	var lift := InputEventScreenTouch.new()
+	lift.position = finger
+	_touch_input(lift)
+	for _i in 60:
+		await get_tree().process_frame
+	_check("and it settles with the match in the middle", absf(wrapf(_lesson_theta - _cam_theta, -PI, PI)) < 0.1)
 	var at: Vector2 = _screen_of_cell(cells[cells.size() / 2])
 	_tap(at)
 	for _i in 3:
@@ -111,7 +135,7 @@ func _run() -> void:
 	for _i in 3:
 		await get_tree().process_frame
 	var skipped := _last_analytics("tutorial_skip")
-	_check("skip reports tutorial_skip and marks the lesson seen", skipped.get("name") == "aim" and skipped.get("level") == "1" and TSProfile.tutorial_seen)
+	_check("skip reports tutorial_skip and marks the lesson seen", skipped.get("name") == "spin" and skipped.get("level") == "1" and TSProfile.tutorial_seen)
 	_check("and the arrow is up once the lesson is skipped", _pointer.visible and _aimed() >= TSBoard.MIN_MATCH)
 	for _i in 5:
 		_missed()
