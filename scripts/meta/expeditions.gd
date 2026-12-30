@@ -31,7 +31,7 @@ const HOURS := [1.0, 2.0, 3.0, 4.0, 6.0]
 const REWARDS := {
 	"coins": [400, 800, 1300, 2000, 3000],
 	"materials": [50, 100, 160, 240, 350],
-	"fuel": [320, 480, 640, 800, 960],
+	"fuel": [320, 660, 1020, 1400, 2160],
 }
 const CRITTER_SPEED := 0.25
 const LEVEL_SPEED := 0.1

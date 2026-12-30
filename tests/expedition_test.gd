@@ -218,6 +218,11 @@ func _ready() -> void:
 	TSProfile.expedition_runs["fuel"]["end"] = 0
 	TSExpeditions.collect("fuel")
 	_check("the fuel that fills the tank wins the trophy", TSExpeditions.fuel_full() and TSProfile.has_planet_trophy() and not TSProfile.season_complete_pending.is_empty())
+	for kind: String in TSExpeditions.KINDS:
+		var rising := true
+		for lv in range(2, TSExpeditions.LEVELS + 1):
+			rising = rising and TSExpeditions.reward(kind, lv) > TSExpeditions.reward(kind, lv - 1)
+		_check("%s: the last level pays best by the hour, so repeating level 1 never beats it" % kind, rising and TSExpeditions.reward(kind, TSExpeditions.LEVELS) / TSExpeditions.HOURS[-1] > TSExpeditions.reward(kind, 1) / TSExpeditions.HOURS[0])
 	_check("the season's goal can be met in a season: 4 weeks pay more than the goal", (TSExpeditions.REWARDS["fuel"] as Array).reduce(func(x: int, y: int) -> int: return x + y, 0) * 4 > TSExpeditions.FUEL_GOAL)
 	TSProfile.season_complete_pending = {}
 	TSProfile.intro_seen = true
