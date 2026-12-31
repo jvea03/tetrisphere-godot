@@ -29,7 +29,11 @@ const SEASON_MENU_MUSIC := {
 ## The boss's song, looping, on any boss egg (level 11 and the boss fights) --
 ## nowhere else. Mode "boss" (game.gd's music_mode).
 const BOSS_MUSIC := "res://audio/boss_wolfs_puzzle_lair.mp3"
-const MUSIC_VOLUME_DB := {"menu": -8.0, "level": -10.0, "boss": -12.0}   # under the sound effects, which carry the feedback
+## The Dance-Off's song (tools/make_dance_song.gd), looping on its screen. Mode
+## "dance"; the game reads its place in it (music_place) and speeds it up
+## (music_speed) as the rounds go by.
+const DANCE_MUSIC := "res://audio/dance_off.ogg"
+const MUSIC_VOLUME_DB := {"menu": -8.0, "level": -10.0, "boss": -12.0, "dance": -11.0}   # under the sound effects, which carry the feedback
 const MUSIC_SILENT_DB := -40.0
 const MUSIC_FADE_IN := 1.2
 const MUSIC_FADE_OUT := 0.6
@@ -123,6 +127,10 @@ static func _music_player(mode: String) -> AudioStreamPlayer:
 		var stream := load(menu_song() if mode == "menu" else BOSS_MUSIC) as AudioStreamMP3
 		stream.loop = true
 		player.stream = stream
+	elif mode == "dance":
+		var song := load(DANCE_MUSIC) as AudioStreamOggVorbis
+		song.loop = true
+		player.stream = song
 	else:
 		# A level song ends by itself (it never loops): on to the next one.
 		player.finished.connect(func() -> void:
@@ -131,6 +139,21 @@ static func _music_player(mode: String) -> AudioStreamPlayer:
 	(Engine.get_main_loop() as SceneTree).root.add_child(player)
 	_music_players[mode] = player
 	return player
+
+
+## How far into its song `mode` is, in seconds of the song; -1 if it isn't playing.
+static func music_place(mode: String) -> float:
+	var player: AudioStreamPlayer = _music_players.get(mode)
+	if mode != _music_mode or not is_instance_valid(player) or not player.playing:
+		return -1.0
+	return player.get_playback_position() + AudioServer.get_time_since_last_mix() * player.pitch_scale
+
+
+## Plays `mode`'s song faster (and higher): 1 is as written.
+static func music_speed(mode: String, speed: float) -> void:
+	var player: AudioStreamPlayer = _music_players.get(mode)
+	if is_instance_valid(player):
+		player.pitch_scale = speed
 
 
 static func _play_level_song(player: AudioStreamPlayer) -> void:
@@ -197,7 +220,7 @@ static func play(name: String, pitch: float = 1.0) -> void:
 const WARM := ["click", "drop", "pop", "pop1", "pop2", "match", "chain", "aim", "crack", "shimmer",
 	"miss", "tink", "clink", "win", "shatter", "popper", "magic", "whoosh", "windup", "ding", "tick",
 	"coin", "rainbow", "clang", "knock", "snap", "snip", "sprout", "unlock", "prism", "puff",
-	"rock_launch", "rock_fly", "rock_hit", "bomb", "lose", "heartbreak", "groan", "revive", "upgrade"]
+	"rock_launch", "rock_fly", "rock_hit", "bomb", "lose", "heartbreak", "groan", "revive", "upgrade", "dance"]
 static var _warmed := 0
 static func warm_next() -> void:
 	if _warmed < WARM.size():
@@ -288,6 +311,8 @@ static func _stream(name: String) -> AudioStreamWAV:
 				_streams[name] = _whoosh()
 			"popper":
 				_streams[name] = _popper()
+			"dance":   # the Dance-Off's tiles, each at its own pitch
+				_streams[name] = _chime([523.0], 0.0, 0.34)
 			"tick":
 				_streams[name] = _chime([1760.0], 0.0, 0.22)
 			"ding":

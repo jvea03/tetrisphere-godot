@@ -1308,6 +1308,7 @@ static func mend_clock() -> void:
 	TSExpeditions.mend(now)
 	TSSales.mend(now)
 	TSSnowball.mend()
+	TSDanceOff.mend(today)
 	for i: int in part_builds:
 		part_builds[i]["end"] = mini(int(part_builds[i]["end"]), now + part_build_seconds(i))
 	mine_since = mini(mine_since, now)
@@ -4478,6 +4479,7 @@ static func ensure_loaded() -> void:
 	TSHunt.from_save(g.call("hunt", {}))
 	TSSnowball.from_save(g.call("snowball", {}))
 	TSFireworksShow.from_save(g.call("fireworks_show", {}))
+	TSDanceOff.from_save(g.call("dance_off", {}))
 	TSSales.from_save(g.call("sales", {}))
 	var cadence := int(g.call("unlock_cadence", 0))
 	if cadence >= UNLOCK_CADENCE:
@@ -4675,6 +4677,7 @@ static func save() -> void:
 	s.call("hunt", TSHunt.to_save())
 	s.call("snowball", TSSnowball.to_save())
 	s.call("fireworks_show", TSFireworksShow.to_save())
+	s.call("dance_off", TSDanceOff.to_save())
 	s.call("sales", TSSales.to_save())
 	s.call("unlock_cadence", UNLOCK_CADENCE)
 	s.call("unlock_floor", unlock_floor)

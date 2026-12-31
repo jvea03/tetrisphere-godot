@@ -34,6 +34,7 @@ func _enter_tree() -> void:
 
 
 ## The menu song plays on every menu screen and the level songs in a level
+## (a screen with a music_mode() picks its own: the Dance-Off)
 ## (the game screen is the only 3D one), and over the crash cutscene. The
 ## screens on the way in -- the studio splash and the loading screen -- are
 ## quiet, so the menu song starts as the main menu (or the cutscene) appears.
@@ -53,7 +54,7 @@ func _process(delta: float) -> void:
 		elif QUIET_SCREENS.has(scene.scene_file_path):
 			TSSfx.music("")
 		else:
-			TSSfx.music("menu")
+			TSSfx.music(scene.call("music_mode") if scene.has_method("music_mode") else "menu")
 
 
 ## Android back button: the current screen gets first refusal through an

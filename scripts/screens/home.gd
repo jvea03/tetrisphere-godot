@@ -28,6 +28,7 @@ var hunt_btn: Button
 var hunt_dot: Panel
 var snowball_btn: Button
 var fireworks_btn: Button      # New Year: the player's first Fireworks Show (TSFireworksShow.tile_due)
+var dance_btn: Button          # New Year: the Dance-Off, while one of today's dances is left (TSDanceOff.tile_due)
 var mystery_btn: Button        # Tomorrow's Mystery Egg, on the left rail after Level 5
 var snowball_dot: Panel
 var inbox_btn: Button
@@ -647,6 +648,8 @@ func _build_side_tiles() -> void:
 	snowball_dot = TSUI.dot(snowball_btn)
 	fireworks_btn = _side_tile("fireworks", func(): SceneFlow.go(SceneFlow.FIREWORKS))
 	TSUI.dot(fireworks_btn).visible = true
+	dance_btn = _side_tile("dance", func(): SceneFlow.go("res://scenes/dance_off.tscn"))
+	TSUI.dot(dance_btn).visible = true
 	sale_btn = _side_tile("tag", _open_sale)
 	var tag := TSUI.pill("SALE", TSUI.CORAL, 16)
 	tag.position = Vector2(10, -16)
@@ -693,6 +696,7 @@ func _refresh_side() -> void:
 	snowball_btn.visible = TSSnowball.show_tile()
 	snowball_dot.visible = TSSnowball.has_alert()
 	fireworks_btn.visible = TSFireworksShow.tile_due()
+	dance_btn.visible = TSDanceOff.tile_due()
 	_refresh_inbox()
 
 

@@ -885,3 +885,22 @@ Tap to hop, hold to jump high! Runs left: %s | ¡Toca: salto corto; mantén: sal
 coins | monedas | pièces
 materials | materiales | matériaux
 fuel | combustible | carburant
+
+# -- the Dance-Off (New Year)
+Dance-Off | Duelo de baile | Duel de danse
+Copy the moves! | ¡Copia los pasos! | Copie les pas!
+Watch the tiles light up, then tap them in the same order. Every round adds one more move! | Mira cómo se encienden las baldosas y tócalas en el mismo orden. ¡Cada ronda suma un paso más! | Regarde les dalles s'allumer, puis touche-les dans le même ordre. Chaque manche ajoute un pas!
+%d coins a round | %d monedas por ronda | %d pièces par manche
+Dance all %d rounds for %d bonus coins. | Completa las %d rondas y gana %d monedas extra. | Réussis les %d manches pour gagner %d pièces bonus.
+One wrong tap is forgiven. | Se perdona un error. | Une erreur est pardonnée.
+Dances left today: %d | Bailes que quedan hoy: %d | Danses restantes aujourd'hui : %d
+Dance! | ¡A bailar! | Danse!
+That's all for today. Come back tomorrow for more dancing! | Eso es todo por hoy. ¡Vuelve mañana para bailar más! | C'est tout pour aujourd'hui. Reviens demain pour danser encore!
+Your turn! | ¡Te toca! | À toi!
+Oops! Watch it again. | ¡Uy! Míralo otra vez. | Oups! Regarde encore.
+Round %d: watch! | Ronda %d: ¡mira! | Manche %d : regarde!
+What a dance! | ¡Qué baile! | Quelle danse!
+Perfect dance! | ¡Baile perfecto! | Danse parfaite!
+Rounds danced: %d of %d | Rondas bailadas: %d de %d | Manches réussies : %d sur %d
+Come back tomorrow for %d more dances! | ¡Vuelve mañana para %d bailes más! | Reviens demain pour %d autres danses!
+Dance again | Bailar otra vez | Danser encore

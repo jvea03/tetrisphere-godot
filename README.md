@@ -234,6 +234,15 @@ perching on a fin, blowing bubbles and strolling about. A lone critter just
 strolls. Nearer things are drawn bigger and in front, each on a soft shadow;
 tap a critter and it hops.
 
+**The Dance-Off.** The New Year season's other mini-game (`TSDanceOff`,
+`TSDanceGame`, `scenes/dance_off.tscn`), open all season from a tile on Home:
+four dance tiles light up in a row and the player taps them back, one move
+longer each round, ten rounds. One wrong tap is forgiven. Two dances a day, both
+back at local midnight; the tile is on Home only while one is left. 100 coins a
+round, 500 more for all ten. Its song (`audio/dance_off.ogg`) is an original
+written by `tools/make_dance_song.gd`; every move lands on its beat, and it goes
+up a key and a little faster every other round.
+
 **The Fireworks Show.** A New Year season bonus game (`TSFireworksShow`,
 `TSFireworksGame`), waiting between two levels every five levels, like a
 challenge: PLAY on Home says SHOW!, and a won level goes straight to it. The

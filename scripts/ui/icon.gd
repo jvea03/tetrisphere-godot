@@ -179,6 +179,7 @@ func _draw() -> void:
 		"snowball": _draw_snowball()
 		"confetti_ball": _draw_confetti_ball()
 		"fireworks": _draw_rocket()
+		"dance": _draw_disco()
 		"materials": _draw_materials()
 		"fuel": _draw_fuel()
 		"flag": _draw_flag()
@@ -998,6 +999,21 @@ func _draw_confetti_ball() -> void:
 	for p: Array in [[Vector2(0.86, 0.24), 0.6, 0], [Vector2(0.72, 0.1), 2.0, 2], [Vector2(0.92, 0.44), 1.3, 1]]:
 		var d := Vector2.from_angle(p[1]) * 0.05
 		_line([p[0] - d, p[0] + d], paper[p[2]], 1.5)
+
+# The Dance-Off: a disco ball on its cord, a note each side.
+func _draw_disco() -> void:
+	_line([Vector2(0.5, 0.02), Vector2(0.5, 0.2)])
+	_circle(Vector2(0.5, 0.52), 0.34, _col(Color(0.8, 0.82, 0.96)))
+	var paint := [Color(1.0, 0.52, 0.66), Color(0.42, 0.74, 1.0), Color(1.0, 0.8, 0.32), Color(0.5, 0.86, 0.6)]
+	for row in 3:
+		for c in 4 - absi(row - 1):
+			var n := 4 - absi(row - 1)
+			var at := Vector2(0.5 + (c - (n - 1) * 0.5) * 0.15, 0.36 + row * 0.16)
+			_poly([at + Vector2(-0.055, -0.055), at + Vector2(0.055, -0.055), at + Vector2(0.055, 0.055), at + Vector2(-0.055, 0.055)], WHITE if (row + c) % 3 == 0 else paint[(row * 2 + c) % 4], false)
+	for side: Array in [[Vector2(0.1, 0.84), 0], [Vector2(0.86, 0.9), 2]]:
+		var foot: Vector2 = side[0]
+		_line([foot + Vector2(0.06, 0), foot + Vector2(0.06, -0.24), foot + Vector2(0.15, -0.18)], INK, 1.1)
+		_circle(foot, 0.07, _col(paint[side[1]]))
 
 # The Fireworks Show: a fat little rocket on its stick, going up in sparks.
 func _draw_rocket() -> void:
