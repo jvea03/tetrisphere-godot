@@ -62,5 +62,5 @@ func _row(n: int) -> String:
 	if TSLevels.is_boss_fight_slot(n):
 		after.append("**BOSS FIGHT (Keeper health %d)**" % int(TSLevels.boss_fight_rules(n)["boss_hp"]))
 	if TSBonusGame.is_slot(n):
-		after.append("**BONUS GAME** (the season's: Fireworks Show at New Year, Candy Heart Catch at Valentine's)")
+		after.append("**BONUS GAME** (the season's own)")
 	return "| %d | %s | %s | %s |" % [n, "BIHXE"[TSLevels.difficulty_for_level(n)], ", ".join(has), ", ".join(after)]

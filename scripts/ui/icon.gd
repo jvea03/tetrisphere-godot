@@ -182,6 +182,8 @@ func _draw() -> void:
 		"dance": _draw_disco()
 		"cupid": _draw_cupid()
 		"candy": _draw_candy_basket()
+		"hat": _draw_hat()
+		"four_leaf": _draw_four_leaf()
 		"materials": _draw_materials()
 		"fuel": _draw_fuel()
 		"flag": _draw_flag()
@@ -1015,6 +1017,27 @@ func _draw_cupid() -> void:
 	_line([Vector2(0.14, 0.86), Vector2(0.74, 0.26)], _col(Color(0.93, 0.7, 0.5)), 0.9)
 	_line([Vector2(0.08, 0.76), Vector2(0.18, 0.82), Vector2(0.24, 0.92)], INK, 1.4)
 	_poly(_heart_pts(Vector2(0.78, 0.22), 0.34), _col(Color(1.0, 0.45, 0.6)))
+
+
+# Hat Trick: a tall green hat with a gold buckle.
+func _draw_hat() -> void:
+	var green := _col(Color(0.30, 0.68, 0.40))
+	_poly([Vector2(0.18, 0.12), Vector2(0.82, 0.12), Vector2(0.76, 0.78), Vector2(0.24, 0.78)], green)
+	_poly([Vector2(0.21, 0.52), Vector2(0.79, 0.52), Vector2(0.76, 0.74), Vector2(0.24, 0.74)], _col(Color(0.24, 0.20, 0.26)), false)
+	_poly([Vector2(0.38, 0.49), Vector2(0.62, 0.49), Vector2(0.62, 0.76), Vector2(0.38, 0.76)], _col(Color(1.0, 0.82, 0.32)))
+	_poly([Vector2(0.04, 0.76), Vector2(0.96, 0.76), Vector2(0.92, 0.92), Vector2(0.08, 0.92)], green)
+
+
+# Four-Leaf Frenzy: a four-leaf clover on its stalk.
+func _draw_four_leaf() -> void:
+	_line([Vector2(0.5, 0.46), Vector2(0.56, 0.78), Vector2(0.68, 0.96)], INK, 2.2)
+	_line([Vector2(0.5, 0.46), Vector2(0.56, 0.78), Vector2(0.68, 0.96)], _col(Color(0.24, 0.56, 0.32)), 0.9)
+	for k in 4:
+		var d := Vector2.from_angle(TAU * (k + 0.5) / 4.0)
+		var leaf: Array = []
+		for p: Vector2 in _heart_pts(Vector2.ZERO, 0.42):
+			leaf.append(Vector2(0.5, 0.44) + d * 0.25 + p.rotated(d.angle() + PI * 0.5))
+		_poly(leaf, _col(Color(0.42, 0.78, 0.40)))
 
 
 # Candy Heart Catch: candy hearts in a basket.

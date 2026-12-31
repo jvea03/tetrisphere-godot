@@ -1478,16 +1478,20 @@ func _keeper_badge() -> void:
 	tick.tween_method(func(_v: float) -> void: badge.queue_redraw(), 0.0, 1.0, 1.0)
 
 
-## Two of the bonus game's fireworks (or candy hearts) bobbing on PLAY's left.
+## Two of the bonus game's fireworks (or candy hearts, or clovers) bobbing on PLAY's left.
 func _show_badge() -> void:
 	var badge := Control.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.size = Vector2(130, 124)
 	badge.position = Vector2(8, 0)
-	var candy := TSBonusGame.kind() == "candy_catch"
+	var kind := TSBonusGame.kind()
 	badge.draw.connect(func() -> void:
 		var t := Time.get_ticks_msec() / 1000.0
-		if candy:
+		if kind == "four_leaf":
+			TSFourLeafGame.draw_clover(badge, Vector2(38, 72 + sin(t * 2.6) * 4.0), 21.0, 4, TSFourLeafGame.COLOURS[2], -0.2)
+			TSFourLeafGame.draw_clover(badge, Vector2(84, 50 + sin(t * 2.6 + 1.8) * 4.0), 26.0, 4, TSFourLeafGame.COLOURS[0], 0.2)
+			return
+		if kind == "candy_catch":
 			TSCandyCatchGame.draw_candy(badge, Vector2(40, 72 + sin(t * 2.6) * 4.0), 19.0, TSCandyCatchGame.COLOURS[1], -0.2)
 			TSCandyCatchGame.draw_candy(badge, Vector2(84, 52 + sin(t * 2.6 + 1.8) * 4.0), 23.0, TSCandyCatchGame.COLOURS[0], 0.2)
 			return

@@ -248,6 +248,8 @@ season that names none has none.
     key and a little faster every other round.
   - Valentine's, **Cupid's Arrow** (`TSCupidsArrowGame`): ten arrows to aim and
     loose at heart balloons that get quicker and smaller, past rain clouds.
+  - Lucky Clover, **Hat Trick** (`TSHatTrickGame`): the clover hides under one of
+    three to five hats, the hats shuffle, and the player taps the right one.
 - *Bonus* (`TSBonusGame`): thirty seconds, waiting between two levels after
   level 25 and every twenty after, like a challenge. The first of each game is a
   tile on Home; once one is finished the rest wait on PLAY. 35, 60 and 85% take
@@ -258,6 +260,8 @@ season that names none has none.
     `tests/fireworks_show_test.tscn -- bot` shows how bots of different skill do.
   - Valentine's, **Candy Heart Catch** (`TSCandyCatchGame`): slide a basket under
     falling candy hearts, and out of the way of cracked ones.
+  - Lucky Clover, **Four-Leaf Frenzy** (`TSFourLeafGame`): tap the four-leaf
+    clovers before they fold away, and leave the three-leaf ones.
 
 To add one: the game itself (a Control), a screen that extends
 `scripts/screens/dance_off.gd` or `fireworks_show.gd` with its words, a scene, an

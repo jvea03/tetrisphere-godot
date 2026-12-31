@@ -133,6 +133,7 @@
     "clover"
   ],
   "music": "default",
+  "games": {"daily": "hat_trick", "bonus": "four_leaf"},
   "teams": {
     "red": "Team Gold",
     "green": "Team Green"

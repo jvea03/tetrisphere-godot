@@ -25,13 +25,15 @@ func _ready() -> void:
 	_kept()
 	_arrows()
 	_catch()
+	_hats()
+	_clovers()
 	await _screens()
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(1 if _failures else 0)
 
 
 func _seasons() -> void:
-	for row: Array in [["2026-12-10", "", ""], ["2027-01-10", "dance_off", "fireworks"], ["2027-02-10", "cupids_arrow", "candy_catch"], ["2027-03-01", "", ""], ["2028-01-05", "dance_off", "fireworks"]]:
+	for row: Array in [["2026-12-10", "", ""], ["2027-01-10", "dance_off", "fireworks"], ["2027-02-10", "cupids_arrow", "candy_catch"], ["2027-03-01", "hat_trick", "four_leaf"], ["2027-03-30", "", ""], ["2028-01-05", "dance_off", "fireworks"]]:
 		_at(row[0])
 		_check("%s: %s / %s" % row, TSDailyGame.kind() == row[1] and TSBonusGame.kind() == row[2])
 		_check("  and Home's tiles go with it", TSDailyGame.tile_due() == (row[1] != "") and TSBonusGame.is_live() == (row[2] != ""))
@@ -191,6 +193,123 @@ func _catch() -> void:
 	while g.time < float(g.candies[0]["land"]) + 0.05:
 		g.step(STEP)
 	_check("a cracked one makes the basket wobble and counts for nothing", g._wobble > 0.0 and g.popped == 0)
+	g.free()
+
+
+# -- Hat Trick -----------------------------------------------------------------------
+
+func _table() -> TSHatTrickGame:
+	var g := TSHatTrickGame.new()
+	g.size = Vector2(672, 1000)
+	add_child(g)
+	g.set_process(false)
+	return g
+
+
+func _hats() -> void:
+	var perfect := 0
+	var fair := true
+	var moved := 0
+	for k in 20:
+		var g := _table()
+		var ended: Array = []
+		g.finished.connect(func(n: int) -> void: ended.append(n))
+		g.begin(k)
+		var going := Vector2.ZERO      # how far it moved last frame, as an eye expects it to go on
+		var eye := Vector2.ZERO        # follows the hat it saw the clover under, by where hats are and nothing else
+		for i in 60 * 120:
+			if not g.playing:
+				break
+			if g.state == TSHatTrickGame.SHOW:
+				eye = g.hat_at(g.under)
+				going = Vector2.ZERO
+				g.pick(0)              # a tap too soon does nothing
+			else:
+				var guess := eye + going
+				var near := guess + Vector2(9999, 0)
+				for h in g.hats:
+					if g.hat_at(h).distance_to(guess) < near.distance_to(guess):
+						near = g.hat_at(h)
+				going = near - eye
+				eye = near
+			if g.state == TSHatTrickGame.PICK:
+				var places := g.spot.duplicate()
+				places.sort()
+				fair = fair and places == range(g.hats)
+				moved += 1 if g.spot[g.under] != g.under else 0
+				g.pick(g._place_near(eye - Vector2(0, 50)))
+			g.step(STEP)
+		if ended == [TSDailyGame.TRIES]:
+			perfect += 1
+		g.free()
+	_check("a sharp eye finds it every time (%d of 20)" % perfect, perfect == 20)
+	_check("every hat keeps a place of its own", fair)
+	_check("and the clover does move about (%d of 200)" % moved, moved > 100)
+	var g := _table()
+	var shots: Array = []
+	g.shot.connect(func(n: int, hit: bool) -> void: shots.append([n, hit]))
+	g.begin(2)
+	while g.playing:
+		if g.state == TSHatTrickGame.PICK:
+			g.pick((g.spot[g.under] + 1) % g.hats)
+			g.pick(g.spot[g.under])   # no second go
+		g.step(STEP)
+	_check("ten wrong picks end it with none, no second go", shots.size() == TSDailyGame.TRIES and g.rounds == 0)
+	g.free()
+
+
+# -- Four-Leaf Frenzy --------------------------------------------------------------------
+
+func _meadow(seed_value: int) -> TSFourLeafGame:
+	var g := TSFourLeafGame.new()
+	g.sound = false
+	add_child(g)
+	g.set_process(false)
+	g.begin(seed_value)
+	return g
+
+
+func _clovers() -> void:
+	var aces := 0
+	var least := 1000
+	var most := 0
+	var apart := true
+	var whole := true
+	for k in 40:
+		var g := _meadow(k)
+		least = mini(least, g.total)
+		most = maxi(most, g.total)
+		for c: Dictionary in g.clovers:
+			whole = whole and (not c["four"] or float(c["end"]) < TSFourLeafGame.SECONDS) and g.sky.has_point(c["at"])
+			for o: Dictionary in g.clovers:
+				if not is_same(o, c) and float(o["go"]) < float(c["end"]) and float(c["go"]) < float(o["end"]):
+					apart = apart and (o["at"] as Vector2).distance_to(c["at"]) > g.radius() * 1.9
+		var wait := 0.0
+		while g.playing:               # one tap every 0.45 s, on the one that has been up longest
+			wait -= STEP
+			if wait <= 0.0:
+				for c: Dictionary in g.clovers:
+					if c["four"] and str(c["state"]) == "up" and g.time > float(c["go"]) + 0.4:
+						g.press(c["at"])
+						wait = 0.45
+						break
+			g.step(STEP)
+		if g.popped == g.total:
+			aces += 1
+		g.free()
+	print("      %d to %d four-leaf clovers" % [least, most])
+	_check("the Ace can be won every time (%d of 40)" % aces, aces == 40)
+	_check("each four-leaf has its whole time, in the meadow", whole)
+	_check("no two overlap", apart)
+	var g := _meadow(1)
+	while g.time < 5.0:
+		g.step(STEP)
+	for c: Dictionary in g.clovers:
+		if str(c["state"]) == "up":
+			c["four"] = false
+			g.press(c["at"])
+			break
+	_check("a three-leaf counts for nothing, and holds the next pick up", g.popped == 0 and g._oops > 0.0)
 	g.free()
 
 

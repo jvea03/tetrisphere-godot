@@ -930,3 +930,33 @@ The candy rain is over. See you next time! | Terminó la lluvia de dulces. ¡Has
 Sweet catch! | ¡Dulce captura! | Belle récolte!
 %d of %d candy hearts | %d de %d corazones de caramelo | %d cœurs en sucre sur %d
 CATCH! | ¡ATRAPA! | ATTRAPE!
+
+# -- Hat Trick and Four-Leaf Frenzy (Lucky Clover)
+Hat Trick | El truco del sombrero | Le tour du chapeau
+Find the clover! | ¡Encuentra el trébol! | Trouve le trèfle!
+Watch which hat the clover hides under, follow it as they shuffle, then tap it! | Mira bajo qué sombrero se esconde el trébol, síguelo mientras se mezclan ¡y tócalo! | Regarde sous quel chapeau se cache le trèfle, suis-le pendant le mélange, puis touche-le!
+%d coins a find | %d monedas por acierto | %d pièces par trouvaille
+Find it all %d times for %d bonus coins. | Encuéntralo las %d veces y gana %d monedas extra. | Trouve-le les %d fois pour gagner %d pièces bonus.
+The hats get quicker! | ¡Los sombreros van cada vez más rápido! | Les chapeaux vont de plus en plus vite!
+Games left today: %d | Partidas que quedan hoy: %d | Parties restantes aujourd'hui : %d
+Shuffle! | ¡A mezclar! | Mélange!
+Play again | Jugar otra vez | Rejouer
+That's all for today. Come back tomorrow for more hats! | Eso es todo por hoy. ¡Vuelve mañana por más sombreros! | C'est tout pour aujourd'hui. Reviens demain pour d'autres chapeaux!
+Come back tomorrow for %d more games! | ¡Vuelve mañana para %d partidas más! | Reviens demain pour %d autres parties!
+Good eye! | ¡Buen ojo! | Bon œil!
+Perfect eye! | ¡Ojo perfecto! | Œil parfait!
+Clovers found: %d of %d | Tréboles encontrados: %d de %d | Trèfles trouvés : %d sur %d
+Watch closely! | ¡Mira bien! | Regarde bien!
+Which hat? | ¿Qué sombrero? | Quel chapeau?
+Found it! | ¡Lo encontraste! | Trouvé!
+Not that one! | ¡Ese no! | Pas celui-là!
+Four-Leaf Frenzy | Fiebre de tréboles | Folie des trèfles
+Feeling lucky? | ¿Tienes suerte? | Tu te sens en veine?
+Tap the four-leaf clovers before they fold away. Leave the three-leaf ones! | Toca los tréboles de cuatro hojas antes de que se cierren. ¡Deja los de tres! | Touche les trèfles à quatre feuilles avant qu'ils se referment. Laisse ceux à trois feuilles!
+Pick every single one for an Ace: 2 bonus stars! | Recógelos todos y logra un As: ¡2 estrellas extra! | Cueille-les tous pour un As : 2 étoiles bonus!
+Start picking! | ¡A recoger! | À la cueillette!
+The next clover patch comes after a few more levels! | ¡El próximo campo de tréboles llega en unos niveles más! | Le prochain champ de trèfles arrive dans quelques niveaux!
+The clovers have gone to sleep. See you next time! | Los tréboles se fueron a dormir. ¡Hasta la próxima! | Les trèfles sont allés dormir. À la prochaine!
+Lucky you! | ¡Qué suerte! | Quelle chance!
+%d of %d four-leaf clovers | %d de %d tréboles de cuatro hojas | %d trèfles à quatre feuilles sur %d
+PICK! | ¡RECOGE! | CUEILLE!

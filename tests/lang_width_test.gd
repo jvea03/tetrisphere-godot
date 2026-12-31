@@ -2,7 +2,7 @@ extends Node
 ## Every menu screen in Spanish and French on a 720-wide phone: lists what makes
 ## one wider than the screen. Run: Godot --headless --path . res://tests/lang_width_test.tscn
 
-const SCREENS := ["home", "shop", "collection", "battle_pass", "hunt", "streak", "leaderboard", "snowball", "clubs", "dance_off", "cupids_arrow", "candy_catch"]
+const SCREENS := ["home", "shop", "collection", "battle_pass", "hunt", "streak", "leaderboard", "snowball", "clubs", "dance_off", "cupids_arrow", "candy_catch", "hat_trick", "four_leaf"]
 
 
 func _ready() -> void:

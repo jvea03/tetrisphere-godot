@@ -28,7 +28,7 @@ func _ready() -> void:
 
 func _days() -> void:
 	TSDailyGame.from_save({})
-	for d: Array in [["2026-12-27", false], ["2026-12-30", true], ["2027-01-05", true], ["2027-01-25", true], ["2027-01-28", true], ["2027-02-25", false]]:
+	for d: Array in [["2026-12-27", false], ["2026-12-30", true], ["2027-01-05", true], ["2027-01-25", true], ["2027-01-28", true], ["2027-03-30", false]]:
 		_at(d[0])
 		_check("%s: %s" % [d[0], "on" if d[1] else "off"], TSDailyGame.tile_due() == d[1])
 	_at("2027-01-05", "09")

@@ -6,7 +6,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 - **Boss fights** come between levels after 38, then every 25, always at night. Each is an Extreme egg with no level number, must be beaten before the next level, and pays a coin bonus. A player who first meets the Keeper in a fight gets the lesson egg and walkthrough there instead.
 - **Vine levels** (half the egg in vines) come at 61, then every 20; **fog levels** (80% of it under fog) at 114, then every 20.
 - **Challenges** come after 17, then 40 and every 20 after.
-- **Bonus games** come after 25, then every 20, in a season that has one (the Fireworks Show at New Year, Candy Heart Catch at Valentine's), after any challenge or boss fight waiting there. The first one a player meets is a tile on the left of Home; once they have finished it, the rest wait on PLAY.
+- **Bonus games** come after 25, then every 20, in a season that has one (the Fireworks Show at New Year, Candy Heart Catch at Valentine's, Four-Leaf Frenzy in Lucky Clover), after any challenge or boss fight waiting there. The first one a player meets is a tile on the left of Home; once they have finished it, the rest wait on PLAY.
 
 **Unlocks along the way:** slide lesson 2, bomb booster 3, Any Piece 4, Collection 5 (levels 1-5 have unlimited pieces and hearts), win streak, chests, Battle Pass and Eggsperience 7, rocks 8, Daily Egg 10, aim help through 10, Clubs 25.
 
@@ -36,7 +36,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 22 | H | ties |  |
 | 23 | I | geodes |  |
 | 24 | I | ties |  |
-| 25 | H | explosives | **BONUS GAME** (the season's: Fireworks Show at New Year, Candy Heart Catch at Valentine's) |
+| 25 | H | explosives | **BONUS GAME** (the season's own) |
 | 26 | I | ties |  |
 | 27 | H | geodes |  |
 | 28 | I | ties |  |
@@ -56,7 +56,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 42 | H | plain |  |
 | 43 | I | geodes |  |
 | 44 | H | ties, Z piece |  |
-| 45 | I | explosives | **BONUS GAME** (the season's: Fireworks Show at New Year, Candy Heart Catch at Valentine's) |
+| 45 | I | explosives | **BONUS GAME** (the season's own) |
 | 46 | X | ties |  |
 | 47 | I | geodes |  |
 | 48 | I | ties |  |
@@ -76,7 +76,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 62 | I | ties |  |
 | 63 | H | ties, geodes | **BOSS FIGHT (Keeper health 10)** |
 | 64 | H | ties |  |
-| 65 | I | explosives | **BONUS GAME** (the season's: Fireworks Show at New Year, Candy Heart Catch at Valentine's) |
+| 65 | I | explosives | **BONUS GAME** (the season's own) |
 | 66 | H | vines |  |
 | 67 | X | ties, geodes |  |
 | 68 | I | ties |  |
@@ -96,7 +96,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 82 | I | locks |  |
 | 83 | H | ties, geodes |  |
 | 84 | H | ties, Z piece |  |
-| 85 | I | explosives | **BONUS GAME** (the season's: Fireworks Show at New Year, Candy Heart Catch at Valentine's) |
+| 85 | I | explosives | **BONUS GAME** (the season's own) |
 | 86 | H | vines |  |
 | 87 | X | geodes, locks, Z piece |  |
 | 88 | I | ties | **BOSS FIGHT (Keeper health 10)** |
@@ -116,7 +116,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 102 | I | locks |  |
 | 103 | H | geodes, prisms, Z piece |  |
 | 104 | H | ties |  |
-| 105 | I | explosives | **BONUS GAME** (the season's: Fireworks Show at New Year, Candy Heart Catch at Valentine's) |
+| 105 | I | explosives | **BONUS GAME** (the season's own) |
 | 106 | H | vines, Z piece |  |
 | 107 | X | geodes, locks, Z piece |  |
 | 108 | I | prisms |  |
@@ -136,7 +136,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 122 | I | locks, fog |  |
 | 123 | H | geodes, prisms |  |
 | 124 | H | ties, Z piece |  |
-| 125 | I | explosives | **BONUS GAME** (the season's: Fireworks Show at New Year, Candy Heart Catch at Valentine's) |
+| 125 | I | explosives | **BONUS GAME** (the season's own) |
 | 126 | H | vines |  |
 | 127 | X | geodes, locks |  |
 | 128 | I | prisms, fog |  |
@@ -156,7 +156,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 | 142 | I | locks, bombs |  |
 | 143 | H | geodes, prisms, fog |  |
 | 144 | H | ties, Z piece |  |
-| 145 | I | explosives, bombs | **BONUS GAME** (the season's: Fireworks Show at New Year, Candy Heart Catch at Valentine's) |
+| 145 | I | explosives, bombs | **BONUS GAME** (the season's own) |
 | 146 | H | vines, fog |  |
 | 147 | X | geodes, locks, Z piece |  |
 | 148 | I | prisms, bombs |  |
