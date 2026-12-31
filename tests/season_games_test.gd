@@ -27,13 +27,15 @@ func _ready() -> void:
 	_catch()
 	_hats()
 	_clovers()
+	_stack()
+	_sort()
 	await _screens()
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(1 if _failures else 0)
 
 
 func _seasons() -> void:
-	for row: Array in [["2026-12-10", "", ""], ["2027-01-10", "dance_off", "fireworks"], ["2027-02-10", "cupids_arrow", "candy_catch"], ["2027-03-01", "hat_trick", "four_leaf"], ["2027-03-30", "", ""], ["2028-01-05", "dance_off", "fireworks"]]:
+	for row: Array in [["2026-12-10", "", ""], ["2027-01-10", "dance_off", "fireworks"], ["2027-02-10", "cupids_arrow", "candy_catch"], ["2027-03-01", "hat_trick", "four_leaf"], ["2027-03-30", "egg_stack", "basket_rush"], ["2027-04-27", "", ""], ["2028-01-05", "dance_off", "fireworks"]]:
 		_at(row[0])
 		_check("%s: %s / %s" % row, TSDailyGame.kind() == row[1] and TSBonusGame.kind() == row[2])
 		_check("  and Home's tiles go with it", TSDailyGame.tile_due() == (row[1] != "") and TSBonusGame.is_live() == (row[2] != ""))
@@ -310,6 +312,123 @@ func _clovers() -> void:
 			g.press(c["at"])
 			break
 	_check("a three-leaf counts for nothing, and holds the next pick up", g.popped == 0 and g._oops > 0.0)
+	g.free()
+
+
+# -- Egg Stack -----------------------------------------------------------------------
+
+func _stump() -> TSEggStackGame:
+	var g := TSEggStackGame.new()
+	g.size = Vector2(672, 1000)
+	add_child(g)
+	g.set_process(false)
+	return g
+
+
+func _stack() -> void:
+	var perfect := 0
+	var upright := true
+	for k in 20:
+		var g := _stump()
+		var ended: Array = []
+		g.finished.connect(func(n: int) -> void: ended.append(n))
+		g.begin(k)
+		for i in 60 * 120:
+			if not g.playing:
+				break
+			# A good player, not a perfect one: up to 0.05 s early or late.
+			if g.state == TSEggStackGame.SWING and absf(g.drop_x - g.top_x()) < TSEggStackGame.pace(g.spent) * 0.05:
+				g.let_go()
+			g.step(STEP)
+		for x in g.tower:
+			upright = upright and absf(x) <= TSEggStackGame.LEAN
+		if ended == [TSDailyGame.TRIES]:
+			perfect += 1
+		g.free()
+	_check("good timing stacks all ten (%d of 20)" % perfect, perfect == 20)
+	_check("the tower never leans out of reach", upright and TSEggStackGame.LEAN < _reach_of(540.0))
+	var g := _stump()
+	var shots: Array = []
+	g.shot.connect(func(n: int, hit: bool) -> void: shots.append([n, hit]))
+	g.begin(1)
+	for i in 1200:
+		g.step(STEP)
+	_check("it waits for the player: no clock", g.playing and g.spent == 0)
+	while g.playing:
+		if g.state == TSEggStackGame.SWING and absf(g.drop_x - g.top_x()) > 120.0:
+			g.let_go()
+			g.let_go()                 # one egg at a time
+		g.step(STEP)
+	_check("ten misses end it with none", shots.size() == TSDailyGame.TRIES and g.rounds == 0 and g.tower.is_empty())
+	g.free()
+
+
+func _reach_of(wide: float) -> float:
+	var g := TSEggStackGame.new()
+	g.size = Vector2(wide, 1000)
+	var r := g.reach()
+	g.free()
+	return r
+
+
+# -- Basket Rush ------------------------------------------------------------------------
+
+func _road(seed_value: int) -> TSBasketRushGame:
+	var g := TSBasketRushGame.new()
+	g.sound = false
+	add_child(g)
+	g.set_process(false)
+	g.begin(seed_value)
+	return g
+
+
+func _sort() -> void:
+	var aces := 0
+	var least := 1000
+	var most := 0
+	var hushed := true
+	var close := 10.0
+	for k in 40:
+		var g := _road(k)
+		least = mini(least, g.total)
+		most = maxi(most, g.total)
+		for i in g.eggs.size():
+			var land := float(g.eggs[i]["land"])
+			hushed = hushed and land < TSBasketRushGame.SECONDS - 0.2
+			for s: float in TSBasketRushGame.SWAPS:
+				hushed = hushed and (land <= s - 0.1 or land >= s + TSBasketRushGame.HUSH - 0.01)
+			if i > 0:
+				close = minf(close, land - float(g.eggs[i - 1]["land"]))
+		var wait := 0.0
+		while g.playing:               # a tap every 0.42 s at the quickest, once an egg is halfway down
+			wait -= STEP
+			var e := g.front()
+			if wait <= 0.0 and g._slide <= 0.0 and not e.is_empty() and g._along(e) > 0.5:
+				g.send(g.side_of(e["c"]))
+				wait = 0.42
+			g.step(STEP)
+		if g.popped == g.total:
+			aces += 1
+		g.free()
+	print("      %d to %d eggs, never closer than %.2f s" % [least, most, close])
+	_check("the Ace can be won every time (%d of 40)" % aces, aces == 40)
+	_check("no egg is due while the baskets change sides, or too late to sort", hushed)
+	_check("and none come too close together", close > 0.4)
+	var g := _road(5)
+	while g.playing:                   # always the wrong basket
+		var e := g.front()
+		if not e.is_empty():
+			g.send(1 - g.side_of(e["c"]))
+		g.step(STEP)
+	_check("the wrong basket counts for nothing", g.popped == 0)
+	g.free()
+	g = _road(6)
+	while g.time < float(TSBasketRushGame.SWAPS[0]) - 0.02:
+		g.step(STEP)
+	var before := g.side_of(0)
+	_check("the baskets shake first", g.warning())
+	g.step(STEP * 3)
+	_check("then change sides", g.side_of(0) == 1 - before)
 	g.free()
 
 

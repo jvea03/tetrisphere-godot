@@ -137,6 +137,7 @@
     "trees",
     "petal"
   ],
+  "games": {"daily": "egg_stack", "bonus": "basket_rush"},
   "music": "default",
   "teams": {}
 }

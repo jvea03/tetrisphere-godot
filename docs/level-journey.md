@@ -6,7 +6,7 @@ Generated from scripts/levels.gd. Tiers: B Beginner, I Intermediate, H Hard, X E
 - **Boss fights** come between levels after 38, then every 25, always at night. Each is an Extreme egg with no level number, must be beaten before the next level, and pays a coin bonus. A player who first meets the Keeper in a fight gets the lesson egg and walkthrough there instead.
 - **Vine levels** (half the egg in vines) come at 61, then every 20; **fog levels** (80% of it under fog) at 114, then every 20.
 - **Challenges** come after 17, then 40 and every 20 after.
-- **Bonus games** come after 25, then every 20, in a season that has one (the Fireworks Show at New Year, Candy Heart Catch at Valentine's, Four-Leaf Frenzy in Lucky Clover), after any challenge or boss fight waiting there. The first one a player meets is a tile on the left of Home; once they have finished it, the rest wait on PLAY.
+- **Bonus games** come after 25, then every 20, in a season that has one (the Fireworks Show at New Year, Candy Heart Catch at Valentine's, Four-Leaf Frenzy in Lucky Clover, Basket Rush in Egg Hunt Meadow), after any challenge or boss fight waiting there. The first one a player meets is a tile on the left of Home; once they have finished it, the rest wait on PLAY.
 
 **Unlocks along the way:** slide lesson 2, bomb booster 3, Any Piece 4, Collection 5 (levels 1-5 have unlimited pieces and hearts), win streak, chests, Battle Pass and Eggsperience 7, rocks 8, Daily Egg 10, aim help through 10, Clubs 25.
 

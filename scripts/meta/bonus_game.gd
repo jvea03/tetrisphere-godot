@@ -4,8 +4,9 @@ extends RefCounted
 ## The season's bonus game, waiting between levels (see due): the first on a
 ## tile on Home, the rest on PLAY. Each season names its own (its file's
 ## games.bonus): the Fireworks Show at New Year, Candy Heart Catch at
-## Valentine's, Four-Leaf Frenzy in Lucky Clover; a season that names none has none. Thirty seconds; nothing can be
-## lost. Stars for the share caught or set off, THRESHOLDS of it, and the Ace --
+## Valentine's, Four-Leaf Frenzy in Lucky Clover, Basket Rush in Egg Hunt Meadow;
+## a season that names none has none. Thirty seconds; nothing can be lost.
+## Stars for the share caught or set off, THRESHOLDS of it, and the Ace --
 ## every last one -- is worth ACE_STARS more. Each star pays COINS_PER_STAR.
 ## What a player has done is kept game by game, so a new season's starts fresh.
 
@@ -13,6 +14,7 @@ const GAMES := {
 	"fireworks": {"icon": "fireworks", "scene": "res://scenes/fireworks_show.tscn", "source": "FireworksShow", "play": "SHOW!", "color": Color(0.24, 0.30, 0.66)},
 	"candy_catch": {"icon": "candy", "scene": "res://scenes/candy_catch.tscn", "source": "CandyCatch", "play": "CATCH!", "color": Color(0.93, 0.42, 0.60)},
 	"four_leaf": {"icon": "four_leaf", "scene": "res://scenes/four_leaf.tscn", "source": "FourLeafFrenzy", "play": "PICK!", "color": Color(0.26, 0.62, 0.38)},
+	"basket_rush": {"icon": "egg_sort", "scene": "res://scenes/basket_rush.tscn", "source": "BasketRush", "play": "SORT!", "color": Color(0.58, 0.44, 0.84)},
 }
 const COINS_PER_STAR := 1000
 const ACE_STARS := 2

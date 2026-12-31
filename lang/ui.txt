@@ -960,3 +960,30 @@ The clovers have gone to sleep. See you next time! | Los tréboles se fueron a d
 Lucky you! | ¡Qué suerte! | Quelle chance!
 %d of %d four-leaf clovers | %d de %d tréboles de cuatro hojas | %d trèfles à quatre feuilles sur %d
 PICK! | ¡RECOGE! | CUEILLE!
+
+# -- Egg Stack and Basket Rush (Egg Hunt Meadow)
+Egg Stack | La torre de huevos | La tour d'œufs
+Stack them up! | ¡Apílalos! | Empile-les!
+Tap to drop the egg when it's right above the tower. If it misses, it rolls away! | Toca para soltar el huevo cuando esté justo sobre la torre. Si falla, ¡se va rodando! | Touche pour lâcher l'œuf quand il est juste au-dessus de la tour. S'il rate, il roule au loin!
+%d coins an egg | %d monedas por huevo | %d pièces par œuf
+Stack all %d eggs for %d bonus coins. | Apila los %d huevos y gana %d monedas extra. | Empile les %d œufs pour gagner %d pièces bonus.
+They swing faster and faster! | ¡Se mueven cada vez más rápido! | Ils se balancent de plus en plus vite!
+Towers left today: %d | Torres que quedan hoy: %d | Tours restantes aujourd'hui : %d
+Start stacking! | ¡A apilar! | À toi d'empiler!
+Stack again | Apilar otra vez | Empiler encore
+That's all for today. Come back tomorrow for more eggs! | Eso es todo por hoy. ¡Vuelve mañana por más huevos! | C'est tout pour aujourd'hui. Reviens demain pour d'autres œufs!
+Come back tomorrow for %d more towers! | ¡Vuelve mañana para %d torres más! | Reviens demain pour %d autres tours!
+What a tower! | ¡Qué torre! | Quelle tour!
+Perfect tower! | ¡Torre perfecta! | Tour parfaite!
+Eggs stacked: %d of %d | Huevos apilados: %d de %d | Œufs empilés : %d sur %d
+Eggs left: %d | Huevos: %d | Œufs : %d
+Basket Rush | Carrera de canastas | Course aux paniers
+Sort the eggs! | ¡Clasifica los huevos! | Trie les œufs!
+Tap left or right to send each egg to the matching basket. Look out when the baskets swap! | Toca a la izquierda o a la derecha para enviar cada huevo a su canasta. ¡Ojo cuando las canastas cambien de lado! | Touche à gauche ou à droite pour envoyer chaque œuf dans le bon panier. Attention quand les paniers changent de côté!
+Sort every single one for an Ace: 2 bonus stars! | Clasifícalos todos y logra un As: ¡2 estrellas extra! | Trie-les tous pour un As : 2 étoiles bonus!
+Start sorting! | ¡A clasificar! | Au tri!
+The next basket rush comes after a few more levels! | ¡La próxima carrera de canastas llega en unos niveles más! | La prochaine course aux paniers arrive dans quelques niveaux!
+The eggs are all packed away. See you next time! | Los huevos ya están guardados. ¡Hasta la próxima! | Les œufs sont tous rangés. À la prochaine!
+Great sorting! | ¡Muy bien clasificado! | Bien trié!
+%d of %d eggs sorted | %d de %d huevos clasificados | %d œufs triés sur %d
+SORT! | ¡CLASIFICA! | TRIE!

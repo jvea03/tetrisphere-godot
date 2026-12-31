@@ -184,6 +184,8 @@ func _draw() -> void:
 		"candy": _draw_candy_basket()
 		"hat": _draw_hat()
 		"four_leaf": _draw_four_leaf()
+		"egg_stack": _draw_egg_stack()
+		"egg_sort": _draw_egg_sort()
 		"materials": _draw_materials()
 		"fuel": _draw_fuel()
 		"flag": _draw_flag()
@@ -1017,6 +1019,25 @@ func _draw_cupid() -> void:
 	_line([Vector2(0.14, 0.86), Vector2(0.74, 0.26)], _col(Color(0.93, 0.7, 0.5)), 0.9)
 	_line([Vector2(0.08, 0.76), Vector2(0.18, 0.82), Vector2(0.24, 0.92)], INK, 1.4)
 	_poly(_heart_pts(Vector2(0.78, 0.22), 0.34), _col(Color(1.0, 0.45, 0.6)))
+
+
+# Egg Stack: three painted eggs, one on another, leaning a little.
+func _draw_egg_stack() -> void:
+	for k in 3:
+		var c := Vector2([0.46, 0.56, 0.48][k], [0.80, 0.50, 0.20][k])
+		_ellipse(c, 0.20, 0.165, _col([Color(0.50, 0.76, 0.98), Color(1.0, 0.84, 0.42), Color(1.0, 0.58, 0.70)][k]))
+		_line([c + Vector2(-0.12, 0.0), c + Vector2(-0.04, -0.05), c + Vector2(0.04, 0.05), c + Vector2(0.12, 0.0)], WHITE, 1.0)
+
+
+# Basket Rush: a pink egg and a blue one, an arrow out to each side.
+func _draw_egg_sort() -> void:
+	_poly([Vector2(0.02, 0.22), Vector2(0.20, 0.04), Vector2(0.20, 0.15), Vector2(0.40, 0.15), Vector2(0.40, 0.29), Vector2(0.20, 0.29), Vector2(0.20, 0.40)], _col(Color(1.0, 0.84, 0.42)))
+	_poly([Vector2(0.98, 0.22), Vector2(0.80, 0.04), Vector2(0.80, 0.15), Vector2(0.60, 0.15), Vector2(0.60, 0.29), Vector2(0.80, 0.29), Vector2(0.80, 0.40)], _col(Color(1.0, 0.84, 0.42)))
+	_ellipse(Vector2(0.27, 0.70), 0.19, 0.25, _col(Color(1.0, 0.55, 0.68)))
+	_ellipse(Vector2(0.73, 0.70), 0.19, 0.25, _col(Color(0.42, 0.70, 0.98)))
+	_line([Vector2(0.14, 0.70), Vector2(0.23, 0.65), Vector2(0.31, 0.75), Vector2(0.40, 0.70)], WHITE, 1.1)
+	for p: Vector2 in [Vector2(0.73, 0.58), Vector2(0.66, 0.74), Vector2(0.80, 0.74)]:
+		_circle(p, 0.035, WHITE, false)
 
 
 # Hat Trick: a tall green hat with a gold buckle.
