@@ -1478,7 +1478,7 @@ func _keeper_badge() -> void:
 	tick.tween_method(func(_v: float) -> void: badge.queue_redraw(), 0.0, 1.0, 1.0)
 
 
-## Two of the bonus game's fireworks (candy hearts, clovers, eggs) bobbing on PLAY's left.
+## Two of the bonus game's fireworks (candy hearts, clovers, eggs, butterflies) bobbing on PLAY's left.
 func _show_badge() -> void:
 	var badge := Control.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1490,6 +1490,10 @@ func _show_badge() -> void:
 		if kind == "four_leaf":
 			TSFourLeafGame.draw_clover(badge, Vector2(38, 72 + sin(t * 2.6) * 4.0), 21.0, 4, TSFourLeafGame.COLOURS[2], -0.2)
 			TSFourLeafGame.draw_clover(badge, Vector2(84, 50 + sin(t * 2.6 + 1.8) * 4.0), 26.0, 4, TSFourLeafGame.COLOURS[0], 0.2)
+			return
+		if kind == "butterfly_loop":
+			for k in 2:
+				TSButterflyLoopGame.draw_butterfly(badge, Vector2(38 + 46 * k, 72 - 20 * k + sin(t * 2.6 + 1.8 * k) * 4.0), 25.0 + 4.0 * k, TSButterflyLoopGame.COLOURS[1 + k], absf(sin(t * 5.0 + k)), 0.2 if k == 1 else -0.2)
 			return
 		if kind == "basket_rush":
 			for k in 2:

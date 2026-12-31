@@ -4,8 +4,8 @@ extends RefCounted
 ## The season's daily mini-game: PLAYS goes a day, both back at local midnight,
 ## from a tile on Home that is there only while one is left. Each season names
 ## its own (its file's games.daily): the Dance-Off at New Year, Cupid's Arrow at
-## Valentine's, Hat Trick in Lucky Clover, Egg Stack in Egg Hunt Meadow; a season
-## that names none has none. Every one is TRIES tries (rounds danced, arrows
+## Valentine's, Hat Trick in Lucky Clover, Egg Stack in Egg Hunt Meadow, Frog Hop in
+## Rainforest Retreat; a season that names none has none. Every one is TRIES tries (rounds danced, arrows
 ## shot, hats picked, eggs dropped), COINS_EACH for each that comes off and
 ## COINS_ALL more for every one, so no season pays better than another. Nothing
 ## can be lost.
@@ -15,6 +15,7 @@ const GAMES := {
 	"cupids_arrow": {"icon": "cupid", "scene": "res://scenes/cupids_arrow.tscn", "source": "CupidsArrow"},
 	"hat_trick": {"icon": "hat", "scene": "res://scenes/hat_trick.tscn", "source": "HatTrick"},
 	"egg_stack": {"icon": "egg_stack", "scene": "res://scenes/egg_stack.tscn", "source": "EggStack"},
+	"frog_hop": {"icon": "frog_hop", "scene": "res://scenes/frog_hop.tscn", "source": "FrogHop"},
 }
 const PLAYS := 2
 const TRIES := 10

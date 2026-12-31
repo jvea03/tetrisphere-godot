@@ -29,13 +29,15 @@ func _ready() -> void:
 	_clovers()
 	_stack()
 	_sort()
+	_hops()
+	_loops()
 	await _screens()
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(1 if _failures else 0)
 
 
 func _seasons() -> void:
-	for row: Array in [["2026-12-10", "", ""], ["2027-01-10", "dance_off", "fireworks"], ["2027-02-10", "cupids_arrow", "candy_catch"], ["2027-03-01", "hat_trick", "four_leaf"], ["2027-03-30", "egg_stack", "basket_rush"], ["2027-04-27", "", ""], ["2028-01-05", "dance_off", "fireworks"]]:
+	for row: Array in [["2026-12-10", "", ""], ["2027-01-10", "dance_off", "fireworks"], ["2027-02-10", "cupids_arrow", "candy_catch"], ["2027-03-01", "hat_trick", "four_leaf"], ["2027-03-30", "egg_stack", "basket_rush"], ["2027-04-27", "frog_hop", "butterfly_loop"], ["2027-05-25", "", ""], ["2028-01-05", "dance_off", "fireworks"]]:
 		_at(row[0])
 		_check("%s: %s / %s" % row, TSDailyGame.kind() == row[1] and TSBonusGame.kind() == row[2])
 		_check("  and Home's tiles go with it", TSDailyGame.tile_due() == (row[1] != "") and TSBonusGame.is_live() == (row[2] != ""))
@@ -430,6 +432,132 @@ func _sort() -> void:
 	g.step(STEP * 3)
 	_check("then change sides", g.side_of(0) == 1 - before)
 	g.free()
+
+
+# -- Frog Hop ------------------------------------------------------------------------
+
+func _river(wide: float) -> TSFrogHopGame:
+	var g := TSFrogHopGame.new()
+	g.size = Vector2(wide, 1000)
+	add_child(g)
+	g.set_process(false)
+	return g
+
+
+func _hops() -> void:
+	var perfect := 0
+	var seen := true
+	for k in 20:
+		var g := _river(672.0 if k % 2 == 0 else 492.0)
+		var ended: Array = []
+		g.finished.connect(func(n: int) -> void: ended.append(n))
+		g.begin(k)
+		for i in 60 * 120:
+			if not g.playing:
+				break
+			if g.state == TSFrogHopGame.READY:
+				seen = seen and g.size.x * 0.2 + g.gap() + TSFrogHopGame.pad_half(g.spent) < g.size.x
+				g.hold()
+			# A good player, not a perfect one: lets go up to 0.06 s early.
+			elif g.state == TSFrogHopGame.WINDING and g.leap > g.gap() - TSFrogHopGame.wind(g.spent) * 0.06:
+				g.let_go()
+			g.step(STEP)
+		if ended == [TSDailyGame.TRIES]:
+			perfect += 1
+		g.free()
+	_check("good timing lands all ten (%d of 20)" % perfect, perfect == 20)
+	_check("the next pad is always on the screen", seen)
+	var g := _river(672.0)
+	var shots: Array = []
+	g.shot.connect(func(n: int, hit: bool) -> void: shots.append([n, hit]))
+	g.begin(1)
+	g.hold()
+	var low := 9999.0
+	for i in 1200:
+		g.step(STEP)
+		if i > 200:
+			low = minf(low, g.leap)
+	_check("held on, it winds down and up again, and waits", g.playing and g.spent == 0 and low < 80.0)
+	while g.playing:
+		g.hold()
+		g.let_go()                     # far too short
+		g.step(STEP)
+	_check("ten splashes end it with none, on the last pad", shots.size() == TSDailyGame.TRIES and g.rounds == 0 and g.here == TSDailyGame.TRIES)
+	g.free()
+
+
+# -- Butterfly Loop ----------------------------------------------------------------------
+
+func _clearing(seed_value: int) -> TSButterflyLoopGame:
+	var g := TSButterflyLoopGame.new()
+	g.sound = false
+	add_child(g)
+	g.set_process(false)
+	g.begin(seed_value)
+	return g
+
+
+func _loops() -> void:
+	var aces := 0
+	var least := 1000
+	var most := 0
+	var bees := 0
+	for k in 40:
+		var g := _clearing(k)
+		least = mini(least, g.total)
+		most = maxi(most, g.total)
+		bees += g.flies.filter(func(f: Dictionary) -> bool: return f["bee"]).size()
+		var rest := 0.0
+		var mid := Vector2.ZERO
+		var a := -1.0
+		while g.playing:               # a ring takes 0.7 s to draw, and 0.4 s to get to the next bunch
+			if a >= 0.0:
+				a += STEP / 0.7
+				g.draw_on(mid + Vector2.from_angle(TAU * a) * (g.room() + Vector2(30, 26)))
+				if a >= 1.04:
+					g.end_line()
+					a = -1.0
+					rest = 0.4
+			else:
+				rest -= STEP
+				if rest <= 0.0:
+					for f: Dictionary in g.flies:
+						if not f["bee"] and str(f["state"]) == "up" and g.time > float(f["go"]) + TSButterflyLoopGame.FLY_IN:
+							mid = f["mid"]
+							a = 0.0
+							g.start_line(mid + Vector2(g.room().x + 30.0, 0))
+							break
+			g.step(STEP)
+		if g.popped == g.total:
+			aces += 1
+		g.free()
+	print("      %d to %d butterflies, %.1f bees a game" % [least, most, bees / 40.0])
+	_check("the Ace can be won every time (%d of 40)" % aces, aces == 40)
+	_check("there are bees to mind", bees > 80)
+	var g := _clearing(1)
+	while g.time < 1.5:
+		g.step(STEP)
+	var f: Dictionary = g.flies[0]
+	_circle_round(g, f["mid"], 12.0)
+	_check("a scribble is no ring", g.popped == 0)
+	g.start_line(Vector2(50, 70))
+	g.draw_on(Vector2(600, 90))
+	g.end_line()
+	_check("nor is a line", g.popped == 0)
+	f["bee"] = true
+	_circle_round(g, f["mid"], 150.0)
+	_check("a ring with a bee in it catches none", g.popped == 0 and not g._ring_good)
+	f["bee"] = false
+	_circle_round(g, f["mid"], 150.0)
+	_check("without, it catches the whole bunch", g.popped >= 2)
+	g.free()
+
+
+func _circle_round(g: TSButterflyLoopGame, mid: Vector2, r: float) -> void:
+	g.start_line(mid + Vector2(r, 0))
+	for i in 33:
+		g.draw_on(mid + Vector2.from_angle(TAU * i / 32.0) * r)
+	g.end_line()
 
 
 # -- the screens ------------------------------------------------------------------------

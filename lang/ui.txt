@@ -987,3 +987,30 @@ The eggs are all packed away. See you next time! | Los huevos ya están guardado
 Great sorting! | ¡Muy bien clasificado! | Bien trié!
 %d of %d eggs sorted | %d de %d huevos clasificados | %d œufs triés sur %d
 SORT! | ¡CLASIFICA! | TRIE!
+
+# -- Frog Hop and Butterfly Loop (Rainforest Retreat)
+Frog Hop | Salto de rana | Saute-grenouille
+Cross the river! | ¡Cruza el río! | Traverse la rivière!
+Hold to power up the jump, then let go to land on the next lily pad! | Mantén pulsado para cargar el salto y suelta para caer en el siguiente nenúfar. | Maintiens pour charger le saut, puis relâche pour atterrir sur le prochain nénuphar!
+%d coins a landing | %d monedas por salto | %d pièces par saut réussi
+Land all %d jumps for %d bonus coins. | Acierta los %d saltos y gana %d monedas extra. | Réussis les %d sauts pour gagner %d pièces bonus.
+The pads get smaller! | ¡Los nenúfares son cada vez más pequeños! | Les nénuphars rapetissent!
+Crossings left today: %d | Cruces que quedan hoy: %d | Traversées restantes aujourd'hui : %d
+Hop to it! | ¡A saltar! | En avant!
+Hop again | Saltar otra vez | Sauter encore
+That's all for today. Come back tomorrow for more hops! | Eso es todo por hoy. ¡Vuelve mañana por más saltos! | C'est tout pour aujourd'hui. Reviens demain pour d'autres sauts!
+Come back tomorrow for %d more crossings! | ¡Vuelve mañana para %d cruces más! | Reviens demain pour %d autres traversées!
+Nice hopping! | ¡Buenos saltos! | Beaux sauts!
+Perfect hopping! | ¡Saltos perfectos! | Sauts parfaits!
+Jumps landed: %d of %d | Saltos acertados: %d de %d | Sauts réussis : %d sur %d
+Jumps left: %d | Saltos: %d | Sauts : %d
+Butterfly Loop | Lazo de mariposas | Ronde des papillons
+Round them up! | ¡Rodéalas! | Encercle-les!
+Draw a circle around the butterflies to catch them. Keep the bees out of it! | Dibuja un círculo alrededor de las mariposas para atraparlas. ¡Deja fuera a las abejas! | Dessine un cercle autour des papillons pour les attraper. Laisse les abeilles dehors!
+Catch every single butterfly for an Ace: 2 bonus stars! | Atrapa todas las mariposas y logra un As: ¡2 estrellas extra! | Attrape tous les papillons pour un As : 2 étoiles bonus!
+Start looping! | ¡A rodear! | À toi de jouer!
+The next butterflies come after a few more levels! | ¡Las próximas mariposas llegan en unos niveles más! | Les prochains papillons arrivent dans quelques niveaux!
+The butterflies have flown home. See you next time! | Las mariposas volvieron a casa. ¡Hasta la próxima! | Les papillons sont rentrés chez eux. À la prochaine!
+Lovely looping! | ¡Qué buenos lazos! | Belles boucles!
+%d of %d butterflies | %d de %d mariposas | %d papillons sur %d
+LOOP! | ¡RODEA! | ENCERCLE!

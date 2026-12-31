@@ -132,6 +132,7 @@
     "trees",
     "leaves"
   ],
+  "games": {"daily": "frog_hop", "bonus": "butterfly_loop"},
   "music": "default",
   "teams": {}
 }

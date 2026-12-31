@@ -186,6 +186,8 @@ func _draw() -> void:
 		"four_leaf": _draw_four_leaf()
 		"egg_stack": _draw_egg_stack()
 		"egg_sort": _draw_egg_sort()
+		"frog_hop": _draw_frog_hop()
+		"butterfly": _draw_butterfly()
 		"materials": _draw_materials()
 		"fuel": _draw_fuel()
 		"flag": _draw_flag()
@@ -1019,6 +1021,28 @@ func _draw_cupid() -> void:
 	_line([Vector2(0.14, 0.86), Vector2(0.74, 0.26)], _col(Color(0.93, 0.7, 0.5)), 0.9)
 	_line([Vector2(0.08, 0.76), Vector2(0.18, 0.82), Vector2(0.24, 0.92)], INK, 1.4)
 	_poly(_heart_pts(Vector2(0.78, 0.22), 0.34), _col(Color(1.0, 0.45, 0.6)))
+
+
+# Frog Hop: a frog's face over a lily pad.
+func _draw_frog_hop() -> void:
+	_ellipse(Vector2(0.5, 0.82), 0.46, 0.15, _col(Color(0.50, 0.82, 0.44)))
+	var skin := _col(Color(0.99, 0.55, 0.45))
+	_circle(Vector2(0.30, 0.24), 0.14, skin)
+	_circle(Vector2(0.70, 0.24), 0.14, skin)
+	_ellipse(Vector2(0.5, 0.50), 0.36, 0.28, skin)
+	_circle(Vector2(0.30, 0.24), 0.07, INK, false)
+	_circle(Vector2(0.70, 0.24), 0.07, INK, false)
+	_line([Vector2(0.32, 0.52), Vector2(0.41, 0.60), Vector2(0.5, 0.62), Vector2(0.59, 0.60), Vector2(0.68, 0.52)], INK, 1.1)
+
+
+# Butterfly Loop: a butterfly, wings open.
+func _draw_butterfly() -> void:
+	for s: float in [-1.0, 1.0]:
+		_ellipse(Vector2(0.5 + 0.20 * s, 0.70), 0.17, 0.19, _col(Color(1.0, 0.78, 0.56)))
+		_ellipse(Vector2(0.5 + 0.25 * s, 0.36), 0.23, 0.22, _col(Color(1.0, 0.62, 0.32)), true, 0.35 * s)
+		_circle(Vector2(0.5 + 0.29 * s, 0.33), 0.07, WHITE, false)
+		_line([Vector2(0.5, 0.26), Vector2(0.5 + 0.11 * s, 0.06)], INK, 0.9)
+	_line([Vector2(0.5, 0.26), Vector2(0.5, 0.82)], INK, 2.6)
 
 
 # Egg Stack: three painted eggs, one on another, leaning a little.

@@ -252,6 +252,8 @@ season that names none has none.
     three to five hats, the hats shuffle, and the player taps the right one.
   - Egg Hunt Meadow, **Egg Stack** (`TSEggStackGame`): drop ten swinging eggs, one
     on another.
+  - Rainforest Retreat, **Frog Hop** (`TSFrogHopGame`): hold to wind up a leap, let
+    go to land on the next lily pad.
 - *Bonus* (`TSBonusGame`): thirty seconds, waiting between two levels after
   level 25 and every twenty after, like a challenge. The first of each game is a
   tile on Home; once one is finished the rest wait on PLAY. 35, 60 and 85% take
@@ -266,6 +268,8 @@ season that names none has none.
     clovers before they fold away, and leave the three-leaf ones.
   - Egg Hunt Meadow, **Basket Rush** (`TSBasketRushGame`): send each egg rolling
     down the path to the basket of its colour; the baskets change sides.
+  - Rainforest Retreat, **Butterfly Loop** (`TSButterflyLoopGame`): draw rings round
+    butterflies, with no bee inside.
 
 To add one: the game itself (a Control), a screen that extends
 `scripts/screens/dance_off.gd` or `fireworks_show.gd` with its words, a scene, an
