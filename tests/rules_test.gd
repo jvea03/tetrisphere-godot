@@ -32,6 +32,7 @@ func _ready() -> void:
 	_test_vines()
 	_test_bugs()
 	_test_twins()
+	_test_pig()
 	_test_locks()
 	_test_prisms()
 	_test_fog()
@@ -954,6 +955,77 @@ func _test_twins() -> void:
 			print("  twins missing or wrong on level ", n)
 	_check("twins arrive at level %d and keep clear of the other special eggs" % lvl, apart and TSLevels.has_twins(lvl))
 	_check("every one of %d eggs gets its pair, 2x2, on top and on opposite sides" % placed, wrong == 0 and placed > 20)
+	TSLevels.twins_from = TSLevels.TWINS_FROM
+
+
+# The Piggy Bank: three hits spill its coins; after ten drops it leaves.
+func _pig_board() -> TSBoard:
+	var b := _empty_board()
+	b.pigs[b._add_plate(TSBoard.PIG, TSBoard.SHAPES[TSBoard.PIG]["offsets"].map(func(o: Vector2i) -> Vector2i: return Vector2i(4, 4) + o))] = TSBoard.PIG_COINS.size()
+	b.pig_clock = TSBoard.PIG_STAYS
+	return b
+
+
+func _test_pig() -> void:
+	var shape: Array = TSBoard.SHAPES[FLAT]["offsets"]
+	var b := _pig_board()
+	var id: int = b.pigs.keys()[0]
+	_flat(b, 4, 1)
+	_flat(b, 4, 2)
+	var res := b.place_and_resolve(shape, Vector2i(4, 3), FLAT)
+	_check("a match beside the pig takes one hit and spills its first coins", int(res["chain"]) == 1 and b.plate_kind.has(id) and int(b.pigs[id]) == 2 and b.pig_coins == TSBoard.PIG_COINS[0] and b.pig_clock == TSBoard.PIG_STAYS - 1)
+	var back := TSBoard.new()
+	back.load_dict(JSON.parse_string(JSON.stringify(b.to_dict())))
+	var copy := b.clone()
+	_check("the pig survives saving and copying", back.pigs == b.pigs and back.pig_clock == b.pig_clock and back.pig_coins == b.pig_coins and copy.pigs == b.pigs and copy.pig_clock == b.pig_clock and copy.pig_coins == b.pig_coins)
+	b.detonate(Vector2i(4, 4), 1)
+	b.detonate(Vector2i(4, 4), 1)
+	var all := 0
+	for c in TSBoard.PIG_COINS:
+		all += int(c)
+	_check("the third hit breaks it, and every coin (%d) is out" % all, not b.plate_kind.has(id) and b.pigs.is_empty() and b.pig_coins == all)
+	var l := _pig_board()
+	var pig: int = l.pigs.keys()[0]
+	var rider := l._add_plate(TSBoard.O, [Vector2i(4, 4), Vector2i(5, 4), Vector2i(4, 5), Vector2i(5, 5)], 1)
+	for k in TSBoard.PIG_STAYS - 1:
+		res = l.place_and_resolve([Vector2i(0, 0)], Vector2i(k + 8, 0), k % 2)
+	var stayed := l.pigs.has(pig) and l.pig_clock == 1
+	res = l.place_and_resolve([Vector2i(0, 0)], Vector2i(19, 7), TSBoard.O)
+	_check("after %d drops it trots off with its coins, and what lay on it falls" % TSBoard.PIG_STAYS, stayed and int(res["pig_left"]) == pig and l.pigs.is_empty() and not l.plate_kind.has(pig) and l.pig_coins == 0 and l.depth_of(rider) == 0)
+	var s := _pig_board()
+	var mover := _flat(s, 0, 4)
+	_check("a slide can't smash it", s.slide_preview(mover, Vector2i(1, 0)) < 0)
+
+	var lvl := TSLevels.PIG_FROM_LEVEL
+	TSLevels.pigs_from = "9999-01-01"
+	_check("no pig before its season starts", not TSLevels.has_pig(lvl))
+	TSLevels.pigs_from = ""
+	TSLevels.twins_from = ""
+	var apart := true
+	var placed := 0
+	var wrong := 0
+	for n in range(1, 700):
+		if not TSLevels.has_pig(n):
+			continue
+		var rules := TSLevels.rules_for_level(n)
+		apart = apart and n >= lvl and not (rules.has("bugs") or rules.has("twins") or rules.has("fog") or rules.has("boss_hp") or TSLevels.is_explosive(n) or TSLevels.is_debut(n) or TSLevels.is_vine_level(n))
+		if n > 260:
+			continue
+		var egg := TSBoard.new()
+		var baked := TSLevels.baked_board(n)
+		if baked.is_empty():
+			egg.generate(TSLevels.seed_for_level(n), rules)
+		else:
+			egg.load_dict(baked)
+			egg.place_pig(true, TSLevels.seed_for_level(n) + int(rules["pig_shift"]))
+		egg.shape_terrain(str(rules.get("terrain", "")), TSLevels.seed_for_level(n))
+		placed += 1
+		if egg.pigs.size() != 1 or not egg.shows(egg.pigs.keys()[0]) or egg.pig_clock != TSBoard.PIG_STAYS:
+			wrong += 1
+			print("  pig missing on level ", n)
+	_check("the pig arrives at level %d and keeps clear of the other special eggs" % lvl, apart and TSLevels.has_pig(lvl))
+	_check("every one of %d eggs, baked or not, gets its pig on top" % placed, wrong == 0 and placed > 20)
+	TSLevels.pigs_from = TSLevels.PIGS_FROM
 	TSLevels.twins_from = TSLevels.TWINS_FROM
 
 

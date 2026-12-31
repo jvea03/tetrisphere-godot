@@ -9,6 +9,7 @@ const LAST := 160
 
 
 func _ready() -> void:
+	TSLevels.pigs_from = ""
 	TSLevels.twins_from = ""   # shown as they will be from their season on
 	TSProfile.use_test_profile(1)
 	if OS.get_environment("OUT") != "":
@@ -46,7 +47,7 @@ func _row(n: int) -> String:
 		has.append("**VINE LEVEL**")
 	if TSLevels.is_explosive(n):
 		has.append("explosives")
-	for k: Array in [["ties", "ties"], ["geodes", "geodes"], ["vines", "vines"], ["locks", "locks"], ["prisms", "prisms"], ["fog", "fog"], ["charges", "bombs"], ["bugs", "ladybugs"], ["twins", "twins"], ["terrain", "landscape"]]:
+	for k: Array in [["ties", "ties"], ["geodes", "geodes"], ["vines", "vines"], ["locks", "locks"], ["prisms", "prisms"], ["fog", "fog"], ["charges", "bombs"], ["bugs", "ladybugs"], ["twins", "twins"], ["pig", "piggy bank"], ["terrain", "landscape"]]:
 		if r.has(k[0]):
 			has.append(k[1])
 	if TSLevels.has_z(n):

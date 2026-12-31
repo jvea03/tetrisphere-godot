@@ -136,6 +136,7 @@ func _initialize() -> void:
 					else:
 						board.load_dict(baked)
 						board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
+						board.place_pig(TSLevels.has_pig(lvl), TSLevels.seed_for_level(lvl) + int(TSLevels.rules_for_level(lvl).get("pig_shift", 0)))
 					board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 					var rng := RandomNumberGenerator.new()
 					rng.seed = lvl * 7919 + i
@@ -170,6 +171,7 @@ func _initialize() -> void:
 				else:
 					board.load_dict(baked)
 					board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
+					board.place_pig(TSLevels.has_pig(lvl), TSLevels.seed_for_level(lvl) + int(TSLevels.rules_for_level(lvl).get("pig_shift", 0)))
 				board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 				var rng := RandomNumberGenerator.new()
 				rng.seed = lvl * 7919 + i
@@ -215,6 +217,7 @@ func _initialize() -> void:
 					else:
 						board.load_dict(baked)
 						board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
+						board.place_pig(TSLevels.has_pig(lvl), TSLevels.seed_for_level(lvl) + int(TSLevels.rules_for_level(lvl).get("pig_shift", 0)))
 					board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 					var rng := RandomNumberGenerator.new()
 					rng.seed = lvl * 7919 + i
@@ -249,6 +252,7 @@ func _initialize() -> void:
 						else:
 							board.load_dict(baked)
 							board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
+							board.place_pig(TSLevels.has_pig(lvl), TSLevels.seed_for_level(lvl) + int(TSLevels.rules_for_level(lvl).get("pig_shift", 0)))
 						board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 						var rng := RandomNumberGenerator.new()
 						rng.seed = lvl * 7919 + i * 31 + attempt
@@ -409,6 +413,23 @@ func _initialize() -> void:
 			print("PICK %d %d %s" % [lvl, roundi(100.0 * _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl))), " ".join(rates)])
 		quit()
 		return
+	# `-- pigpick 27,33 40`: the same for the Piggy Bank (TSLevels.PIG_SHIFT).
+	if args.size() >= 2 and args[0] == "pigpick":
+		var n := int(args[2]) if args.size() > 2 else 40
+		TSLevels.twins_from = ""
+		for lvl in _ints(args[1]):
+			TSLevels.pigs_from = ""
+			if not TSLevels.has_pig(lvl):
+				continue
+			var rates: Array = []
+			for k in 5:
+				TSLevels.pig_try = k
+				rates.append(roundi(100.0 * _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl))))
+			TSLevels.pig_try = -1
+			TSLevels.pigs_from = "never"
+			print("PICK %d %d %s" % [lvl, roundi(100.0 * _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl))), " ".join(rates)])
+		quit()
+		return
 	# `-- ramp 8`: the slow ramp past level 50 (TSLevels.ramp_step) -- for every
 	# other step, one full loop of tiers at that step, each level played 8 times
 	# by both bots, as average win rates per tier.
@@ -493,6 +514,7 @@ func _level(lvl: int, candidates: int, trials: int, budget := 0) -> float:
 		else:
 			board.load_dict(baked)
 			board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
+			board.place_pig(TSLevels.has_pig(lvl), TSLevels.seed_for_level(lvl) + int(TSLevels.rules_for_level(lvl).get("pig_shift", 0)))
 		board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = lvl * 7919 + i
@@ -610,6 +632,7 @@ func _best_move(board: TSBoard, type_id: int, rng: RandomNumberGenerator, candid
 		# ...cuts the vines before they spread...
 		s += (board.vined.size() - probe.vined.size()) * 50
 		s += (board.bugs.size() - probe.bugs.size()) * 20   # shoos a ladybug if it can
+		s += (probe.pig_coins - board.pig_coins) / 4   # ...goes for the Piggy Bank's coins...
 		# ...wakes a twin, and all the more the second one in time...
 		if not board.twins.is_empty():
 			s += 60 if probe.twins.is_empty() else 0

@@ -159,6 +159,15 @@ static var twin_try := -1   # the simulator's: this shift on every level
 const TWINS_FROM := "2027-02-23"
 ## "" where the date doesn't matter (tests, tools); "never" for eggs without them.
 static var twins_from := TWINS_FROM
+## The Piggy Bank (TSBoard.pigs): one on every PIG_EVERY-th level from
+## PIG_FROM_LEVEL, for good, once its season starts (PIGS_FROM, UTC); where the
+## twins may not go, nor may it.
+const PIG_FROM_LEVEL := 27
+const PIG_EVERY := 6
+const PIG_SHIFT := {33: 1, 39: 4, 69: 3, 87: 3, 99: 4, 111: 1, 117: 3, 123: 2, 129: 1, 147: 2, 159: 1, 177: 1, 183: 3, 207: 1, 213: 2, 219: 3, 231: 1, 237: 2, 267: 4, 279: 2}   # where it sits, as TWIN_SHIFT (tests/sim.gd's `-- pigpick`)
+static var pig_try := -1
+const PIGS_FROM := "2027-03-23"
+static var pigs_from := PIGS_FROM
 ## Bombs (TSBoard.charged), a blocker: from BLAST_FROM_LEVEL on every third
 ## level, about one coloured piece in ten (BLAST_SHARE), in any layer but the top one, carries
 ## a little bomb that blows up what is round it when it breaks, setting off the
@@ -571,6 +580,9 @@ static func rules_for_level(level: int) -> Dictionary:
 	if has_twins(level):
 		rules["twins"] = true
 		rules["twin_shift"] = twin_try if twin_try >= 0 else int(TWIN_SHIFT.get(level, 0))
+	if has_pig(level):
+		rules["pig"] = true
+		rules["pig_shift"] = pig_try if pig_try >= 0 else int(PIG_SHIFT.get(level, 0))
 	# Level 1, the walkthrough's egg: a thin shell (two layers, not three) with
 	# a 3x3 hole to open -- a few drops of practice before the critter is out,
 	# where a 2x2 hole in it went in a drop. Level 2, the sliding lesson, is
@@ -960,6 +972,12 @@ static func has_bugs(level: int) -> bool:
 static func has_twins(level: int) -> bool:
 	return level >= TWIN_FROM_LEVEL and (level - TWIN_FROM_LEVEL) % TWIN_EVERY == 0 and TSClock.utc_date_string() >= twins_from \
 		and not (is_debut(level) or is_boss(level) or is_explosive(level) or is_fog_level(level) or is_vine_level(level) or has_fog(level) or has_bugs(level))
+
+
+## Whether this level's egg has a Piggy Bank (see PIG_FROM_LEVEL).
+static func has_pig(level: int) -> bool:
+	return level >= PIG_FROM_LEVEL and (level - PIG_FROM_LEVEL) % PIG_EVERY == 0 and TSClock.utc_date_string() >= pigs_from \
+		and not (is_debut(level) or is_boss(level) or is_explosive(level) or is_fog_level(level) or is_vine_level(level) or has_fog(level) or has_bugs(level) or has_twins(level))
 
 
 ## Whether this is a fog level (see FOG_LEVEL_FROM).

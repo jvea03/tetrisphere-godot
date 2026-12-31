@@ -77,8 +77,10 @@ const SHAPES := [
 	{"name": "Geode", "offsets": [Vector2i(0, 0), Vector2i(1, 0)]},
 	# A Sleepy Twin: a 2x2 block with a face, one of a pair (TSBoard.twins).
 	{"name": "Twin", "offsets": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]},
+	# The Piggy Bank: a 2x2 pig full of coins (TSBoard.pigs).
+	{"name": "Piggy Bank", "offsets": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]},
 ]
-const TYPE_COUNT := 14
+const TYPE_COUNT := 15
 const I_FLAT := 0
 const I_UPRIGHT := 1
 const O := 2
@@ -92,6 +94,7 @@ const TIE := 11
 const TIE_MAX_LAYERS := 3
 const GEODE := 12
 const TWIN := 13
+const PIG := 14
 const GEODE_HITS := 3
 const BOSS_EVERY := 3        # drops between the Shell Keeper's turns
 const BOSS_RAGE_EVERY := 2   # once it is down to half its health
@@ -151,6 +154,16 @@ const TWIN_AWAKE := 3
 const TWIN_SLACK := 4     # how much more colour than the least a pair's place may cost (place_twins)
 var twins := {}           # blocker id -> drops it stays awake for (0: asleep)
 var _twins_hit := {}      # the twins hit during this drop: their count starts with the next
+## The Piggy Bank (TSLevels.has_pig): a 2x2 pig that takes PIG_COINS.size() hits
+## -- a pop beside it, a bomb, a rock, a blast -- and spills coins at each, more
+## at the last, when it breaks. The coins are paid with the win (pig_coins).
+## After PIG_STAYS drops it trots off with whatever is left; what lay on it
+## falls, but nothing is matched. A slide can't smash it.
+const PIG_COINS := [50, 75, 125]
+const PIG_STAYS := 10
+var pigs := {}            # pig id -> hits left
+var pig_clock := 0        # drops before it leaves
+var pig_coins := 0        # coins spilled so far on this egg
 ## Bombs (TSLevels.has_blasts): ordinary pieces with a little bomb, in any layer
 ## of their eggs. However one is broken -- a match, a bomb, a rock or another
 ## blast -- it goes off on the next beat of the chain and breaks everything
@@ -247,6 +260,7 @@ func generate(seed_value: int, level: Dictionary) -> void:
 	_place_boss(int(level.get("boss_spots", 0)), int(level.get("boss_hp", 0)))
 	place_bugs(int(level.get("bugs", 0)), seed_value)
 	place_twins(bool(level.get("twins", false)), seed_value + int(level.get("twin_shift", 0)))
+	place_pig(bool(level.get("pig", false)), seed_value + int(level.get("pig_shift", 0)))
 
 	initial_blocks = count_blocks()
 	cleared_blocks = 0
@@ -280,7 +294,7 @@ func shape_terrain(terrain: String, seed_value: int, max_low := TERRAIN_MAX_LOW)
 	var lifted: Array = []
 	for id in plate_kind:
 		var kind := int(plate_kind[id])
-		if kind == BLOCKER or kind == TIE or kind == GEODE or kind == TWIN or kind == WILD or id == key_piece or vined.has(id) or has_bug(id):
+		if kind == BLOCKER or kind == TIE or kind == GEODE or kind == TWIN or kind == PIG or kind == WILD or id == key_piece or vined.has(id) or has_bug(id):
 			continue
 		var cols: Array = plate_cols[id]
 		var inside := 0
@@ -613,7 +627,7 @@ func place_twins(on: bool, seed_value: int) -> void:
 			var square: Array = []
 			for o in SHAPES[TWIN]["offsets"]:
 				square.append(Vector2i(wrap_col(c + o.x), r + o.y))
-			var cost := _twin_room(square)
+			var cost := _square_room(square)
 			if cost >= 0:
 				spots.append([square, cost])
 	var pairs: Array = []
@@ -631,25 +645,75 @@ func place_twins(on: bool, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("twins_%d" % seed_value)
 	for square: Array in (best[rng.randi_range(0, best.size() - 1)] as Array).slice(1):
-		var d := height(square[0].x, square[0].y) - 1
-		var left := {}
-		for v: Vector2i in square:
-			var p := top_piece(v.x, v.y)
-			if p == HOLE or depth_of(p) != d:
-				continue   # went with the last cell's piece
-			for col in plate_cols[p]:
-				if not square.has(col):
-					left[col] = true
-			_remove_plate(p)
-		twins[_add_plate(TWIN, square, d)] = 0
-		for col in left:
-			_add_plate(BLOCKER, [col], d)
+		twins[_set_square(TWIN, square)] = 0
 
 
-## How many coloured cells a twin set into these four cells would take away,
+## A Piggy Bank set into the surface clear of the caps, where it takes the least
+## colour or near it. With a dice of its own, so an egg is otherwise unchanged,
+## and baked eggs get theirs too: call it after load_dict.
+func place_pig(on: bool, seed_value: int) -> void:
+	pigs.clear()
+	pig_clock = 0
+	pig_coins = 0
+	if not on:
+		return
+	var spots: Array = []
+	var least := 999
+	for c in COLS:
+		for r in range(1, ROWS - 2):
+			var square: Array = []
+			for o in SHAPES[PIG]["offsets"]:
+				square.append(Vector2i(wrap_col(c + o.x), r + o.y))
+			var cost := _square_room(square)
+			if cost >= 0:
+				spots.append([cost, square])
+				least = mini(least, cost)
+	spots = spots.filter(func(s: Array) -> bool: return int(s[0]) <= least + 2)
+	if spots.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("pig_%d" % seed_value)
+	pigs[_set_square(PIG, spots[rng.randi_range(0, spots.size() - 1)][1])] = PIG_COINS.size()
+	pig_clock = PIG_STAYS
+
+
+## After a drop: the pig's stay runs down, and at the end of it off it goes.
+## Returns the id of a pig that left, or HOLE.
+func _pig_tick() -> int:
+	if pigs.is_empty():
+		return HOLE
+	pig_clock -= 1
+	if pig_clock > 0:
+		return HOLE
+	var id: int = pigs.keys()[0]
+	_remove_plate(id)
+	_settle()
+	return id
+
+
+## A 2x2 block of `kind` in place of the pieces showing in these four cells
+## (see _square_room), with grey for what they leave over. Returns its id.
+func _set_square(kind: int, square: Array) -> int:
+	var d := height(square[0].x, square[0].y) - 1
+	var left := {}
+	for v: Vector2i in square:
+		var p := top_piece(v.x, v.y)
+		if p == HOLE or depth_of(p) != d:
+			continue   # went with the last cell's piece
+		for col in plate_cols[p]:
+			if not square.has(col):
+				left[col] = true
+		_remove_plate(p)
+	var id := _add_plate(kind, square, d)
+	for col in left:
+		_add_plate(BLOCKER, [col], d)
+	return id
+
+
+## How many coloured cells a 2x2 block set into these four cells would take away,
 ## or -1 where one can't go: uneven ground, or anything but plain pieces and
 ## grey there (or the key underneath).
-func _twin_room(square: Array) -> int:
+func _square_room(square: Array) -> int:
 	var tall := height(square[0].x, square[0].y)
 	var ids := {}
 	for v: Vector2i in square:
@@ -841,7 +905,7 @@ func _new_weak_spot() -> int:
 ## A plain grey blocker: nothing on it (armour, a vine, a padlock, a prism, a
 ## weak spot) and nothing in it.
 func _plain_blocker(id: int) -> bool:
-	return not (armored.has(id) or vined.has(id) or locked.has(id) or prisms.has(id) or charged.has(id) or boss_spots.has(id) or twins.has(id))
+	return not (armored.has(id) or vined.has(id) or locked.has(id) or prisms.has(id) or charged.has(id) or boss_spots.has(id) or twins.has(id) or pigs.has(id))
 
 
 ## Of `options` (cells), one farthest from every weak spot -- a random one of
@@ -882,7 +946,7 @@ func shatter() -> Array:
 			stack.clear()
 	plate_kind.clear()
 	plate_cols.clear()
-	for dict in [armored, ties, geodes, vined, locked, prisms, charged, boss_spots, fog, bugs, _bug_from, twins]:
+	for dict in [armored, ties, geodes, vined, locked, prisms, charged, boss_spots, fog, bugs, _bug_from, twins, pigs]:
 		(dict as Dictionary).clear()
 	key_piece = HOLE
 	return fx
@@ -1089,7 +1153,7 @@ func _hit_by_pop(n: int) -> bool:
 
 ## Blockers, tie-downs and geodes: never dealt, never matched, never slid.
 static func is_obstacle(kind: int) -> bool:
-	return kind == BLOCKER or kind == TIE or kind == GEODE or kind == TWIN
+	return kind == BLOCKER or kind == TIE or kind == GEODE or kind == TWIN or kind == PIG
 
 
 ## How many tie-downs are still standing: the critter can't escape until 0.
@@ -1332,6 +1396,7 @@ func _remove_plate(id: int) -> void:
 		_bug_from.erase(n)
 	locked.erase(id)
 	twins.erase(id)
+	pigs.erase(id)
 	prisms.erase(id)
 	charged.erase(id)
 
@@ -1593,6 +1658,17 @@ func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
 			fx.append([uv.x, uv.y, (cells[uv.x][uv.y] as Array).find(p), BLOCKER, step, "unlock"])
 		locked.clear()
 		key_piece = HOLE
+	# The Piggy Bank spills some coins at each hit ("pig_hit", with how many) and
+	# breaks at the last ("pig_burst").
+	for p in doomed.keys():
+		if pigs.has(p):
+			var coins := int(PIG_COINS[PIG_COINS.size() - int(pigs[p])])
+			pig_coins += coins
+			pigs[p] = int(pigs[p]) - 1
+			var gv: Vector2i = plate_cols[p][0]
+			fx.append([gv.x, gv.y, (cells[gv.x][gv.y] as Array).find(p), PIG, step, "pig_hit", coins])
+			if int(pigs[p]) > 0:
+				doomed.erase(p)
 	# A twin hit wakes up ("twin_wake") and stays; with both awake, both burst.
 	for p in doomed.keys():
 		if twins.has(p):
@@ -1613,6 +1689,8 @@ func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
 			var v: Vector2i = col
 			if prisms.has(p):   # a prism shattering, in its colour
 				fx.append([v.x, v.y, (cells[v.x][v.y] as Array).find(p), int(prisms[p]), step, "prism_break"])
+			elif pigs.has(p):
+				fx.append([v.x, v.y, (cells[v.x][v.y] as Array).find(p), kind, step, "pig_burst"])
 			elif bursting.has(p):
 				fx.append([v.x, v.y, (cells[v.x][v.y] as Array).find(p), kind, step, "twin_burst"])
 			else:
@@ -2039,6 +2117,7 @@ func place_and_resolve(offsets: Array, at: Vector2i, kind: int, depth: int = -1)
 	res["geode_shots"] = _geode_breaks.duplicate()   # a rock from each geode that cracked open
 	res["vine_grew"] = _grow_vines()   # a piece the vines spread onto, or HOLE
 	res["bugs_moved"] = _crawl_bugs()   # the ladybugs that crawled on
+	res["pig_left"] = _pig_tick()   # the Piggy Bank that trotted off, or HOLE
 	res["twins_dozed"] = _twins_tick()   # the Sleepy Twins that fell asleep again
 	res["boss"] = boss_turn()
 	return res
@@ -2061,7 +2140,7 @@ func _grow_vines() -> int:
 			for dir in DIRS:
 				var dv: Vector2i = dir
 				var p := top_piece(v.x + dv.x, v.y + dv.y)
-				if p == HOLE or vined.has(p) or locked.has(p) or ties.has(p) or geodes.has(p) or twins.has(p) or has_bug(p):
+				if p == HOLE or vined.has(p) or locked.has(p) or ties.has(p) or geodes.has(p) or twins.has(p) or pigs.has(p) or has_bug(p):
 					continue
 				found[p] = true
 	if found.is_empty():
@@ -2367,6 +2446,11 @@ func to_dict() -> Dictionary:
 		for id in twins:
 			awake[str(id)] = int(twins[id])
 		out["twins"] = awake
+	if not pigs.is_empty() or pig_coins > 0:
+		var hits := {}
+		for id in pigs:
+			hits[str(id)] = int(pigs[id])
+		out["pig"] = {"hits": hits, "clock": pig_clock, "coins": pig_coins}
 	if not locked.is_empty():
 		out["locks"] = locked.keys()
 	if key_piece != HOLE:
@@ -2454,6 +2538,13 @@ func load_dict(data: Dictionary) -> void:
 	for id in awake:
 		if plate_kind.has(int(id)):
 			twins[int(id)] = int(awake[id])
+	pigs.clear()
+	var pig: Dictionary = data.get("pig", {})
+	pig_clock = int(pig.get("clock", 0))
+	pig_coins = int(pig.get("coins", 0))
+	for id in pig.get("hits", {}):
+		if plate_kind.has(int(id)):
+			pigs[int(id)] = int(pig["hits"][id])
 	for id in data.get("locks", []):
 		if plate_kind.has(int(id)):
 			locked[int(id)] = true
@@ -2499,6 +2590,9 @@ func clone() -> TSBoard:
 	b.vine_clock = vine_clock
 	b.bugs = bugs.duplicate()
 	b.twins = twins.duplicate()
+	b.pigs = pigs.duplicate()
+	b.pig_clock = pig_clock
+	b.pig_coins = pig_coins
 	b._bug_from = _bug_from.duplicate()
 	b.locked = locked.duplicate()
 	b.key_piece = key_piece

@@ -1,6 +1,6 @@
 # A new blocker every month
 
-One new blocker arrives with each season. Drafted 31 December 2026: the ladybug and the Sleepy Twins are built, and the rest are ideas to approve one at a time.
+One new blocker arrives with each season. Drafted 31 December 2026: the ladybug, the Sleepy Twins and the Piggy Bank are built, and the rest are ideas to approve one at a time.
 
 ## The map
 
@@ -8,7 +8,7 @@ One new blocker arrives with each season. Drafted 31 December 2026: the ladybug 
 |---|---|---|---|---|---|
 | Love in Bloom | 26 Jan 2027 | **Ladybug** (built) | Guards the piece it sits on, and crawls to another after every drop. Match beside it to shoo it away. | It moves | Done |
 | Lucky Clover | 23 Feb | **Sleepy Twins** (built) | Two 2x2 blocks asleep on opposite sides of the egg. A match beside one wakes it for 3 drops. Wake the other in time and both burst, with everything around them. | Two places at once | Done |
-| Egg Hunt Meadow | 23 Mar | **Painted Egg** | Opens after pops of three different colors beside it, then pops one piece of each. | Wants variety, and pays you back | Small |
+| Egg Hunt Meadow | 23 Mar | **Piggy Bank** (built) | A 2x2 pig that takes 3 hits and spills coins at each, paid when the level is won. After 10 drops it trots off with the rest. | A bonus against the clock | Done |
 | Rainforest Retreat | 20 Apr | **Chameleon** | A piece that changes color after every drop. A dot shows its next color. | Plan a drop ahead | Medium |
 | Sunny Shores | 18 May | **Clam** | Open one drop, shut the next. It only breaks while it is open. | Timing | Small |
 | Summer Fair | 15 Jun | **Cotton Candy** | Sticky: the pieces touching it don't fall until it is cleared. | Changes gravity | Large |
@@ -23,7 +23,7 @@ One new blocker arrives with each season. Drafted 31 December 2026: the ladybug 
 ## Where players meet it
 
 - **Daily Egg, all season:** the month's blocker is in it every other day. The Daily Egg opens at level 10, so most regular players see the new blocker, not only those far along.
-- **Levels, for good:** each one also joins the level journey and stays there after its season. The ladybug starts at level 34, the Sleepy Twins at 56 (from 23 Feb 2027). The others take turns from level 150, one more every 20 levels, after today's last new blocker (bombs, 130).
+- **Levels, for good:** each one also joins the level journey and stays there after its season. The ladybug starts at level 34, the Sleepy Twins at 56 (from 23 Feb 2027), the Piggy Bank at 27 (from 23 Mar 2027). The others take turns from level 150, one more every 20 levels, after today's last new blocker (bombs, 130).
 - **Its first egg is easy,** with one lesson card.
 
 The Daily Egg part is not built yet, for any of them.

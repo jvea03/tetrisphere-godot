@@ -891,6 +891,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 	else:
 		board.load_dict(baked)
 		board.place_bugs(int(level.get("bugs", 0)), seed_value)
+		board.place_pig(bool(level.get("pig", false)), seed_value + int(level.get("pig_shift", 0)))
 	var want_depth := int(level.get("shell_depth", board.shell_depth))
 	if want_depth < board.shell_depth:
 		board.trim_to_depth(want_depth)
@@ -1404,6 +1405,9 @@ func _drop() -> void:
 			_vines_spread(grew)
 		if not (res.get("twins_dozed", []) as Array).is_empty():
 			TSSfx.play("yawn")   # a twin nodding off again
+		if int(res.get("pig_left", TSBoard.HOLE)) != TSBoard.HOLE:
+			view.pig_trots_off(int(res["pig_left"]))
+			TSSfx.play("squeal")
 		var act: Dictionary = res.get("boss", {})
 		if not act.is_empty():
 			_boss_acted(act)
@@ -3399,6 +3403,10 @@ func _pay_win() -> void:
 	var before := TSProfile.coin_count
 	var bonus := FIRST_ATTEMPT_STAR_BONUS if is_first_attempt else 0
 	_win_stars = TSProfile.add_stars(lives, bonus, difficulty)
+	if board.pig_coins > 0:   # what the Piggy Bank spilled, paid with the win
+		var spilled := TSProfile.boost_earned_coins(board.pig_coins)
+		TSProfile.coin_count += spilled
+		TSAnalytics.earned("Level", "Piggy", spilled)
 	_win_coins = TSProfile.coin_count - before
 	_win_materials = TSProfile.win_materials(is_daily)
 	TSProfile.add_materials(_win_materials)
@@ -5011,6 +5019,8 @@ func _maybe_start_tutorials() -> void:
 		_start_vine_tutorial()
 	elif not board.bugs.is_empty() and not TSProfile.bug_tutorial_seen:
 		_start_blocker_card(board.bugs.values()[0], func() -> void: TSProfile.bug_tutorial_seen = true, "A ladybug! It guards its piece, then crawls to another after every drop. Match right next to it to shoo it away!")
+	elif not board.pigs.is_empty() and not TSProfile.pig_tutorial_seen:
+		_start_blocker_card(board.pigs.keys()[0], func() -> void: TSProfile.pig_tutorial_seen = true, "A piggy bank! Match right next to it %d times to break it and win its coins. Hurry, it trots off after %d drops!" % [TSBoard.PIG_COINS.size(), TSBoard.PIG_STAYS])
 	elif not board.twins.is_empty() and not TSProfile.twin_tutorial_seen:
 		_start_blocker_card(board.twins.keys()[0], func() -> void: TSProfile.twin_tutorial_seen = true, "Sleepy twins! The other one is on the far side. Match next to one to wake it, then wake the other within %d drops, and both burst!" % TSBoard.TWIN_AWAKE)
 	elif not board.locked.is_empty() and not TSProfile.lock_tutorial_seen:
@@ -5914,7 +5924,7 @@ func _clear_sky() -> void:
 func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total: int, event: String) -> void:
 	if not is_inside_tree() or _fx == null:
 		return
-	var stone := kind == TSBoard.BLOCKER or kind == TSBoard.GEODE or kind == TSBoard.TWIN
+	var stone := kind == TSBoard.BLOCKER or kind == TSBoard.GEODE or kind == TSBoard.TWIN or kind == TSBoard.PIG
 	var seen := outward.dot((_camera.global_position - at).normalized()) > 0.05
 	var p := _camera.unproject_position(at)
 	var colour: Color = TSBoardView.ARMOR_COLOR if event == "armor" else TSBoardView.TYPE_COLORS[kind]
@@ -5939,6 +5949,12 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 	elif event == "vine":
 		sound = "snip"
 		colour = TSBoardView.VINE_LEAF
+	elif event == "pig_hit":
+		sound = "oink"
+		colour = TSBoardView.TWIN_GOLD
+		TSSfx.play("coin")
+	elif event == "pig_burst":
+		sound = "shatter"
 	elif event == "twin_wake":
 		sound = "wake"
 		colour = TSBoardView.TWIN_GOLD
@@ -5993,6 +6009,9 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 				_fx.burst(p, [TSBoardView.VINE_LEAF, TSBoardView.VINE_GREEN], 6, 300.0, 0.7, 7.0, 500.0)
 			"flutter": # the ladybug taking off
 				_fx.burst(p, [TSBoardView.BUG_RED, Color.WHITE], 5, 260.0, 0.45, 6.0, 200.0)
+			"oink":    # coins spilling out of the pig
+				_fx.burst(p, [TSBoardView.TWIN_GOLD, Color(1.0, 0.88, 0.45), Color(1.0, 0.66, 0.15)], 16, 520.0, 0.9, 13.0, 1100.0)
+				_fx.ring(p, Color(TSBoardView.TWIN_GOLD, 0.9), 14.0, 120.0, 0.35)
 			"wake":    # a twin's eyes popping open
 				_fx.burst(p, [TSBoardView.TWIN_GOLD, Color.WHITE], 6, 280.0, 0.45, 8.0, 0.0, true)
 				_fx.ring(p, Color(TSBoardView.TWIN_GOLD, 0.9), 10.0, 90.0, 0.35)

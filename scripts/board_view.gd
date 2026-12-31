@@ -81,6 +81,7 @@ const TYPE_COLORS := [
 	Color(0.58, 0.38, 0.26),   # tie-down: stake brown
 	Color(0.26, 0.5, 0.54),    # geode: deep teal stone
 	Color(1.0, 0.95, 0.83),    # Sleepy Twin: cream
+	Color(1.0, 0.92, 0.93),    # Piggy Bank: porcelain, so it isn't taken for a pink piece
 ]
 ## An armoured blocker (TSBoard.armored): dark steel until a hit knocks the
 ## armour off and leaves it pebble grey.
@@ -110,6 +111,10 @@ const TWIN_FACE := 1.7      # its face, in cells
 const TWIN_INK := Color(0.27, 0.2, 0.3)
 const TWIN_CAP := Color(0.36, 0.55, 0.93)
 const TWIN_GOLD := Color(1.0, 0.76, 0.2)
+## The Piggy Bank (TSBoard.pigs): a porcelain 2x2 block with a pig's head, cracking
+## as it is hit, and a badge counting the drops before it leaves.
+const PIG_PINK := Color(1.0, 0.72, 0.8)
+const PIG_DARK := Color(0.93, 0.47, 0.6)
 const BUG_RED := Color(0.93, 0.24, 0.22)
 const BUG_BLACK := Color(0.17, 0.14, 0.2)
 const BUG_CRAWL := 0.5      # seconds from one piece to the next
@@ -167,6 +172,7 @@ var _boss_eyes: Array = []  # the eyes' materials, red once it is angry
 ## the air (drop_rubble), so it appears as it lands.
 var hidden_plates := {}
 var _twins := {}           # a twin's piece id -> its face
+var _pigs := {}            # a pig's piece id -> its head
 var _bugs := {}            # a ladybug's number -> its model
 var _caps: Array = []      # the cap meshes, rebuilt for a ball of another depth
 var _caps_depth := -1
@@ -682,6 +688,7 @@ func rebuild() -> void:
 	_fill_multi(_pips.multimesh, pips)
 	_sync_bugs()
 	_sync_twins()
+	_sync_pigs()
 
 	max_radius = CORE_RADIUS + float(tallest) * LAYER_H
 
@@ -786,7 +793,7 @@ func spawn_clear_fx(fx: Array) -> void:
 			colour = LOCK_GOLD      # the padlock flies off; a plain blocker stays
 		elif event == "bug":
 			_bug_flies(int(e[6]), 0.08 + POP_BEAT * float(maxi(step - 1, 0)))
-		if event in ["locked", "bug", "twin_wake", "prism", "fog", "blast", "boss"]:
+		if event in ["locked", "bug", "twin_wake", "pig_hit", "prism", "fog", "blast", "boss"]:
 			# A padlock or a prism shrugs the hit off, or a wisp of fog blows
 			# away, or a blast piece goes off (what it breaks has its own
 			# entries): nothing breaks here -- it only clinks, chimes, puffs or bangs.
@@ -819,7 +826,7 @@ func spawn_clear_fx(fx: Array) -> void:
 ## The shards of one block: quarters of it (sixths for stone), flung out from
 ## the ball and fanned apart, each spinning down to nothing.
 func _shatter(xf: Transform3D, colour: Color, kind: int, mesh: Mesh, big: bool) -> void:
-	var stone := kind == TSBoard.BLOCKER or kind == TSBoard.GEODE or kind == TSBoard.TWIN
+	var stone := kind == TSBoard.BLOCKER or kind == TSBoard.GEODE or kind == TSBoard.TWIN or kind == TSBoard.PIG
 	var outward := xf.origin.normalized()
 	var mat := make_material(colour, 1.0, 0.7)
 	var n := 3 if big else (6 if stone else 4)   # fewer, on a big clear: they add up on a phone
@@ -1066,6 +1073,98 @@ func _make_twin(awake: int) -> Node3D:
 	tw.tween_property(face, "scale", big, beat).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(face, "scale", Vector3.ONE, beat).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	return root
+
+
+# -- the Piggy Bank (TSBoard.pigs) ----------------------------------------------------
+
+func _sync_pigs() -> void:
+	for id in _pigs.keys():
+		if not board.pigs.has(id):
+			(_pigs[id] as Node3D).queue_free()
+			_pigs.erase(id)
+	for id in board.pigs:
+		var hits := int(board.pigs[id])
+		if _pigs.has(id) and int((_pigs[id] as Node3D).get_meta("hits")) != hits:
+			(_pigs[id] as Node3D).queue_free()
+			_pigs.erase(id)
+		if not _pigs.has(id):
+			_pigs[id] = _make_pig(hits)
+		var node: Node3D = _pigs[id]
+		node.transform = _twin_seat(id)
+		var d := board.depth_of(id)
+		node.visible = not hidden_plates.has(id) and (board.plate_cols[id] as Array).any(func(v: Vector2i) -> bool: return _open_above(board.cells[v.x][v.y], d))
+		var badge: Label3D = node.get_meta("badge")
+		badge.text = str(board.pig_clock)
+		badge.modulate = Color(0.9, 0.2, 0.25) if board.pig_clock <= 3 else TWIN_INK
+		badge.outline_modulate = badge.modulate   # bolder
+
+
+## A pig's head, top toward -z, for one cell, with a crack for each hit taken.
+func _make_pig(hits: int) -> Node3D:
+	var root := Node3D.new()
+	root.set_meta("hits", hits)
+	add_child(root)
+	var head := Node3D.new()
+	root.add_child(head)
+	var pink := make_material(PIG_PINK, 1.0)
+	var dark := make_material(PIG_DARK, 1.0, 0.0, false)
+	var ink := make_material(TWIN_INK, 1.0, 0.0, false)
+	var white := make_material(Color.WHITE, 1.0, 0.2, false)
+	var gold := make_material(TWIN_GOLD, 1.0, 0.3, false)
+	var part := func(at: Vector3, size: Vector3, mat: Material, turn := 0.0) -> void:
+		_blob(Transform3D(Basis(Vector3.UP, turn), at), size, mat, head)
+	for s: float in [-1.0, 1.0]:
+		part.call(Vector3(0.31 * s, 0.08, -0.3), Vector3(0.3, 0.2, 0.34), pink, -0.6 * s)
+		part.call(Vector3(0.31 * s, 0.15, -0.29), Vector3(0.16, 0.12, 0.2), dark, -0.6 * s)
+	part.call(Vector3(0.0, 0.05, 0.05), Vector3(0.9, 0.4, 0.8), pink)
+	part.call(Vector3(0.0, 0.24, 0.16), Vector3(0.4, 0.2, 0.28), dark)   # the snout
+	for s: float in [-1.0, 1.0]:
+		part.call(Vector3(0.08 * s, 0.33, 0.16), Vector3(0.07, 0.06, 0.11), ink)
+		part.call(Vector3(0.23 * s, 0.22, -0.05), Vector3(0.13, 0.1, 0.16), ink)
+		part.call(Vector3(0.21 * s, 0.27, -0.08), Vector3(0.05, 0.04, 0.06), white)
+	# A coin half in the slot on top of its head.
+	part.call(Vector3(0.0, 0.2, -0.22), Vector3(0.3, 0.1, 0.07), ink)
+	part.call(Vector3(0.0, 0.22, -0.29), Vector3(0.2, 0.08, 0.18), gold)
+	for k in TSBoard.PIG_COINS.size() - hits:   # cracks zigzagging
+		var side := 1.0 if k == 0 else -1.0
+		for j in 5:   # down the side of its face
+			var turn := 0.95 if j % 2 == 0 else -0.95
+			part.call(Vector3(side * 0.335, 0.2, -0.17 + 0.1 * j), Vector3(0.17, 0.08, 0.05), ink, turn)
+	# The badge: drops before it leaves.
+	part.call(Vector3(0.38, 0.12, 0.38), Vector3(0.42, 0.2, 0.42), ink)
+	part.call(Vector3(0.38, 0.17, 0.38), Vector3(0.36, 0.2, 0.36), white)
+	var badge := Label3D.new()
+	badge.font = TSToon.hand_font()
+	badge.font_size = 72
+	badge.pixel_size = 0.0042
+	badge.outline_size = 8
+	badge.position = Vector3(0.38, 0.3, 0.38)
+	badge.rotation = Vector3(-PI / 2.0, 0.0, 0.0)
+	head.add_child(badge)
+	root.set_meta("badge", badge)
+	var tw := head.create_tween().set_loops()
+	tw.tween_property(head, "scale", Vector3.ONE * 1.05, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(head, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return root
+
+
+## The pig leaving with its coins: it hops off the egg and bounces away. Call it
+## before the rebuild that would clear it.
+func pig_trots_off(id: int) -> void:
+	if not _pigs.has(id):
+		return
+	var node: Node3D = _pigs[id]
+	_pigs.erase(id)
+	(node.get_meta("badge") as Label3D).visible = false
+	var from := node.position
+	var out := from.normalized()
+	var side := out.cross(Vector3.UP).normalized()
+	var base := node.basis
+	var tw := node.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		node.position = from + out * minf(t * 5.0, 1.0) * 1.6 + side * t * 9.0 + Vector3.UP * absf(sin(t * PI * 4.0)) * 1.1
+		node.basis = base * Basis(Vector3.UP, sin(t * TAU * 2.0) * 0.25), 0.0, 1.0, 1.4)
+	tw.tween_callback(node.queue_free)
 
 
 # -- the Shell Keeper's face (TSBoard.boss_max) -----------------------------------
@@ -1331,6 +1430,9 @@ func reset_caps() -> void:
 	for id in _twins:   # the last egg's twins
 		(_twins[id] as Node3D).queue_free()
 	_twins.clear()
+	for id in _pigs:
+		(_pigs[id] as Node3D).queue_free()
+	_pigs.clear()
 	for n in _bugs:   # the last egg's ladybugs
 		(_bugs[n] as Node3D).queue_free()
 	_bugs.clear()

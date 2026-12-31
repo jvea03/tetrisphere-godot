@@ -55,6 +55,8 @@ static func use_test_profile(level := 1) -> void:
 	vine_tutorial_seen = true
 	bug_tutorial_seen = true
 	twin_tutorial_seen = true
+	pig_tutorial_seen = true
+
 
 	lock_tutorial_seen = true
 	prism_tutorial_seen = true
@@ -465,6 +467,8 @@ static var tie_tutorial_seen: bool = false # the tie-down walkthrough, once, on 
 static var geode_tutorial_seen: bool = false # the geode walkthrough, once, on the first egg with them
 static var bug_tutorial_seen: bool = false # the ladybug card, once, on the first egg with one
 static var twin_tutorial_seen: bool = false # the Sleepy Twins card, once, on the first egg with one
+static var pig_tutorial_seen: bool = false # the Piggy Bank card, once, on the first egg with one
+
 
 static var vine_tutorial_seen: bool = false # the creeping-vines card, once, on the first egg with them
 static var lock_tutorial_seen: bool = false # the lock-and-key card, once, on the first egg with padlocks
@@ -2547,6 +2551,8 @@ static func replay_tips() -> void:
 	vine_tutorial_seen = false
 	bug_tutorial_seen = false
 	twin_tutorial_seen = false
+	pig_tutorial_seen = false
+
 
 	lock_tutorial_seen = false
 	prism_tutorial_seen = false
@@ -4200,6 +4206,8 @@ static func _mark_all_seen() -> void:
 	vine_tutorial_seen = true
 	bug_tutorial_seen = true
 	twin_tutorial_seen = true
+	pig_tutorial_seen = true
+
 
 	lock_tutorial_seen = true
 	prism_tutorial_seen = true
@@ -4324,6 +4332,8 @@ static func ensure_loaded() -> void:
 	geode_tutorial_seen = bool(g.call("geode_tutorial_seen", false))
 	bug_tutorial_seen = bool(g.call("bug_tutorial_seen", false))
 	twin_tutorial_seen = bool(g.call("twin_tutorial_seen", false))
+	pig_tutorial_seen = bool(g.call("pig_tutorial_seen", false))
+
 
 	vine_tutorial_seen = bool(g.call("vine_tutorial_seen", false))
 	lock_tutorial_seen = bool(g.call("lock_tutorial_seen", false))
@@ -4578,6 +4588,8 @@ static func save() -> void:
 	s.call("geode_tutorial_seen", geode_tutorial_seen)
 	s.call("bug_tutorial_seen", bug_tutorial_seen)
 	s.call("twin_tutorial_seen", twin_tutorial_seen)
+	s.call("pig_tutorial_seen", pig_tutorial_seen)
+
 
 	s.call("vine_tutorial_seen", vine_tutorial_seen)
 	s.call("lock_tutorial_seen", lock_tutorial_seen)

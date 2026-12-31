@@ -536,6 +536,16 @@ A cute, hand-drawn style, all in `scripts/toon.gd` (`TSToon`):
   replace grey where they can, in the place that keeps the level as winnable as
   before (`TSLevels.TWIN_SHIFT`; `tests/sim.gd -- twins 56,64 40` compares win rates). Pictures:
   `tests/twin_capture.tscn`.
+- **The Piggy Bank** (`TSBoard.pigs`) is a 2x2 pig that takes three hits -- a
+  match beside it, a bomb, a rock, a blast -- and spills coins at each
+  (`PIG_COINS`: 50, 75, 125), breaking at the last. The coins are paid with the
+  win, on the win card, so a lost or restarted egg pays nothing. Its badge
+  counts down 10 drops (`PIG_STAYS`); then it trots off with what is left. One
+  on every 6th level from 27, starting with Egg Hunt Meadow's season
+  (`TSLevels.PIGS_FROM`, 23 Mar 2027 UTC) and then for good; never where there
+  are ladybugs, twins or fog, or on an explosives, boss, fog or vine level or
+  another blocker's first egg. Placed as the twins are (`TSLevels.PIG_SHIFT`;
+  `tests/sim.gd -- pigpick 27,33 40`). Pictures: `tests/pig_capture.tscn`.
 - **Lock & key** (`TSBoard.locked`, `key_piece`): grey blockers with a gold
   padlock that **nothing can break** -- a match, a bomb or a rock only makes
   them clink -- and one **key**: an ordinary piece buried a layer down (never

@@ -335,6 +335,20 @@ func _run() -> void:
 	_check("level %d has a ladybug, drawn on its piece, and opens its card" % TSLevels.BUG_FROM_LEVEL, board.bugs.size() == 1 and view._bugs.size() == 1 and _tutorial.visible)
 	_tutorial._finish()
 	_check("and it is marked seen", TSProfile.bug_tutorial_seen)
+	TSProfile.pig_tutorial_seen = false
+	TSLevels.pigs_from = ""
+	_start_level(TSLevels.PIG_FROM_LEVEL)
+	for _i in 4:
+		await get_tree().process_frame
+	_check("level %d has the Piggy Bank and opens its card" % TSLevels.PIG_FROM_LEVEL, board.pigs.size() == 1 and view._pigs.size() == 1 and _tutorial.visible)
+	_tutorial._finish()
+	_check("and it is marked seen", TSProfile.pig_tutorial_seen)
+	board.pig_coins = 250
+	var purse := TSProfile.coin_count
+	var stars_pay := TSProfile.win_coin_payout(lives + (FIRST_ATTEMPT_STAR_BONUS if is_first_attempt else 0), difficulty)
+	_pay_win()
+	_check("the coins it spilled are paid with the win, and on its card", _win_coins == stars_pay + TSProfile.boost_earned_coins(250) and TSProfile.coin_count - purse >= _win_coins)
+	TSLevels.pigs_from = TSLevels.PIGS_FROM
 	TSProfile.twin_tutorial_seen = false
 	TSLevels.twins_from = ""
 	_start_level(TSLevels.TWIN_FROM_LEVEL)

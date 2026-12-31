@@ -219,7 +219,7 @@ static func play(name: String, pitch: float = 1.0) -> void:
 ## start (SceneFlow calls this), while the splash and loading screen show.
 const WARM := ["click", "drop", "pop", "pop1", "pop2", "match", "chain", "aim", "crack", "shimmer",
 	"miss", "tink", "clink", "win", "shatter", "popper", "magic", "whoosh", "windup", "ding", "tick",
-	"coin", "rainbow", "clang", "knock", "snap", "snip", "sprout", "flutter", "wake", "yawn", "unlock", "prism", "puff",
+	"coin", "rainbow", "clang", "knock", "snap", "snip", "sprout", "flutter", "wake", "yawn", "oink", "squeal", "unlock", "prism", "puff",
 	"rock_launch", "rock_fly", "rock_hit", "bomb", "lose", "heartbreak", "groan", "revive", "upgrade", "dance"]
 static var _warmed := 0
 static func warm_next() -> void:
@@ -293,6 +293,10 @@ static func _stream(name: String) -> AudioStreamWAV:
 				_streams[name] = _shatter()
 			"snip":
 				_streams[name] = _snip()
+			"oink":
+				_streams[name] = _slide_tone(330.0, 190.0, 0.2)
+			"squeal":
+				_streams[name] = _slide_tone(520.0, 1050.0, 0.5)
 			"wake":
 				_streams[name] = _slide_tone(420.0, 900.0, 0.24)
 			"yawn":
