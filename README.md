@@ -153,9 +153,9 @@ critter all there), grey when not. Tap
 one for its card: what it is now, what the next step makes it, what the step
 takes -- coins, materials and **build time** -- and which critter will build
 it. Every step takes time, longer at each level and in each later wave
-(`TSProfile.PART_BUILD_SECONDS`: 30 s a level in the first wave, 2, 5 and 10
-minutes in the next three, 20 minutes a level on the ship -- 80 minutes for
-a ship part's last upgrade). **A critter builds it**: each critter you own
+(`TSProfile.PART_BUILD_SECONDS`: 36 s a level in the first wave, then about
+2.5, 8.5 and 17 minutes, and 52 minutes a level on the ship -- 3 hours 27
+minutes for a ship part's last upgrade). **A critter builds it**: each critter you own
 works on one thing at a time, so the more critters, the more you build at
 once; with every critter busy, nothing new starts. While a step is under
 way its node is a clock filling round, the time left under it, its critter

@@ -1279,8 +1279,8 @@ const PART_MATERIALS := [55, 110, 198, 264]   # +10%, then +25%, then Camp Lv 3 
 const SHIP_MATERIALS := 264   # +10%, then +20% (was 200, 220)
 ## Build time for a step, in seconds: this times the level it builds up to, by
 ## wave (Camp Lv 1 to 4), with the ship last.
-const PART_BUILD_SECONDS := [30, 120, 432, 864]   # Camp Lv 3 and 4 +20% twice (were 300, 600, then 360, 720)
-const SHIP_BUILD_SECONDS := 1728   # +20% twice (was 1200, 1440)
+const PART_BUILD_SECONDS := [36, 144, 518, 1037]   # all +20% on 31 Dec 2026 (were 30, 120, 432, 864)
+const SHIP_BUILD_SECONDS := 3110   # +50%, then the same +20% (was 1728)
 ## Finishing a build early costs the remote-tunable "build_skip_coins_per_minute"
 ## (TSTunables) for each minute left, at least one minute's.
 ## Materials a win pays (the Daily Egg pays more).
