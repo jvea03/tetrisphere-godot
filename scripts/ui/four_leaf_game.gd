@@ -167,12 +167,13 @@ func _gui_input(event: InputEvent) -> void:
 
 ## A clover of `leaves` heart-shaped leaves on a stalk.
 static func draw_clover(ci: CanvasItem, c: Vector2, r: float, leaves: int, col: Color, turn := 0.0, ink := true) -> void:
-	if r < 1.0:
+	if r < 3.0:   # too small to see, or to draw
 		return
+	var edge := minf(7.0, r * 0.28)   # a thinner outline while it is tiny
 	var stalk := Vector2.from_angle(turn + PI * 0.5 + PI / leaves)
 	var foot := c + stalk * r * 1.25 + stalk.orthogonal() * r * 0.2
 	if ink:
-		ci.draw_line(c, foot, INK, r * 0.12 + 5.0, true)
+		ci.draw_line(c, foot, INK, r * 0.12 + edge * 0.7, true)
 	ci.draw_line(c, foot, col.darkened(0.2), r * 0.12 + 1.0, true)
 	for pass_ in (2 if ink else 1):
 		for k in leaves:
@@ -180,7 +181,7 @@ static func draw_clover(ci: CanvasItem, c: Vector2, r: float, leaves: int, col: 
 			var leaf := TSCupidsArrowGame.heart_points(c + d * r * 0.56, r * (0.5 if leaves == 4 else 0.56), d.angle() + PI * 0.5)
 			if ink and pass_ == 0:
 				leaf.append(leaf[0])
-				ci.draw_polyline(leaf, INK, 7.0, true)
+				ci.draw_polyline(leaf, INK, edge, true)
 			else:
 				ci.draw_colored_polygon(leaf, col)
 				ci.draw_line(c + d * r * 0.16, c + d * r * 0.72, col.lightened(0.35), maxf(r * 0.06, 1.0), true)

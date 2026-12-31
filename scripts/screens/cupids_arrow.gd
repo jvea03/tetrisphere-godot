@@ -74,7 +74,7 @@ class Aim extends Control:
 		else:
 			for k in 8:
 				var out := Vector2.from_angle(TAU * k / 8.0) * (_t - 2.0) * 90.0
-				draw_colored_polygon(TSCupidsArrowGame.heart_points(meet + out, maxf(8.0 * (3.0 - _t), 0.5)), TSCupidsArrowGame.COLOURS[k % 2])
+				draw_colored_polygon(TSCupidsArrowGame.heart_points(meet + out, maxf(8.0 * (3.0 - _t), 2.0)), TSCupidsArrowGame.COLOURS[k % 2])
 		if _t < 1.6:   # aiming: the line, and the finger on it
 			var u := minf(_t / 0.9, 1.0)
 			var d := Vector2.from_angle(lerpf(-1.2, dir.angle(), u))

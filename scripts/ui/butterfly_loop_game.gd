@@ -229,6 +229,8 @@ func _gui_input(event: InputEvent) -> void:
 
 ## A butterfly `r` from its middle to a wing's tip; `flap` 0 (shut) to 1 (open).
 static func draw_butterfly(ci: CanvasItem, c: Vector2, r: float, col: Color, flap: float, turn := 0.0, ink := true) -> void:
+	if r < 3.0:   # too small to see, or to draw
+		return
 	var open := lerpf(0.35, 1.0, flap)
 	for s: float in [-1.0, 1.0]:
 		var upper := PackedVector2Array()

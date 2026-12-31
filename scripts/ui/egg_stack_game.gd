@@ -96,6 +96,8 @@ func _process(delta: float) -> void:
 		_lost["v"] = (_lost["v"] as Vector2) + Vector2(0, 1500.0) * delta
 		_lost["p"] = (_lost["p"] as Vector2) + (_lost["v"] as Vector2) * delta
 		_lost["turn"] = float(_lost["turn"]) + signf((_lost["v"] as Vector2).x) * delta * 7.0
+		if (_lost["p"] as Vector2).y > size.y + 80.0:   # right out of the picture
+			_lost = {}
 	for b: Dictionary in _bits:
 		b["v"] = (b["v"] as Vector2) * (1.0 - delta * 1.5) + Vector2(0, 420.0) * delta
 		b["p"] = (b["p"] as Vector2) + (b["v"] as Vector2) * delta
@@ -117,7 +119,6 @@ func step(delta: float) -> void:
 				_settle()
 		PAUSED:
 			if _clock >= PAUSE:
-				_lost = {}
 				if spent >= TSDailyGame.TRIES:
 					playing = false
 					state = IDLE

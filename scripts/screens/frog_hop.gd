@@ -55,8 +55,12 @@ func _on_shot(n: int, hit: bool) -> void:
 ## next pad, then let go.
 class Leap extends Control:
 	var _t := 0.0
+	var _frog := 0
 
 	func _init() -> void:
+		for i in TSProfile.CRITTERS.size():
+			if TSProfile.critter_key(i) == "Ribbit":
+				_frog = i
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		clip_contents = true
 
@@ -79,10 +83,7 @@ class Leap extends Control:
 		else:
 			var u := clampf((_t - 1.4) / 0.4, 0.0, 1.0)
 			at = from + Vector2(far * u, -sin(u * PI) * 48.0)
-		for i in TSProfile.CRITTERS.size():
-			if TSProfile.critter_key(i) == "Ribbit":
-				draw_texture_rect(TSProfile.critter_art(i), Rect2(at + Vector2(-25, -46), Vector2(50, 50)), false)
-				break
+		draw_texture_rect(TSProfile.critter_art(_frog), Rect2(at + Vector2(-25, -46), Vector2(50, 50)), false)
 		var tip := Vector2(size.x * 0.88, size.y * 0.55)
 		var held := _t > 0.3 and _t < 1.4
 		if held:

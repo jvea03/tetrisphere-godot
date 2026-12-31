@@ -296,7 +296,7 @@ func _draw() -> void:
 		draw_arrow(self, arrow["p"], d, 62.0)
 	_draw_archer()
 	for b: Dictionary in _bits:
-		draw_colored_polygon(heart_points(b["p"], 9.0 * minf(float(b["life"]) * 2.0, 1.0) + 0.5), b["c"])
+		draw_colored_polygon(heart_points(b["p"], 9.0 * minf(float(b["life"]) * 2.0, 1.0) + 2.0), b["c"])
 	var frame := StyleBoxFlat.new()
 	frame.draw_center = false
 	frame.border_color = INK

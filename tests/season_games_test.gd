@@ -432,6 +432,16 @@ func _sort() -> void:
 	g.step(STEP * 3)
 	_check("then change sides", g.side_of(0) == 1 - before)
 	g.free()
+	g = _road(7)
+	while g.time < float(TSBasketRushGame.SWAPS[0]) - 0.03:
+		g.step(STEP)
+	for e: Dictionary in g.eggs:       # one sent as they start to change over
+		if str(e["state"]) == "roll":
+			g.send(g.side_of(e["c"]))
+			g.step(0.1)
+			_check("an egg sent just before still goes to its own basket", e["to"] == e["c"] and g.popped == 1)
+			break
+	g.free()
 
 
 # -- Frog Hop ------------------------------------------------------------------------

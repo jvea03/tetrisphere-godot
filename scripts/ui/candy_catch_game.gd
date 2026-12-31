@@ -213,4 +213,4 @@ func _draw() -> void:
 				draw_candy(self, p, R, COLOURS[c["c"]], float(c["turn"]) + sin(_t * 3.0 + float(c["x"])) * 0.2, c["bad"])
 		draw_basket(self, Vector2(basket, line() + 10.0), BASKET, clampf(float(popped) / maxi(total, 1), 0.0, 1.0), sin(_wobble * 40.0) * 0.16 * minf(_wobble * 3.0, 1.0))
 	for b: Dictionary in _bits:
-		draw_colored_polygon(TSCupidsArrowGame.heart_points(b["p"], 9.0 * minf(float(b["life"]) * 2.0, 1.0) + 0.5), b["c"])
+		draw_colored_polygon(TSCupidsArrowGame.heart_points(b["p"], 9.0 * minf(float(b["life"]) * 2.0, 1.0) + 2.0), b["c"])

@@ -24,7 +24,7 @@ const COLOURS := [Color(1.0, 0.55, 0.68), Color(0.42, 0.70, 0.98)]
 var sky := Rect2(40.0, 60.0, 640.0, 700.0)   # the slope the path comes down
 var ground := 1000.0
 var sound := true
-var eggs: Array = []               # {land, roll, c, state: "wait" "roll" "sent" "in" "lost", from, to, at, good}
+var eggs: Array = []               # {land, roll, c, state: "wait" "roll" "sent" "in" "lost", from, to, at, good}: `to` is the basket (its colour)
 var total := 0
 var popped := 0
 var time := 0.0
@@ -139,8 +139,7 @@ func step(delta: float) -> void:
 			"sent":
 				if time >= float(e["at"]) + 0.22:
 					e["state"] = "in" if e["good"] else "lost"
-					var side: int = e["to"]
-					var c := 0 if side_of(0) == side else 1
+					var c: int = e["to"]
 					_shake[c] = 1.0
 					if not e["good"]:
 						spray(basket_at(c), Color(0.62, 0.56, 0.60), 8)
@@ -180,7 +179,7 @@ func send(side: int) -> void:
 	if e.is_empty() or _along(e) < 0.12:
 		return
 	e["from"] = path(clampf(_along(e), 0.0, 1.05))
-	e["to"] = side
+	e["to"] = 0 if side_of(0) == side else 1   # the basket, wherever it goes from here
 	e["at"] = time
 	e["good"] = side_of(e["c"]) == side
 	e["state"] = "sent"
@@ -252,8 +251,7 @@ func _draw() -> void:
 				TSEggStackGame.draw_egg(self, p, r, COLOURS[e["c"]], e["c"], sin(u * 9.0 + i) * 0.5)
 			elif str(e["state"]) == "sent":
 				var u := clampf((time - float(e["at"])) / 0.22, 0.0, 1.0)
-				var c := 0 if side_of(0) == int(e["to"]) else 1
-				var p := (e["from"] as Vector2).lerp(basket_at(c), u) + Vector2(0, -sin(u * PI) * 70.0)
+				var p := (e["from"] as Vector2).lerp(basket_at(e["to"]), u) + Vector2(0, -sin(u * PI) * 70.0)
 				TSEggStackGame.draw_egg(self, p, R * lerpf(1.1, 0.8, u), COLOURS[e["c"]], e["c"], u * 6.0)
 	for b: Dictionary in _bits:
-		draw_colored_polygon(TSEggStackGame.egg_points(b["p"], 7.0 * minf(float(b["life"]) * 2.0, 1.0) + 0.5), b["c"])
+		draw_colored_polygon(TSEggStackGame.egg_points(b["p"], 7.0 * minf(float(b["life"]) * 2.0, 1.0) + 2.0), b["c"])

@@ -696,6 +696,10 @@ func _refresh_side() -> void:
 	snowball_dot.visible = TSSnowball.has_alert()
 	bonus_btn.visible = TSBonusGame.tile_due()
 	daily_game_btn.visible = TSDailyGame.tile_due()
+	for tile: Array in [[bonus_btn, TSBonusGame.icon()], [daily_game_btn, TSDailyGame.icon()]]:   # Home can be open as the season changes
+		for i in (tile[0] as Button).find_children("*", "", true, false):
+			if i is TSIcon and (i as TSIcon).icon != str(tile[1]):
+				(i as TSIcon).set_icon(tile[1])
 	_refresh_inbox()
 
 

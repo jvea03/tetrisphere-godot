@@ -171,7 +171,10 @@ func _show_start() -> void:
 
 
 func _on_start() -> void:
-	if _running or not TSDailyGame.start(words()["game"]):
+	if _running:
+		return
+	if not TSDailyGame.start(words()["game"]):   # the season has ended since the card was drawn
+		go_home()
 		return
 	TSUI.conceal(_start_card["root"])
 	_running = true
