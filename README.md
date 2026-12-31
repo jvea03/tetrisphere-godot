@@ -513,6 +513,17 @@ A cute, hand-drawn style, all in `scripts/toon.gd` (`TSToon`):
   vine is wrapped too. From level 50 on every third level (50, 53, 56...), 2 to
   an egg (3 in Expert and Extreme), in place of tie-downs
   (`TSLevels.VINE_FROM_LEVEL`, `VINE_COUNT`).
+- **Ladybugs** (`TSBoard.bugs`) each sit on a coloured piece and guard it: the
+  piece **can't be slid and never breaks**. A hit on it -- a match it is part of
+  or beside, a bomb, a rock, a blast -- **shoos the ladybug off for good** and
+  leaves the piece. After every drop each one left **crawls to a piece beside
+  its own**, not straight back if it can help it. From level 34 on every 4th
+  level, one on the first and on Beginner and Intermediate levels, two from
+  Hard up, sharing the egg with its other blockers; never on an explosives,
+  boss, fog or vine level or another blocker's first egg (`TSLevels.has_bugs`).
+  They move the casual bot's win rate by only a few points
+  (`tests/sim.gd -- bugs 34,38,42 100`), so the piece budgets are unchanged.
+  Pictures: `tests/bug_capture.tscn`.
 - **Lock & key** (`TSBoard.locked`, `key_piece`): grey blockers with a gold
   padlock that **nothing can break** -- a match, a bomb or a rock only makes
   them clink -- and one **key**: an ordinary piece buried a layer down (never

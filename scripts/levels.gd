@@ -136,6 +136,15 @@ const VINE_LEVEL_FROM := 61
 const VINE_LEVEL_COVER := 0.5
 const FOG_LEVEL_FROM := 114
 const FOG_LEVEL_COVER := 0.8
+## Ladybugs (TSBoard.bugs): from BUG_FROM_LEVEL on every BUG_EVERY levels,
+## BUG_COUNT[tier] of them (one on the first level), sharing the egg with whatever
+## else it has -- but never an explosives, boss, fog or vine level, one with fog
+## (it would hide them) or another blocker's first egg.
+const BUG_FROM_LEVEL := 34
+const BUG_EVERY := 4
+const BUG_COUNT := [1, 1, 2, 2, 2]
+## tests/sim.gd's `-- bugs`: the same eggs without them, to compare.
+static var bugs_off := false
 ## Bombs (TSBoard.charged), a blocker: from BLAST_FROM_LEVEL on every third
 ## level, about one coloured piece in ten (BLAST_SHARE), in any layer but the top one, carries
 ## a little bomb that blows up what is round it when it breaks, setting off the
@@ -543,6 +552,8 @@ static func rules_for_level(level: int) -> Dictionary:
 		rules.erase("tie_layers")
 	if has_fog(level):
 		rules["fog"] = FOG_COUNT[difficulty_for_level(level)]
+	if has_bugs(level):
+		rules["bugs"] = 1 if level == BUG_FROM_LEVEL else BUG_COUNT[difficulty_for_level(level)]
 	# Level 1, the walkthrough's egg: a thin shell (two layers, not three) with
 	# a 3x3 hole to open -- a few drops of practice before the critter is out,
 	# where a 2x2 hole in it went in a drop. Level 2, the sliding lesson, is
@@ -920,6 +931,12 @@ static func has_prisms(level: int) -> bool:
 ## Whether this level's egg has fog (see FOG_FROM_LEVEL).
 static func has_fog(level: int) -> bool:
 	return level >= FOG_FROM_LEVEL and (level - FOG_FROM_LEVEL) % 3 == 0
+
+
+## Whether this level's egg has ladybugs (see BUG_FROM_LEVEL).
+static func has_bugs(level: int) -> bool:
+	return not bugs_off and level >= BUG_FROM_LEVEL and (level - BUG_FROM_LEVEL) % BUG_EVERY == 0 and not (is_debut(level) or is_boss(level) \
+		or is_explosive(level) or is_fog_level(level) or is_vine_level(level) or has_fog(level))
 
 
 ## Whether this is a fog level (see FOG_LEVEL_FROM).

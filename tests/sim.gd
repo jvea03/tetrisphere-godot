@@ -135,6 +135,7 @@ func _initialize() -> void:
 						board.generate(TSLevels.seed_for_level(lvl), TSLevels.rules_for_level(lvl))
 					else:
 						board.load_dict(baked)
+						board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
 					board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 					var rng := RandomNumberGenerator.new()
 					rng.seed = lvl * 7919 + i
@@ -168,6 +169,7 @@ func _initialize() -> void:
 					board.generate(TSLevels.seed_for_level(lvl), TSLevels.rules_for_level(lvl))
 				else:
 					board.load_dict(baked)
+					board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
 				board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 				var rng := RandomNumberGenerator.new()
 				rng.seed = lvl * 7919 + i
@@ -212,6 +214,7 @@ func _initialize() -> void:
 						board.generate(TSLevels.seed_for_level(lvl), TSLevels.rules_for_level(lvl))
 					else:
 						board.load_dict(baked)
+						board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
 					board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 					var rng := RandomNumberGenerator.new()
 					rng.seed = lvl * 7919 + i
@@ -245,6 +248,7 @@ func _initialize() -> void:
 							board.generate(TSLevels.seed_for_level(lvl), TSLevels.rules_for_level(lvl))
 						else:
 							board.load_dict(baked)
+							board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
 						board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 						var rng := RandomNumberGenerator.new()
 						rng.seed = lvl * 7919 + i * 31 + attempt
@@ -361,6 +365,20 @@ func _initialize() -> void:
 			print("TERRAIN challenge after %3d %-9s smooth %3d%%  terrain %3d%%" % [after, TSLevels.challenge_terrain(after), roundi(100.0 * rates[0]), roundi(100.0 * rates[1])])
 		quit()
 		return
+	# `-- bugs 34,38,42 100`: the casual bot's win rate on these levels without
+	# their ladybugs and with them (TSLevels.has_bugs), on the same eggs and
+	# deals, each with the level's piece budget.
+	if args.size() >= 2 and args[0] == "bugs":
+		var n := int(args[2]) if args.size() > 2 else 60
+		for lvl in _ints(args[1]):
+			if not TSLevels.has_bugs(lvl):
+				continue
+			TSLevels.bugs_off = true
+			var without := _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl))
+			TSLevels.bugs_off = false
+			print("BUGS %3d %s  without %3d%%  with %3d%%" % [lvl, "BIHXE"[TSLevels.difficulty_for_level(lvl)], roundi(100.0 * without), roundi(100.0 * _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl)))])
+		quit()
+		return
 	# `-- ramp 8`: the slow ramp past level 50 (TSLevels.ramp_step) -- for every
 	# other step, one full loop of tiers at that step, each level played 8 times
 	# by both bots, as average win rates per tier.
@@ -435,7 +453,7 @@ func _probe(levels: Array, shifts: int, trials: int) -> void:
 
 ## Win rate on one level of the journey: its own ball (baked or seeded),
 ## played with different deals.
-func _level(lvl: int, candidates: int, trials: int) -> float:
+func _level(lvl: int, candidates: int, trials: int, budget := 0) -> float:
 	var wins := 0
 	for i in trials:
 		var board := TSBoard.new()
@@ -444,10 +462,11 @@ func _level(lvl: int, candidates: int, trials: int) -> float:
 			board.generate(TSLevels.seed_for_level(lvl), TSLevels.rules_for_level(lvl))
 		else:
 			board.load_dict(baked)
+			board.place_bugs(int(TSLevels.rules_for_level(lvl).get("bugs", 0)), TSLevels.seed_for_level(lvl))
 		board.shape_terrain(str(TSLevels.rules_for_level(lvl).get("terrain", "")), TSLevels.seed_for_level(lvl), float(TSLevels.rules_for_level(lvl).get("terrain_low", TSBoard.TERRAIN_MAX_LOW)))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = lvl * 7919 + i
-		if bool(_play(board, TSLevels.difficulty_for_level(lvl), TSLevels.rules_for_level(lvl), rng, candidates)["win"]):
+		if bool(_play(board, TSLevels.difficulty_for_level(lvl), TSLevels.rules_for_level(lvl), rng, candidates, budget)["win"]):
 			wins += 1
 	return float(wins) / float(trials)
 
@@ -560,6 +579,7 @@ func _best_move(board: TSBoard, type_id: int, rng: RandomNumberGenerator, candid
 		s += (board.tie_layers_left() - probe.tie_layers_left()) * 80
 		# ...cuts the vines before they spread...
 		s += (board.vined.size() - probe.vined.size()) * 50
+		s += (board.bugs.size() - probe.bugs.size()) * 20   # shoos a ladybug if it can
 		if int(res.get("vine_grew", TSBoard.HOLE)) != TSBoard.HOLE:
 			s -= 40
 		# ...hits the Shell Keeper wherever it can (its weak spots)...

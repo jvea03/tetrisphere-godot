@@ -132,6 +132,13 @@ var prisms := {}          # blocker id -> the piece kind (colour) that breaks it
 ## it stays in view; a pop beside a fogged cell blows that cell clear; a bomb
 ## or rock that touches a cloud blows the whole cloud away.
 var fog := {}             # Vector2i cell -> its cloud's number
+## Ladybugs (TSLevels.has_bugs): each sits on a coloured piece showing on the
+## shell and guards it. The piece can't be slid and never breaks: a hit on it --
+## a match it is part of or beside, a bomb, a rock, a blast -- shoos the bug off
+## for good instead, and the piece stays. After every drop each bug left crawls
+## on to a piece beside its own (_crawl_bugs).
+var bugs := {}            # the bug's number -> the piece it sits on
+var _bug_from := {}       # the bug's number -> the piece it came from (it doesn't turn straight back)
 ## Bombs (TSLevels.has_blasts): ordinary pieces with a little bomb, in any layer
 ## of their eggs. However one is broken -- a match, a bomb, a rock or another
 ## blast -- it goes off on the next beat of the chain and breaks everything
@@ -226,6 +233,7 @@ func generate(seed_value: int, level: Dictionary) -> void:
 	_place_charges(float(level.get("charges", 0.0)))
 	boss_rubble = int(level.get("boss_rubble", BOSS_RUBBLE))
 	_place_boss(int(level.get("boss_spots", 0)), int(level.get("boss_hp", 0)))
+	place_bugs(int(level.get("bugs", 0)), seed_value)
 
 	initial_blocks = count_blocks()
 	cleared_blocks = 0
@@ -259,7 +267,7 @@ func shape_terrain(terrain: String, seed_value: int, max_low := TERRAIN_MAX_LOW)
 	var lifted: Array = []
 	for id in plate_kind:
 		var kind := int(plate_kind[id])
-		if kind == BLOCKER or kind == TIE or kind == GEODE or kind == WILD or id == key_piece or vined.has(id):
+		if kind == BLOCKER or kind == TIE or kind == GEODE or kind == WILD or id == key_piece or vined.has(id) or has_bug(id):
 			continue
 		var cols: Array = plate_cols[id]
 		var inside := 0
@@ -539,6 +547,79 @@ func _cover_in_vines(cover: float) -> void:
 			covered += int(over[p])
 
 
+## `count` ladybugs on coloured pieces showing on the surface, away from the caps
+## where they can and as far apart as they can be. With a dice of its own, so an
+## egg is otherwise unchanged, and baked eggs (which hold no bugs) get theirs too:
+## call it after load_dict.
+func place_bugs(count: int, seed_value: int) -> void:
+	bugs.clear()
+	_bug_from.clear()
+	if count <= 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("bugs_%d" % seed_value)
+	var middle: Array = []
+	var edge: Array = []
+	for c in COLS:
+		for r in ROWS:
+			var p := top_piece(c, r)
+			if middle.has(p) or edge.has(p) or not _bug_can_sit(p):
+				continue
+			(middle if r >= 2 and r <= ROWS - 3 else edge).append(p)
+	for pool: Array in [middle, edge]:
+		while bugs.size() < count and not pool.is_empty():
+			var best: int = pool[rng.randi_range(0, pool.size() - 1)]
+			var best_gap := -1
+			for id in (pool if not bugs.is_empty() else []):
+				var gap := 999
+				var v: Vector2i = plate_cols[id][0]
+				for n in bugs:
+					var w: Vector2i = plate_cols[bugs[n]][0]
+					gap = mini(gap, absi(wrap_col(v.x - w.x + COLS / 2) - COLS / 2) + absi(v.y - w.y))
+				if gap > best_gap:
+					best_gap = gap
+					best = id
+			pool.erase(best)
+			bugs[bugs.size()] = best
+
+
+## Whether a ladybug sits on piece `id`.
+func has_bug(id: int) -> bool:
+	return not bugs.is_empty() and bugs.values().has(id)
+
+
+## Whether a ladybug may crawl onto piece `p`: a coloured one, free of vines,
+## the key and other bugs.
+func _bug_can_sit(p: int) -> bool:
+	return p != HOLE and not is_obstacle(int(plate_kind[p])) and not vined.has(p) and p != key_piece and not has_bug(p)
+
+
+## After a drop, every ladybug crawls on to a piece showing beside its own (or
+## the one now on top of it), and not straight back unless there is nowhere
+## else. Returns the numbers of those that moved.
+func _crawl_bugs() -> Array:
+	var moved: Array = []
+	for n in bugs:
+		var id: int = bugs[n]
+		var found := {}
+		for col in plate_cols[id]:
+			var v: Vector2i = col
+			for dv: Vector2i in [Vector2i.ZERO] + DIRS:
+				var p := top_piece(v.x + dv.x, v.y + dv.y)
+				if _bug_can_sit(p):
+					found[p] = true
+		if found.size() > 1:
+			found.erase(int(_bug_from.get(n, HOLE)))
+		if found.is_empty():
+			continue
+		var options: Array = found.keys()
+		options.sort()
+		_bug_from[n] = id
+		bugs[n] = options[_rng.randi_range(0, options.size() - 1)]
+		moved.append(n)
+	return moved
+
+
 ## Padlocks and the key, last: `count` plain grey blockers showing on the
 ## surface are padlocked, and one coloured piece a layer down becomes the key
 ## -- one with no padlock above any of its cells, so it can always be dug to.
@@ -703,7 +784,7 @@ func shatter() -> Array:
 			stack.clear()
 	plate_kind.clear()
 	plate_cols.clear()
-	for dict in [armored, ties, geodes, vined, locked, prisms, charged, boss_spots, fog]:
+	for dict in [armored, ties, geodes, vined, locked, prisms, charged, boss_spots, fog, bugs, _bug_from]:
 		(dict as Dictionary).clear()
 	key_piece = HOLE
 	return fx
@@ -903,9 +984,9 @@ func _clear_fog(cell: Vector2i, step: int, fx: Array) -> void:
 
 
 ## Whether a pop beside piece `n` hits it: blockers, tie-downs and geodes
-## shatter (or chip), and a vine round anything is cut.
+## shatter (or chip), a vine round anything is cut, and a ladybug is shooed off.
 func _hit_by_pop(n: int) -> bool:
-	return is_obstacle(int(plate_kind[n])) or vined.has(n)
+	return is_obstacle(int(plate_kind[n])) or vined.has(n) or has_bug(n)
 
 
 ## Blockers, tie-downs and geodes: never dealt, never matched, never slid.
@@ -1147,6 +1228,10 @@ func _remove_plate(id: int) -> void:
 	ties.erase(id)
 	geodes.erase(id)
 	vined.erase(id)
+	if has_bug(id):
+		var n: int = bugs.find_key(id)
+		bugs.erase(n)
+		_bug_from.erase(n)
 	locked.erase(id)
 	prisms.erase(id)
 	charged.erase(id)
@@ -1340,6 +1425,16 @@ func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
 			for col in plate_cols[p]:
 				var v: Vector2i = col
 				fx.append([v.x, v.y, (cells[v.x][v.y] as Array).find(p), int(plate_kind[p]), step, "vine"])
+	# A ladybug takes the hit for the piece it sits on: it flies off ("bug" in
+	# the fx, with its number) and the piece stays, match or not.
+	for n in bugs.keys():
+		var on: int = bugs[n]
+		if doomed.has(on):
+			doomed.erase(on)
+			bugs.erase(n)
+			_bug_from.erase(n)
+			var gv: Vector2i = plate_cols[on][0]
+			fx.append([gv.x, gv.y, (cells[gv.x][gv.y] as Array).find(on), int(plate_kind[on]), step, "bug", n])
 	# A prism breaks only to a match of its own colour popping beside it (the
 	# Any Piece counting as every colour); any other hit, it chimes ("prism").
 	for p in doomed.keys():
@@ -1450,7 +1545,7 @@ func _chain(seeds: Array, fx: Array, step: int) -> Dictionary:
 			var at: Vector2i = (b[0] as Array)[(b[0] as Array).size() / 2]
 			fx.append([at.x, at.y, int(b[1]), BLOCKER, step + chain - 1, "blast"])
 		for p in doomed:
-			if not is_obstacle(int(plate_kind[p])) and (not vined.has(p) or _vine_pops.has(p)):
+			if not is_obstacle(int(plate_kind[p])) and (not vined.has(p) or _vine_pops.has(p)) and not has_bug(p):
 				pieces += 1
 		_matching = true
 		removed += _destroy(doomed, step + chain - 1, fx)
@@ -1742,14 +1837,14 @@ func top_piece(c: int, r: int) -> int:
 # May piece `id` be slid while the player holds a piece of type `holding`?
 # Only pieces of that same type; never blockers.
 func can_slide(id: int, holding: int) -> bool:
-	return plate_kind.has(id) and not is_obstacle(int(plate_kind[id])) and int(plate_kind[id]) == holding and not vined.has(id)
+	return plate_kind.has(id) and not is_obstacle(int(plate_kind[id])) and int(plate_kind[id]) == holding and not vined.has(id) and not has_bug(id)
 
 
 # What sliding piece `id` one cell in `dir` would do, without doing it: -1 if
 # it cannot move (a Tetris piece or the rim in the way), otherwise how many
 # blockers it would smash (0 for a clear move).
 func slide_preview(id: int, dir: Vector2i) -> int:
-	if not plate_kind.has(id) or is_obstacle(int(plate_kind[id])) or vined.has(id):
+	if not plate_kind.has(id) or is_obstacle(int(plate_kind[id])) or vined.has(id) or has_bug(id):
 		return -1
 	var d := depth_of(id)
 	var smash := 0
@@ -1827,6 +1922,7 @@ func place_and_resolve(offsets: Array, at: Vector2i, kind: int, depth: int = -1)
 	res["overload"] = _overloaded()
 	res["geode_shots"] = _geode_breaks.duplicate()   # a rock from each geode that cracked open
 	res["vine_grew"] = _grow_vines()   # a piece the vines spread onto, or HOLE
+	res["bugs_moved"] = _crawl_bugs()   # the ladybugs that crawled on
 	res["boss"] = boss_turn()
 	return res
 
@@ -1848,7 +1944,7 @@ func _grow_vines() -> int:
 			for dir in DIRS:
 				var dv: Vector2i = dir
 				var p := top_piece(v.x + dv.x, v.y + dv.y)
-				if p == HOLE or vined.has(p) or locked.has(p) or ties.has(p) or geodes.has(p):
+				if p == HOLE or vined.has(p) or locked.has(p) or ties.has(p) or geodes.has(p) or has_bug(p):
 					continue
 				found[p] = true
 	if found.is_empty():
@@ -1878,7 +1974,7 @@ func detonate(at: Vector2i, radius: int) -> Dictionary:
 				doomed[p] = true
 	var pieces := 0
 	for p in doomed.keys():
-		if is_obstacle(int(plate_kind[p])) or vined.has(p):
+		if is_obstacle(int(plate_kind[p])) or vined.has(p) or has_bug(p):
 			continue
 		pieces += 1
 		for n in _neighbors(p):
@@ -1929,7 +2025,7 @@ func rock_targets(count: int, near: Vector2i) -> Array:
 	for c in COLS:
 		for r in ROWS:
 			var p := top_piece(c, r)
-			if p == HOLE or seen.has(p) or is_obstacle(int(plate_kind[p])) or vined.has(p):
+			if p == HOLE or seen.has(p) or is_obstacle(int(plate_kind[p])) or vined.has(p) or has_bug(p):
 				continue
 			var group := _component(p)
 			for g in group:
@@ -1959,7 +2055,8 @@ func rock_strike(groups: Array) -> Dictionary:
 			if not plate_kind.has(id) or doomed.has(id):
 				continue
 			doomed[id] = true
-			pieces += 1
+			if not has_bug(id):
+				pieces += 1
 			if vined.has(id):
 				_vine_pops[id] = true
 			for n in _neighbors(id):
@@ -2143,6 +2240,11 @@ func to_dict() -> Dictionary:
 	if not vined.is_empty():
 		out["vines"] = vined.keys()
 		out["vine_clock"] = vine_clock
+	if not bugs.is_empty():
+		var on := {}
+		for n in bugs:
+			on[str(n)] = int(bugs[n])
+		out["bugs"] = on
 	if not locked.is_empty():
 		out["locks"] = locked.keys()
 	if key_piece != HOLE:
@@ -2177,6 +2279,8 @@ func load_dict(data: Dictionary) -> void:
 	charged.clear()
 	_blasts_due.clear()
 	vined.clear()
+	bugs.clear()
+	_bug_from.clear()
 	locked.clear()
 	key_piece = HOLE
 	vine_clock = 0
@@ -2218,6 +2322,10 @@ func load_dict(data: Dictionary) -> void:
 		if plate_kind.has(int(id)):
 			vined[int(id)] = true
 	vine_clock = int(data.get("vine_clock", 0))
+	var on_pieces: Dictionary = data.get("bugs", {})
+	for n in on_pieces:
+		if plate_kind.has(int(on_pieces[n])):
+			bugs[int(n)] = int(on_pieces[n])
 	for id in data.get("locks", []):
 		if plate_kind.has(int(id)):
 			locked[int(id)] = true
@@ -2261,6 +2369,8 @@ func clone() -> TSBoard:
 	b.geodes = geodes.duplicate()
 	b.vined = vined.duplicate()
 	b.vine_clock = vine_clock
+	b.bugs = bugs.duplicate()
+	b._bug_from = _bug_from.duplicate()
 	b.locked = locked.duplicate()
 	b.key_piece = key_piece
 	b.prisms = prisms.duplicate()

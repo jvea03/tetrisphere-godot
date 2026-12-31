@@ -45,7 +45,7 @@ func _row(n: int) -> String:
 		has.append("**VINE LEVEL**")
 	if TSLevels.is_explosive(n):
 		has.append("explosives")
-	for k: Array in [["ties", "ties"], ["geodes", "geodes"], ["vines", "vines"], ["locks", "locks"], ["prisms", "prisms"], ["fog", "fog"], ["charges", "bombs"], ["terrain", "landscape"]]:
+	for k: Array in [["ties", "ties"], ["geodes", "geodes"], ["vines", "vines"], ["locks", "locks"], ["prisms", "prisms"], ["fog", "fog"], ["charges", "bombs"], ["bugs", "ladybugs"], ["terrain", "landscape"]]:
 		if r.has(k[0]):
 			has.append(k[1])
 	if TSLevels.has_z(n):

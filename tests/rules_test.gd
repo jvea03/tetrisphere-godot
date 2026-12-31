@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_ties()
 	_test_geodes()
 	_test_vines()
+	_test_bugs()
 	_test_locks()
 	_test_prisms()
 	_test_fog()
@@ -772,6 +773,107 @@ func _test_vines() -> void:
 		var v: Vector2i = ball.plate_cols[id][0]
 		ok = ok and not TSBoard.is_obstacle(int(ball.plate_kind[id])) and ball.top_piece(v.x, v.y) == id
 	_check("level %d's egg has %d vines, on coloured pieces showing on top" % [lvl, int(rules["vines"])], ok)
+
+
+# Ladybugs: a guarded piece never slides or breaks -- the hit shoos the bug off
+# instead -- and after every drop a bug crawls on to a piece beside its own.
+func _test_bugs() -> void:
+	var shape: Array = TSBoard.SHAPES[FLAT]["offsets"]
+	var b := _empty_board()
+	_flat(b, 0, 5)
+	var guarded := _flat(b, 4, 5)
+	b.bugs[0] = guarded
+	var res := b.place_and_resolve(shape, Vector2i(2, 5), FLAT)
+	var tag := (res["fx"] as Array).filter(func(e: Array) -> bool: return e.size() > 5 and str(e[5]) == "bug")
+	_check("a guarded piece counts in a match, but stays as its ladybug flies off", int(res["chain"]) == 1 and int(res["pieces"]) == 2 and b.plate_kind.has(guarded) and b.bugs.is_empty() and tag.size() == 1 and int(tag[0][6]) == 0)
+
+	var c := _empty_board()
+	_flat(c, 0, 5)
+	_flat(c, 4, 5)
+	var beside := _upright(c, 8, 2)
+	c.bugs[0] = beside
+	c.place_and_resolve(shape, Vector2i(2, 5), FLAT)
+	_check("a pop beside a ladybug shoos it off, and its piece stays", c.plate_kind.has(beside) and c.bugs.is_empty())
+
+	var bomb := _empty_board()
+	var target := _flat(bomb, 8, 4)
+	bomb.bugs[0] = target
+	bomb.detonate(Vector2i(9, 4), 1)
+	_check("so does a bomb", bomb.plate_kind.has(target) and bomb.bugs.is_empty())
+	bomb.detonate(Vector2i(9, 4), 1)
+	_check("and the next one breaks the piece", not bomb.plate_kind.has(target))
+	var rock := _empty_board()
+	var hit := _flat(rock, 8, 4)
+	rock.bugs[0] = hit
+	rock.rock_strike([[hit]])
+	_check("a rock shoos it too", rock.plate_kind.has(hit) and rock.bugs.is_empty())
+
+	var s := _empty_board()
+	var held := _flat(s, 8, 3)
+	s.bugs[0] = held
+	_check("a guarded piece can't be slid", not s.can_slide(held, FLAT) and s.slide_preview(held, Vector2i(1, 0)) < 0)
+
+	# Crawling: to a coloured neighbour, on every drop, and not straight back.
+	var g := _empty_board()
+	var one := _flat(g, 0, 3)
+	var two := _flat(g, 0, 4)
+	var three := _flat(g, 0, 5)
+	g._add_plate(TSBoard.BLOCKER, [Vector2i(0, 2)])
+	g.bugs[0] = one
+	var moved: Array = g.place_and_resolve(shape, Vector2i(10, 0), FLAT)["bugs_moved"]
+	_check("after a drop it crawls to the coloured piece beside it, never a grey block", moved == [0] and int(g.bugs[0]) == two)
+	g.place_and_resolve(shape, Vector2i(10, 7), FLAT)
+	_check("and on, not back", int(g.bugs[0]) == three)
+	g.place_and_resolve(shape, Vector2i(14, 7), FLAT)
+	_check("turning round where there is nowhere else", int(g.bugs[0]) == two)
+	var back := TSBoard.new()
+	back.load_dict(JSON.parse_string(JSON.stringify(g.to_dict())))
+	_check("ladybugs survive saving and copying", back.bugs == g.bugs and g.clone().bugs == g.bugs)
+	var alone := _empty_board()
+	var island := _flat(alone, 0, 3)
+	alone.bugs[0] = island
+	alone.place_and_resolve(shape, Vector2i(10, 0), FLAT)
+	_check("with nowhere to go it stays put", int(alone.bugs[0]) == island)
+
+	# The schedule, and every egg with them: on coloured pieces on top, apart,
+	# and still there (each on a piece of its own, showing) after many drops.
+	var lvl := TSLevels.BUG_FROM_LEVEL
+	_check("ladybugs arrive at level %d, one of them, and come every %d levels" % [lvl, TSLevels.BUG_EVERY], int(TSLevels.rules_for_level(lvl).get("bugs", 0)) == 1 and not TSLevels.rules_for_level(lvl - TSLevels.BUG_EVERY).has("bugs") and not TSLevels.rules_for_level(lvl + 1).has("bugs") and TSLevels.rules_for_level(lvl + TSLevels.BUG_EVERY).has("bugs"))
+	var alone_ok := true
+	for n in range(1, 700):
+		if TSLevels.rules_for_level(n).has("bugs") and (TSLevels.is_explosive(n) or TSLevels.is_boss(n) or TSLevels.is_debut(n) or TSLevels.is_fog_level(n) or TSLevels.is_vine_level(n) or TSLevels.has_fog(n)):
+			alone_ok = false
+	_check("never on an explosives, boss, fog or vine level, or a blocker's first egg", alone_ok)
+	var placed := true
+	var kept := true
+	for n in [34, 38, 42, 46, 58, 62, 66, 74, 82, 98, 106]:
+		var rules := TSLevels.rules_for_level(n)
+		if not rules.has("bugs"):
+			continue
+		var egg := TSBoard.new()
+		var baked := TSLevels.baked_board(n)
+		if baked.is_empty():
+			egg.generate(TSLevels.seed_for_level(n), rules)
+		else:
+			egg.load_dict(baked)
+			egg.place_bugs(int(rules["bugs"]), TSLevels.seed_for_level(n))
+		egg.shape_terrain(str(rules.get("terrain", "")), TSLevels.seed_for_level(n))
+		placed = placed and egg.bugs.size() == int(rules["bugs"])
+		for id in egg.bugs.values():
+			placed = placed and egg.shows(id) and not TSBoard.is_obstacle(int(egg.plate_kind[id])) and not egg.vined.has(id) and id != egg.key_piece
+		var rng := RandomNumberGenerator.new()
+		rng.seed = n
+		for _i in 25:
+			var kind := int(rules["pieces"][rng.randi() % (rules["pieces"] as Array).size()])
+			var at := Vector2i(rng.randi_range(0, TSBoard.COLS - 1), rng.randi_range(0, TSBoard.ROWS - 1))
+			if egg.footprint_valid(TSBoard.SHAPES[kind]["offsets"], at):
+				egg.place_and_resolve(TSBoard.SHAPES[kind]["offsets"], at, kind)
+			var on := {}
+			for id in egg.bugs.values():
+				kept = kept and egg.plate_kind.has(id) and not on.has(id)
+				on[id] = true
+	_check("each egg gets its ladybugs, on coloured pieces showing on top", placed)
+	_check("and through 25 drops each keeps to a piece of its own", kept)
 
 
 # Lock & key: padlocked blockers shrug off every hit until the key piece is

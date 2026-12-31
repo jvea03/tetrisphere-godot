@@ -328,6 +328,13 @@ func _run() -> void:
 	_check("level %d has creeping vines and opens their card" % TSLevels.VINE_FROM_LEVEL, not board.vined.is_empty() and _tutorial.visible)
 	_tutorial._finish()
 	_check("and it is marked seen", TSProfile.vine_tutorial_seen)
+	TSProfile.bug_tutorial_seen = false
+	_start_level(TSLevels.BUG_FROM_LEVEL)
+	for _i in 4:
+		await get_tree().process_frame
+	_check("level %d has a ladybug, drawn on its piece, and opens its card" % TSLevels.BUG_FROM_LEVEL, board.bugs.size() == 1 and view._bugs.size() == 1 and _tutorial.visible)
+	_tutorial._finish()
+	_check("and it is marked seen", TSProfile.bug_tutorial_seen)
 	TSProfile.lock_tutorial_seen = false
 	_start_level(TSLevels.LOCK_FROM_LEVEL)
 	for _i in 4:

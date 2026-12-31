@@ -53,6 +53,7 @@ static func use_test_profile(level := 1) -> void:
 	tie_tutorial_seen = true
 	geode_tutorial_seen = true
 	vine_tutorial_seen = true
+	bug_tutorial_seen = true
 	lock_tutorial_seen = true
 	prism_tutorial_seen = true
 	fog_tutorial_seen = true
@@ -460,6 +461,7 @@ static func before_first_win() -> bool:
 	return last_level <= 1
 static var tie_tutorial_seen: bool = false # the tie-down walkthrough, once, on the first egg with them
 static var geode_tutorial_seen: bool = false # the geode walkthrough, once, on the first egg with them
+static var bug_tutorial_seen: bool = false # the ladybug card, once, on the first egg with one
 static var vine_tutorial_seen: bool = false # the creeping-vines card, once, on the first egg with them
 static var lock_tutorial_seen: bool = false # the lock-and-key card, once, on the first egg with padlocks
 static var prism_tutorial_seen: bool = false # the prism card, once, on the first egg with prisms
@@ -2539,6 +2541,7 @@ static func replay_tips() -> void:
 	tie_tutorial_seen = false
 	geode_tutorial_seen = false
 	vine_tutorial_seen = false
+	bug_tutorial_seen = false
 	lock_tutorial_seen = false
 	prism_tutorial_seen = false
 	fog_tutorial_seen = false
@@ -4189,6 +4192,7 @@ static func _mark_all_seen() -> void:
 	tie_tutorial_seen = true
 	geode_tutorial_seen = true
 	vine_tutorial_seen = true
+	bug_tutorial_seen = true
 	lock_tutorial_seen = true
 	prism_tutorial_seen = true
 	fog_tutorial_seen = true
@@ -4310,6 +4314,7 @@ static func ensure_loaded() -> void:
 	goal_tutorial_seen = bool(g.call("goal_tutorial_seen", false))
 	tie_tutorial_seen = bool(g.call("tie_tutorial_seen", false))
 	geode_tutorial_seen = bool(g.call("geode_tutorial_seen", false))
+	bug_tutorial_seen = bool(g.call("bug_tutorial_seen", false))
 	vine_tutorial_seen = bool(g.call("vine_tutorial_seen", false))
 	lock_tutorial_seen = bool(g.call("lock_tutorial_seen", false))
 	prism_tutorial_seen = bool(g.call("prism_tutorial_seen", false))
@@ -4561,6 +4566,7 @@ static func save() -> void:
 	s.call("goal_tutorial_seen", goal_tutorial_seen)
 	s.call("tie_tutorial_seen", tie_tutorial_seen)
 	s.call("geode_tutorial_seen", geode_tutorial_seen)
+	s.call("bug_tutorial_seen", bug_tutorial_seen)
 	s.call("vine_tutorial_seen", vine_tutorial_seen)
 	s.call("lock_tutorial_seen", lock_tutorial_seen)
 	s.call("prism_tutorial_seen", prism_tutorial_seen)

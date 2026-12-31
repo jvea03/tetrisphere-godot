@@ -101,6 +101,11 @@ const GEODE_PIP_SPACING := 0.42
 const VINE_GREEN := Color(0.24, 0.44, 0.2)    # the stem, dark enough to show on the mint upright too
 const VINE_LEAF := Color(0.62, 0.86, 0.42)
 const VINE_TINT := 0.3
+## Ladybugs (TSBoard.bugs): little models that sit on their pieces and crawl.
+const BUG_RED := Color(0.93, 0.24, 0.22)
+const BUG_BLACK := Color(0.17, 0.14, 0.2)
+const BUG_CRAWL := 0.5      # seconds from one piece to the next
+const BUG_WAIT := 0.25      # after the drop, before it sets off
 ## Lock & key: a gold padlock (a stud, with a dark keyhole on it) on each
 ## padlocked blocker; a gold emblem on the key piece once it shows, and a
 ## glint on top of the stack above it while it is still buried.
@@ -153,6 +158,7 @@ var _boss_eyes: Array = []  # the eyes' materials, red once it is angry
 ## Plates on the board not drawn yet: the Keeper's rubble while it is still in
 ## the air (drop_rubble), so it appears as it lands.
 var hidden_plates := {}
+var _bugs := {}            # a ladybug's number -> its model
 var _caps: Array = []      # the cap meshes, rebuilt for a ball of another depth
 var _caps_depth := -1
 ## Which CAP_STYLES the caps wear (the game sets it to the difficulty, then rebuilds).
@@ -665,6 +671,7 @@ func rebuild() -> void:
 	if _pips == null:
 		_pips = _bent_tiles(0, make_material(Color.WHITE, 1.0, 0.0, true, true), TIE_PIP_GAP)
 	_fill_multi(_pips.multimesh, pips)
+	_sync_bugs()
 
 	max_radius = CORE_RADIUS + float(tallest) * LAYER_H
 
@@ -767,7 +774,9 @@ func spawn_clear_fx(fx: Array) -> void:
 			colour = VINE_LEAF      # the vine flies off; the piece stays
 		elif event == "unlock":
 			colour = LOCK_GOLD      # the padlock flies off; a plain blocker stays
-		elif event in ["locked", "prism", "fog", "blast", "boss"]:
+		elif event == "bug":
+			_bug_flies(int(e[6]), 0.08 + POP_BEAT * float(maxi(step - 1, 0)))
+		if event in ["locked", "bug", "prism", "fog", "blast", "boss"]:
 			# A padlock or a prism shrugs the hit off, or a wisp of fog blows
 			# away, or a blast piece goes off (what it breaks has its own
 			# entries): nothing breaks here -- it only clinks, chimes, puffs or bangs.
@@ -868,6 +877,110 @@ func spawn_vine_growth(id: int) -> void:
 	for col in board.plate_cols[id]:
 		var v: Vector2i = col
 		_shatter(cell_transform(v.x, v.y, float(d)), VINE_LEAF, TSBoard.TIE, loose, true)
+
+
+# -- ladybugs (TSBoard.bugs) --------------------------------------------------------
+
+## Every ladybug where the board has it: new ones appear on their piece, and one
+## whose piece has changed (or fallen) crawls over to where it is now.
+func _sync_bugs() -> void:
+	for n in _bugs.keys():
+		if not board.bugs.has(n):
+			(_bugs[n] as Node3D).queue_free()
+			_bugs.erase(n)
+	for n in board.bugs:
+		var to := _bug_seat(int(board.bugs[n]))
+		if not _bugs.has(n):
+			var bug := _make_bug()
+			bug.transform = to
+			bug.set_meta("to", to)
+			_bugs[n] = bug
+			continue
+		var node: Node3D = _bugs[n]
+		var was: Transform3D = node.get_meta("to")
+		if was.origin.distance_to(to.origin) < 0.01:
+			continue
+		# Head first: turned the way it goes, flat on the shell.
+		var up := to.basis.y
+		var ahead := to.origin - node.position
+		ahead = (ahead - up * ahead.dot(up)).normalized()
+		if ahead.length() > 0.5:
+			to.basis = Basis(up.cross(-ahead), up, -ahead)
+		node.set_meta("to", to)
+		var from := node.transform
+		if node.has_meta("walk") and (node.get_meta("walk") as Tween).is_valid():
+			(node.get_meta("walk") as Tween).kill()
+		var walk := node.create_tween()
+		node.set_meta("walk", walk)
+		walk.tween_interval(BUG_WAIT)
+		walk.tween_method(func(t: float) -> void:
+			# Round the shell, not through it, waddling as it goes.
+			var out := lerpf(from.origin.length(), to.origin.length(), t) + sin(t * PI) * 0.12
+			var turn := from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), minf(t * 2.5, 1.0))
+			node.position = from.origin.lerp(to.origin, t).normalized() * out
+			node.basis = Basis(turn) * Basis(Vector3.UP, sin(t * TAU * 3.0) * 0.22), 0.0, 1.0, BUG_CRAWL)
+		walk.tween_callback(func() -> void: node.transform = to)
+
+
+## Where a ladybug sits on piece `id`: on top of its middle block, or the first
+## one showing.
+func _bug_seat(id: int) -> Transform3D:
+	var cols: Array = board.plate_cols[id]
+	var d := board.depth_of(id)
+	var at: Vector2i = cols[cols.size() / 2]
+	for col in [at] + cols:
+		var v: Vector2i = col
+		if _open_above(board.cells[v.x][v.y], d):
+			at = v
+			break
+	var xf := cell_transform(at.x, at.y, float(d))
+	var up := xf.basis.y.normalized()
+	var right := (xf.basis.x - up * xf.basis.x.dot(up)).normalized()
+	return Transform3D(Basis(right, up, right.cross(up)), xf.origin + up * LAYER_H * 0.5)
+
+
+## A ladybug, head toward -z, about a cell long: a red shell with a seam and
+## spots, a black head, two bright eyes and feelers.
+func _make_bug() -> Node3D:
+	var bug := Node3D.new()
+	add_child(bug)
+	var red := make_material(BUG_RED, 1.0)
+	var black := make_material(BUG_BLACK, 1.0, 0.0, false)
+	var white := make_material(Color.WHITE, 1.0, 0.2, false)
+	var part := func(at: Vector3, size: Vector3, mat: Material) -> void:
+		_blob(Transform3D(Basis.IDENTITY, at), size, mat, bug)
+	part.call(Vector3(0.0, 0.1, -0.42), Vector3(0.56, 0.42, 0.44), black)
+	part.call(Vector3(0.0, 0.12, 0.08), Vector3(0.96, 0.7, 1.02), red)
+	part.call(Vector3(0.0, 0.14, 0.08), Vector3(0.07, 0.7, 1.02), black)   # the seam
+	for s: float in [-1.0, 1.0]:
+		part.call(Vector3(0.24 * s, 0.35, -0.12), Vector3(0.22, 0.16, 0.22), black)
+		part.call(Vector3(0.29 * s, 0.32, 0.22), Vector3(0.24, 0.16, 0.24), black)
+		part.call(Vector3(0.17 * s, 0.26, -0.54), Vector3(0.19, 0.19, 0.17), white)
+		part.call(Vector3(0.17 * s, 0.3, -0.61), Vector3(0.09, 0.1, 0.08), black)
+		part.call(Vector3(0.2 * s, 0.3, -0.74), Vector3(0.08, 0.08, 0.24), black)
+		for k in 3:   # feet
+			part.call(Vector3(0.48 * s, 0.0, -0.18 + 0.27 * k), Vector3(0.22, 0.1, 0.1), black)
+	return bug
+
+
+## Ladybug `n` shooed off: it hops, and buzzes away from the egg.
+func _bug_flies(n: int, delay: float) -> void:
+	if not _bugs.has(n):
+		return
+	var node: Node3D = _bugs[n]
+	_bugs.erase(n)
+	if node.has_meta("walk") and (node.get_meta("walk") as Tween).is_valid():
+		(node.get_meta("walk") as Tween).kill()
+	var from := node.position
+	var out := from.normalized()
+	var side := out.cross(Vector3.UP).normalized()
+	var base := node.basis
+	var tw := node.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_method(func(t: float) -> void:
+		node.position = from + out * t * 3.2 + Vector3.UP * t * t * 5.0 + side * sin(t * TAU * 1.5) * 0.7 * t
+		node.basis = (base * Basis(Vector3.UP, sin(t * TAU * 5.0) * 0.35)).scaled(Vector3.ONE * (1.0 + 0.25 * sin(minf(t * 4.0, 1.0) * PI) - 0.85 * t * t)), 0.0, 1.0, 0.9)
+	tw.tween_callback(node.queue_free)
 
 
 # -- the Shell Keeper's face (TSBoard.boss_max) -----------------------------------
@@ -1130,6 +1243,9 @@ func poof_egg(seconds := 0.18, delay := 0.0) -> void:
 ## beaten Keeper's opened jaws and poof.
 func reset_caps() -> void:
 	_caps_depth = -1
+	for n in _bugs:   # the last egg's ladybugs
+		(_bugs[n] as Node3D).queue_free()
+	_bugs.clear()
 
 
 ## Where a cap part sits up or down the egg: above the middle for the top cap.

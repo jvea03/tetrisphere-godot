@@ -890,6 +890,7 @@ func _start(seed_value: int, baked: Dictionary = {}) -> void:
 		board.generate(seed_value, level)
 	else:
 		board.load_dict(baked)
+		board.place_bugs(int(level.get("bugs", 0)), seed_value)
 	var want_depth := int(level.get("shell_depth", board.shell_depth))
 	if want_depth < board.shell_depth:
 		board.trim_to_depth(want_depth)
@@ -5006,6 +5007,8 @@ func _maybe_start_tutorials() -> void:
 		_start_geode_tutorial()
 	elif not board.vined.is_empty() and not TSProfile.vine_tutorial_seen:
 		_start_vine_tutorial()
+	elif not board.bugs.is_empty() and not TSProfile.bug_tutorial_seen:
+		_start_blocker_card(board.bugs.values()[0], func() -> void: TSProfile.bug_tutorial_seen = true, "A ladybug! It guards its piece, then crawls to another after every drop. Match right next to it to shoo it away!")
 	elif not board.locked.is_empty() and not TSProfile.lock_tutorial_seen:
 		_start_lock_tutorial()
 	elif not board.prisms.is_empty() and not TSProfile.prism_tutorial_seen:
@@ -5932,6 +5935,9 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 	elif event == "vine":
 		sound = "snip"
 		colour = TSBoardView.VINE_LEAF
+	elif event == "bug":
+		sound = "flutter"
+		colour = TSBoardView.BUG_RED
 	elif event == "boss":
 		sound = "clang"
 		colour = TSBoardView.BOSS_SPOT
@@ -5975,6 +5981,8 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 				_fx.burst(p, [Color(0.82, 1.0, 0.98), Color(0.55, 0.92, 0.9), Color.WHITE], 7, 380.0, 0.6, 8.0, 300.0, true)
 			"snip":    # leaves fluttering down
 				_fx.burst(p, [TSBoardView.VINE_LEAF, TSBoardView.VINE_GREEN], 6, 300.0, 0.7, 7.0, 500.0)
+			"flutter": # the ladybug taking off
+				_fx.burst(p, [TSBoardView.BUG_RED, Color.WHITE], 5, 260.0, 0.45, 6.0, 200.0)
 			"clink":   # a glint off the padlock
 				_fx.burst(p, [TSBoardView.LOCK_GOLD, Color.WHITE], 3, 220.0, 0.3, 6.0, 0.0, true)
 			"prism":   # a glint off the crystal
