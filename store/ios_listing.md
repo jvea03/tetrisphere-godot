@@ -21,6 +21,11 @@ from store/aso.md without the reminders line (iOS reminders not yet checked on a
 iPhone); review notes heading says 1.4.2 and Clubs "coming soon"; the search fields
 below set with tools/asc_aso.py, adding es-MX and fr-CA (English text and screenshots).
 
+1.4.4 (build 22, submitted 31 Dec 2026): What's New is the 1.4.4 English notes in
+store/aso.md; description, keywords and New Year screenshots carried over from 1.4.3;
+review notes say 1.4.4 and name Confetti Clash (from 4 January) in place of the
+Snowball Fight. The New Year promotional text went up on 31 Dec (late: due the 29th).
+
 ## 1.4.3 (build 21): what to set (21 Dec 2026)
 
 Done 21 Dec 2026 (submitted, release after approval): What's New, the description below
