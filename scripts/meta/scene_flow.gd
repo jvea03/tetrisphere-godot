@@ -10,7 +10,6 @@ const SLIDE_SECONDS := 0.25
 
 const HOME := "res://scenes/home.tscn"
 const GAME := "res://main.tscn"
-const FIREWORKS := "res://scenes/fireworks_show.tscn"
 
 var fade_rect: ColorRect
 var in_flight := false

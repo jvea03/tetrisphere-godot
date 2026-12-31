@@ -27,29 +27,29 @@ func _ready() -> void:
 
 
 func _days() -> void:
-	TSDanceOff.from_save({})
-	for d: Array in [["2026-12-27", false], ["2026-12-30", true], ["2027-01-05", true], ["2027-01-25", true], ["2027-01-28", false]]:
+	TSDailyGame.from_save({})
+	for d: Array in [["2026-12-27", false], ["2026-12-30", true], ["2027-01-05", true], ["2027-01-25", true], ["2027-01-28", true], ["2027-02-25", false]]:
 		_at(d[0])
-		_check("%s: %s" % [d[0], "on" if d[1] else "off"], TSDanceOff.tile_due() == d[1])
+		_check("%s: %s" % [d[0], "on" if d[1] else "off"], TSDailyGame.tile_due() == d[1])
 	_at("2027-01-05", "09")
 	var quests := int(TSProfile.quest_daily_progress.get("mini_game", 0))
-	_check("two dances a day, not three", TSDanceOff.start() and TSDanceOff.left() == 1 and TSDanceOff.start() and TSDanceOff.left() == 0 and not TSDanceOff.start() and not TSDanceOff.tile_due())
+	_check("two dances a day, not three", TSDailyGame.start("dance_off") and TSDailyGame.left() == 1 and TSDailyGame.start("dance_off") and TSDailyGame.left() == 0 and not TSDailyGame.start("dance_off") and not TSDailyGame.tile_due())
 	_check("each counts for the mini-game quests", int(TSProfile.quest_daily_progress.get("mini_game", 0)) == quests + 2)
 	_at("2027-01-05", "23")
-	_check("none more that night", TSDanceOff.left() == 0)
+	_check("none more that night", TSDailyGame.left() == 0)
 	_at("2027-01-06", "00")
-	_check("both back at midnight", TSDanceOff.left() == 2)
+	_check("both back at midnight", TSDailyGame.left() == 2)
 	_at("2027-01-04")
-	_check("a clock put back brings none", TSDanceOff.left() == 0)
-	TSDanceOff.mend("2027-01-04")
+	_check("a clock put back brings none", TSDailyGame.left() == 0)
+	TSDailyGame.mend("2027-01-04")
 	_at("2027-01-05")
-	_check("a clock that was ahead costs only that day", TSDanceOff.left() == 2)
-	TSDanceOff.start()
-	var kept := TSDanceOff.to_save()
-	TSDanceOff.from_save({})
-	TSDanceOff.from_save(kept)
-	_check("the save keeps it", TSDanceOff.left() == 1)
-	_check("the pay", TSDanceOff.coins_for(0) == 0 and TSDanceOff.coins_for(6) == 600 and TSDanceOff.coins_for(TSDanceOff.ROUNDS) == 1500)
+	_check("a clock that was ahead costs only that day", TSDailyGame.left() == 2)
+	TSDailyGame.start("dance_off")
+	var kept := TSDailyGame.to_save()
+	TSDailyGame.from_save({})
+	TSDailyGame.from_save(kept)
+	_check("the save keeps it", TSDailyGame.left() == 1)
+	_check("the pay", TSDailyGame.coins_for(0) == 0 and TSDailyGame.coins_for(6) == 600 and TSDailyGame.coins_for(TSDailyGame.TRIES) == 1500)
 
 
 func _game() -> TSDanceGame:
@@ -78,14 +78,14 @@ func _dance() -> void:
 	g.begin()
 	var grew := true
 	var before: Array = []
-	for n in TSDanceOff.ROUNDS:
+	for n in TSDailyGame.TRIES:
 		_watch(g)
-		grew = grew and g.pattern.size() == TSDanceOff.FIRST_MOVES + n and g.pattern.slice(0, before.size()) == before
+		grew = grew and g.pattern.size() == TSDanceGame.FIRST_MOVES + n and g.pattern.slice(0, before.size()) == before
 		before = g.pattern.duplicate()
 		for m: int in before:
 			g.press(m)
 	_check("each round is the last one and one more move", grew)
-	_check("all %d rounds end the dance" % TSDanceOff.ROUNDS, ended == [TSDanceOff.ROUNDS] and forgiven[0] == 0)
+	_check("all %d rounds end the dance" % TSDailyGame.TRIES, ended == [TSDailyGame.TRIES] and forgiven[0] == 0)
 	ended.clear()
 	g.begin()
 	_watch(g)
@@ -141,7 +141,7 @@ func _song() -> void:
 	var g := _game()
 	g.begin()
 	var on_beat := true
-	for n in TSDanceOff.ROUNDS:
+	for n in TSDailyGame.TRIES:
 		var shown := 0
 		while g.state != TSDanceGame.TURN:
 			g.step(0.01)
@@ -174,25 +174,26 @@ func _song() -> void:
 
 func _screens() -> void:
 	_at("2027-01-07")
-	TSDanceOff.from_save({})
+	TSDailyGame.from_save({})
 	for used in [0, 2]:
-		TSDanceOff.day = TSClock.date_string()
-		TSDanceOff.played = used
+		TSDailyGame.day = TSClock.date_string()
+		TSDailyGame.played = used
 		var home: Control = load("res://scenes/home.tscn").instantiate()
 		add_child(home)
 		await get_tree().process_frame
-		_check("Home's tile %s with %d danced" % ["shows" if used == 0 else "is gone", used], home.dance_btn.visible == (used == 0))
+		_check("Home's tile %s with %d danced" % ["shows" if used == 0 else "is gone", used], home.daily_game_btn.visible == (used == 0))
 		home.queue_free()
 		await get_tree().process_frame
-	TSDanceOff.played = 0
+	TSDailyGame.played = 0
+	_at("2027-01-07")   # the network has set the clock right by now
 	var s: Control = load("res://scenes/dance_off.tscn").instantiate()
 	add_child(s)
 	await get_tree().process_frame
-	_check("opening it spends nothing", TSDanceOff.left() == 2)
+	_check("opening it spends nothing", TSDailyGame.left() == 2)
 	var coins := TSProfile.coin_count
 	s._on_start()
 	s._on_start()
-	_check("starting spends one, however often it's tapped", TSDanceOff.left() == 1)
+	_check("starting spends one, however often it's tapped", TSDailyGame.left() == 1)
 	s.game.set_process(false)
 	for n in 3:
 		_watch(s.game)
@@ -202,6 +203,7 @@ func _screens() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check("leaving in the middle pays the rounds danced, once", TSProfile.coin_count == coins + 300)
+	_at("2027-01-07")
 	s = load("res://scenes/dance_off.tscn").instantiate()
 	add_child(s)
 	await get_tree().process_frame
@@ -210,7 +212,7 @@ func _screens() -> void:
 	s.game.rounds = 6
 	s.game._end()
 	s._on_finished(6)
-	_check("a finished dance pays once", TSProfile.coin_count == coins + 600 and TSDanceOff.best == 6)
+	_check("a finished dance pays once", TSProfile.coin_count == coins + 600 and int(TSDailyGame.best["dance_off"]) == 6)
 	await get_tree().create_timer(1.5).timeout
 	_check("then its result", s._result.has("root") and s._result["root"].visible)
 	s.queue_free()

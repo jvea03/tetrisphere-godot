@@ -1,7 +1,7 @@
 class_name TSFireworksGame
 extends Control
 
-## The Fireworks Show's game (TSFireworksShow): rockets climb into the night
+## The Fireworks Show's game (TSBonusGame): rockets climb into the night
 ## and hang there glowing, five colours, each with its own mark. Swipe from
 ## one to the next of the same colour to link them; let go with MIN_LINK or
 ## more linked and they go off one after another. Fewer just slip off the

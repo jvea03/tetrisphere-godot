@@ -31,5 +31,6 @@
   },
   "arrival": ["trees", "leaves", "fireworks"],
   "music": "default",
+  "games": {"daily": "dance_off", "bonus": "fireworks"},
   "teams": {"red": "Team Firework", "green": "Team Party"}
 }

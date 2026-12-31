@@ -180,6 +180,8 @@ func _draw() -> void:
 		"confetti_ball": _draw_confetti_ball()
 		"fireworks": _draw_rocket()
 		"dance": _draw_disco()
+		"cupid": _draw_cupid()
+		"candy": _draw_candy_basket()
 		"materials": _draw_materials()
 		"fuel": _draw_fuel()
 		"flag": _draw_flag()
@@ -999,6 +1001,32 @@ func _draw_confetti_ball() -> void:
 	for p: Array in [[Vector2(0.86, 0.24), 0.6, 0], [Vector2(0.72, 0.1), 2.0, 2], [Vector2(0.92, 0.44), 1.3, 1]]:
 		var d := Vector2.from_angle(p[1]) * 0.05
 		_line([p[0] - d, p[0] + d], paper[p[2]], 1.5)
+
+# Cupid's Arrow: a golden bow drawn, a heart for its arrow's tip.
+func _draw_cupid() -> void:
+	var curve: Array = []
+	for k in 13:
+		var u := k / 6.0 - 1.0
+		curve.append(Vector2(0.60, 0.40) + Vector2(0.7071, 0.7071) * u * 0.44 + Vector2(-0.7071, 0.7071) * u * u * 0.2)
+	_line([curve[0], Vector2(0.2, 0.8), curve[12]], INK, 0.7)
+	_line(curve, INK, 3.4)
+	_line(curve, _col(Color(1.0, 0.78, 0.32)), 1.7)
+	_line([Vector2(0.14, 0.86), Vector2(0.74, 0.26)], INK, 2.2)
+	_line([Vector2(0.14, 0.86), Vector2(0.74, 0.26)], _col(Color(0.93, 0.7, 0.5)), 0.9)
+	_line([Vector2(0.08, 0.76), Vector2(0.18, 0.82), Vector2(0.24, 0.92)], INK, 1.4)
+	_poly(_heart_pts(Vector2(0.78, 0.22), 0.34), _col(Color(1.0, 0.45, 0.6)))
+
+
+# Candy Heart Catch: candy hearts in a basket.
+func _draw_candy_basket() -> void:
+	_poly(_heart_pts(Vector2(0.32, 0.36), 0.34), _col(Color(0.62, 0.86, 1.0)))
+	_poly(_heart_pts(Vector2(0.68, 0.36), 0.34), _col(Color(1.0, 0.86, 0.5)))
+	_poly(_heart_pts(Vector2(0.5, 0.26), 0.38), _col(Color(1.0, 0.55, 0.7)))
+	_poly([Vector2(0.08, 0.5), Vector2(0.92, 0.5), Vector2(0.8, 0.92), Vector2(0.2, 0.92)], _col(Color(0.93, 0.7, 0.5)))
+	_line([Vector2(0.14, 0.7), Vector2(0.86, 0.7)], INK, 0.7)
+	_line([Vector2(0.38, 0.54), Vector2(0.41, 0.9)], INK, 0.7)
+	_line([Vector2(0.62, 0.54), Vector2(0.59, 0.9)], INK, 0.7)
+
 
 # The Dance-Off: a disco ball on its cord, a note each side.
 func _draw_disco() -> void:

@@ -234,24 +234,34 @@ perching on a fin, blowing bubbles and strolling about. A lone critter just
 strolls. Nearer things are drawn bigger and in front, each on a soft shadow;
 tap a critter and it hops.
 
-**The Dance-Off.** The New Year season's other mini-game (`TSDanceOff`,
-`TSDanceGame`, `scenes/dance_off.tscn`), open all season from a tile on Home:
-four dance tiles light up in a row and the player taps them back, one move
-longer each round, ten rounds. One wrong tap is forgiven. Two dances a day, both
-back at local midnight; the tile is on Home only while one is left. 100 coins a
-round, 500 more for all ten. Its song (`audio/dance_off.ogg`) is an original
-written by `tools/make_dance_song.gd`; every move lands on its beat, and it goes
-up a key and a little faster every other round.
+**The season's own games.** Each season's file names two mini-games of its own
+(`"games": {"daily": ..., "bonus": ...}`), so both change with the season; a
+season that names none has none.
 
-**The Fireworks Show.** A New Year season bonus game (`TSFireworksShow`,
-`TSFireworksGame`), waiting between two levels every five levels, like a
-challenge: PLAY on Home says SHOW!, and a won level goes straight to it. The
-first one is waiting as soon as the season starts. Collect goes on to the next
-level. For thirty seconds rockets go up in waves; swipe through three or
-more of one colour and let go to set them off. Nothing can be lost. 35, 60 and
-85% of them take one, two and three stars, and every last one is an Ace, worth
-two more; each star pays 1,000 coins. `tests/fireworks_show_test.tscn -- bot`
-shows how bots of different skill do.
+- *Daily* (`TSDailyGame`): two goes a day, both back at local midnight, from a
+  tile on Home that is there only while one is left. Ten tries, 100 coins for
+  each that comes off and 500 more for all ten.
+  - New Year, **the Dance-Off** (`TSDanceGame`): four dance tiles light up in a
+    row and the player taps them back, one move longer each round; one wrong tap
+    is forgiven. Its song (`audio/dance_off.ogg`) is an original written by
+    `tools/make_dance_song.gd`; every move lands on its beat, and it goes up a
+    key and a little faster every other round.
+  - Valentine's, **Cupid's Arrow** (`TSCupidsArrowGame`): ten arrows to aim and
+    loose at heart balloons that get quicker and smaller, past rain clouds.
+- *Bonus* (`TSBonusGame`): thirty seconds, waiting between two levels after
+  level 25 and every twenty after, like a challenge. The first of each game is a
+  tile on Home; once one is finished the rest wait on PLAY. 35, 60 and 85% take
+  one, two and three stars, and every last one is an Ace, worth two more; each
+  star pays 1,000 coins. Nothing can be lost.
+  - New Year, **the Fireworks Show** (`TSFireworksGame`): swipe through three or
+    more rockets of one colour and let go to set them off.
+    `tests/fireworks_show_test.tscn -- bot` shows how bots of different skill do.
+  - Valentine's, **Candy Heart Catch** (`TSCandyCatchGame`): slide a basket under
+    falling candy hearts, and out of the way of cracked ones.
+
+To add one: the game itself (a Control), a screen that extends
+`scripts/screens/dance_off.gd` or `fireworks_show.gd` with its words, a scene, an
+icon, a row in `GAMES`, and its name in the season's file.
 
 **Launch prep and the launch.** As the ship is fixed, the crash site turns
 into a launch site. Until half its parts are fixed it lies crashed; then it

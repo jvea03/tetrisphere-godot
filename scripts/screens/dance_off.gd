@@ -1,11 +1,12 @@
 extends TSScreen
 
-## The Dance-Off (TSDanceOff), the New Year season's event, from its tile on
-## Home: a card with how it goes, the dance (TSDanceGame) under a pill for each
-## round, then the coins, and another go if today has one left. Leaving in the
-## middle pays the rounds danced so far.
+## The season's daily game (TSDailyGame), from its tile on Home: a card with how
+## it goes, the game under a pill for each try, then the coins, and another go if
+## today has one left. Leaving in the middle pays what has come off so far. This
+## is New Year's Dance-Off (TSDanceGame); the other seasons' screens extend it
+## (cupids_arrow.gd) with their own words, game, sky and picture.
 
-var game: TSDanceGame
+var game: Control
 var _hud: Control
 var _pips: Array[Panel] = []
 var _status: Label
@@ -20,7 +21,7 @@ func build() -> void:
 	TSProfile.ensure_loaded()
 	var night := TextureRect.new()
 	var grad := Gradient.new()
-	grad.colors = PackedColorArray([Color(0.2, 0.15, 0.42), Color(0.55, 0.38, 0.72)])
+	grad.colors = _sky()
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill_to = Vector2(0, 1)
@@ -31,23 +32,50 @@ func build() -> void:
 	night.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(night)
 	move_child(night, 1)
-	add_header("Dance-Off", true)
+	add_header(words()["title"], true)
 	_build_hud()
-	game = TSDanceGame.new()
+	game = _make_game()
 	game.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	game.setup(TSProfile.avatar(), _dancers(), _critter("Firework"))
-	game.round_started.connect(_on_round)
-	game.your_turn.connect(func() -> void: _say("Your turn!"))
-	game.round_danced.connect(_on_danced)
-	game.stumbled.connect(func() -> void:
-		_heart.modulate = Color(0.62, 0.58, 0.66, 0.4)
-		_say("Oops! Watch it again."))
-	game.finished.connect(_on_finished)
 	content.add_child(game)
 	_show_start()
 
 
-## The Dance-Off's own song (SceneFlow asks).
+func _sky() -> PackedColorArray:
+	return PackedColorArray([Color(0.2, 0.15, 0.42), Color(0.55, 0.38, 0.72)])
+
+
+## Everything this game says ("each" and the rest take their numbers).
+func words() -> Dictionary:
+	return {
+		"game": "dance_off", "title": "Dance-Off", "ribbon": "Copy the moves!",
+		"how": "Watch the tiles light up, then tap them in the same order. Every round adds one more move!",
+		"each": "%d coins a round" % TSDailyGame.COINS_EACH,
+		"all": "Dance all %d rounds for %d bonus coins. One wrong tap is forgiven." % [TSDailyGame.TRIES, TSDailyGame.COINS_ALL],
+		"left": "Dances left today: %d", "go": "Dance!", "again": "Dance again",
+		"none": "That's all for today. Come back tomorrow for more dancing!",
+		"tomorrow": "Come back tomorrow for %d more dances!" % TSDailyGame.PLAYS,
+		"good": "What a dance!", "perfect": "Perfect dance!", "count": "Rounds danced: %d of %d",
+	}
+
+
+func _make_demo() -> Control:
+	return Demo.new()
+
+
+func _make_game() -> Control:
+	var g := TSDanceGame.new()
+	g.setup(TSProfile.avatar(), _dancers(), _critter("Firework"))
+	g.round_started.connect(_on_round)
+	g.your_turn.connect(func() -> void: _say("Your turn!"))
+	g.round_danced.connect(_on_danced)
+	g.stumbled.connect(func() -> void:
+		_heart.modulate = Color(0.62, 0.58, 0.66, 0.4)
+		_say("Oops! Watch it again."))
+	g.finished.connect(_on_finished)
+	return g
+
+
+## The song on this screen (SceneFlow asks): the Dance-Off has its own.
 func music_mode() -> String:
 	return "dance"
 
@@ -87,7 +115,7 @@ func _build_hud() -> void:
 	row.add_child(_coins_label)
 	var pips := TSUI.hbox(6)
 	v.add_child(pips)
-	for i in TSDanceOff.ROUNDS:
+	for i in TSDailyGame.TRIES:
 		var p := Panel.new()
 		p.custom_minimum_size = Vector2(0, 18)
 		TSUI.expand(p)
@@ -101,7 +129,7 @@ func _light_pips(n: int) -> void:
 	for i in _pips.size():
 		var c: Color = TSDanceGame.COLOURS[i % 4] if i < n else TSUI.GREY
 		_pips[i].add_theme_stylebox_override("panel", TSUI.sb(c, 9, 2, 0, 0))
-	_coins_label.text = TSProfile.fmt_coins(TSDanceOff.coins_for(n))
+	_coins_label.text = TSProfile.fmt_coins(TSDailyGame.coins_for(n))
 
 
 func _say(text: String) -> void:
@@ -114,27 +142,27 @@ func _say(text: String) -> void:
 # -- the start card -----------------------------------------------------------------
 
 func _show_start() -> void:
-	_say("Dance-Off")
+	_say(words()["title"])
 	_start_card = TSUI.dialog(self, 580)
 	var v: VBoxContainer = _start_card["box"]
-	v.add_child(TSUI.ribbon("Copy the moves!", TSUI.PINK, 36, 480))
-	var demo := Demo.new()
+	v.add_child(TSUI.ribbon(words()["ribbon"], TSUI.PINK, 36, 480))
+	var demo := _make_demo()
 	demo.custom_minimum_size = Vector2(0, 110)
 	v.add_child(demo)
-	v.add_child(TSUI.wrap(TSUI.label("Watch the tiles light up, then tap them in the same order. Every round adds one more move!", 25, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	v.add_child(TSUI.wrap(TSUI.label(words()["how"], 25, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var prize := TSUI.hbox(8)
 	prize.alignment = BoxContainer.ALIGNMENT_CENTER
 	prize.add_child(TSIcon.make("coin", 40))
-	prize.add_child(TSUI.label("%d coins a round" % TSDanceOff.COINS_PER_ROUND, 28))
+	prize.add_child(TSUI.label(words()["each"], 28))
 	v.add_child(prize)
-	v.add_child(TSUI.wrap(TSUI.label("Dance all %d rounds for %d bonus coins. One wrong tap is forgiven." % [TSDanceOff.ROUNDS, TSDanceOff.PERFECT_COINS], 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
-	if TSDanceOff.tile_due():
-		v.add_child(TSUI.label("Dances left today: %d" % TSDanceOff.left(), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
-		var go := TSUI.button("Dance!", TSUI.GREEN, 32, Vector2(0, 88))
+	v.add_child(TSUI.wrap(TSUI.label(words()["all"], 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	if TSDailyGame.ready_for(words()["game"]):
+		v.add_child(TSUI.label(str(words()["left"]) % TSDailyGame.left(), 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+		var go := TSUI.button(words()["go"], TSUI.GREEN, 32, Vector2(0, 88))
 		go.pressed.connect(_on_start)
 		v.add_child(go)
 	else:
-		v.add_child(TSUI.wrap(TSUI.label("That's all for today. Come back tomorrow for more dancing!", 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+		v.add_child(TSUI.wrap(TSUI.label(words()["none"], 24, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var no := TSUI.button("Not now", TSUI.GREY, 24, Vector2(0, 64))
 	no.pressed.connect(go_home)
 	v.add_child(no)
@@ -143,7 +171,7 @@ func _show_start() -> void:
 
 
 func _on_start() -> void:
-	if _running or not TSDanceOff.start():
+	if _running or not TSDailyGame.start(words()["game"]):
 		return
 	TSUI.conceal(_start_card["root"])
 	_running = true
@@ -166,8 +194,8 @@ func _on_finished(rounds: int) -> void:
 	if not _running:
 		return
 	_running = false
-	var coins := TSDanceOff.pay(rounds)
-	_say("Perfect dance!" if rounds >= TSDanceOff.ROUNDS else "What a dance!")
+	var coins := TSDailyGame.pay(rounds)
+	_say(words()["perfect" if rounds >= TSDailyGame.TRIES else "good"])
 	# The screen's own tween, so it goes with the screen if the player leaves now.
 	create_tween().tween_callback(_show_result.bind(rounds, coins)).set_delay(1.1)
 
@@ -175,24 +203,24 @@ func _on_finished(rounds: int) -> void:
 func _show_result(rounds: int, coins: int) -> void:
 	_result = TSUI.dialog(self, 580)
 	var v: VBoxContainer = _result["box"]
-	var perfect := rounds >= TSDanceOff.ROUNDS
-	v.add_child(TSUI.ribbon("Perfect dance!" if perfect else "What a dance!", TSUI.GOLD if perfect else TSUI.PINK, 38, 500))
+	var perfect := rounds >= TSDailyGame.TRIES
+	v.add_child(TSUI.ribbon(words()["perfect" if perfect else "good"], TSUI.GOLD if perfect else TSUI.PINK, 38, 500))
 	var star := TSUI.halo(TSIcon.make("critter", 170, TSProfile.avatar()), 230.0, TSUI.GOLD if perfect else TSUI.LILAC)
 	star.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(star)
-	v.add_child(TSUI.label("Rounds danced: %d of %d" % [rounds, TSDanceOff.ROUNDS], 28, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(TSUI.label(str(words()["count"]) % [rounds, TSDailyGame.TRIES], 28, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	var pay := TSUI.hbox(10)
 	pay.alignment = BoxContainer.ALIGNMENT_CENTER
 	pay.add_child(TSIcon.make("coin", 56))
 	pay.add_child(TSUI.label("+" + TSProfile.fmt_coins(coins), 44))
 	pay.visible = coins > 0
 	v.add_child(pay)
-	var again := TSDanceOff.tile_due()
+	var again := TSDailyGame.ready_for(words()["game"])
 	if not again:
-		v.add_child(TSUI.wrap(TSUI.label("Come back tomorrow for %d more dances!" % TSDanceOff.PLAYS, 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+		v.add_child(TSUI.wrap(TSUI.label(words()["tomorrow"], 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
 	var buttons: Array[Button] = []
 	if again:
-		var b := TSUI.button("Dance again", TSUI.PINK, 30)
+		var b := TSUI.button(words()["again"], TSUI.PINK, 30)
 		v.add_child(b)
 		buttons.append(b)
 	var ok := TSUI.button("Collect" if coins > 0 else "Done", TSUI.GREEN, 30)
@@ -218,7 +246,7 @@ func _exit_tree() -> void:
 	TSSfx.music_speed("dance", 1.0)
 	if _running:
 		_running = false
-		TSDanceOff.pay(game.rounds)
+		TSDailyGame.pay(game.rounds)
 
 
 ## The start card's picture: three tiles lighting up in a row, then a finger

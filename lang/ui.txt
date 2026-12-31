@@ -903,3 +903,30 @@ Perfect dance! | ¡Baile perfecto! | Danse parfaite!
 Rounds danced: %d of %d | Rondas bailadas: %d de %d | Manches réussies : %d sur %d
 Come back tomorrow for %d more dances! | ¡Vuelve mañana para %d bailes más! | Reviens demain pour %d autres danses!
 Dance again | Bailar otra vez | Danser encore
+
+# -- Cupid's Arrow and Candy Heart Catch (Valentine's)
+Cupid's Arrow | La flecha de Cupido | La flèche de Cupidon
+Pop the hearts! | ¡Revienta los corazones! | Éclate les cœurs!
+Drag to aim, then let go to shoot. The hearts keep moving, so aim ahead of them! | Arrastra para apuntar y suelta para disparar. Los corazones se mueven, ¡apunta por delante! | Glisse pour viser, puis relâche pour tirer. Les cœurs bougent : vise devant eux!
+%d coins a heart | %d monedas por corazón | %d pièces par cœur
+Hit with all %d arrows for %d bonus coins. | Acierta las %d flechas y gana %d monedas extra. | Réussis les %d flèches pour gagner %d pièces bonus.
+Watch out for rain clouds! | ¡Cuidado con las nubes de lluvia! | Attention aux nuages de pluie!
+Rounds left today: %d | Rondas que quedan hoy: %d | Parties restantes aujourd'hui : %d
+Take aim! | ¡A apuntar! | En joue!
+Shoot again | Disparar otra vez | Tirer encore
+That's all for today. Come back tomorrow for more arrows! | Eso es todo por hoy. ¡Vuelve mañana por más flechas! | C'est tout pour aujourd'hui. Reviens demain pour d'autres flèches!
+Come back tomorrow for %d more rounds! | ¡Vuelve mañana para %d rondas más! | Reviens demain pour %d autres parties!
+Sweet shooting! | ¡Qué puntería! | Joli tir!
+Perfect aim! | ¡Puntería perfecta! | Visée parfaite!
+Hearts popped: %d of %d | Corazones reventados: %d de %d | Cœurs éclatés : %d sur %d
+Arrows left: %d | Flechas: %d | Flèches : %d
+Candy Heart Catch | Lluvia de dulces | Pluie de bonbons
+It's raining candy! | ¡Llueven dulces! | Il pleut des bonbons!
+Slide the basket to catch the falling candy hearts. Dodge the cracked ones! | Desliza la canasta para atrapar los corazones de caramelo. ¡Esquiva los rotos! | Glisse le panier pour attraper les cœurs en sucre. Évite ceux qui sont brisés!
+Catch every single one for an Ace: 2 bonus stars! | Atrápalos todos y logra un As: ¡2 estrellas extra! | Attrape-les tous pour un As : 2 étoiles bonus!
+Start catching! | ¡A atrapar! | C'est parti pour la récolte!
+The next candy rain comes after a few more levels! | ¡La próxima lluvia de dulces llega en unos niveles más! | La prochaine pluie de bonbons arrive dans quelques niveaux!
+The candy rain is over. See you next time! | Terminó la lluvia de dulces. ¡Hasta la próxima! | La pluie de bonbons est finie. À la prochaine!
+Sweet catch! | ¡Dulce captura! | Belle récolte!
+%d of %d candy hearts | %d de %d corazones de caramelo | %d cœurs en sucre sur %d
+CATCH! | ¡ATRAPA! | ATTRAPE!

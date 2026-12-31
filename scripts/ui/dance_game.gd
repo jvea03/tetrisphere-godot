@@ -1,7 +1,7 @@
 class_name TSDanceGame
 extends Control
 
-## The Dance-Off's game (TSDanceOff): a party stage with a DJ, a disco ball and
+## The Dance-Off's game (TSDailyGame): a party stage with a DJ, a disco ball and
 ## the player's critter between two dancers, over four big dance tiles, each
 ## with its own colour, mark and note. The tiles light up in a row, and the
 ## player taps them back in the same order; each round adds a move to the end
@@ -19,6 +19,8 @@ const COLOURS := [Color(1.0, 0.52, 0.66), Color(0.42, 0.74, 1.0), Color(1.0, 0.8
 const MARKS := ["heart", "moon", "star", "note"]
 const PITCH := [1.0, 1.26, 1.5, 2.0]     # a chord, so any row of them sounds right
 const BEAT_SECONDS := 25442.0 / 44100.0   # the song's beat (tools/make_dance_song.gd)
+const FIRST_MOVES := 2          # moves in round 1; one more every round
+const STUMBLES := 1             # wrong taps forgiven in a dance
 const GAP := 14.0
 const INK := TSUI.INK
 
@@ -74,7 +76,7 @@ func begin() -> void:
 	pattern.clear()
 	rounds = 0
 	stumbles = 0
-	for i in TSDanceOff.FIRST_MOVES - 1:
+	for i in FIRST_MOVES - 1:
 		_add_move()
 	_next_round()
 
@@ -105,7 +107,7 @@ func _play_row(wait: float) -> void:
 ## How fast the song goes: up a key (a semitone) every other round.
 func speed() -> float:
 	@warning_ignore("integer_division")
-	return pow(2.0, (mini(rounds, TSDanceOff.ROUNDS - 1) / 2) / 12.0)
+	return pow(2.0, (mini(rounds, TSDailyGame.TRIES - 1) / 2) / 12.0)
 
 
 ## Keeps the clock on the song's beat, wherever in the song it is.
@@ -172,10 +174,10 @@ func press(i: int) -> void:
 		return
 	rounds += 1
 	_cheer = 1.2
-	_spray(18 if rounds < TSDanceOff.ROUNDS else 60)
+	_spray(18 if rounds < TSDailyGame.TRIES else 60)
 	TSSfx.play("ding", 1.0 + 0.04 * rounds)
 	round_danced.emit(rounds)
-	if rounds >= TSDanceOff.ROUNDS:
+	if rounds >= TSDailyGame.TRIES:
 		_end()
 	else:
 		_next_round()
@@ -186,7 +188,7 @@ func _miss(i: int) -> void:
 	_wrong_t = 1.0
 	stumbles += 1
 	TSSfx.play("miss")
-	if stumbles > TSDanceOff.STUMBLES:
+	if stumbles > STUMBLES:
 		_end()
 		return
 	stumbled.emit()

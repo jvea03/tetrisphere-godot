@@ -1,4 +1,4 @@
-# The Fireworks Show (TSFireworksShow, TSFireworksGame): swipes link one
+# The Fireworks Show (TSBonusGame, TSFireworksGame): swipes link one
 # colour, three or more go off when let go, the show always ends by itself, the
 # Ace can always be won, stars pay 1,000 coins each, a show after level 25 and every 20 after.
 # Run with:
@@ -36,7 +36,7 @@ func _ready() -> void:
 			var share := 0.0
 			for k in 60:
 				var r := _bot(k, who[1], who[2])
-				stars[TSFireworksShow.stars_for(r[0], r[1])] += 1
+				stars[TSBonusGame.stars_for(r[0], r[1])] += 1
 				share += float(r[0]) / r[1] / 60.0
 			print("BOT %s: %d%% set off, stars 0/1/2/3/ace: %d %d %d %d %d" % [who[0], roundi(share * 100.0), stars[0], stars[1], stars[2], stars[3], stars[5]])
 	_test_waves()
@@ -177,44 +177,44 @@ func _bot(seed_value: int, speed: float, react: float) -> Array:
 
 func _test_stars() -> void:
 	var n := 56
-	_check("stars at their thresholds", TSFireworksShow.stars_for(0, n) == 0 and TSFireworksShow.stars_for(TSFireworksShow.needed(1, n), n) == 1
-		and TSFireworksShow.stars_for(TSFireworksShow.needed(2, n), n) == 2 and TSFireworksShow.stars_for(TSFireworksShow.needed(3, n), n) == 3
-		and TSFireworksShow.stars_for(TSFireworksShow.needed(3, n) - 1, n) == 2 and TSFireworksShow.stars_for(n - 1, n) == 3)
-	_check("the Ace is two more", TSFireworksShow.stars_for(n, n) == 5)
+	_check("stars at their thresholds", TSBonusGame.stars_for(0, n) == 0 and TSBonusGame.stars_for(TSBonusGame.needed(1, n), n) == 1
+		and TSBonusGame.stars_for(TSBonusGame.needed(2, n), n) == 2 and TSBonusGame.stars_for(TSBonusGame.needed(3, n), n) == 3
+		and TSBonusGame.stars_for(TSBonusGame.needed(3, n) - 1, n) == 2 and TSBonusGame.stars_for(n - 1, n) == 3)
+	_check("the Ace is two more", TSBonusGame.stars_for(n, n) == 5)
+	TSBonusGame._on = "fireworks"
 	var before: int = TSProfile.coin_count
-	TSFireworksShow.pay(3)
+	TSBonusGame.pay(3)
 	_check("three stars pay 3,000 coins", TSProfile.coin_count == before + 3000)
-	TSFireworksShow.pay(5)
-	_check("an Ace pays 5,000", TSProfile.coin_count == before + 8000 and TSFireworksShow.best == 5)
+	TSBonusGame.pay(5)
+	_check("an Ace pays 5,000", TSProfile.coin_count == before + 8000 and int(TSBonusGame.record("fireworks")["best"]) == 5)
 
 
 func _test_day() -> void:
-	TSFireworksShow.done_through = 0
-	TSFireworksShow.first_done = false
+	TSBonusGame.records = {}
 	TSProfile.last_level = 25   # 24 levels behind: none yet
 	TSClock.offset = float(Time.get_unix_time_from_datetime_string("2027-01-03T12:00:00")) - Time.get_unix_time_from_system()
-	_check("none before level 25", TSFireworksShow.due() < 0)
+	_check("none before level 25", TSBonusGame.due() < 0)
 	TSProfile.last_level = 44
 	TSClock.offset = float(Time.get_unix_time_from_datetime_string("2026-12-12T12:00:00")) - Time.get_unix_time_from_system()
-	_check("not in the Christmas season", not TSFireworksShow.is_live() and not TSFireworksShow.start())
+	_check("not in the Christmas season", not TSBonusGame.is_live() and not TSBonusGame.start("fireworks"))
 	TSClock.offset = float(Time.get_unix_time_from_datetime_string("2027-01-03T12:00:00")) - Time.get_unix_time_from_system()
-	_check("after level 25 in the New Year season", TSFireworksShow.is_live() and TSFireworksShow.due() == 25)
-	_check("the first on the Home tile, not on PLAY", TSFireworksShow.tile_due() and TSFireworksShow.due_on_play() < 0)
-	_check("played once", TSFireworksShow.start() and not TSFireworksShow.start() and TSFireworksShow.due() < 0 and not TSFireworksShow.tile_due())
+	_check("after level 25 in the New Year season", TSBonusGame.is_live() and TSBonusGame.due() == 25)
+	_check("the first on the Home tile, not on PLAY", TSBonusGame.tile_due() and TSBonusGame.due_on_play() < 0)
+	_check("played once", TSBonusGame.start("fireworks") and not TSBonusGame.start("fireworks") and TSBonusGame.due() < 0 and not TSBonusGame.tile_due())
 	TSProfile.last_level = 46
-	_check("left unfinished, the next one is a tile again", TSFireworksShow.due() == 45 and TSFireworksShow.tile_due())
-	TSFireworksShow.start()
-	TSFireworksShow.first_done = true   # finished (the screen sets it)
-	var saved := TSFireworksShow.to_save()
-	TSFireworksShow.from_save({})
-	TSFireworksShow.from_save(saved)
-	_check("kept in the save", TSFireworksShow.due() < 0 and TSFireworksShow.first_done)
+	_check("left unfinished, the next one is a tile again", TSBonusGame.due() == 45 and TSBonusGame.tile_due())
+	TSBonusGame.start("fireworks")
+	TSBonusGame.finish()   # finished (the screen sets it)
+	var saved := TSBonusGame.to_save()
+	TSBonusGame.from_save({})
+	TSBonusGame.from_save(saved)
+	_check("kept in the save", TSBonusGame.due() < 0 and TSBonusGame.first_done())
 	TSProfile.last_level = 65
-	_check("not before the next twenty levels", TSFireworksShow.due() < 0)
+	_check("not before the next twenty levels", TSBonusGame.due() < 0)
 	TSProfile.last_level = 66
-	_check("the rest on PLAY, never the tile", TSFireworksShow.due_on_play() == 65 and not TSFireworksShow.tile_due())
+	_check("the rest on PLAY, never the tile", TSBonusGame.due_on_play() == 65 and not TSBonusGame.tile_due())
 	TSProfile.last_level = 120
-	_check("skipped ones don't pile up", TSFireworksShow.start() and TSFireworksShow.due() < 0 and TSFireworksShow.done_through == 105)
-	_check("slots after 25, 45, 65", TSFireworksShow.is_slot(25) and TSFireworksShow.is_slot(45) and TSFireworksShow.is_slot(165) and not TSFireworksShow.is_slot(40) and not TSFireworksShow.is_slot(5))
+	_check("skipped ones don't pile up", TSBonusGame.start("fireworks") and TSBonusGame.due() < 0 and int(TSBonusGame.record("fireworks")["done"]) == 105)
+	_check("slots after 25, 45, 65", TSBonusGame.is_slot(25) and TSBonusGame.is_slot(45) and TSBonusGame.is_slot(165) and not TSBonusGame.is_slot(40) and not TSBonusGame.is_slot(5))
 
 

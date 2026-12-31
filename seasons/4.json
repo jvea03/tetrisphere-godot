@@ -30,5 +30,6 @@
   },
   "arrival": ["trees", "leaves"],
   "music": "default",
+  "games": {"daily": "cupids_arrow", "bonus": "candy_catch"},
   "teams": {}
 }

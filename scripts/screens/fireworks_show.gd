@@ -1,6 +1,8 @@
 extends TSScreen
 
-## The Fireworks Show (TSFireworksShow), the New Year season's bonus game, from
+## The season's bonus game (TSBonusGame): this is New Year's Fireworks Show, and
+## the other seasons' screens extend it (candy_catch.gd) with their own words,
+## game, backdrop and fanfare. From
 ## PLAY on Home or straight after a level (it waits between two, like a
 ## challenge). Collect goes on to the next level (or Home after the first show,
 ## which is played from its tile there). A
@@ -12,7 +14,7 @@ extends TSScreen
 const CREW := 5
 const CREW_SIZE := 92.0
 
-var game: TSFireworksGame
+var game: Control
 var _back: Control
 var _crew: Array[TSIcon] = []
 var _hop: Array[float] = []
@@ -43,7 +45,7 @@ func build() -> void:
 	add_child(_back)
 	move_child(_back, 1)
 	_build_crew()
-	game = TSFireworksGame.new()
+	game = _make_game()
 	game.set_anchors_preset(Control.PRESET_FULL_RECT)
 	game.popped_one.connect(_on_popped)
 	game.finished.connect(_on_finished)
@@ -52,12 +54,41 @@ func build() -> void:
 	move_child(game, _margin.get_index())   # under the header, over the crew
 	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_header("Fireworks Show", true)
+	add_header(words()["title"], true)
 	header_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_hud()
 	_build_card()
 	resized.connect(_layout)
 	_layout.call_deferred()
+
+
+## Everything this game says.
+func words() -> Dictionary:
+	return {
+		"game": "fireworks", "title": "Fireworks Show", "ribbon": "Light up the sky!", "go": "Start the show!",
+		"how": "Swipe through 3 or more fireworks of the same color, then let go to set them off!",
+		"ace": "Set off every single one for an Ace: 2 bonus stars!",
+		"later": "The next show comes after a few more levels!", "over": "The New Year is here. See you next time!",
+		"good": "What a show!", "count": "%d of %d fireworks",
+	}
+
+
+func _make_game() -> Control:
+	return TSFireworksGame.new()
+
+
+func _make_demo() -> Control:
+	return Demo.new()
+
+
+## One burst of the fanfare, in colour number `c`.
+func _burst(at: Vector2, c: int) -> void:
+	game._show._burst_firework(at, TSFireworks.FIREWORK_COLOURS[c], ["ring", "palm", "willow", "heart", "ring"][c])
+
+
+## What an Ace writes across the sky.
+func _salute() -> void:
+	game.salute()
 
 
 # -- the night ------------------------------------------------------------------
@@ -139,7 +170,12 @@ func _draw_back() -> void:
 		_back.draw_colored_polygon(pts, band[4])
 		_back.draw_polyline(edge, TSUI.INK, 4.0, true)
 	_draw_lights(t)
-	for ic in _crew:   # a soft shadow under each critter
+	_draw_shadows()
+
+
+## A soft shadow under each critter.
+func _draw_shadows() -> void:
+	for ic in _crew:
 		var foot := ic.position + Vector2(ic.size.x * 0.5, ic.size.y * 0.92)
 		var lift := float(ic.get_meta("y", ic.position.y)) - ic.position.y
 		var sq := 1.0 - lift / 60.0
@@ -272,7 +308,7 @@ func _build_hud() -> void:
 	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := TSUI.hbox(14)
 	_hud.add_child(row)
-	row.add_child(TSIcon.make("fireworks", 52))
+	row.add_child(TSIcon.make(TSBonusGame.GAMES[words()["game"]]["icon"], 52))
 	# The share set off so far, a star over the place each one is won.
 	var mid := TSUI.vbox(2)
 	TSUI.expand(mid)
@@ -289,7 +325,7 @@ func _build_hud() -> void:
 		_stars.append(s)
 	_ticks.resized.connect(func() -> void:
 		for k in 4:
-			var at: float = TSFireworksShow.THRESHOLDS[k] if k < 3 else 1.0
+			var at: float = TSBonusGame.THRESHOLDS[k] if k < 3 else 1.0
 			_stars[k].size = Vector2(36, 36)
 			_stars[k].position = Vector2(clampf(_ticks.size.x * at - 18.0, 0.0, _ticks.size.x - 36.0), 0.0))
 	var clock := TSUI.pill("30", TSUI.BUTTER, 32)
@@ -323,20 +359,20 @@ func _build_card() -> void:
 	content.add_child(TSUI.spacer(150))
 	var v := TSUI.vbox(14)
 	_card.add_child(v)
-	v.add_child(TSUI.ribbon("Light up the sky!", TSUI.PINK, 36, 480))
-	var demo := Demo.new()
+	v.add_child(TSUI.ribbon(words()["ribbon"], TSUI.PINK, 36, 480))
+	var demo := _make_demo()
 	demo.custom_minimum_size = Vector2(0, 120)
 	v.add_child(demo)
-	v.add_child(TSUI.wrap(TSUI.label("Swipe through 3 or more fireworks of the same color, then let go to set them off!", 25, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
+	v.add_child(TSUI.wrap(TSUI.label(words()["how"], 25, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 	var prizes := TSUI.hbox(10)
 	prizes.alignment = BoxContainer.ALIGNMENT_CENTER
 	prizes.add_child(TSIcon.make("star", 44))
 	prizes.add_child(TSUI.label("=", 28))
 	prizes.add_child(TSIcon.make("coin", 40))
-	prizes.add_child(TSUI.label(TSProfile.fmt_coins(TSFireworksShow.COINS_PER_STAR), 28))
+	prizes.add_child(TSUI.label(TSProfile.fmt_coins(TSBonusGame.COINS_PER_STAR), 28))
 	v.add_child(prizes)
-	v.add_child(TSUI.wrap(TSUI.label("Set off every single one for an Ace: 2 bonus stars!", 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
-	_start_btn = TSUI.button("Start the show!", TSUI.GREEN, 32, Vector2(0, 88))
+	v.add_child(TSUI.wrap(TSUI.label(words()["ace"], 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+	_start_btn = TSUI.button(words()["go"], TSUI.GREEN, 32, Vector2(0, 88))
 	_start_btn.pressed.connect(_on_start)
 	v.add_child(_start_btn)
 	_wait_label = TSUI.wrap(TSUI.label("", 25, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
@@ -345,18 +381,18 @@ func _build_card() -> void:
 
 
 func _refresh_card() -> void:
-	var ready_now := TSFireworksShow.due() >= 0
+	var ready_now := TSBonusGame.ready_for(words()["game"])
 	_start_btn.visible = ready_now
 	_wait_label.visible = not ready_now
 	if not ready_now:
-		_wait_label.text = TSLang.t("The next show comes after a few more levels!") if TSFireworksShow.is_live() else TSLang.t("The New Year is here. See you next time!")
+		_wait_label.text = TSLang.t(words()["later" if TSBonusGame.is_live() else "over"])
 
 
 func _on_start() -> void:
-	if _running or not TSFireworksShow.start():
+	if _running or not TSBonusGame.start(words()["game"]):
 		_refresh_card()
 		return
-	_first = not TSFireworksShow.first_done
+	_first = not TSBonusGame.first_done()
 	_running = true
 	_card.visible = false
 	_hud.visible = true
@@ -371,7 +407,7 @@ func _on_popped(n: int) -> void:
 	_flash = 1.0
 	_flash_colour = game.last_colour
 	_bar.value = float(n) / maxi(game.total, 1)
-	_light_stars(mini(TSFireworksShow.stars_for(n, game.total), 4))
+	_light_stars(mini(TSBonusGame.stars_for(n, game.total), 4))
 	_hop[n % _hop.size()] = 1.0
 
 
@@ -383,9 +419,9 @@ func _on_finished(n: int, total: int) -> void:
 	_running = false
 	game.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_time_label.text = "0"
-	var stars := TSFireworksShow.stars_for(n, total)
-	TSFireworksShow.first_done = true   # one finished: the Home tile is gone for good (pay saves)
-	_coins = TSFireworksShow.pay(stars)
+	var stars := TSBonusGame.stars_for(n, total)
+	TSBonusGame.finish()   # one finished: the Home tile is gone for good (pay saves)
+	_coins = TSBonusGame.pay(stars)
 	await _fanfare(stars > 3)
 	if is_inside_tree():
 		_show_result(n, total, stars)
@@ -394,17 +430,17 @@ func _on_finished(n: int, total: int) -> void:
 func _show_result(n: int, total: int, stars: int) -> void:
 	_result = TSUI.dialog(self, 580)
 	var v: VBoxContainer = _result["box"]
-	v.add_child(TSUI.ribbon("Ace!" if stars > 3 else "What a show!", TSUI.GOLD if stars > 3 else TSUI.PINK, 42, 500))
+	v.add_child(TSUI.ribbon("Ace!" if stars > 3 else words()["good"], TSUI.GOLD if stars > 3 else TSUI.PINK, 42, 500))
 	var row := TSUI.hbox(4)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var shown: Array[TSIcon] = []
-	for k in (3 + TSFireworksShow.ACE_STARS if stars > 3 else 3):
+	for k in (3 + TSBonusGame.ACE_STARS if stars > 3 else 3):
 		var s := TSIcon.make("star", 96 if stars > 3 else 124)
 		s.modulate = Color.WHITE if k < stars else Color(0.62, 0.58, 0.66, 0.35)
 		row.add_child(s)
 		shown.append(s)
 	v.add_child(row)
-	v.add_child(TSUI.label(TSLang.t("%d of %d fireworks") % [n, total], 28, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(TSUI.label(TSLang.t(words()["count"]) % [n, total], 28, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	var pay := TSUI.hbox(10)
 	pay.alignment = BoxContainer.ALIGNMENT_CENTER
 	pay.add_child(TSIcon.make("coin", 56))
@@ -412,7 +448,7 @@ func _show_result(n: int, total: int, stars: int) -> void:
 	pay.visible = _coins > 0
 	v.add_child(pay)
 	if stars < 3:
-		v.add_child(TSUI.wrap(TSUI.label(TSLang.t("%d more for the next star") % [TSFireworksShow.needed(stars + 1, total) - n], 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
+		v.add_child(TSUI.wrap(TSUI.label(TSLang.t("%d more for the next star") % [TSBonusGame.needed(stars + 1, total) - n], 22, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER)))
 	var ok := TSUI.button("Collect" if _coins > 0 else "Done", TSUI.GREEN, 30)
 	v.add_child(ok)
 	ok.pressed.connect(func() -> void:
@@ -455,20 +491,19 @@ func _fanfare(ace: bool) -> void:
 			skipped[0] = true)
 	TSSfx.play("shimmer")
 	if ace:
-		game.salute()
+		_salute()
 	var length := 3.6 if ace else 3.0
 	var time := 0.0
 	var next := 0.0
-	var shapes := ["ring", "palm", "willow", "heart", "ring"]
 	while time < length and not skipped[0] and is_inside_tree():
 		await get_tree().process_frame
 		time += get_process_delta_time()
 		if time >= next and time < length - 1.0:
 			next += 0.22
-			var sky := game.sky
+			var sky: Rect2 = game.sky
 			var at := Vector2(randf_range(sky.position.x, sky.end.x), randf_range(sky.position.y, sky.position.y + sky.size.y * (0.4 if ace else 0.8)))
 			var c := randi() % TSFireworks.FIREWORK_COLOURS.size()
-			game._show._burst_firework(at, TSFireworks.FIREWORK_COLOURS[c], shapes[c])
+			_burst(at, c)
 			TSSfx.play("pop%d" % (randi() % 3), randf_range(0.9, 1.2))
 			_flash = 1.0
 			_flash_colour = c
@@ -480,7 +515,7 @@ func _fanfare(ace: bool) -> void:
 func _exit_tree() -> void:
 	if _running:
 		_running = false
-		TSFireworksShow.pay(TSFireworksShow.stars_for(game.popped, game.total))
+		TSBonusGame.pay(TSBonusGame.stars_for(game.popped, game.total))
 
 
 ## The start card's picture: a finger's line through three of a colour, past

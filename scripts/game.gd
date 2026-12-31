@@ -4285,8 +4285,8 @@ func _play_after(n: int) -> void:
 		_start_challenge(n)
 	elif not is_boss_fight and TSProfile.boss_due() >= 0:
 		_start_boss_fight(TSProfile.boss_due())
-	elif TSFireworksShow.due_on_play() >= 0:   # the New Year's Fireworks Show, between two levels
-		SceneFlow.go(SceneFlow.FIREWORKS)
+	elif TSBonusGame.due_on_play() >= 0:   # the season's bonus game, between two levels
+		SceneFlow.go(TSBonusGame.scene())
 	else:
 		_start_level(TSProfile.last_level if is_challenge else n + 1)
 

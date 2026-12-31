@@ -27,8 +27,8 @@ var pass_dot: Panel
 var hunt_btn: Button
 var hunt_dot: Panel
 var snowball_btn: Button
-var fireworks_btn: Button      # New Year: the player's first Fireworks Show (TSFireworksShow.tile_due)
-var dance_btn: Button          # New Year: the Dance-Off, while one of today's dances is left (TSDanceOff.tile_due)
+var bonus_btn: Button          # the player's first of the season's bonus game (TSBonusGame.tile_due)
+var daily_game_btn: Button     # the season's daily game, while one of today's goes is left (TSDailyGame.tile_due)
 var mystery_btn: Button        # Tomorrow's Mystery Egg, on the left rail after Level 5
 var snowball_dot: Panel
 var inbox_btn: Button
@@ -56,7 +56,6 @@ const PRIVACY_URL := "https://jvea03.github.io/duckdoku-privacy/egg-escape.html"
 const EXTREME_RED := Color(0.86, 0.22, 0.3)   # PLAY on an Extreme level
 const CHALLENGE_PURPLE := Color(0.56, 0.38, 0.86)   # PLAY with a challenge level waiting
 const BOSS_RED := Color(0.7, 0.2, 0.3)   # FIGHT! with a boss waiting (the boss sky's crimson)
-const SHOW_NIGHT := Color(0.24, 0.30, 0.66)   # SHOW! with a Fireworks Show waiting (the show's night sky)
 const STORE_URL := "https://play.google.com/store/apps/details?id=com.jvea.eggescape"
 var _review: Dictionary   # the rating ask, and the one-time reminders ask
 var _inbox: Dictionary
@@ -646,10 +645,10 @@ func _build_side_tiles() -> void:
 	hunt_dot = TSUI.dot(hunt_btn)
 	snowball_btn = _side_tile(TSSnowball.words("icon"), func(): SceneFlow.go("res://scenes/snowball.tscn"))
 	snowball_dot = TSUI.dot(snowball_btn)
-	fireworks_btn = _side_tile("fireworks", func(): SceneFlow.go(SceneFlow.FIREWORKS))
-	TSUI.dot(fireworks_btn).visible = true
-	dance_btn = _side_tile("dance", func(): SceneFlow.go("res://scenes/dance_off.tscn"))
-	TSUI.dot(dance_btn).visible = true
+	bonus_btn = _side_tile(TSBonusGame.icon(), func(): SceneFlow.go(TSBonusGame.scene()))
+	TSUI.dot(bonus_btn).visible = true
+	daily_game_btn = _side_tile(TSDailyGame.icon(), func(): SceneFlow.go(TSDailyGame.scene()))
+	TSUI.dot(daily_game_btn).visible = true
 	sale_btn = _side_tile("tag", _open_sale)
 	var tag := TSUI.pill("SALE", TSUI.CORAL, 16)
 	tag.position = Vector2(10, -16)
@@ -695,8 +694,8 @@ func _refresh_side() -> void:
 	TSSnowball.roll()
 	snowball_btn.visible = TSSnowball.show_tile()
 	snowball_dot.visible = TSSnowball.has_alert()
-	fireworks_btn.visible = TSFireworksShow.tile_due()
-	dance_btn.visible = TSDanceOff.tile_due()
+	bonus_btn.visible = TSBonusGame.tile_due()
+	daily_game_btn.visible = TSDailyGame.tile_due()
 	_refresh_inbox()
 
 
@@ -1479,14 +1478,19 @@ func _keeper_badge() -> void:
 	tick.tween_method(func(_v: float) -> void: badge.queue_redraw(), 0.0, 1.0, 1.0)
 
 
-## Two of the show's fireworks bobbing on PLAY's left, fuses fizzing.
+## Two of the bonus game's fireworks (or candy hearts) bobbing on PLAY's left.
 func _show_badge() -> void:
 	var badge := Control.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.size = Vector2(130, 124)
 	badge.position = Vector2(8, 0)
+	var candy := TSBonusGame.kind() == "candy_catch"
 	badge.draw.connect(func() -> void:
 		var t := Time.get_ticks_msec() / 1000.0
+		if candy:
+			TSCandyCatchGame.draw_candy(badge, Vector2(40, 72 + sin(t * 2.6) * 4.0), 19.0, TSCandyCatchGame.COLOURS[1], -0.2)
+			TSCandyCatchGame.draw_candy(badge, Vector2(84, 52 + sin(t * 2.6 + 1.8) * 4.0), 23.0, TSCandyCatchGame.COLOURS[0], 0.2)
+			return
 		TSFireworksGame.draw_shell_art(badge, Vector2(40, 72 + sin(t * 2.6) * 4.0), 19.0, 1, false, t)
 		TSFireworksGame.draw_shell_art(badge, Vector2(84, 52 + sin(t * 2.6 + 1.8) * 4.0), 22.0, 2, false, t + 1.0))
 	play_btn.add_child(badge)
@@ -1589,8 +1593,8 @@ func _build_play() -> void:
 		TSUI.restyle(play_btn, CHALLENGE_PURPLE, 10)
 	elif _show_next():
 		level_label.text = "Bonus Game"
-		TSUI.restyle(play_btn, SHOW_NIGHT, 10)
-		play_btn.text = "SHOW!"
+		TSUI.restyle(play_btn, TSBonusGame.play_color(), 10)
+		play_btn.text = TSBonusGame.play_word()
 		_show_badge()
 	elif TSLevels.difficulty_for_level(level) >= TSLevels.DIFF_EXTREME:
 		TSUI.restyle(play_btn, EXTREME_RED, 10)
@@ -1600,17 +1604,17 @@ func _build_play() -> void:
 	content.add_child(TSUI.spacer(8))
 
 
-## A Fireworks Show waiting on PLAY: nothing parked, no challenge or boss fight
+## The season's bonus game waiting on PLAY: nothing parked, no challenge or boss fight
 ## ahead of it (they come first).
 func _show_next() -> bool:
-	return not TSSession.has_saved_game and TSProfile.challenge_due() < 0 and TSProfile.boss_due() < 0 and TSFireworksShow.due_on_play() >= 0
+	return not TSSession.has_saved_game and TSProfile.challenge_due() < 0 and TSProfile.boss_due() < 0 and TSBonusGame.due_on_play() >= 0
 
 
 ## A win card closed past the interstitial gate, or an app killed mid-ad, owes
 ## an ad before the next level; No Ads owners never owe one.
 func _on_play_pressed() -> void:
-	if _show_next():   # the Fireworks Show first; an ad owed waits for the next level
-		SceneFlow.go(SceneFlow.FIREWORKS)
+	if _show_next():   # the bonus game first; an ad owed waits for the next level
+		SceneFlow.go(TSBonusGame.scene())
 		return
 	if TSProfile.interstitial_owed and not TSProfile.no_ads and not Ads.is_busy():
 		play_btn.disabled = true

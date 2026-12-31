@@ -623,6 +623,13 @@ static func wants_fireworks(theme: String) -> bool:
 	return sky_of(theme) == "fireworks" or theme == "newyear"
 
 
+## The season's own mini-game, "daily" (TSDailyGame) or "bonus" (TSBonusGame):
+## its file's "games". "" when it names none.
+static func game_for(theme: String, which: String) -> String:
+	var games = _raw_for_theme(theme).get("games")
+	return str((games as Dictionary).get(which, "")) if games is Dictionary else ""
+
+
 static func antic_names(theme: String) -> Array:
 	var raw := _raw_for_theme(theme)
 	if raw.is_empty() or not (raw.get("antics") is Array):

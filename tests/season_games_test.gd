@@ -1,0 +1,237 @@
+# Each season's own daily and bonus game (TSDailyGame, TSBonusGame): New Year
+# has the Dance-Off and the Fireworks Show, Valentine's has Cupid's Arrow and
+# Candy Heart Catch; what a player has done is kept game by game; and both of
+# Valentine's games can be played, finished and won outright.
+#   Godot --headless --path . res://tests/season_games_test.tscn
+extends Node
+
+const STEP := 1.0 / 60.0
+var _failures := 0
+
+
+func _check(what: String, ok: bool) -> void:
+	print("%s  %s" % ["PASS" if ok else "FAIL", what])
+	if not ok:
+		_failures += 1
+
+
+func _at(date: String) -> void:
+	TSClock.offset = float(Time.get_unix_time_from_datetime_string(date + "T18:00:00")) - Time.get_unix_time_from_system()
+
+
+func _ready() -> void:
+	TSProfile.use_test_profile(50)
+	_seasons()
+	_kept()
+	_arrows()
+	_catch()
+	await _screens()
+	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
+	get_tree().quit(1 if _failures else 0)
+
+
+func _seasons() -> void:
+	for row: Array in [["2026-12-10", "", ""], ["2027-01-10", "dance_off", "fireworks"], ["2027-02-10", "cupids_arrow", "candy_catch"], ["2027-03-01", "", ""], ["2028-01-05", "dance_off", "fireworks"]]:
+		_at(row[0])
+		_check("%s: %s / %s" % row, TSDailyGame.kind() == row[1] and TSBonusGame.kind() == row[2])
+		_check("  and Home's tiles go with it", TSDailyGame.tile_due() == (row[1] != "") and TSBonusGame.is_live() == (row[2] != ""))
+	for games in [TSDailyGame.GAMES, TSBonusGame.GAMES]:
+		for k: String in games:
+			_check("%s has its scene" % k, ResourceLoader.exists(str(games[k]["scene"])))
+
+
+func _kept() -> void:
+	TSBonusGame.from_save({}, {"done": 45, "first": true, "best": 5})   # a 1.4.3 save
+	_at("2027-01-10")
+	_check("a save from before keeps its Fireworks Shows", TSBonusGame.first_done() and TSBonusGame.due() < 0)
+	_at("2027-02-10")
+	_check("the new season's game starts fresh, on Home's tile", TSBonusGame.due() == 45 and TSBonusGame.tile_due() and TSBonusGame.due_on_play() < 0)
+	TSBonusGame.start("candy_catch")
+	TSBonusGame.finish()
+	TSBonusGame.pay(3)
+	var saved := TSBonusGame.to_save().duplicate(true)
+	TSBonusGame.from_save({})
+	TSBonusGame.from_save(saved, {"done": 5, "first": false, "best": 0})
+	_check("both are kept, and the old entry doesn't come back", TSBonusGame.due() < 0 and int(TSBonusGame.record("candy_catch")["best"]) == 3 and int(TSBonusGame.record("fireworks")["done"]) == 45)
+	# A game still going as its season ends is paid as what it was.
+	TSProfile.last_level = 66
+	TSDailyGame.from_save({})
+	TSBonusGame.start("candy_catch")
+	TSDailyGame.start("cupids_arrow")
+	_at("2027-03-01")
+	_check("the old season's can no longer be started", not TSBonusGame.start("candy_catch") and not TSDailyGame.start("cupids_arrow"))
+	var coins := TSProfile.coin_count
+	TSBonusGame.finish()
+	TSBonusGame.pay(4)
+	TSDailyGame.pay(7)
+	_check("one still going as the season ends is paid, to its own record", TSProfile.coin_count == coins + 4700 and int(TSBonusGame.record("candy_catch")["best"]) == 4 and int(TSDailyGame.best["cupids_arrow"]) == 7)
+	TSProfile.last_level = 50
+
+
+# -- Cupid's Arrow ------------------------------------------------------------------
+
+func _field() -> TSCupidsArrowGame:
+	var g := TSCupidsArrowGame.new()
+	g.size = Vector2(672, 1000)
+	add_child(g)
+	g.set_process(false)
+	return g
+
+
+## Where an arrow loosed now would meet heart `h`, or ZERO if a cloud is in the way.
+func _lead(g: TSCupidsArrowGame, h: Dictionary) -> Vector2:
+	var p: Vector2 = h["p"]
+	var at := p
+	for i in 6:
+		at = Vector2(p.x + float(h["v"]) * (at.distance_to(g.bow()) - 30.0) / TSCupidsArrowGame.SPEED, p.y)
+	if at.x < 20.0 or at.x > g.size.x - 20.0:
+		return Vector2.ZERO
+	for c: Dictionary in g.clouds:
+		if Geometry2D.get_closest_point_to_segment(c["p"], g.bow(), at).distance_to(c["p"]) < float(c["r"]) + 24.0:
+			return Vector2.ZERO
+	return at
+
+
+func _arrows() -> void:
+	var perfect := 0
+	for k in 20:
+		var g := _field()
+		var ended: Array = []
+		g.finished.connect(func(n: int) -> void: ended.append(n))
+		g.begin(k)
+		for i in 60 * 120:
+			if not g.playing:
+				break
+			if g.can_shoot():
+				for h: Dictionary in g.hearts:
+					var at := _lead(g, h)
+					if at != Vector2.ZERO:
+						g.aim_at(at)
+						g.loose()
+						break
+			g.step(STEP)
+		if ended == [TSDailyGame.TRIES]:
+			perfect += 1
+		g.free()
+	_check("a good archer can hit with every arrow (%d of 20)" % perfect, perfect == 20)
+	var g := _field()
+	var ended: Array = []
+	var shots: Array = []
+	g.finished.connect(func(n: int) -> void: ended.append(n))
+	g.shot.connect(func(n: int, hit: bool) -> void: shots.append([n, hit]))
+	g.begin(1)
+	for i in 600:
+		g.step(STEP)
+	_check("it waits for the player: no clock", g.playing and g.spent == 0)
+	g.aim_at(Vector2(0, 5000))
+	_check("the bow never points at the ground", g.aim.y < -0.2)
+	g.loose()
+	g.loose()
+	_check("one arrow at a time", g.spent == 1)
+	for i in 60 * 60:
+		if g.can_shoot():
+			g.aim_at(Vector2(-3000, g.bow().y - 10))
+			g.loose()
+		g.step(STEP)
+	_check("ten arrows end it, hit or not, each told once", ended.size() == 1 and shots.size() == TSDailyGame.TRIES and ended[0] == shots.filter(func(s: Array) -> bool: return s[1]).size())
+	g.free()
+
+
+# -- Candy Heart Catch ----------------------------------------------------------------
+
+func _rain(seed_value: int) -> TSCandyCatchGame:
+	var g := TSCandyCatchGame.new()
+	g.sound = false
+	add_child(g)
+	g.set_process(false)
+	g.begin(seed_value)
+	return g
+
+
+func _catch() -> void:
+	var aces := 0
+	var least := 1000
+	var most := 0
+	var inside := true
+	var cracked := 0
+	for k in 40:
+		var g := _rain(k)
+		var ended: Array = []
+		g.finished.connect(func(n: int, t: int) -> void: ended.append([n, t]))
+		least = mini(least, g.total)
+		most = maxi(most, g.total)
+		for c: Dictionary in g.candies:
+			inside = inside and float(c["x"]) > g.sky.position.x and float(c["x"]) < g.sky.end.x
+			cracked += 1 if c["bad"] else 0
+		while g.playing:   # always on the way to the next sweet one, no faster than a finger easily goes
+			var next := {}
+			for c: Dictionary in g.candies:
+				if not c["bad"] and float(c["land"]) > g.time and (next.is_empty() or float(c["land"]) < float(next["land"])):
+					next = c
+			if not next.is_empty():
+				g.move_to(move_toward(g.basket, next["x"], 900.0 * STEP))
+			g.step(STEP)
+		if ended.size() == 1 and ended[0][0] == ended[0][1]:
+			aces += 1
+		g.free()
+	print("      %d to %d candies, %.1f cracked a game" % [least, most, cracked / 40.0])
+	_check("the Ace can be won every time (%d of 40)" % aces, aces == 40)
+	_check("every candy falls on the screen, some of them cracked", inside and cracked > 40)
+	var g := _rain(3)
+	g.move_to(-1000.0)
+	while g.playing:
+		g.step(STEP)
+	_check("left alone it ends by itself in 30 seconds, for no Ace", g.time < TSCandyCatchGame.SECONDS + 0.1 and g.popped < g.total)
+	g.free()
+	g = _rain(4)
+	for c: Dictionary in g.candies:
+		c["bad"] = false
+	g.candies[0]["bad"] = true
+	g.move_to(g.candies[0]["x"])
+	while g.time < float(g.candies[0]["land"]) + 0.05:
+		g.step(STEP)
+	_check("a cracked one makes the basket wobble and counts for nothing", g._wobble > 0.0 and g.popped == 0)
+	g.free()
+
+
+# -- the screens ------------------------------------------------------------------------
+
+func _screens() -> void:
+	_at("2027-02-12")
+	TSBonusGame.records = {}
+	TSDailyGame.from_save({})
+	var home: Control = load("res://scenes/home.tscn").instantiate()
+	add_child(home)
+	await get_tree().process_frame
+	_check("both are on Home", home.bonus_btn.visible and home.daily_game_btn.visible)
+	home.queue_free()
+	await get_tree().process_frame
+	_at("2027-02-12")
+	var s: Control = load("res://scenes/cupids_arrow.tscn").instantiate()
+	add_child(s)
+	await get_tree().process_frame
+	var coins := TSProfile.coin_count
+	s._on_start()
+	_check("a round starts, one spent", s.game.playing and TSDailyGame.left() == 1)
+	s.game.set_process(false)
+	s.game.rounds = 10
+	s.game.playing = false
+	s.game.finished.emit(10)
+	_check("all ten pay 1,500", TSProfile.coin_count == coins + 1500)
+	await get_tree().create_timer(1.6).timeout
+	_check("then the result", s._result.has("root") and s._result["root"].visible)
+	s.queue_free()
+	await get_tree().process_frame
+	_at("2027-02-12")   # the network has set the clock right by now
+	s = load("res://scenes/candy_catch.tscn").instantiate()
+	add_child(s)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	coins = TSProfile.coin_count
+	s._on_start()
+	_check("the candy rain starts", s.game.playing and TSBonusGame.due() < 0)
+	s.game.popped = s.game.total
+	s.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("leaving in the middle pays the stars so far, once", TSProfile.coin_count == coins + 5000)
