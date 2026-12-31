@@ -35,7 +35,7 @@ func _ready() -> void:
 	_is("Buy  ·  5,000 coins", "Comprar  ·  5,000 monedas")
 	_is("Ends in 2d 5h", "Termina en 2d 5h")
 	_is("Out of Bombs", "Sin bombas")
-	_is("Rocks! Tap to fire two rocks: each one lands on a pair and finishes the match. Free on this level, and 3 shots to keep.", "¡Rocas! Toca para lanzar dos rocas: cada una cae sobre un par y completa la combinación. Gratis en este nivel, y además guarda 3 tiros.")
+	_is("Rocks! Tap to fire two. Each one finishes a match for you. Free on this level, and 2 to keep.", "¡Rocas! Toca para lanzar dos. Cada una completa una combinación por ti. Gratis en este nivel, y 2 para guardar.")
 	_is("Winning team: 8,000 coins  ·  The other team: 1,000 coins", "Equipo ganador: 8,000 monedas  ·  El otro equipo: 1,000 monedas")
 	_is("Congrats! sent to Level!", "¡¡Felicidades! enviado a Level!")
 	_is("MailboxQ", "MailboxQ")

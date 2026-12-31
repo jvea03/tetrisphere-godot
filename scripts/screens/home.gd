@@ -3113,12 +3113,12 @@ func _start_home_tutorial() -> void:
 	var steps: Array = []
 	if slot >= 0 and not TSChests.is_unlocking(slot) and not TSChests.is_ready(slot):
 		var chest_rect := func() -> Rect2: return (_chest_slots[slot]["btn"] as Control).get_global_rect()
-		steps.append({"rect": chest_rect, "text": "Here's a free chest to get you started!"})
-		steps.append({"rect": chest_rect, "text": "Tap it to start unlocking.", "gate": true})
-		steps.append({"rect": tray.get_global_rect, "text": "It opens in %s. Tap it again then to collect coins, or open it sooner with coins. One chest unlocks at a time." % TSChests.format_unlock_time(TSChests.COMMON)})
-	steps.append({"rect": tray.get_global_rect, "text": "Win 3 levels to earn another chest."})
-	steps.append({"rect": pass_btn.get_global_rect, "text": "The Battle Pass is open! Hearts left on a win become stars, and stars climb the tiers for coins, critters and more."})
-	steps.append({"rect": hunt_btn.get_global_rect, "text": "And the 7-Day Eggsperience: three quests a day for a week, with coins for every day you finish."})
+		steps.append({"rect": chest_rect, "text": "A free chest! Tap it to start unlocking.", "gate": true})
+		steps.append({"rect": tray.get_global_rect, "text": "It opens in %s. Win 3 levels to earn another chest." % TSChests.format_unlock_time(TSChests.COMMON)})
+	else:
+		steps.append({"rect": tray.get_global_rect, "text": "Win 3 levels to earn another chest."})
+	steps.append({"rect": pass_btn.get_global_rect, "text": "The Battle Pass! Hearts left when you win become stars, and stars win prizes."})
+	steps.append({"rect": hunt_btn.get_global_rect, "text": "The 7-Day Eggsperience! Finish three quests a day for coins."})
 	tutorial.start(steps)
 
 
@@ -3183,7 +3183,7 @@ func _start_ship_story() -> void:
 		var ship: Rect2 = _world.ship_screen_rect()
 		return Rect2(_world.get_global_rect().position + ship.position, ship.size)
 	tutorial.start([
-		{"rect": spot, "text": "Our ship crash-landed! Rescue critters from eggs to earn materials, rebuild your camp, and fix the ship so we can fly!", "next": "Let's Go!"},
+		{"rect": spot, "text": "Our ship crash-landed! Rescue critters to earn materials, then rebuild the camp and fix the ship!", "next": "Let's Go!"},
 	])
 
 
@@ -3194,7 +3194,7 @@ func _start_daily_callout() -> void:
 	tutorial.finished.connect(func():
 		TSProfile.daily_callout_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
-	tutorial.start([{"rect": daily_btn.get_global_rect, "text": "The Daily Egg is here! A new egg every day -- crack it for coins and a streak."}])
+	tutorial.start([{"rect": daily_btn.get_global_rect, "text": "The Daily Egg! Crack a new one every day for coins and a streak."}])
 
 
 ## The first visit once the camp's nodes appear: the world glides to the
@@ -3230,7 +3230,7 @@ func _start_camp_callout() -> void:
 	if TSNav.first_visit_due():
 		tutorial.start([{"rect": plus, "text": "Tap + to light your campfire! You already have enough materials.", "gate": true}])
 	else:
-		tutorial.start([{"rect": plus, "text": "Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship."}])
+		tutorial.start([{"rect": plus, "text": "Tap a plus to build your camp! Reach Camp Lv 5 to open your ship."}])
 
 
 ## The first visit's last stop: the Collection, which runs its own walkthrough.

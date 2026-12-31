@@ -369,22 +369,21 @@ A new version of Egg Escape is out! Please update to keep playing -- your progre
 Update Now | Actualizar | Mettre à jour
 
 # -- home's lessons
-Here's a free chest to get you started! | ¡Aquí tienes un cofre gratis para empezar! | Voici un coffre gratuit pour commencer!
-Tap it to start unlocking. | Tócalo para empezar a desbloquearlo. | Touche-le pour commencer à le déverrouiller.
-It opens in %s. Tap it again then to collect coins, or open it sooner with coins. One chest unlocks at a time. | Se abre en %s. Entonces tócalo otra vez para recoger monedas, o ábrelo antes con monedas. Se desbloquea un cofre a la vez. | Il s'ouvre dans %s. Touche-le alors pour récupérer des pièces, ou ouvre-le plus tôt avec des pièces. Un seul coffre se déverrouille à la fois.
+A free chest! Tap it to start unlocking. | ¡Un cofre gratis! Tócalo para empezar a desbloquearlo. | Un coffre gratuit! Touche-le pour commencer à le déverrouiller.
+It opens in %s. | Se abre en %s. | Il s'ouvre dans %s.
 Win 3 levels to earn another chest. | Gana 3 niveles para conseguir otro cofre. | Gagne 3 niveaux pour obtenir un autre coffre.
-The Battle Pass is open! Hearts left on a win become stars, and stars climb the tiers for coins, critters and more. | ¡El Pase de batalla está abierto! Los corazones que te quedan al ganar se vuelven estrellas, y las estrellas te suben de etapa para conseguir monedas, criaturas y más. | Le Passe de combat est ouvert! Les cœurs restants à la victoire deviennent des étoiles, et les étoiles te font grimper les paliers pour gagner des pièces, des bestioles et plus encore.
-And the 7-Day Eggsperience: three quests a day for a week, with coins for every day you finish. | Y la Huevoaventura de 7 días: tres misiones al día durante una semana, con monedas por cada día que completes. | Et l'Œufpérience de 7 jours : trois quêtes par jour pendant une semaine, avec des pièces pour chaque journée terminée.
+The Battle Pass! Hearts left when you win become stars, and stars win prizes. | ¡El Pase de batalla! Los corazones que te quedan al ganar se vuelven estrellas, y las estrellas dan premios. | Le Passe de combat! Les cœurs restants à la victoire deviennent des étoiles, et les étoiles donnent des prix.
+The 7-Day Eggsperience! Finish three quests a day for coins. | ¡La Huevoaventura de 7 días! Completa tres misiones al día y gana monedas. | L'Œufpérience de 7 jours! Termine trois quêtes par jour pour gagner des pièces.
 Our ship crash-landed on this planet! To get off it, we have to rebuild the camp and fix up the ship. | ¡Nuestra nave se estrelló en este planeta! Para salir de aquí tenemos que levantar el campamento y reparar la nave. | Notre vaisseau s'est écrasé sur cette planète! Pour repartir, il faut bâtir le camp et réparer le vaisseau.
 Rescue the critters from their eggs, win coins and building materials, and the camp will grow. Then we fly! | Rescata a las criaturas de sus huevos, gana monedas y materiales, y el campamento crecerá. ¡Y luego, a volar! | Libère les bestioles de leurs œufs, gagne des pièces et des matériaux, et le camp grandira. Ensuite, on s'envole!
-Our ship crash-landed! Rescue critters from eggs to earn materials, rebuild your camp, and fix the ship so we can fly! | ¡Nuestra nave se estrelló! Rescata criaturas de los huevos para ganar materiales, reconstruye el campamento y repara la nave para volar. | Notre vaisseau s'est écrasé! Libère des bestioles des œufs pour gagner des matériaux, reconstruis le camp et répare le vaisseau pour voler!
+Our ship crash-landed! Rescue critters to earn materials, then rebuild the camp and fix the ship! | ¡Nuestra nave se estrelló! Rescata criaturas para ganar materiales, ¡y luego reconstruye el campamento y repara la nave! | Notre vaisseau s'est écrasé! Sauve des bestioles pour gagner des matériaux, puis reconstruis le camp et répare le vaisseau!
 Tap + to light your campfire! You already have enough materials. | ¡Toca + para encender la fogata! Ya tienes materiales de sobra. | Touche + pour allumer le feu de camp! Tu as déjà assez de matériaux.
 Campfire Lit! | ¡Fogata encendida! | Feu de camp allumé!
 Your camp is coming alive! | ¡Tu campamento cobra vida! | Ton camp prend vie!
 Meet a New Friend | Conoce a un amigo | Rencontre un ami
 cozy! | ¡qué rico! | douillet!
-The Daily Egg is here! A new egg every day -- crack it for coins and a streak. | ¡Llegó el huevo diario! Un huevo nuevo cada día: ábrelo para ganar monedas y sumar a tu racha. | L'œuf du jour est là! Un nouvel œuf chaque jour : ouvre-le pour gagner des pièces et prolonger ta série.
-Build your camp! Tap a plus to build or upgrade. Each finished set of spots raises your Camp level -- Camp Lv 5 opens your ship. | ¡Construye tu campamento! Toca un signo más para construir o mejorar. Cada grupo de lugares terminado sube el nivel del campamento: en el nivel 5 se abre tu nave. | Construis ton camp! Touche un plus pour construire ou améliorer. Chaque groupe d'endroits terminé augmente le niveau du camp : au niveau 5, ton vaisseau s'ouvre.
+The Daily Egg! Crack a new one every day for coins and a streak. | ¡El huevo diario! Abre uno nuevo cada día para ganar monedas y sumar a tu racha. | L'œuf du jour! Ouvres-en un nouveau chaque jour pour gagner des pièces et prolonger ta série.
+Tap a plus to build your camp! Reach Camp Lv 5 to open your ship. | ¡Toca un signo más para construir tu campamento! Llega al nivel 5 del campamento para abrir tu nave. | Touche un plus pour construire ton camp! Atteins le niveau 5 du camp pour ouvrir ton vaisseau.
 
 # -- reminders
 Your chest is ready! 🎁 | ¡Tu cofre está listo! 🎁 | Ton coffre est prêt! 🎁

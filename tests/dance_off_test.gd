@@ -19,7 +19,7 @@ func _at(date: String, hour := "12") -> void:
 func _ready() -> void:
 	TSProfile.use_test_profile(20)
 	_days()
-	_dance()
+	await _dance()
 	await _song()
 	await _screens()
 	print("ALL PASSED" if _failures == 0 else "%d FAILED" % _failures)
@@ -111,7 +111,26 @@ func _dance() -> void:
 	for i in 4:
 		hit = hit and g._tile_at(g.tile_rect(i).get_center()) == i and Rect2(Vector2.ZERO, g.size).encloses(g.tile_rect(i))
 	_check("the tiles are on the screen, where the taps are", hit)
+	await _thumbs(g)
 	g.queue_free()
+
+
+## Real touches: a second thumb down before the first is up counts, and each once.
+func _thumbs(g: TSDanceGame) -> void:
+	await get_tree().process_frame
+	g.begin()
+	var row: Array[int] = [0, 3, 1]
+	g.pattern = row
+	g.at = 0
+	g.state = TSDanceGame.TURN
+	for i in 3:
+		var e := InputEventScreenTouch.new()
+		e.index = i
+		e.pressed = true
+		e.position = get_viewport().get_screen_transform() * g.get_global_transform_with_canvas() * g.tile_rect(row[i]).get_center()
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	_check("overlapping thumbs all count, once each", g.rounds == 1 and g.stumbles == 0)
 
 
 ## The song: whole bars, looping, and the moves on its beats at every speed.

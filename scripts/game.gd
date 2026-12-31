@@ -4705,10 +4705,7 @@ func _start_boss_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	var steps: Array = [
 		{"rect": func() -> Rect2: return _piece_rect(spot),
-			"text": "A boss! Match right next to a glowing weak spot to hit it. Bombs and rocks hit twice as hard!"},
-		{"rect": _boss_bar_rect,
-			"text": ("Knock its health to zero to win -- you must beat it to go on. It fights back every few drops!" if is_boss_fight
-				else "Knock its health to zero to free the Milky. It fights back every few drops!")},
+			"text": "A boss! Match right next to its glowing weak spots to beat it. Watch out: it fights back!"},
 	]
 	_tutorial.start(steps)
 
@@ -4724,7 +4721,7 @@ func _start_boss_fight_intro() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": _boss_bar_rect,
-			"text": "A boss fight! The Big Bad Woof is back, and tougher. Beat it to go on to the next level -- try as often as you like. Win for a big coin bonus!"},
+			"text": "The Big Bad Woof is back, and tougher! Beat it to go on. Try as often as you like."},
 	])
 
 
@@ -4740,9 +4737,7 @@ func _start_challenge_intro() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": _timer_pill.get_global_rect,
-			"text": "A challenge level! Free the Milky before the clock runs out -- you have %d minutes and %d pieces." % [TSLevels.challenge_seconds(current_level) / 60, pieces_left]},
-		{"rect": _ball_rect,
-			"text": "Win for a big coin bonus. Out of time? You can buy a minute more. A challenge is played once -- win or lose, the next level follows."},
+			"text": "A challenge! Free the Milky in %d minutes for a big coin bonus. You only get one try!" % [TSLevels.challenge_seconds(current_level) / 60]},
 	])
 
 
@@ -4758,7 +4753,7 @@ func _start_pieces_intro() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": _pieces_pill.get_global_rect,
-			"text": "Your pieces for this egg! Run out and each extra piece costs a heart -- and comes at random. Free the Milky before then!"},
+			"text": "These are your pieces for this egg. Run out, and each extra one costs a heart!"},
 	])
 
 
@@ -5014,15 +5009,15 @@ func _maybe_start_tutorials() -> void:
 	elif not board.locked.is_empty() and not TSProfile.lock_tutorial_seen:
 		_start_lock_tutorial()
 	elif not board.prisms.is_empty() and not TSProfile.prism_tutorial_seen:
-		_start_blocker_card(board.prisms.keys()[0], func() -> void: TSProfile.prism_tutorial_seen = true, "Prism stones! Only a match of the prism's own colour, popped right next to it, breaks it -- bombs and rocks just bounce off. The Any Piece counts as every colour.")
+		_start_blocker_card(board.prisms.keys()[0], func() -> void: TSProfile.prism_tutorial_seen = true, "A prism! Only a match of its own color right next to it can break it.")
 	elif _blast_lesson_due():
 		_start_blast_card()
 	elif not board.fog.is_empty() and not TSProfile.fog_tutorial_seen:
-		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog! You can't see the colours under a cloud. Pop a piece right next to it to blow that part clear -- a bomb or a rock clears the whole cloud.")
+		_start_blocker_card(board.top_piece(board.fog.keys()[0].x, board.fog.keys()[0].y), func() -> void: TSProfile.fog_tutorial_seen = true, "Fog hides the colors! Pop a piece right next to it to blow it away.")
 	elif _in_thick_fog() and not board.fog.is_empty() and not TSProfile.thick_fog_seen:
 		_start_thick_fog_card()
 	elif TSProfile.swaps_unlocked and not TSProfile.swap_tutorial_seen:
-		_start_booster_tutorial(_btn_swap, "swap", "The Any Piece! Tap it to turn your piece into a wild block that becomes whatever it touches -- drop it by any pair to make a match. " + _booster_offer("swap", "%d to keep" % TSProfile.SWAP_UNLOCK_GRANT))
+		_start_booster_tutorial(_btn_swap, "swap", "The Any Piece! Tap it, then drop it next to any pair to make a match. " + _booster_offer("swap", "%d to keep" % TSProfile.SWAP_UNLOCK_GRANT))
 	elif TSProfile.rocks_unlocked and not TSProfile.rocks_tutorial_seen:
 		_start_rocks_tutorial()
 	elif not TSProfile.pieces_intro_seen and _has_piece_limit():
@@ -5045,9 +5040,7 @@ func _start_tie_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": func() -> Rect2: return _piece_rect(id),
-			"text": "A tie-down! These stakes hold the Milky in. Break pieces right next to one -- a match, a bomb or a rock -- to knock off a layer. The dots show how many hits it needs."},
-		{"rect": func() -> Rect2: return _tie_pill.get_global_rect().grow_individual(0.0, -9.0, 0.0, -4.0),   # its own line, not the goal's over it
-			"text": "This counts the tie-downs left. Break every one AND dig the hole to free the Milky!"},
+			"text": "A tie-down holds the Milky in! Match right next to it to break it. The dots show the hits left."},
 	])
 
 
@@ -5069,7 +5062,7 @@ func _start_geode_tutorial() -> void:
 			_start_rocks_tutorial.call_deferred(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": func() -> Rect2: return _piece_rect(id),
-			"text": "A geode! It takes three hits -- break pieces right next to it (the dots count down). On the last one it cracks open and fires a rock that finishes a match for you."},
+			"text": "A geode! Match right next to it 3 times to crack it open. It fires a rock that makes a match for you!"},
 	])
 
 
@@ -5088,7 +5081,7 @@ func _start_vine_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": func() -> Rect2: return _piece_rect(id),
-			"text": "Creeping vines! A wrapped piece can't slide, but it still counts in a match of its colour, and pops with it. Pop a piece right next to it to cut the vine -- but leave it for %d drops and it spreads to the next piece!" % TSBoard.VINE_GROW_EVERY},
+			"text": "Creeping vines! Pop a piece right next to one to cut it. Leave it for %d drops and it spreads!" % TSBoard.VINE_GROW_EVERY},
 	])
 
 
@@ -5108,7 +5101,7 @@ func _start_lock_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	var steps: Array = [
 		{"rect": func() -> Rect2: return _piece_rect(id),
-			"text": "Padlocks! Nothing can break a locked stone -- not a match, a bomb or a rock."},
+			"text": "Padlocks! Nothing can break these."},
 	]
 	if key != TSBoard.HOLE:
 		steps.append({"rect": func() -> Rect2:
@@ -5116,7 +5109,7 @@ func _start_lock_tutorial() -> void:
 				_face(Vector2(board.plate_cols[key][0]))
 				_snap_camera()
 			return _piece_rect(key),
-			"text": "The key is buried under the gold glint. Dig down to it and pop it, and every padlock on the egg snaps open!"})
+			"text": "But a key is buried under this gold glint. Dig it up to open them all!"})
 	_tutorial.start(steps)
 
 
@@ -5132,7 +5125,7 @@ func _start_thick_fog_card() -> void:
 		TSProfile.thick_fog_seen = true
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([{"rect": func() -> Rect2: return _piece_rect(board.top_piece(0, TSBoard.ROWS / 2)),
-		"text": "Thick fog! Most of this egg is hidden. Start in the clearing and blow the fog away as you go. A guess in the fog never costs a heart."}])
+		"text": "Thick fog! Start in the clearing and blow it away as you go. A wrong guess in the fog is free."}])
 
 
 ## A new blocker's first egg: the camera turns to piece `id` and one card
@@ -5157,7 +5150,7 @@ func _blast_lesson_due() -> bool:
 
 
 func _start_blast_card() -> void:
-	_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "Bombs! Pieces with a little bomb on them explode when they pop and blow up everything around them -- even the layer below. Set one off to start a big chain!")
+	_start_blocker_card(_shown_blast_piece(), func() -> void: TSProfile.blast_tutorial_seen = true, "A bomb piece! Pop it to blow up everything around it.")
 
 
 ## A drop has just dug up the first bomb: the card, once the pieces have flown.
@@ -5316,7 +5309,7 @@ func _start_goal_card() -> void:
 		if state == State.PLAYING:
 			_point_to_match(), CONNECT_ONE_SHOT)
 	_tutorial.start([{"id": "goal", "rect": _goal_box.get_global_rect,
-		"text": "Nice pop! Now dig a %dx%d hole to free the Milky inside. These squares fill in as your hole grows." % [n, n]}])
+		"text": "Nice pop! Now dig a %dx%d hole to free the Milky. These squares fill in as you go." % [n, n]}])
 
 
 func _on_tutorial_step(index: int, id: String) -> void:
@@ -5356,8 +5349,8 @@ func _start_slide_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"id": "slide", "gate": true, "rect": func() -> Rect2: return _piece_rect(id),
-			"text": "Sliding! Press this line and drag it. You can slide any piece like the one you're holding."},
-		{"rect": _ball_rect, "text": "A slide smashes grey blocks in its way, but never makes a match by itself -- slide pieces together, then drop one on them. Slides never cost a heart."},
+			"text": "Press this line and drag it to slide it!"},
+		{"rect": _ball_rect, "text": "You can slide any piece like the one you're holding. Slide some together, then drop one on them to match!"},
 	])
 
 
@@ -5504,7 +5497,7 @@ func _start_bomb_tutorial() -> void:
 		TSProfile.save(), CONNECT_ONE_SHOT)
 	_tutorial.start([
 		{"rect": _btn_bomb.get_global_rect,
-			"text": ("Bombs! Tap the bomb, then double-tap the egg to blast a hole. They're free on this level -- keep %d for later." % TSProfile.BOMB_UNLOCK_GRANT) if _free_booster("bomb") else "Bombs! Tap the bomb, then double-tap the egg to blast a hole."},
+			"text": ("Bombs! Tap the bomb, then double-tap the egg to blast a hole. Free on this level, and %d to keep." % TSProfile.BOMB_UNLOCK_GRANT) if _free_booster("bomb") else "Bombs! Tap the bomb, then double-tap the egg to blast a hole."},
 	])
 
 
@@ -5557,13 +5550,13 @@ func _on_booster_button(at: Vector2) -> bool:
 
 
 func _start_rocks_tutorial() -> void:
-	_start_booster_tutorial(_btn_rocks, "rocks", "Rocks! Tap to fire two rocks: each one lands on a pair and finishes the match. " + _booster_offer("rocks", "%d shots to keep" % TSProfile.ROCKS_UNLOCK_GRANT))
+	_start_booster_tutorial(_btn_rocks, "rocks", "Rocks! Tap to fire two. Each one finishes a match for you. " + _booster_offer("rocks", "%d to keep" % TSProfile.ROCKS_UNLOCK_GRANT))
 
 
 ## A booster's card ends with what the player gets: free on its lesson level,
 ## else (the lesson came late) how many they hold.
 func _booster_offer(id: String, keep: String) -> String:
-	return "Free on this level, and %s." % keep if _free_booster(id) else "You have %d -- save them for a tricky egg!" % TSProfile.booster_count(id)
+	return "Free on this level, and %s." % keep if _free_booster(id) else "You have %d. Save them for a tricky egg!" % TSProfile.booster_count(id)
 
 
 ## The Any Piece's or Rocks' walkthrough, once, the first level it is there.

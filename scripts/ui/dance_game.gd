@@ -199,13 +199,26 @@ func _end() -> void:
 	finished.emit(rounds)
 
 
+## Every finger counts, so two thumbs can overlap: touches are read as touches
+## and a mouse as a mouse, never the one the engine makes up from the other (a
+## phone's made-up mouse follows only the first finger).
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		var e := event as InputEventMouseButton
-		_down = _tile_at(e.position) if e.pressed else -1
-		if e.pressed:
-			press(_down)
-		accept_event()
+	var pressed := false
+	var where := Vector2.ZERO
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenTouch:
+		pressed = (event as InputEventScreenTouch).pressed
+		where = (event as InputEventScreenTouch).position
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		pressed = (event as InputEventMouseButton).pressed
+		where = (event as InputEventMouseButton).position
+	else:
+		return
+	_down = _tile_at(where) if pressed else -1
+	if pressed:
+		press(_down)
+	accept_event()
 
 
 # -- where things are ---------------------------------------------------------------

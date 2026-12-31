@@ -41,10 +41,8 @@ func _run() -> void:
 	_check("a Common chest is waiting in the first slot", TSChests.rarity_of(0) == TSChests.COMMON and not TSChests.is_unlocking(0) and not TSChests.is_ready(0))
 	_check("it is the only chest", TSChests.unlocking_count() == 0 and [1, 2, 3].all(func(i): return TSChests.is_empty(i)))
 	_check("the first step is about the free chest", _text().contains("free chest"))
-	tutorial._advance()
-	await get_tree().create_timer(0.6).timeout
 	var gated: bool = tutorial.steps[tutorial.step_index].get("gate", false)
-	_check("then it waits for the player to tap the chest", tutorial.visible and gated and _text().begins_with("Tap it"))
+	_check("it waits for the player to tap the chest", tutorial.visible and gated and _text().contains("Tap it"))
 	# The spotlight is on the chest, and nothing dark covers it, so the tap gets through.
 	var rect := (_chest_slots[0]["btn"] as Control).get_global_rect()
 	var covered := false
@@ -56,7 +54,7 @@ func _run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	_check("tapping it starts the unlock", TSChests.is_unlocking(0))
 	_check("and moves the walkthrough on, saying how long it takes", tutorial.visible and _text().contains(TSChests.format_unlock_time(TSChests.COMMON)))
-	for _i in 4:   # the rest: the tray, the Battle Pass, the Eggsperience
+	for _i in 3:   # the rest: the tray, the Battle Pass, the Eggsperience
 		tutorial._advance()
 		await get_tree().create_timer(0.5).timeout
 	_check("the walkthrough finishes and is remembered", not tutorial.visible and TSProfile.home_tutorial_seen)

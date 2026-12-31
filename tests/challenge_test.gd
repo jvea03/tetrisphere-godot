@@ -50,10 +50,7 @@ func _run() -> void:
 
 	await get_tree().create_timer(1.0).timeout
 	_check("the first one opens with its intro, and the clock waits", _tutorial.visible and challenge_left > TSLevels.CHALLENGE_SECONDS - 0.2)
-	_check("its card names the pieces with the minutes", str(_tutorial.steps[0]["text"]).contains("2 minutes and %d pieces" % TSLevels.CHALLENGE_PIECES))
-	_tutorial._next.pressed.emit()
-	await get_tree().create_timer(0.3).timeout
-	_check("its intro has a second step: the rules", _tutorial.visible)
+	_check("its one card says how long, and that it is played once", _tutorial.steps.size() == 1 and str(_tutorial.steps[0]["text"]).contains("in 2 minutes") and str(_tutorial.steps[0]["text"]).contains("one try"))
 	_tutorial._next.pressed.emit()
 	await get_tree().create_timer(1.2).timeout
 	_check("then it runs", challenge_left < TSLevels.CHALLENGE_SECONDS - 0.5 and challenge_left > TSLevels.CHALLENGE_SECONDS - 3.0 and TSProfile.challenge_intro_seen)

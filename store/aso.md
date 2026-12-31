@@ -202,6 +202,57 @@ Release name: `1.3.2 (10) – Faster start`
     Thanks for playing!
     </en-US>
 
+## Release notes for version code 22 (1.4.4)
+
+What's new since 1.4.3 (21). Google Play: every language under 500 characters. Until the Spanish and French listings are added, paste the en-US block only. The App Store's What's New (iOS build 22) can use the same text.
+
+Release name: `1.4.4 (22) – Dance-Off and Confetti Clash`
+
+    <en-US>
+    The New Year party is on!
+
+    • Dance-Off: copy the DJ's moves for coins, twice a day, to a brand-new song
+    • Confetti Clash: Team Firework takes on Team Party from January 4
+    • Expedition trails: tap for a hop, hold for a high jump
+    • Send your critters on any expedition level you've finished again
+    • New quests for playing mini games
+    • Shorter, clearer lessons
+    • Bug fixes
+    </en-US>
+    <es-419>
+    ¡Empieza la fiesta de Año Nuevo!
+
+    • Duelo de baile: copia los pasos del DJ y gana monedas, dos veces al día, con una canción nueva
+    • Guerra de confeti: Equipo Cohete contra Equipo Fiesta desde el 4 de enero
+    • Senderos: toca para un saltito, mantén para saltar alto
+    • Repite cualquier nivel de expedición completado
+    • Misiones nuevas de minijuegos
+    • Lecciones más cortas y claras
+    • Corrección de errores
+    </es-419>
+    <fr-FR>
+    La fête du Nouvel An commence !
+
+    • Duel de danse : copie les pas du DJ pour des pièces, deux fois par jour, sur une nouvelle chanson
+    • Bataille de confettis : deux équipes s'affrontent dès le 4 janvier
+    • Sentiers : touche pour un petit saut, maintiens pour sauter haut
+    • Refais tout niveau d'expédition terminé
+    • Nouvelles quêtes de mini-jeux
+    • Leçons plus courtes et plus claires
+    • Corrections de bugs
+    </fr-FR>
+    <fr-CA>
+    La fête du Nouvel An commence !
+
+    • Duel de danse : copie les pas du DJ pour des pièces, deux fois par jour, sur une nouvelle chanson
+    • Bataille de confettis : deux équipes s'affrontent dès le 4 janvier
+    • Sentiers : touche pour un petit saut, maintiens pour sauter haut
+    • Refais tout niveau d'expédition terminé
+    • Nouvelles quêtes de mini-jeux
+    • Leçons plus courtes et plus claires
+    • Corrections de bugs
+    </fr-CA>
+
 ## Release notes for version code 21 (1.4.3)
 
 What's new since 1.4.2 (20). Google Play: every language under 500 characters. Play refuses notes in a language the store listing doesn't have, so until the Spanish and French listings are added, paste the en-US block only. The App Store's What's New (iOS build 21) can use the same text.
