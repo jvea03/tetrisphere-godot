@@ -72,7 +72,8 @@ func _test_week() -> void:
 	for day: Array in [["2026-12-09", true, "Wednesday"], ["2026-12-11", true, "Friday"], ["2026-12-12", false, "Saturday"],
 			["2026-12-13", false, "Sunday"], ["2026-12-14", true, "Monday"], ["2026-12-25", true, "Christmas Friday"],
 			["2026-12-28", false, "Monday of the week the season ends"],
-			["2027-01-04", true, "New Year Monday"], ["2027-01-09", false, "New Year Saturday"], ["2027-01-22", true, "the last New Year Friday"],
+			["2026-12-02", true, "Christmas's first Wednesday"], ["2026-12-29", false, "New Year's first Tuesday"], ["2026-12-30", false, "New Year's first Wednesday"],
+			["2027-01-01", false, "New Year's first Friday"], ["2027-01-04", true, "New Year Monday"], ["2027-01-09", false, "New Year Saturday"], ["2027-01-22", true, "the last New Year Friday"],
 			["2027-01-25", false, "Monday of the week New Year's season ends"], ["2027-02-03", false, "a season without one"]]:
 		_noon(day[0])
 		_check("%s %s: fight %s" % [day[2], day[0], "on" if day[1] else "off"], TSSnowball.is_live() == day[1])

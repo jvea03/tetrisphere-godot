@@ -203,7 +203,7 @@ static func is_live() -> bool:
 	if force_live:
 		return true
 	return TSNav.features_unlocked() and look_for(TSProfile.season_theme()) != "" and _weekday() < LENGTH_DAYS \
-		and _season_lasts_to_friday(0)
+		and _season_lasts_to_friday(0) and _season_had_monday()
 
 
 ## Whether this season (its look) is still on the Friday of the week `weeks`
@@ -212,6 +212,16 @@ static func _season_lasts_to_friday(weeks: int) -> bool:
 	var friday := TSClock.now() + (weeks * 7 + LENGTH_DAYS - 1 - _weekday()) * 86400
 	var then := look_for(str(TSProfile.season_rewards(TSProfile.battle_pass_season_number(int(friday))).get("theme", "")))
 	return then != "" and then == look_for(TSProfile.season_theme())
+
+
+## New Year's season opens on a Tuesday (29 Dec 2026), and its first Confetti
+## Clash waits for the Monday after (4 Jan 2027): it runs whole weeks only. The
+## Christmas fight starts with its season, whatever the day.
+static func _season_had_monday() -> bool:
+	if look_for(TSProfile.season_theme()) != "party":
+		return true
+	var monday := TSClock.now() - _weekday() * 86400
+	return look_for(str(TSProfile.season_rewards(TSProfile.battle_pass_season_number(int(monday))).get("theme", ""))) == "party"
 
 
 ## Whether another fight starts next Monday.
