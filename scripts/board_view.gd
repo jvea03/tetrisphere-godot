@@ -80,6 +80,7 @@ const TYPE_COLORS := [
 	Color(1.00, 0.97, 0.88),   # Any Piece: cream (only ever in your hand)
 	Color(0.58, 0.38, 0.26),   # tie-down: stake brown
 	Color(0.26, 0.5, 0.54),    # geode: deep teal stone
+	Color(1.0, 0.95, 0.83),    # Sleepy Twin: cream
 ]
 ## An armoured blocker (TSBoard.armored): dark steel until a hit knocks the
 ## armour off and leaves it pebble grey.
@@ -102,6 +103,13 @@ const VINE_GREEN := Color(0.24, 0.44, 0.2)    # the stem, dark enough to show on
 const VINE_LEAF := Color(0.62, 0.86, 0.42)
 const VINE_TINT := 0.3
 ## Ladybugs (TSBoard.bugs): little models that sit on their pieces and crawl.
+## The Sleepy Twins (TSBoard.twins): cream 2x2 blocks with a face, a nightcap, and
+## a gold dot for each drop one stays awake.
+const TWIN_CREAM := Color(1.0, 0.95, 0.83)
+const TWIN_FACE := 1.7      # its face, in cells
+const TWIN_INK := Color(0.27, 0.2, 0.3)
+const TWIN_CAP := Color(0.36, 0.55, 0.93)
+const TWIN_GOLD := Color(1.0, 0.76, 0.2)
 const BUG_RED := Color(0.93, 0.24, 0.22)
 const BUG_BLACK := Color(0.17, 0.14, 0.2)
 const BUG_CRAWL := 0.5      # seconds from one piece to the next
@@ -158,6 +166,7 @@ var _boss_eyes: Array = []  # the eyes' materials, red once it is angry
 ## Plates on the board not drawn yet: the Keeper's rubble while it is still in
 ## the air (drop_rubble), so it appears as it lands.
 var hidden_plates := {}
+var _twins := {}           # a twin's piece id -> its face
 var _bugs := {}            # a ladybug's number -> its model
 var _caps: Array = []      # the cap meshes, rebuilt for a ball of another depth
 var _caps_depth := -1
@@ -672,6 +681,7 @@ func rebuild() -> void:
 		_pips = _bent_tiles(0, make_material(Color.WHITE, 1.0, 0.0, true, true), TIE_PIP_GAP)
 	_fill_multi(_pips.multimesh, pips)
 	_sync_bugs()
+	_sync_twins()
 
 	max_radius = CORE_RADIUS + float(tallest) * LAYER_H
 
@@ -776,7 +786,7 @@ func spawn_clear_fx(fx: Array) -> void:
 			colour = LOCK_GOLD      # the padlock flies off; a plain blocker stays
 		elif event == "bug":
 			_bug_flies(int(e[6]), 0.08 + POP_BEAT * float(maxi(step - 1, 0)))
-		if event in ["locked", "bug", "prism", "fog", "blast", "boss"]:
+		if event in ["locked", "bug", "twin_wake", "prism", "fog", "blast", "boss"]:
 			# A padlock or a prism shrugs the hit off, or a wisp of fog blows
 			# away, or a blast piece goes off (what it breaks has its own
 			# entries): nothing breaks here -- it only clinks, chimes, puffs or bangs.
@@ -809,7 +819,7 @@ func spawn_clear_fx(fx: Array) -> void:
 ## The shards of one block: quarters of it (sixths for stone), flung out from
 ## the ball and fanned apart, each spinning down to nothing.
 func _shatter(xf: Transform3D, colour: Color, kind: int, mesh: Mesh, big: bool) -> void:
-	var stone := kind == TSBoard.BLOCKER or kind == TSBoard.GEODE
+	var stone := kind == TSBoard.BLOCKER or kind == TSBoard.GEODE or kind == TSBoard.TWIN
 	var outward := xf.origin.normalized()
 	var mat := make_material(colour, 1.0, 0.7)
 	var n := 3 if big else (6 if stone else 4)   # fewer, on a big clear: they add up on a phone
@@ -981,6 +991,81 @@ func _bug_flies(n: int, delay: float) -> void:
 		node.position = from + out * t * 3.2 + Vector3.UP * t * t * 5.0 + side * sin(t * TAU * 1.5) * 0.7 * t
 		node.basis = (base * Basis(Vector3.UP, sin(t * TAU * 5.0) * 0.35)).scaled(Vector3.ONE * (1.0 + 0.25 * sin(minf(t * 4.0, 1.0) * PI) - 0.85 * t * t)), 0.0, 1.0, 0.9)
 	tw.tween_callback(node.queue_free)
+
+
+# -- the Sleepy Twins (TSBoard.twins) -------------------------------------------------
+
+## A face on each twin showing: asleep and breathing slowly, or wide awake and
+## hopping, with its dots. Made anew when that changes; hidden while something
+## lies on top of it.
+func _sync_twins() -> void:
+	for id in _twins.keys():
+		if not board.twins.has(id) or int((_twins[id] as Node3D).get_meta("awake")) != int(board.twins[id]):
+			(_twins[id] as Node3D).queue_free()
+			_twins.erase(id)
+	for id in board.twins:
+		if not _twins.has(id):
+			_twins[id] = _make_twin(int(board.twins[id]))
+		var node: Node3D = _twins[id]
+		node.transform = _twin_seat(id)
+		var d := board.depth_of(id)
+		node.visible = not hidden_plates.has(id) and (board.plate_cols[id] as Array).any(func(v: Vector2i) -> bool: return _open_above(board.cells[v.x][v.y], d))
+
+
+## On top of a twin's four cells, in the middle, and as big as they are.
+func _twin_seat(id: int) -> Transform3D:
+	var at := Vector3.ZERO
+	var up := Vector3.ZERO
+	var right := Vector3.ZERO
+	var d := board.depth_of(id)
+	for v: Vector2i in board.plate_cols[id]:
+		var xf := cell_transform(v.x, v.y, float(d))
+		up += xf.basis.y.normalized()
+		right += xf.basis.x.normalized()
+		at += (xf.origin + xf.basis.y.normalized() * LAYER_H * 0.5) * 0.25
+	up = up.normalized()
+	right = (right - up * right.dot(up)).normalized()
+	return Transform3D(Basis(right, up, right.cross(up)).scaled(Vector3.ONE * TWIN_FACE), at)
+
+
+## A twin's face, top toward -z, for one cell: `awake` drops left, 0 asleep.
+func _make_twin(awake: int) -> Node3D:
+	var root := Node3D.new()
+	root.set_meta("awake", awake)
+	add_child(root)
+	var face := Node3D.new()
+	root.add_child(face)
+	var ink := make_material(TWIN_INK, 1.0, 0.0, false)
+	var white := make_material(Color.WHITE, 1.0, 0.2, false)
+	var pink := make_material(Color(1.0, 0.62, 0.68), 1.0, 0.0, false)
+	var cap := make_material(TWIN_CAP, 1.0)
+	var part := func(at: Vector3, size: Vector3, mat: Material, turn := 0.0) -> void:
+		_blob(Transform3D(Basis(Vector3.UP, turn), at), size, mat, face)
+	# The nightcap: a white brim, the cap leaning over, its pom-pom.
+	part.call(Vector3(-0.02, 0.08, -0.4), Vector3(0.6, 0.3, 0.36), cap)
+	part.call(Vector3(0.22, 0.12, -0.47), Vector3(0.44, 0.24, 0.22), cap, -0.35)
+	part.call(Vector3(0.45, 0.14, -0.38), Vector3(0.17, 0.2, 0.17), white)
+	part.call(Vector3(-0.02, 0.12, -0.27), Vector3(0.72, 0.24, 0.13), white)
+	for s: float in [-1.0, 1.0]:
+		part.call(Vector3(0.36 * s, 0.03, 0.12), Vector3(0.16, 0.06, 0.12), pink)
+		if awake > 0:
+			part.call(Vector3(0.19 * s, 0.05, -0.06), Vector3(0.28, 0.12, 0.3), ink)
+			part.call(Vector3(0.19 * s, 0.09, -0.06), Vector3(0.22, 0.12, 0.24), white)
+			part.call(Vector3(0.18 * s, 0.14, -0.05), Vector3(0.11, 0.08, 0.13), ink)
+		else:   # a lid shut in a curve
+			for k in 7:
+				var a := lerpf(-1.1, 1.1, k / 6.0)
+				part.call(Vector3(0.2 * s + 0.11 * sin(a), 0.04, -0.1 + 0.11 * cos(a)), Vector3(0.06, 0.08, 0.06), ink)
+	part.call(Vector3(0.0, 0.04, 0.17), Vector3(0.16, 0.08, 0.15) if awake > 0 else Vector3(0.09, 0.06, 0.07), ink)
+	for k in awake:
+		part.call(Vector3((float(k) - float(awake - 1) * 0.5) * 0.24, 0.06, 0.36), Vector3(0.19, 0.12, 0.17), ink)
+		part.call(Vector3((float(k) - float(awake - 1) * 0.5) * 0.24, 0.1, 0.36), Vector3(0.14, 0.12, 0.13), make_material(TWIN_GOLD, 1.0, 0.3, false))
+	var tw := face.create_tween().set_loops()
+	var big := Vector3.ONE * (1.1 if awake > 0 else 1.05)
+	var beat := 0.22 if awake > 0 else 1.1
+	tw.tween_property(face, "scale", big, beat).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(face, "scale", Vector3.ONE, beat).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return root
 
 
 # -- the Shell Keeper's face (TSBoard.boss_max) -----------------------------------
@@ -1243,6 +1328,9 @@ func poof_egg(seconds := 0.18, delay := 0.0) -> void:
 ## beaten Keeper's opened jaws and poof.
 func reset_caps() -> void:
 	_caps_depth = -1
+	for id in _twins:   # the last egg's twins
+		(_twins[id] as Node3D).queue_free()
+	_twins.clear()
 	for n in _bugs:   # the last egg's ladybugs
 		(_bugs[n] as Node3D).queue_free()
 	_bugs.clear()

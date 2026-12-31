@@ -524,6 +524,18 @@ A cute, hand-drawn style, all in `scripts/toon.gd` (`TSToon`):
   They move the casual bot's win rate by only a few points
   (`tests/sim.gd -- bugs 34,38,42 100`), so the piece budgets are unchanged.
   Pictures: `tests/bug_capture.tscn`.
+- **Sleepy Twins** (`TSBoard.twins`) are two 2x2 blocks with faces, asleep on
+  opposite sides of the egg. A hit on one -- a match beside it, a bomb, a rock,
+  a blast -- **wakes it for 3 drops** (its gold dots) instead of breaking it.
+  Wake the other in that time and **both burst**, taking everything within a
+  cell but not the layer underneath; else the first dozes off again. One pair on
+  every 4th level from 56, starting with Lucky Clover's season
+  (`TSLevels.TWINS_FROM`, 23 Feb 2027 UTC) and then for good; never with
+  ladybugs or fog, or on an explosives, boss, fog or vine level or another
+  blocker's first egg (`TSLevels.has_twins`). They
+  replace grey where they can, in the place that keeps the level as winnable as
+  before (`TSLevels.TWIN_SHIFT`; `tests/sim.gd -- twins 56,64 40` compares win rates). Pictures:
+  `tests/twin_capture.tscn`.
 - **Lock & key** (`TSBoard.locked`, `key_piece`): grey blockers with a gold
   padlock that **nothing can break** -- a match, a bomb or a rock only makes
   them clink -- and one **key**: an ordinary piece buried a layer down (never

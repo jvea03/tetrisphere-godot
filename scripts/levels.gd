@@ -145,6 +145,20 @@ const BUG_EVERY := 4
 const BUG_COUNT := [1, 1, 2, 2, 2]
 ## tests/sim.gd's `-- bugs`: the same eggs without them, to compare.
 static var bugs_off := false
+## Sleepy Twins (TSBoard.twins): one pair on every TWIN_EVERY-th level from
+## TWIN_FROM_LEVEL, for good, once their season starts (TWINS_FROM, UTC). Like
+## the ladybugs, never on an explosives, boss, fog or vine level, one with fog,
+## or another blocker's first egg -- nor on a ladybug level.
+const TWIN_FROM_LEVEL := 56
+const TWIN_EVERY := 4
+## Where a level's twins sit, as SEED_SHIFT picks its egg: of five tries, the
+## one that leaves the level nearest to as winnable as without them
+## (tests/sim.gd's `-- twinpick`). A level not listed keeps its first.
+const TWIN_SHIFT := {56: 4, 64: 1, 68: 3, 76: 1, 84: 2, 88: 4, 92: 4, 104: 1, 108: 1, 112: 1, 132: 1, 156: 4, 168: 4, 192: 3, 204: 1, 208: 1, 216: 1, 228: 2, 232: 1, 244: 1, 252: 2, 264: 2, 268: 1, 276: 2, 288: 2}
+static var twin_try := -1   # the simulator's: this shift on every level
+const TWINS_FROM := "2027-02-23"
+## "" where the date doesn't matter (tests, tools); "never" for eggs without them.
+static var twins_from := TWINS_FROM
 ## Bombs (TSBoard.charged), a blocker: from BLAST_FROM_LEVEL on every third
 ## level, about one coloured piece in ten (BLAST_SHARE), in any layer but the top one, carries
 ## a little bomb that blows up what is round it when it breaks, setting off the
@@ -554,6 +568,9 @@ static func rules_for_level(level: int) -> Dictionary:
 		rules["fog"] = FOG_COUNT[difficulty_for_level(level)]
 	if has_bugs(level):
 		rules["bugs"] = 1 if level == BUG_FROM_LEVEL else BUG_COUNT[difficulty_for_level(level)]
+	if has_twins(level):
+		rules["twins"] = true
+		rules["twin_shift"] = twin_try if twin_try >= 0 else int(TWIN_SHIFT.get(level, 0))
 	# Level 1, the walkthrough's egg: a thin shell (two layers, not three) with
 	# a 3x3 hole to open -- a few drops of practice before the critter is out,
 	# where a 2x2 hole in it went in a drop. Level 2, the sliding lesson, is
@@ -937,6 +954,12 @@ static func has_fog(level: int) -> bool:
 static func has_bugs(level: int) -> bool:
 	return not bugs_off and level >= BUG_FROM_LEVEL and (level - BUG_FROM_LEVEL) % BUG_EVERY == 0 and not (is_debut(level) or is_boss(level) \
 		or is_explosive(level) or is_fog_level(level) or is_vine_level(level) or has_fog(level))
+
+
+## Whether this level's egg has the Sleepy Twins (see TWIN_FROM_LEVEL).
+static func has_twins(level: int) -> bool:
+	return level >= TWIN_FROM_LEVEL and (level - TWIN_FROM_LEVEL) % TWIN_EVERY == 0 and TSClock.utc_date_string() >= twins_from \
+		and not (is_debut(level) or is_boss(level) or is_explosive(level) or is_fog_level(level) or is_vine_level(level) or has_fog(level) or has_bugs(level))
 
 
 ## Whether this is a fog level (see FOG_LEVEL_FROM).

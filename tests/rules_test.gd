@@ -31,6 +31,7 @@ func _ready() -> void:
 	_test_geodes()
 	_test_vines()
 	_test_bugs()
+	_test_twins()
 	_test_locks()
 	_test_prisms()
 	_test_fog()
@@ -874,6 +875,86 @@ func _test_bugs() -> void:
 				on[id] = true
 	_check("each egg gets its ladybugs, on coloured pieces showing on top", placed)
 	_check("and through 25 drops each keeps to a piece of its own", kept)
+
+
+# The Sleepy Twins: a hit wakes one for three drops; both awake, both burst.
+func _twin_board() -> TSBoard:
+	var b := _empty_board()
+	for at: Vector2i in [Vector2i(4, 4), Vector2i(14, 4)]:
+		b.twins[b._add_plate(TSBoard.TWIN, TSBoard.SHAPES[TSBoard.TWIN]["offsets"].map(func(o: Vector2i) -> Vector2i: return at + o))] = 0
+	return b
+
+
+func _test_twins() -> void:
+	var shape: Array = TSBoard.SHAPES[FLAT]["offsets"]
+	var b := _twin_board()
+	var one: int = b.twins.keys()[0]
+	var two: int = b.twins.keys()[1]
+	_flat(b, 4, 1)
+	_flat(b, 4, 2)
+	var res := b.place_and_resolve(shape, Vector2i(4, 3), FLAT)
+	_check("a match beside a sleeping twin wakes it for 3 drops, and breaks nothing of it", int(res["chain"]) == 1 and b.plate_kind.has(one) and int(b.twins[one]) == 3 and int(b.twins[two]) == 0)
+	var c := b.clone()
+	var left: Array = []
+	for k in 3:
+		c.place_and_resolve(shape, Vector2i(9, k), FLAT) if k != 2 else c.place_and_resolve([Vector2i(0, 0)], Vector2i(0, 7), TSBoard.O)
+		left.append(int(c.twins[one]))
+	_check("each drop after that it has one fewer, then it dozes off (%s)" % str(left), left == [2, 1, 0] and c.plate_kind.has(one))
+	# The other one hit on the last of the three drops.
+	var d := b.clone()
+	d.place_and_resolve([Vector2i(0, 0)], Vector2i(0, 7), TSBoard.O)
+	d.place_and_resolve([Vector2i(0, 0)], Vector2i(0, 0), TSBoard.O)
+	var near := _upright(d, 6, 4)
+	_flat(d, 14, 1)
+	_flat(d, 14, 2)
+	res = d.place_and_resolve(shape, Vector2i(14, 3), FLAT)
+	var bangs := (res["fx"] as Array).filter(func(e: Array) -> bool: return e.size() > 5 and str(e[5]) == "blast").size()
+	_check("the other hit on the third drop: both burst, and take what is beside them", d.twins.is_empty() and not d.plate_kind.has(one) and not d.plate_kind.has(two) and not d.plate_kind.has(near) and bangs == 2 and int(res["chain"]) == 2)
+	var bomb := _twin_board()
+	bomb.detonate(Vector2i(4, 4), 1)
+	_check("a bomb wakes one, but can't break it", bomb.plate_kind.has(bomb.twins.keys()[0]) and int(bomb.twins.values()[0]) == 3)
+	bomb.detonate(Vector2i(14, 4), 1)
+	_check("and a second bomb on the other bursts both", bomb.twins.is_empty() and bomb.plate_kind.is_empty())
+	var s := _twin_board()
+	var mover := _flat(s, 0, 4)
+	_check("a slide can't smash one", s.slide_preview(mover, Vector2i(1, 0)) < 0)
+	var back := TSBoard.new()
+	back.load_dict(JSON.parse_string(JSON.stringify(b.to_dict())))
+	_check("the twins survive saving and copying", back.twins == b.twins and b.clone().twins == b.twins)
+
+	# The schedule: from their season on, never where they would clash.
+	var lvl := TSLevels.TWIN_FROM_LEVEL
+	TSLevels.twins_from = "9999-01-01"
+	_check("no twins before their season starts", not TSLevels.has_twins(lvl))
+	TSLevels.twins_from = ""
+	var apart := true
+	var placed := 0
+	var wrong := 0
+	for n in range(1, 700):
+		if not TSLevels.has_twins(n):
+			continue
+		var rules := TSLevels.rules_for_level(n)
+		apart = apart and n >= lvl and not (rules.has("bugs") or rules.has("fog") or rules.has("boss_hp") or TSLevels.is_explosive(n) or TSLevels.is_debut(n) or TSLevels.is_vine_level(n) or TSLevels.is_fog_level(n))
+		if n > 260:
+			continue
+		var egg := TSBoard.new()
+		egg.generate(TSLevels.seed_for_level(n), rules)
+		egg.shape_terrain(str(rules.get("terrain", "")), TSLevels.seed_for_level(n))
+		placed += 1
+		var good := egg.twins.size() == 2
+		if good:
+			var ids := egg.twins.keys()
+			var gap := absi(posmod(egg.plate_cols[ids[0]][0].x - egg.plate_cols[ids[1]][0].x + 10, 20) - 10)
+			good = gap >= 8 and egg.shows(ids[0]) and egg.shows(ids[1]) and (egg.plate_cols[ids[0]] as Array).size() == 4
+			for col in TSBoard.COLS:
+				for row in TSBoard.ROWS:
+					good = good and not (egg.cells[col][row] as Array).slice(0, 2).has(TSBoard.HOLE)   # nothing left hollow
+		if not good:
+			wrong += 1
+			print("  twins missing or wrong on level ", n)
+	_check("twins arrive at level %d and keep clear of the other special eggs" % lvl, apart and TSLevels.has_twins(lvl))
+	_check("every one of %d eggs gets its pair, 2x2, on top and on opposite sides" % placed, wrong == 0 and placed > 20)
+	TSLevels.twins_from = TSLevels.TWINS_FROM
 
 
 # Lock & key: padlocked blockers shrug off every hit until the key piece is

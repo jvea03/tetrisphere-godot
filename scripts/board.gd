@@ -75,8 +75,10 @@ const SHAPES := [
 	# GEODE_HITS hits -- pieces broken around it, a bomb, a rock -- and on the
 	# last one cracks open and fires a rock of its own (TSBoard.geodes).
 	{"name": "Geode", "offsets": [Vector2i(0, 0), Vector2i(1, 0)]},
+	# A Sleepy Twin: a 2x2 block with a face, one of a pair (TSBoard.twins).
+	{"name": "Twin", "offsets": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]},
 ]
-const TYPE_COUNT := 13
+const TYPE_COUNT := 14
 const I_FLAT := 0
 const I_UPRIGHT := 1
 const O := 2
@@ -89,6 +91,7 @@ const WILD := 10
 const TIE := 11
 const TIE_MAX_LAYERS := 3
 const GEODE := 12
+const TWIN := 13
 const GEODE_HITS := 3
 const BOSS_EVERY := 3        # drops between the Shell Keeper's turns
 const BOSS_RAGE_EVERY := 2   # once it is down to half its health
@@ -139,6 +142,15 @@ var fog := {}             # Vector2i cell -> its cloud's number
 ## on to a piece beside its own (_crawl_bugs).
 var bugs := {}            # the bug's number -> the piece it sits on
 var _bug_from := {}       # the bug's number -> the piece it came from (it doesn't turn straight back)
+## Sleepy Twins (TSLevels.has_twins): two 2x2 blocks fast asleep on opposite sides
+## of the egg. A hit on one -- a pop beside it, a bomb, a rock, a blast -- wakes
+## it instead of breaking it, for TWIN_AWAKE drops. Wake the other in that time
+## and both burst, breaking everything within a cell of each but the layer
+## underneath (blast_area), or they would dig half the hole; left alone it dozes off again. A slide can't smash one.
+const TWIN_AWAKE := 3
+const TWIN_SLACK := 4     # how much more colour than the least a pair's place may cost (place_twins)
+var twins := {}           # blocker id -> drops it stays awake for (0: asleep)
+var _twins_hit := {}      # the twins hit during this drop: their count starts with the next
 ## Bombs (TSLevels.has_blasts): ordinary pieces with a little bomb, in any layer
 ## of their eggs. However one is broken -- a match, a bomb, a rock or another
 ## blast -- it goes off on the next beat of the chain and breaks everything
@@ -147,7 +159,7 @@ var _bug_from := {}       # the bug's number -> the piece it came from (it doesn
 ## loses its support falls and can match: one good drop can rip down through
 ## the shell. Each wave counts as a step of the chain.
 var charged := {}         # piece id -> true
-var _blasts_due: Array = []   # [cells, depth] of blast pieces broken this wave, going off next
+var _blasts_due: Array = []   # [cells, depth, layers down it reaches] of blast pieces broken this wave, going off next
 ## The Shell Keeper (TSLevels.is_boss): a boss wrapped round the egg, with
 ## `boss_hp` of `boss_max` health and glowing weak spots -- grey blockers
 ## nothing breaks. A pop beside a weak spot hits the Keeper (a bomb or rock
@@ -234,6 +246,7 @@ func generate(seed_value: int, level: Dictionary) -> void:
 	boss_rubble = int(level.get("boss_rubble", BOSS_RUBBLE))
 	_place_boss(int(level.get("boss_spots", 0)), int(level.get("boss_hp", 0)))
 	place_bugs(int(level.get("bugs", 0)), seed_value)
+	place_twins(bool(level.get("twins", false)), seed_value + int(level.get("twin_shift", 0)))
 
 	initial_blocks = count_blocks()
 	cleared_blocks = 0
@@ -267,7 +280,7 @@ func shape_terrain(terrain: String, seed_value: int, max_low := TERRAIN_MAX_LOW)
 	var lifted: Array = []
 	for id in plate_kind:
 		var kind := int(plate_kind[id])
-		if kind == BLOCKER or kind == TIE or kind == GEODE or kind == WILD or id == key_piece or vined.has(id) or has_bug(id):
+		if kind == BLOCKER or kind == TIE or kind == GEODE or kind == TWIN or kind == WILD or id == key_piece or vined.has(id) or has_bug(id):
 			continue
 		var cols: Array = plate_cols[id]
 		var inside := 0
@@ -583,6 +596,91 @@ func place_bugs(count: int, seed_value: int) -> void:
 			bugs[bugs.size()] = best
 
 
+## The Sleepy Twins: two 2x2 blocks set into the surface, as near opposite each
+## other as the egg has room for and clear of the caps. What showed there makes
+## way whole, and grey fills any of it left over. Of the places far enough
+## apart, the pair that takes the least colour: every coloured piece lost is a
+## match fewer, which made some eggs far harder. With a dice of its own, so an egg
+## is otherwise unchanged.
+func place_twins(on: bool, seed_value: int) -> void:
+	twins.clear()
+	_twins_hit.clear()
+	if not on:
+		return
+	var spots: Array = []   # [the four cells, how much colour they cost]
+	for c in COLS:
+		for r in range(1, ROWS - 2):
+			var square: Array = []
+			for o in SHAPES[TWIN]["offsets"]:
+				square.append(Vector2i(wrap_col(c + o.x), r + o.y))
+			var cost := _twin_room(square)
+			if cost >= 0:
+				spots.append([square, cost])
+	var pairs: Array = []
+	var least := 999
+	for i in spots.size():
+		for j in range(i + 1, spots.size()):
+			if absi(wrap_col(spots[i][0][0].x - spots[j][0][0].x + COLS / 2) - COLS / 2) < COLS / 2 - 2:
+				continue
+			var cost := int(spots[i][1]) + int(spots[j][1])
+			least = mini(least, cost)
+			pairs.append([cost, spots[i][0], spots[j][0]])
+	var best := pairs.filter(func(p: Array) -> bool: return int(p[0]) <= least + TWIN_SLACK)
+	if best.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("twins_%d" % seed_value)
+	for square: Array in (best[rng.randi_range(0, best.size() - 1)] as Array).slice(1):
+		var d := height(square[0].x, square[0].y) - 1
+		var left := {}
+		for v: Vector2i in square:
+			var p := top_piece(v.x, v.y)
+			if p == HOLE or depth_of(p) != d:
+				continue   # went with the last cell's piece
+			for col in plate_cols[p]:
+				if not square.has(col):
+					left[col] = true
+			_remove_plate(p)
+		twins[_add_plate(TWIN, square, d)] = 0
+		for col in left:
+			_add_plate(BLOCKER, [col], d)
+
+
+## How many coloured cells a twin set into these four cells would take away,
+## or -1 where one can't go: uneven ground, or anything but plain pieces and
+## grey there (or the key underneath).
+func _twin_room(square: Array) -> int:
+	var tall := height(square[0].x, square[0].y)
+	var ids := {}
+	for v: Vector2i in square:
+		var p := top_piece(v.x, v.y)
+		if p == HOLE or height(v.x, v.y) != tall or (cells[v.x][v.y] as Array).has(key_piece) or fog.has(v):
+			return -1
+		ids[p] = true
+	var n := 0
+	for p in ids:
+		var kind := int(plate_kind[p])
+		if kind == TIE or kind == GEODE or vined.has(p) or locked.has(p) or prisms.has(p) or charged.has(p) or boss_spots.has(p) or has_bug(p):
+			return -1
+		for col in plate_cols[p]:
+			if height(col.x, col.y) != tall:
+				return -1
+			n += 0 if kind == BLOCKER else 1
+	return n
+
+
+## After a drop, a twin that is awake and wasn't hit by it has one drop fewer
+## before it is asleep again. Returns the ids of those that dozed off.
+func _twins_tick() -> Array:
+	var dozed: Array = []
+	for id in twins:
+		if int(twins[id]) > 0 and not _twins_hit.has(id):
+			twins[id] = int(twins[id]) - 1
+			if int(twins[id]) == 0:
+				dozed.append(id)
+	return dozed
+
+
 ## Whether a ladybug sits on piece `id`.
 func has_bug(id: int) -> bool:
 	return not bugs.is_empty() and bugs.values().has(id)
@@ -743,7 +841,7 @@ func _new_weak_spot() -> int:
 ## A plain grey blocker: nothing on it (armour, a vine, a padlock, a prism, a
 ## weak spot) and nothing in it.
 func _plain_blocker(id: int) -> bool:
-	return not (armored.has(id) or vined.has(id) or locked.has(id) or prisms.has(id) or charged.has(id) or boss_spots.has(id))
+	return not (armored.has(id) or vined.has(id) or locked.has(id) or prisms.has(id) or charged.has(id) or boss_spots.has(id) or twins.has(id))
 
 
 ## Of `options` (cells), one farthest from every weak spot -- a random one of
@@ -784,7 +882,7 @@ func shatter() -> Array:
 			stack.clear()
 	plate_kind.clear()
 	plate_cols.clear()
-	for dict in [armored, ties, geodes, vined, locked, prisms, charged, boss_spots, fog, bugs, _bug_from]:
+	for dict in [armored, ties, geodes, vined, locked, prisms, charged, boss_spots, fog, bugs, _bug_from, twins]:
 		(dict as Dictionary).clear()
 	key_piece = HOLE
 	return fx
@@ -897,7 +995,7 @@ func shows(id: int) -> bool:
 ## What a blast piece that lay on `cols` in layer `depth` breaks when it goes
 ## off: every piece within one cell of it, across and along, in its own layer
 ## and the ones just above and below.
-func blast_area(cols: Array, depth: int) -> Array:
+func blast_area(cols: Array, depth: int, down := 1) -> Array:
 	var found := {}
 	for col in cols:
 		var v: Vector2i = col
@@ -905,7 +1003,7 @@ func blast_area(cols: Array, depth: int) -> Array:
 			for dr in range(-1, 2):
 				if not in_rows(v.y + dr):
 					continue
-				for dd in range(-1, 2):
+				for dd in range(-down, 2):
 					var p := _occupant(wrap_col(v.x + dc), v.y + dr, depth + dd)
 					if p != HOLE:
 						found[p] = true
@@ -991,7 +1089,7 @@ func _hit_by_pop(n: int) -> bool:
 
 ## Blockers, tie-downs and geodes: never dealt, never matched, never slid.
 static func is_obstacle(kind: int) -> bool:
-	return kind == BLOCKER or kind == TIE or kind == GEODE
+	return kind == BLOCKER or kind == TIE or kind == GEODE or kind == TWIN
 
 
 ## How many tie-downs are still standing: the critter can't escape until 0.
@@ -1233,6 +1331,7 @@ func _remove_plate(id: int) -> void:
 		bugs.erase(n)
 		_bug_from.erase(n)
 	locked.erase(id)
+	twins.erase(id)
 	prisms.erase(id)
 	charged.erase(id)
 
@@ -1494,12 +1593,28 @@ func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
 			fx.append([uv.x, uv.y, (cells[uv.x][uv.y] as Array).find(p), BLOCKER, step, "unlock"])
 		locked.clear()
 		key_piece = HOLE
+	# A twin hit wakes up ("twin_wake") and stays; with both awake, both burst.
+	for p in doomed.keys():
+		if twins.has(p):
+			doomed.erase(p)
+			twins[p] = TWIN_AWAKE
+			_twins_hit[p] = true
+			var tv: Vector2i = plate_cols[p][0]
+			fx.append([tv.x, tv.y, (cells[tv.x][tv.y] as Array).find(p), TWIN, step, "twin_wake"])
+	var bursting := {}
+	if not _twins_hit.is_empty() and twins.values().all(func(n: int) -> bool: return n > 0):
+		bursting = twins.duplicate()
+		for p in bursting:
+			doomed[p] = true
+		_twins_hit.clear()
 	for p in doomed:
 		var kind: int = plate_kind[p]
 		for col in plate_cols[p]:
 			var v: Vector2i = col
 			if prisms.has(p):   # a prism shattering, in its colour
 				fx.append([v.x, v.y, (cells[v.x][v.y] as Array).find(p), int(prisms[p]), step, "prism_break"])
+			elif bursting.has(p):
+				fx.append([v.x, v.y, (cells[v.x][v.y] as Array).find(p), kind, step, "twin_burst"])
 			else:
 				fx.append([v.x, v.y, (cells[v.x][v.y] as Array).find(p), kind, step])
 		removed += (plate_cols[p] as Array).size()
@@ -1514,8 +1629,8 @@ func _destroy(doomed: Dictionary, step: int, fx: Array) -> int:
 					if in_rows(v.y + dv.y):
 						_clear_fog(Vector2i(wrap_col(v.x + dv.x), v.y + dv.y), step, fx)
 	for p in doomed:
-		if charged.has(p):
-			_blasts_due.append([(plate_cols[p] as Array).duplicate(), depth_of(p)])
+		if charged.has(p) or bursting.has(p):
+			_blasts_due.append([(plate_cols[p] as Array).duplicate(), depth_of(p), 0 if bursting.has(p) else 1])
 		_remove_plate(p)
 	cleared_blocks += removed
 	return removed
@@ -1536,7 +1651,7 @@ func _chain(seeds: Array, fx: Array, step: int) -> Dictionary:
 		var blasts := _blasts_due.duplicate()
 		_blasts_due.clear()
 		for b in blasts:
-			for p in blast_area(b[0], int(b[1])):
+			for p in blast_area(b[0], int(b[1]), int(b[2])):
 				doomed[p] = true
 		if doomed.is_empty():
 			break
@@ -1906,6 +2021,7 @@ func slide(id: int, dir: Vector2i) -> Dictionary:
 func place_and_resolve(offsets: Array, at: Vector2i, kind: int, depth: int = -1) -> Dictionary:
 	_geode_breaks.clear()
 	_vine_cut = false
+	_twins_hit.clear()
 	if depth < 0:
 		depth = landing_depth(offsets, at)
 	var wild := kind == WILD
@@ -1923,6 +2039,7 @@ func place_and_resolve(offsets: Array, at: Vector2i, kind: int, depth: int = -1)
 	res["geode_shots"] = _geode_breaks.duplicate()   # a rock from each geode that cracked open
 	res["vine_grew"] = _grow_vines()   # a piece the vines spread onto, or HOLE
 	res["bugs_moved"] = _crawl_bugs()   # the ladybugs that crawled on
+	res["twins_dozed"] = _twins_tick()   # the Sleepy Twins that fell asleep again
 	res["boss"] = boss_turn()
 	return res
 
@@ -1944,7 +2061,7 @@ func _grow_vines() -> int:
 			for dir in DIRS:
 				var dv: Vector2i = dir
 				var p := top_piece(v.x + dv.x, v.y + dv.y)
-				if p == HOLE or vined.has(p) or locked.has(p) or ties.has(p) or geodes.has(p) or has_bug(p):
+				if p == HOLE or vined.has(p) or locked.has(p) or ties.has(p) or geodes.has(p) or twins.has(p) or has_bug(p):
 					continue
 				found[p] = true
 	if found.is_empty():
@@ -2245,6 +2362,11 @@ func to_dict() -> Dictionary:
 		for n in bugs:
 			on[str(n)] = int(bugs[n])
 		out["bugs"] = on
+	if not twins.is_empty():
+		var awake := {}
+		for id in twins:
+			awake[str(id)] = int(twins[id])
+		out["twins"] = awake
 	if not locked.is_empty():
 		out["locks"] = locked.keys()
 	if key_piece != HOLE:
@@ -2326,6 +2448,12 @@ func load_dict(data: Dictionary) -> void:
 	for n in on_pieces:
 		if plate_kind.has(int(on_pieces[n])):
 			bugs[int(n)] = int(on_pieces[n])
+	twins.clear()
+	_twins_hit.clear()
+	var awake: Dictionary = data.get("twins", {})
+	for id in awake:
+		if plate_kind.has(int(id)):
+			twins[int(id)] = int(awake[id])
 	for id in data.get("locks", []):
 		if plate_kind.has(int(id)):
 			locked[int(id)] = true
@@ -2370,6 +2498,7 @@ func clone() -> TSBoard:
 	b.vined = vined.duplicate()
 	b.vine_clock = vine_clock
 	b.bugs = bugs.duplicate()
+	b.twins = twins.duplicate()
 	b._bug_from = _bug_from.duplicate()
 	b.locked = locked.duplicate()
 	b.key_piece = key_piece

@@ -1402,6 +1402,8 @@ func _drop() -> void:
 		var grew := int(res.get("vine_grew", TSBoard.HOLE))
 		if grew != TSBoard.HOLE:
 			_vines_spread(grew)
+		if not (res.get("twins_dozed", []) as Array).is_empty():
+			TSSfx.play("yawn")   # a twin nodding off again
 		var act: Dictionary = res.get("boss", {})
 		if not act.is_empty():
 			_boss_acted(act)
@@ -5009,6 +5011,8 @@ func _maybe_start_tutorials() -> void:
 		_start_vine_tutorial()
 	elif not board.bugs.is_empty() and not TSProfile.bug_tutorial_seen:
 		_start_blocker_card(board.bugs.values()[0], func() -> void: TSProfile.bug_tutorial_seen = true, "A ladybug! It guards its piece, then crawls to another after every drop. Match right next to it to shoo it away!")
+	elif not board.twins.is_empty() and not TSProfile.twin_tutorial_seen:
+		_start_blocker_card(board.twins.keys()[0], func() -> void: TSProfile.twin_tutorial_seen = true, "Sleepy twins! The other one is on the far side. Match next to one to wake it, then wake the other within %d drops, and both burst!" % TSBoard.TWIN_AWAKE)
 	elif not board.locked.is_empty() and not TSProfile.lock_tutorial_seen:
 		_start_lock_tutorial()
 	elif not board.prisms.is_empty() and not TSProfile.prism_tutorial_seen:
@@ -5910,7 +5914,7 @@ func _clear_sky() -> void:
 func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total: int, event: String) -> void:
 	if not is_inside_tree() or _fx == null:
 		return
-	var stone := kind == TSBoard.BLOCKER or kind == TSBoard.GEODE
+	var stone := kind == TSBoard.BLOCKER or kind == TSBoard.GEODE or kind == TSBoard.TWIN
 	var seen := outward.dot((_camera.global_position - at).normalized()) > 0.05
 	var p := _camera.unproject_position(at)
 	var colour: Color = TSBoardView.ARMOR_COLOR if event == "armor" else TSBoardView.TYPE_COLORS[kind]
@@ -5935,6 +5939,12 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 	elif event == "vine":
 		sound = "snip"
 		colour = TSBoardView.VINE_LEAF
+	elif event == "twin_wake":
+		sound = "wake"
+		colour = TSBoardView.TWIN_GOLD
+	elif event == "twin_burst":
+		sound = "shatter"
+		colour = TSBoardView.TWIN_CREAM
 	elif event == "bug":
 		sound = "flutter"
 		colour = TSBoardView.BUG_RED
@@ -5983,6 +5993,9 @@ func _on_tile_popped(at: Vector3, outward: Vector3, kind: int, step: int, total:
 				_fx.burst(p, [TSBoardView.VINE_LEAF, TSBoardView.VINE_GREEN], 6, 300.0, 0.7, 7.0, 500.0)
 			"flutter": # the ladybug taking off
 				_fx.burst(p, [TSBoardView.BUG_RED, Color.WHITE], 5, 260.0, 0.45, 6.0, 200.0)
+			"wake":    # a twin's eyes popping open
+				_fx.burst(p, [TSBoardView.TWIN_GOLD, Color.WHITE], 6, 280.0, 0.45, 8.0, 0.0, true)
+				_fx.ring(p, Color(TSBoardView.TWIN_GOLD, 0.9), 10.0, 90.0, 0.35)
 			"clink":   # a glint off the padlock
 				_fx.burst(p, [TSBoardView.LOCK_GOLD, Color.WHITE], 3, 220.0, 0.3, 6.0, 0.0, true)
 			"prism":   # a glint off the crystal

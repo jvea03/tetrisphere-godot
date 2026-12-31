@@ -379,6 +379,36 @@ func _initialize() -> void:
 			print("BUGS %3d %s  without %3d%%  with %3d%%" % [lvl, "BIHXE"[TSLevels.difficulty_for_level(lvl)], roundi(100.0 * without), roundi(100.0 * _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl)))])
 		quit()
 		return
+	# `-- twins 56,64 100`: the same for the Sleepy Twins (TSLevels.has_twins).
+	if args.size() >= 2 and args[0] == "twins":
+		var n := int(args[2]) if args.size() > 2 else 60
+		TSLevels.twins_from = ""
+		for lvl in _ints(args[1]):
+			TSLevels.twins_from = ""
+			if not TSLevels.has_twins(lvl):
+				continue
+			var with := _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl))
+			TSLevels.twins_from = "never"
+			print("TWINS %3d %s  without %3d%%  with %3d%%" % [lvl, "BIHXE"[TSLevels.difficulty_for_level(lvl)], roundi(100.0 * _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl))), roundi(100.0 * with)])
+		quit()
+		return
+	# `-- twinpick 56,64 40`: the win rate without the twins, then with them in
+	# each of five places, for picking TSLevels.TWIN_SHIFT.
+	if args.size() >= 2 and args[0] == "twinpick":
+		var n := int(args[2]) if args.size() > 2 else 40
+		for lvl in _ints(args[1]):
+			TSLevels.twins_from = ""
+			if not TSLevels.has_twins(lvl):
+				continue
+			var rates: Array = []
+			for k in 5:
+				TSLevels.twin_try = k
+				rates.append(roundi(100.0 * _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl))))
+			TSLevels.twin_try = -1
+			TSLevels.twins_from = "never"
+			print("PICK %d %d %s" % [lvl, roundi(100.0 * _level(lvl, CASUAL, n, TSLevels.piece_budget(lvl))), " ".join(rates)])
+		quit()
+		return
 	# `-- ramp 8`: the slow ramp past level 50 (TSLevels.ramp_step) -- for every
 	# other step, one full loop of tiers at that step, each level played 8 times
 	# by both bots, as average win rates per tier.
@@ -580,6 +610,11 @@ func _best_move(board: TSBoard, type_id: int, rng: RandomNumberGenerator, candid
 		# ...cuts the vines before they spread...
 		s += (board.vined.size() - probe.vined.size()) * 50
 		s += (board.bugs.size() - probe.bugs.size()) * 20   # shoos a ladybug if it can
+		# ...wakes a twin, and all the more the second one in time...
+		if not board.twins.is_empty():
+			s += 60 if probe.twins.is_empty() else 0
+			for id in probe.twins:
+				s += 15 if int(probe.twins[id]) > 0 and int(board.twins.get(id, 0)) == 0 else 0
 		if int(res.get("vine_grew", TSBoard.HOLE)) != TSBoard.HOLE:
 			s -= 40
 		# ...hits the Shell Keeper wherever it can (its weak spots)...

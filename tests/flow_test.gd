@@ -335,6 +335,15 @@ func _run() -> void:
 	_check("level %d has a ladybug, drawn on its piece, and opens its card" % TSLevels.BUG_FROM_LEVEL, board.bugs.size() == 1 and view._bugs.size() == 1 and _tutorial.visible)
 	_tutorial._finish()
 	_check("and it is marked seen", TSProfile.bug_tutorial_seen)
+	TSProfile.twin_tutorial_seen = false
+	TSLevels.twins_from = ""
+	_start_level(TSLevels.TWIN_FROM_LEVEL)
+	for _i in 4:
+		await get_tree().process_frame
+	_check("level %d has the Sleepy Twins, faces and all, and opens their card" % TSLevels.TWIN_FROM_LEVEL, board.twins.size() == 2 and view._twins.size() == 2 and _tutorial.visible)
+	_tutorial._finish()
+	_check("and it is marked seen", TSProfile.twin_tutorial_seen)
+	TSLevels.twins_from = TSLevels.TWINS_FROM
 	TSProfile.lock_tutorial_seen = false
 	_start_level(TSLevels.LOCK_FROM_LEVEL)
 	for _i in 4:

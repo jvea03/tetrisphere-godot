@@ -219,7 +219,7 @@ static func play(name: String, pitch: float = 1.0) -> void:
 ## start (SceneFlow calls this), while the splash and loading screen show.
 const WARM := ["click", "drop", "pop", "pop1", "pop2", "match", "chain", "aim", "crack", "shimmer",
 	"miss", "tink", "clink", "win", "shatter", "popper", "magic", "whoosh", "windup", "ding", "tick",
-	"coin", "rainbow", "clang", "knock", "snap", "snip", "sprout", "flutter", "unlock", "prism", "puff",
+	"coin", "rainbow", "clang", "knock", "snap", "snip", "sprout", "flutter", "wake", "yawn", "unlock", "prism", "puff",
 	"rock_launch", "rock_fly", "rock_hit", "bomb", "lose", "heartbreak", "groan", "revive", "upgrade", "dance"]
 static var _warmed := 0
 static func warm_next() -> void:
@@ -293,6 +293,10 @@ static func _stream(name: String) -> AudioStreamWAV:
 				_streams[name] = _shatter()
 			"snip":
 				_streams[name] = _snip()
+			"wake":
+				_streams[name] = _slide_tone(420.0, 900.0, 0.24)
+			"yawn":
+				_streams[name] = _slide_tone(460.0, 210.0, 0.6)
 			"flutter":
 				_streams[name] = _flutter()
 			"sprout":
@@ -914,6 +918,20 @@ static func _snip() -> AudioStreamWAV:
 				snips += hiss * exp(-ts * 160.0) + sin(TAU * 3100.0 * ts) * exp(-ts * 120.0) * 0.3
 		var rustle := slow * exp(-maxf(t - 0.08, 0.0) * 14.0) * (1.0 if t > 0.06 else 0.0) * (0.6 + 0.4 * sin(TAU * 31.0 * t))
 		samples[i] = (snips * 0.5 + rustle * 0.9) * minf(t / 0.0008, 1.0) * 0.72
+	return _make_stream(samples)
+
+
+## A soft voice sliding from one pitch to another: a twin waking with a "hup?",
+## or nodding off with a yawn.
+static func _slide_tone(from: float, to: float, seconds: float) -> AudioStreamWAV:
+	var n := int(SAMPLE_RATE * seconds)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var phase := 0.0
+	for i in range(n):
+		var t := float(i) / float(n)
+		phase += TAU * lerpf(from, to, smoothstep(0.0, 1.0, t)) / SAMPLE_RATE
+		samples[i] = (sin(phase) + 0.3 * sin(phase * 2.0) + 0.12 * sin(phase * 3.0)) * minf(t / 0.12, 1.0) * pow(1.0 - t, 0.8) * 0.3
 	return _make_stream(samples)
 
 
