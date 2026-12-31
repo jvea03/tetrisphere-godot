@@ -31,5 +31,5 @@
   },
   "arrival": ["trees", "leaves", "fireworks"],
   "music": "default",
-  "teams": {}
+  "teams": {"red": "Team Firework", "green": "Team Party"}
 }

@@ -1,9 +1,9 @@
 class_name TSSnowball
 extends RefCounted
 
-## The Snowball Fight: a weekday team event in the Christmas season. Every
-## week (Monday to Friday, local time) while the Christmas Battle Pass season
-## runs, the player joins Team Gingerbread (id "red") or Team Snowman
+## The Snowball Fight: a weekday team event in the Christmas season, and in New
+## Year's, dressed as the Confetti Clash (LOOKS). Every week (Monday to Friday,
+## local time) while such a Battle Pass season runs, the player joins Team Gingerbread (id "red") or Team Snowman
 ## ("green"); every piece they pop in a level throws a snowball for their team.
 ## The two teams' totals race on a tug-of-war bar. The player's own throws pay
 ## milestone prizes along the way, and when Friday ends everyone who threw at
@@ -88,6 +88,100 @@ static func from_save(data: Dictionary) -> void:
 	held_week = int(data.get("held_week", -1))
 
 
+# -- the season's look -------------------------------------------------------------
+# The same event in each season that has one: Christmas's Snowball Fight and New
+# Year's Confetti Clash. Only the words, colours, critters and scene change; the
+# teams' ids ("red" on the left, "green" on the right), boards and prizes don't.
+const LOOKS := {
+	"snow": {
+		"title": "Snowball Fight", "icon": "snowball", "teams": TEAM_NAMES, "colors": TEAM_COLORS,
+		"critters": {"red": "Ginger", "green": "Snowman"},
+		"next": "The next Snowball Fight starts on Monday. Pop pieces Monday to Friday to throw snowballs for your team!",
+		"last": "That was the last Snowball Fight of the season. Thanks for playing!",
+		"how": "How to earn snowballs",
+		"how_play": "Play any level: every piece you pop throws 1 snowball for your team.",
+		"how_giant": "Giant Snowball: mash the Giant Snowball button for %d-%d snowballs, once every %d hours.",
+		"giant": "Giant Snowball",
+		"giant_landed": "Giant Snowball! +%d snowballs for %s",
+		"giant_ready": "Tap, then mash as fast as you can for %d seconds: %d-%d snowballs.",
+		"giant_wait": "Rolling a new one. You can throw a Giant Snowball every %d hours.",
+		"top": "Who's thrown the most snowballs for each team this week. Each team's top 3 win coins when it ends!",
+		"yours": "Your snowballs",
+		"join": "Throw %d snowballs by Friday night to join in.",
+		"won": "%s won the Snowball Fight!",
+		"behind": "Your team is behind -- throw more snowballs!",
+		"prize": "Snowball Fight Top Throwers", "count": "%s snowballs",
+	},
+	"party": {
+		"title": "Confetti Clash", "icon": "confetti_ball",
+		"teams": {"red": "Team Firework", "green": "Team Party"},
+		"colors": {"red": Color(0.56, 0.56, 1.0), "green": Color(1.0, 0.54, 0.76)},
+		"critters": {"red": "Firework", "green": "Party"},
+		"next": "The next Confetti Clash starts on Monday. Pop pieces Monday to Friday to throw confetti balls for your team!",
+		"last": "That was the last Confetti Clash of the season. Thanks for playing!",
+		"how": "How to earn confetti balls",
+		"how_play": "Play any level: every piece you pop throws 1 confetti ball for your team.",
+		"how_giant": "Giant Confetti Ball: mash the Giant Confetti Ball button for %d-%d confetti balls, once every %d hours.",
+		"giant": "Giant Confetti Ball",
+		"giant_landed": "Giant Confetti Ball! +%d confetti balls for %s",
+		"giant_ready": "Tap, then mash as fast as you can for %d seconds: %d-%d confetti balls.",
+		"giant_wait": "Stuffing a new one. You can throw a Giant Confetti Ball every %d hours.",
+		"top": "Who's thrown the most confetti balls for each team this week. Each team's top 3 win coins when it ends!",
+		"yours": "Your confetti balls",
+		"join": "Throw %d confetti balls by Friday night to join in.",
+		"won": "%s won the Confetti Clash!",
+		"behind": "Your team is behind -- throw more confetti balls!",
+		"prize": "Confetti Clash Top Throwers", "count": "%s confetti balls",
+	},
+}
+
+
+## The look a season's theme gives the event; "" for a season without one.
+static func look_for(theme: String) -> String:
+	if TSSeasons.wants_sleigh(theme):
+		return "snow"
+	return "party" if TSSeasons.wants_fireworks(theme) else ""
+
+
+## The look now: this season's, or, once it's over, that of the result waiting.
+static func look() -> String:
+	var now := look_for(TSProfile.season_theme())
+	return now if now != "" else str(result.get("look", "snow"))
+
+
+## The look of the fight in week `w`: its Friday's season's (a fight runs only
+## in a season that lasts to its Friday).
+static func look_of_week(w: int) -> String:
+	var friday := (w * 7 - 3 + LENGTH_DAYS - 1) * 86400 + 43200
+	var l := look_for(str(TSProfile.season_rewards(TSProfile.battle_pass_season_number(friday)).get("theme", "")))
+	return l if l != "" else "snow"
+
+
+static func words(key: String, l := "") -> String:
+	return str(LOOKS[_known(l)][key])
+
+
+static func team_name(t: String, l := "") -> String:
+	return str(LOOKS[_known(l)]["teams"].get(t, "your team"))
+
+
+static func team_color(t: String, l := "") -> Color:
+	return LOOKS[_known(l)]["colors"][t]
+
+
+## The critter (its index) that fights for a team.
+static func team_critter(t: String, l := "") -> int:
+	var key := str(LOOKS[_known(l)]["critters"][t])
+	for i in TSProfile.CRITTERS.size():
+		if TSProfile.critter_key(i) == key:
+			return i
+	return 0
+
+
+static func _known(l: String) -> String:
+	return l if LOOKS.has(l) else look()
+
+
 # -- the calendar ------------------------------------------------------------------
 
 static func _day() -> int:
@@ -104,19 +198,20 @@ static func _week_now() -> int:
 	return (_day() + 3) / 7
 
 
-## Whether a fight is on now: Monday to Friday in the Christmas season.
+## Whether a fight is on now: Monday to Friday in a season that has one.
 static func is_live() -> bool:
 	if force_live:
 		return true
-	return TSNav.features_unlocked() and TSSeasons.wants_sleigh(TSProfile.season_theme()) and _weekday() < LENGTH_DAYS \
+	return TSNav.features_unlocked() and look_for(TSProfile.season_theme()) != "" and _weekday() < LENGTH_DAYS \
 		and _season_lasts_to_friday(0)
 
 
-## Whether the Christmas season is still on the Friday of the week `weeks`
+## Whether this season (its look) is still on the Friday of the week `weeks`
 ## from this one: a fight gets all five days or doesn't start.
 static func _season_lasts_to_friday(weeks: int) -> bool:
 	var friday := TSClock.now() + (weeks * 7 + LENGTH_DAYS - 1 - _weekday()) * 86400
-	return TSSeasons.wants_sleigh(str(TSProfile.season_rewards(TSProfile.battle_pass_season_number(int(friday))).get("theme", "")))
+	var then := look_for(str(TSProfile.season_rewards(TSProfile.battle_pass_season_number(int(friday))).get("theme", "")))
+	return then != "" and then == look_for(TSProfile.season_theme())
 
 
 ## Whether another fight starts next Monday.
@@ -403,7 +498,7 @@ static func _pay(m: Dictionary) -> String:
 		return "+%d bomb%s" % [int(m["bombs"]), "" if int(m["bombs"]) == 1 else "s"]
 	var coins := TSProfile.boost_earned_coins(int(m["coins"]))
 	TSProfile.coin_count += coins
-	TSProfile.note_coins("Snowball Fight", coins)
+	TSProfile.note_coins(words("title"), coins)
 	return "+%s coins" % TSProfile.fmt_coins(coins)
 
 
@@ -411,6 +506,7 @@ static func _pay(m: Dictionary) -> String:
 ## if they threw enough, and any milestones they left unclaimed. Paid now;
 ## `result` keeps it to show.
 static func _settle() -> void:
+	var was := look_of_week(week)
 	var mine := team_total(team)
 	var theirs := team_total(rival())
 	var won := mine >= theirs
@@ -425,17 +521,17 @@ static func _settle() -> void:
 	if coins > 0:
 		coins = TSProfile.boost_earned_coins(coins)
 		TSProfile.coin_count += coins
-		TSProfile.note_coins("Snowball Fight", coins)
+		TSProfile.note_coins(words("title", was), coins)
 	if bombs > 0:
 		TSProfile.add_boosters("bomb", bombs)
-	result = {"team": team, "won": won, "coins": coins, "bombs": bombs, "mine": mine, "theirs": theirs, "thrown": thrown}
+	result = {"team": team, "won": won, "coins": coins, "bombs": bombs, "mine": mine, "theirs": theirs, "thrown": thrown, "look": was}
 	# Top Throwers: the team's board is placed online like the other boards,
 	# and a top-3 place pays TOP_COINS (only if the row was written online).
 	var joined := board(team)
 	if not TSProfile.boards_joined.has(joined):
 		joined = Online.board_id("snowball", "W%d_%s" % [week, team])   # a weekend fight, from the version before
 	if thrown > 0 and TSProfile.boards_joined.has(joined):
-		TSProfile.pending_board_results.append({"period": "snowball", "board": joined, "stars": thrown, "team": team})
+		TSProfile.pending_board_results.append({"period": "snowball", "board": joined, "stars": thrown, "team": team, "look": was})
 	week = -1
 	team = ""
 	thrown = 0

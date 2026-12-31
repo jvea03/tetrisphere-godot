@@ -643,7 +643,7 @@ func _build_side_tiles() -> void:
 	pass_dot = TSUI.dot(pass_btn)
 	hunt_btn = _side_tile("hunt", func(): SceneFlow.go("res://scenes/hunt.tscn"))
 	hunt_dot = TSUI.dot(hunt_btn)
-	snowball_btn = _side_tile("snowball", func(): SceneFlow.go("res://scenes/snowball.tscn"))
+	snowball_btn = _side_tile(TSSnowball.words("icon"), func(): SceneFlow.go("res://scenes/snowball.tscn"))
 	snowball_dot = TSUI.dot(snowball_btn)
 	fireworks_btn = _side_tile("fireworks", func(): SceneFlow.go(SceneFlow.FIREWORKS))
 	TSUI.dot(fireworks_btn).visible = true

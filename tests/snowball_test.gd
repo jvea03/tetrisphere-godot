@@ -36,10 +36,44 @@ func _noon(date: String) -> void:
 
 ## Fights run Monday to Friday while the season lasts to that Friday, settle
 ## at the weekend, and weekend stars count double.
+func _test_looks() -> void:
+	var clock := TSClock.offset
+	TSSnowball.week = -1
+	TSSnowball.result = {}
+	_noon("2026-12-09")
+	_check("Christmas has the Snowball Fight", TSSnowball.look() == "snow" and TSSnowball.words("title") == "Snowball Fight" and TSSnowball.team_name("red") == "Team Gingerbread")
+	_noon("2027-01-26")
+	_check("no next one after New Year's", not TSSnowball.another_next_week())
+	_noon("2027-01-06")
+	_check("New Year has the Confetti Clash", TSSnowball.look() == "party" and TSSnowball.words("title") == "Confetti Clash" and TSSnowball.team_name("green") == "Team Party")
+	for l: String in TSSnowball.LOOKS:
+		_check("%s has every word, and its own critters" % l, TSSnowball.LOOKS[l].keys() == TSSnowball.LOOKS["snow"].keys()
+			and TSProfile.critter_key(TSSnowball.team_critter("red", l)) == TSSnowball.LOOKS[l]["critters"]["red"] and TSProfile.critter_key(TSSnowball.team_critter("green", l)) == TSSnowball.LOOKS[l]["critters"]["green"])
+	# A Confetti Clash settles as one, and a Christmas fight still open settles as a Snowball Fight.
+	TSSnowball.roll()
+	TSSnowball.thrown = 200
+	_noon("2027-01-09")
+	TSSnowball.roll()
+	_check("a New Year fight's result says so", str(TSSnowball.result.get("look", "")) == "party")
+	TSSnowball.result = {}
+	_noon("2026-12-23")
+	TSSnowball.roll()
+	TSSnowball.thrown = 200
+	_noon("2027-01-06")
+	TSSnowball.roll()
+	_check("Christmas's last fight, settled in January, is still the Snowball Fight", str(TSSnowball.result.get("look", "")) == "snow")
+	_check("and the new week's is joined", TSSnowball.week == TSSnowball._week_now() and TSSnowball.thrown == 0)
+	TSSnowball.week = -1
+	TSSnowball.result = {}
+	TSClock.offset = clock
+
+
 func _test_week() -> void:
 	for day: Array in [["2026-12-09", true, "Wednesday"], ["2026-12-11", true, "Friday"], ["2026-12-12", false, "Saturday"],
 			["2026-12-13", false, "Sunday"], ["2026-12-14", true, "Monday"], ["2026-12-25", true, "Christmas Friday"],
-			["2026-12-28", false, "Monday of the week the season ends"]]:
+			["2026-12-28", false, "Monday of the week the season ends"],
+			["2027-01-04", true, "New Year Monday"], ["2027-01-09", false, "New Year Saturday"], ["2027-01-22", true, "the last New Year Friday"],
+			["2027-01-25", false, "Monday of the week New Year's season ends"], ["2027-02-03", false, "a season without one"]]:
 		_noon(day[0])
 		_check("%s %s: fight %s" % [day[2], day[0], "on" if day[1] else "off"], TSSnowball.is_live() == day[1])
 	_noon("2026-12-12")
@@ -177,6 +211,7 @@ func _ready() -> void:
 	set_process(false)
 	_hold(WEDNESDAY)
 	_test_week()
+	_test_looks()
 	_test_balance()
 	_test_totals()
 	set_process(true)

@@ -82,9 +82,9 @@ Every event carries `custom_01` = `free` / `payer` / `noads`, to split any chart
 who sees ads. Keep `PRICE_CENTS` in step with the store prices. The No Ads pass
 stays 499 in that table: `price_cents()` reads `TSProfile.no_ads_price_cents()`
 instead ($4.99 until 6 Dec 2026 00:00 UTC, then $7.99). The consoles hold the
-real price; this number is only what the purchase event reports. Google Play was
-raised on 30 Dec 2026 and the App Store not yet, so No Ads revenue in
-GameAnalytics is too high from 6 Dec until each store's change.
+real price; this number is only what the purchase event reports. Both stores
+were only raised on 30 Dec 2026, so No Ads revenue in GameAnalytics is too high
+from 6 to 30 Dec.
 
 ## Native ad events
 

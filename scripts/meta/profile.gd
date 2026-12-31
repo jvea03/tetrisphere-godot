@@ -3036,9 +3036,11 @@ static func _settle_board_result(r: Dictionary, place: int) -> void:
 	if period == "snowball":   # a Snowball Fight team's Top Throwers
 		if place > 0 and place <= TSSnowball.TOP_COINS.size():
 			var won: int = boost_earned_coins(TSSnowball.TOP_COINS[place - 1])
-			var team_name: String = TSSnowball.TEAM_NAMES.get(str(r.get("team", "")), "your team")
-			_queue_board_prize("Snowball Fight Top Throwers", place, "%s snowballs" % fmt_coins(int(r["stars"])), won)
-			_append_leaderboard_message("Snowball Fight: #%d thrower for %s (%s snowballs)! Collect +%s coins on Home." % [place, team_name, fmt_coins(int(r["stars"])), fmt_coins(won)])
+			var look := str(r.get("look", "snow"))   # a row queued before the Confetti Clash is a Snowball Fight
+			var team_name := TSSnowball.team_name(str(r.get("team", "")), look)
+			var count := TSSnowball.words("count", look) % fmt_coins(int(r["stars"]))
+			_queue_board_prize(TSSnowball.words("prize", look), place, count, won)
+			_append_leaderboard_message("%s: #%d thrower for %s (%s)! Collect +%s coins on Home." % [TSSnowball.words("title", look), place, team_name, count, fmt_coins(won)])
 		save()
 		return
 	var table: Array = LEADERBOARD_DAILY_COIN_REWARDS if period == "daily" else (LEADERBOARD_WEEKLY_COIN_REWARDS if period == "weekly" else LEADERBOARD_SEASON_COIN_REWARDS)

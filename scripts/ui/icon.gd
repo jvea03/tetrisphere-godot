@@ -177,6 +177,7 @@ func _draw() -> void:
 		"pass": _draw_pass()
 		"hunt": _draw_hunt()
 		"snowball": _draw_snowball()
+		"confetti_ball": _draw_confetti_ball()
 		"fireworks": _draw_rocket()
 		"materials": _draw_materials()
 		"fuel": _draw_fuel()
@@ -983,6 +984,20 @@ func _draw_snowball() -> void:
 	for p in [Vector2(0.86, 0.22), Vector2(0.78, 0.1), Vector2(0.92, 0.38)]:
 		_circle(p, 0.04, Color(0.8, 0.9, 1.0))
 
+
+# The Confetti Clash: a ball stuck all over with scraps of coloured paper, a few
+# of them flying off it.
+func _draw_confetti_ball() -> void:
+	_circle(Vector2(0.46, 0.56), 0.34, _col(Color(1.0, 0.95, 0.86)))
+	var paper := [Color(1.0, 0.78, 0.24), Color(1.0, 0.46, 0.68), Color(0.36, 0.72, 1.0), Color(0.44, 0.82, 0.56), Color(0.68, 0.52, 1.0)]
+	for i in 9:
+		var a := float(i) * 2.4 + 0.3
+		var at := Vector2(0.46, 0.56) + Vector2.from_angle(a) * 0.25 * sqrt(float(i) / 8.0)
+		var d := Vector2.from_angle(a * 1.7) * 0.05
+		_line([at - d, at + d], paper[i % paper.size()], 1.5)
+	for p: Array in [[Vector2(0.86, 0.24), 0.6, 0], [Vector2(0.72, 0.1), 2.0, 2], [Vector2(0.92, 0.44), 1.3, 1]]:
+		var d := Vector2.from_angle(p[1]) * 0.05
+		_line([p[0] - d, p[0] + d], paper[p[2]], 1.5)
 
 # The Fireworks Show: a fat little rocket on its stick, going up in sparks.
 func _draw_rocket() -> void:

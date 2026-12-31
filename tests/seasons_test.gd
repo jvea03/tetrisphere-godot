@@ -182,7 +182,7 @@ func _test_looks() -> void:
 		elif got["banner"] != "res://icons/battle_pass_banner_%s.png" % theme:
 			ok = false
 			why = "season %d banner %s" % [n, str(got["banner"])]
-		elif (got["teams"] as Dictionary) != (TSSnowball.TEAM_NAMES if theme == "christmas" else {}):
+		elif (got["teams"] as Dictionary) != TSSnowball.LOOKS.get(TSSnowball.look_for(theme), {}).get("teams", {}):
 			ok = false
 			why = "season %d teams %s" % [n, str(got["teams"])]
 		elif TSProfile.critter_key(int(got["rewards"]["paid_critters"][1])) != _paid_name(theme):

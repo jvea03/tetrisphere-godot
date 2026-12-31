@@ -8,8 +8,17 @@ extends TSScreen
 ## at each milestone (claimed here), the team prize, and PLAY. Under the
 ## score, the Giant Snowball (mash it every six hours); the info button says
 ## how snowballs are earned. A finished fight's result is shown first, once.
+##
+## In New Year's season it's the Confetti Clash (TSSnowball.LOOKS): Firework
+## Flicks and Party Pennies behind walls of presents, throwing confetti balls
+## under fireworks and falling confetti.
 
 const FROST := Color(0.88, 0.94, 1.0)
+const PARTY_FROST := Color(0.93, 0.89, 1.0)
+const CONFETTI := [Color(1.0, 0.8, 0.28), Color(1.0, 0.5, 0.7), Color(0.4, 0.76, 1.0), Color(0.5, 0.86, 0.6), Color(0.7, 0.55, 1.0)]
+
+var _look := "snow"      # the event's dress this season (TSSnowball.LOOKS)
+var _frost := FROST      # and its pale card colour
 
 var _field: SnowBattle
 var _blast_btn: Button
@@ -42,14 +51,17 @@ var _tick := 0.0
 func build() -> void:
 	TSProfile.ensure_loaded()
 	TSSnowball.roll()
+	_look = TSSnowball.look()
+	_frost = PARTY_FROST if _look == "party" else FROST
 	_build_how()
 	# Winter over the paper: an icy tint and snow drifting down behind the cards.
 	var fall := Snowfall.new()
+	fall.party = _look == "party"
 	fall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fall.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fall)
 	move_child(fall, 1)
-	add_header("Snowball Fight", true, true, func(): TSUI.reveal(_how["root"], _how["panel"]))
+	add_header(TSSnowball.words("title", _look), true, true, func(): TSUI.reveal(_how["root"], _how["panel"]))
 	var list := TSUI.vbox(14)
 	var battle_scroll := TSUI.scroll(list)
 	if TSSnowball.is_live():
@@ -85,8 +97,7 @@ func build() -> void:
 		list.add_child(_play_button())
 	else:
 		var card := TSUI.card(TSUI.CARD, 26, 18, 4)
-		var next := "The next Snowball Fight starts on Monday. Pop pieces Monday to Friday to throw snowballs for your team!" \
-			if TSSnowball.another_next_week() else "That was the last Snowball Fight of the season. Thanks for playing!"
+		var next := TSSnowball.words("next" if TSSnowball.another_next_week() else "last", _look)
 		card.add_child(TSUI.wrap(TSUI.label(next, 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER)))
 		list.add_child(card)
 	list.add_child(TSUI.spacer(10))
@@ -113,15 +124,16 @@ func _process(delta: float) -> void:
 
 ## The battle: an animated scene, with which team the player's on over it.
 func _battle_card() -> Control:
-	var card := TSUI.card(FROST, 28, 0, 4)
+	var card := TSUI.card(_frost, 28, 0, 4)
 	var field := SnowBattle.new()
+	field.dress(_look)
 	field.custom_minimum_size = Vector2(0, 320)
 	field.mine = TSSnowball.team
 	field.giant_landed.connect(_on_giant_landed)
 	_field = field
 	card.add_child(field)
 	if TSSnowball.is_live():
-		var pill := TSUI.pill("You're on %s!" % TSSnowball.TEAM_NAMES[TSSnowball.team], TSSnowball.TEAM_COLORS[TSSnowball.team], 22, Color.WHITE)
+		var pill := TSUI.pill("You're on %s!" % TSSnowball.team_name(TSSnowball.team, _look), TSSnowball.team_color(TSSnowball.team, _look), 22, Color.WHITE)
 		(pill.get_meta("label") as Label).add_theme_color_override("font_outline_color", TSUI.INK)
 		(pill.get_meta("label") as Label).add_theme_constant_override("outline_size", 6)
 		pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -138,10 +150,10 @@ func _battle_card() -> Control:
 func _build_how() -> void:
 	_how = TSUI.dialog(self, 580)
 	var v: VBoxContainer = _how["box"]
-	v.add_child(TSUI.title("How to earn snowballs", 34))
+	v.add_child(TSUI.title(TSSnowball.words("how", _look), 34))
 	for row: Array in [
-		["egg", "Play any level: every piece you pop throws 1 snowball for your team."],
-		["snowball", "Giant Snowball: mash the Giant Snowball button for %d-%d snowballs, once every %d hours." % [TSSnowball.BLAST_MIN, TSSnowball.BLAST_MAX, TSSnowball.BLAST_COOLDOWN / 3600]],
+		["egg", TSSnowball.words("how_play", _look)],
+		[TSSnowball.words("icon", _look), TSSnowball.words("how_giant", _look) % [TSSnowball.BLAST_MIN, TSSnowball.BLAST_MAX, TSSnowball.BLAST_COOLDOWN / 3600]],
 		["chest", "Throw enough for the prizes below, and %d by Friday night to share the team prize." % TSSnowball.MIN_TO_PLACE],
 	]:
 		var h := TSUI.hbox(12)
@@ -157,15 +169,15 @@ func _build_how() -> void:
 
 ## The Giant Snowball: tap to start, mash for a few seconds, and it flies.
 func _blast_card() -> Control:
-	var card := TSUI.card(Color(0.9, 0.96, 1.0), 28, 16, 4)
+	var card := TSUI.card(_frost.lerp(Color.WHITE, 0.2), 28, 16, 4)
 	var v := TSUI.vbox(10)
 	card.add_child(v)
 	var head := TSUI.hbox(10)
-	head.add_child(TSIcon.make("snowball", 64))
+	head.add_child(TSIcon.make(TSSnowball.words("icon", _look), 64))
 	var hv := TSUI.vbox(0)
 	TSUI.expand(hv)
 	hv.alignment = BoxContainer.ALIGNMENT_CENTER
-	hv.add_child(TSUI.label("Giant Snowball", 28))
+	hv.add_child(TSUI.label(TSSnowball.words("giant", _look), 28))
 	_blast_note = TSUI.wrap(TSUI.label("", 18, TSUI.MUTED))
 	hv.add_child(_blast_note)
 	head.add_child(hv)
@@ -181,6 +193,7 @@ func _blast_card() -> Control:
 	inside.offset_bottom = -14
 	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blast_ball = SnowFace.new()
+	_blast_ball.party = _look == "party"
 	_blast_ball.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_blast_ball.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	inside.add_child(_blast_ball)
@@ -231,7 +244,7 @@ func _on_giant_landed() -> void:
 	TSSfx.play("puff")
 	TSHaptics.medium()
 	if _blast_gain > 0:
-		_toast_text.text = "Giant Snowball! +%d snowballs for %s" % [_blast_gain, TSSnowball.TEAM_NAMES[TSSnowball.team]]
+		_toast_text.text = TSSnowball.words("giant_landed", _look) % [_blast_gain, TSSnowball.team_name(TSSnowball.team, _look)]
 		_toast.visible = true
 		_blast_gain = 0
 	_refresh()
@@ -247,11 +260,11 @@ func _refresh_blast() -> void:
 	if ready:
 		_blast_label.add_theme_font_size_override("font_size", 34)
 		_blast_label.text = "THROW IT!"
-		_blast_note.text = "Tap, then mash as fast as you can for %d seconds: %d-%d snowballs." % [int(TSSnowball.BLAST_SECONDS), TSSnowball.BLAST_MIN, TSSnowball.BLAST_MAX]
+		_blast_note.text = TSSnowball.words("giant_ready", _look) % [int(TSSnowball.BLAST_SECONDS), TSSnowball.BLAST_MIN, TSSnowball.BLAST_MAX]
 	else:
 		_blast_label.add_theme_font_size_override("font_size", 26)
 		_blast_label.text = "Ready in " + TSUI.fmt_duration(TSSnowball.blast_wait())
-		_blast_note.text = "Rolling a new one. You can throw a Giant Snowball every %d hours." % (TSSnowball.BLAST_COOLDOWN / 3600)
+		_blast_note.text = TSSnowball.words("giant_wait", _look) % (TSSnowball.BLAST_COOLDOWN / 3600)
 
 
 
@@ -266,13 +279,13 @@ func _top_view() -> ScrollContainer:
 	hero.add_child(TSIcon.make("trophy", 90))
 	var hv := TSUI.vbox(2)
 	hv.add_child(TSUI.label("Top Throwers", 32))
-	hv.add_child(TSUI.wrap(TSUI.label("Who's thrown the most snowballs for each team this week. Each team's top 3 win coins when it ends!", 19, TSUI.MUTED), 440))
+	hv.add_child(TSUI.wrap(TSUI.label(TSSnowball.words("top", _look), 19, TSUI.MUTED), 440))
 	hero.add_child(hv)
 	v.add_child(hero)
 	_top_team = TSSnowball.team
 	var names: Array = []
 	for t: String in [TSSnowball.team, TSSnowball.rival()]:
-		names.append(TSSnowball.TEAM_NAMES[t].trim_prefix("Team "))
+		names.append(TSSnowball.team_name(t, _look).trim_prefix("Team "))
 	_top_tabs = TSUI.tabs(names, func(i: int):
 		TSUI.style_tabs(_top_tabs, i)
 		_top_team = TSSnowball.team if i == 0 else TSSnowball.rival()
@@ -305,7 +318,7 @@ func _refresh_top() -> void:
 	if not Online.enabled():
 		_top_status.text = "The Top Throwers board isn't available right now."
 	elif rows.is_empty() or (rows.size() == 1 and mine and fetched):
-		_top_status.text = ("Only you so far -- pop pieces to stay on top!" if mine else "Nobody on %s has thrown yet." % TSSnowball.TEAM_NAMES[_top_team]) if fetched else "Loading the top throwers..."
+		_top_status.text = ("Only you so far -- pop pieces to stay on top!" if mine else "Nobody on %s has thrown yet." % TSSnowball.team_name(_top_team, _look)) if fetched else "Loading the top throwers..."
 	elif not fetched and Online.last_error != "":
 		_top_status.text = "Can't reach the leaderboard right now. Check your connection."
 	else:
@@ -333,10 +346,10 @@ func _top_row(rank: int, entry: Dictionary) -> Control:
 	if rank <= TSSnowball.TOP_COINS.size():
 		h.add_child(TSIcon.make("coin", 26))
 		h.add_child(TSUI.label("+%s" % TSProfile.fmt_coins(TSSnowball.TOP_COINS[rank - 1]), 18, TSUI.MUTED))
-	var chip := TSUI.card(FROST if not me else TSUI.MINT, 99, 8, 0)
+	var chip := TSUI.card(_frost if not me else TSUI.MINT, 99, 8, 0)
 	var ch := TSUI.hbox(4)
 	chip.add_child(ch)
-	ch.add_child(TSIcon.make("snowball", 32))
+	ch.add_child(TSIcon.make(TSSnowball.words("icon", _look), 32))
 	ch.add_child(TSUI.label(TSProfile.fmt_coins(int(entry["stars"])), 26))
 	h.add_child(chip)
 	return card
@@ -346,9 +359,9 @@ func _top_row(rank: int, entry: Dictionary) -> Control:
 ## A team's name on the score card, with its squad's critter beside it.
 func _team_tag(t: String) -> Control:
 	var h := TSUI.hbox(6)
-	var face := TSIcon.make("critter", 40, SnowBattle.GINGER if t == "red" else SnowBattle.SNOWMAN)
+	var face := TSIcon.make("critter", 40, TSSnowball.team_critter(t, _look))
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var name_lbl := TSUI.label(TSSnowball.TEAM_NAMES[t].trim_prefix("Team "), 22, TSSnowball.TEAM_COLORS[t].darkened(0.35))
+	var name_lbl := TSUI.label(TSSnowball.team_name(t, _look).trim_prefix("Team "), 22, TSSnowball.team_color(t, _look).darkened(0.35))
 	if t == "red":
 		h.add_child(face)
 		h.add_child(name_lbl)
@@ -369,7 +382,7 @@ func _score_card() -> Control:
 	var left := TSUI.vbox(0)
 	TSUI.expand(left)
 	left.add_child(_team_tag("red"))
-	_red_total = TSUI.label("", 32, TSSnowball.TEAM_COLORS["red"].darkened(0.25))
+	_red_total = TSUI.label("", 32, TSSnowball.team_color("red", _look).darkened(0.25))
 	left.add_child(_red_total)
 	row.add_child(left)
 	var vs := TSUI.label("VS", 26, TSUI.INK)
@@ -378,16 +391,17 @@ func _score_card() -> Control:
 	var right := TSUI.vbox(0)
 	TSUI.expand(right)
 	right.add_child(_team_tag("green"))
-	_green_total = TSUI.label("", 32, TSSnowball.TEAM_COLORS["green"].darkened(0.3), HORIZONTAL_ALIGNMENT_RIGHT)
+	_green_total = TSUI.label("", 32, TSSnowball.team_color("green", _look).darkened(0.3), HORIZONTAL_ALIGNMENT_RIGHT)
 	right.add_child(_green_total)
 	row.add_child(right)
 	_tug = TugBar.new()
+	(_tug as TugBar).look = _look
 	_tug.custom_minimum_size = Vector2(0, 44)
 	v.add_child(_tug)
 	_status = TSUI.wrap(TSUI.label("", 22, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(_status)
 	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", TSUI.sb(FROST, 99, 2, 0, 12))
+	pill.add_theme_stylebox_override("panel", TSUI.sb(_frost, 99, 2, 0, 12))
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var pr := TSUI.hbox(6)
 	pill.add_child(pr)
@@ -404,11 +418,11 @@ func _throws_card() -> Control:
 	var v := TSUI.vbox(10)
 	card.add_child(v)
 	var head := TSUI.hbox(10)
-	head.add_child(TSIcon.make("snowball", 64))
+	head.add_child(TSIcon.make(TSSnowball.words("icon", _look), 64))
 	var hv := TSUI.vbox(0)
 	TSUI.expand(hv)
 	hv.alignment = BoxContainer.ALIGNMENT_CENTER
-	hv.add_child(TSUI.label("Your snowballs", 28))
+	hv.add_child(TSUI.label(TSSnowball.words("yours", _look), 28))
 	hv.add_child(TSUI.wrap(TSUI.label("Every piece you pop throws one for your team.", 18, TSUI.MUTED)))
 	head.add_child(hv)
 	_mine = TSUI.label("", 40, TSUI.INK)
@@ -425,7 +439,7 @@ func _milestone_row(i: int) -> Control:
 	var at := int(m["at"])
 	var reached := TSSnowball.milestone_reached(i)
 	var done := TSSnowball.milestone_claimed(i)
-	var card := TSUI.card(Color(0.86, 0.97, 0.88) if done else (Color(1.0, 0.95, 0.76) if reached else FROST.lerp(Color.WHITE, 0.4)), 20, 12, 2)
+	var card := TSUI.card(Color(0.86, 0.97, 0.88) if done else (Color(1.0, 0.95, 0.76) if reached else _frost.lerp(Color.WHITE, 0.4)), 20, 12, 2)
 	var h := TSUI.hbox(10)
 	card.add_child(h)
 	var disc := PanelContainer.new()
@@ -475,7 +489,7 @@ func _prize_card() -> Control:
 	row.add_child(v)
 	v.add_child(TSUI.label("Team Prize", 30))
 	v.add_child(TSUI.wrap(TSUI.label("Winning team: %s coins  ·  The other team: %s coins" % [TSProfile.fmt_coins(TSSnowball.WIN_COINS), TSProfile.fmt_coins(TSSnowball.LOSE_COINS)], 19, TSUI.INK)))
-	v.add_child(TSUI.wrap(TSUI.label("Throw %d snowballs by Friday night to join in." % TSSnowball.MIN_TO_PLACE, 18, TSUI.MUTED)))
+	v.add_child(TSUI.wrap(TSUI.label(TSSnowball.words("join", _look) % TSSnowball.MIN_TO_PLACE, 18, TSUI.MUTED)))
 	return card
 
 
@@ -493,11 +507,12 @@ func _play_button() -> Control:
 ## The last fight's result: who won, and what came the player's way.
 func _result_card(r: Dictionary) -> Control:
 	var won := bool(r["won"])
-	var card := TSUI.card(Color(1.0, 0.95, 0.76) if won else FROST, 28, 16, 4)
+	var was := str(r.get("look", "snow"))   # Christmas's last fight can be shown in New Year's season
+	var card := TSUI.card(Color(1.0, 0.95, 0.76) if won else _frost, 28, 16, 4)
 	var v := TSUI.vbox(6)
 	card.add_child(v)
 	var t := str(r["team"])
-	v.add_child(TSUI.label(("%s won the Snowball Fight!" % TSSnowball.TEAM_NAMES[t]) if won else ("%s won this time..." % TSSnowball.TEAM_NAMES["green" if t == "red" else "red"]), 28, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(TSUI.label((TSSnowball.words("won", was) % TSSnowball.team_name(t, was)) if won else ("%s won this time..." % TSSnowball.team_name("green" if t == "red" else "red", was)), 28, TSUI.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(TSUI.label("%s to %s  ·  you threw %s" % [TSProfile.fmt_coins(int(r["mine"])), TSProfile.fmt_coins(int(r["theirs"])), TSProfile.fmt_coins(int(r["thrown"]))], 19, TSUI.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	var got: Array = []
 	if int(r["coins"]) > 0:
@@ -525,15 +540,36 @@ func _refresh_score() -> void:
 	_green_total.text = TSProfile.fmt_coins(TSSnowball.team_total("green"))
 	(_tug as TugBar).red_share = TSSnowball.share("red")
 	_tug.queue_redraw()
-	_status.text = "Your team is winning -- keep it up!" if TSSnowball.winning() else "Your team is behind -- throw more snowballs!"
+	_status.text = "Your team is winning -- keep it up!" if TSSnowball.winning() else TSSnowball.words("behind", _look)
 	_ends.text = "Ends in " + TSUI.fmt_duration(TSSnowball.seconds_left())
 
 
 
 
+## Confetti, for the Confetti Clash.
+class Paper:
+	## A confetti ball: a bright ball with bits of coloured paper pressed all over it,
+	## turning. For the Confetti Clash, in place of a snowball.
+	static func ball(ci: CanvasItem, at: Vector2, r: float, turn: float, base: Color, a := 1.0) -> void:
+		ci.draw_circle(at, r, Color(base, a), true, -1.0, true)
+		var bits := 5 if r < 14.0 else 11
+		for i in bits:
+			var ang := turn + float(i) * 2.4
+			var c := at + Vector2.from_angle(ang) * r * (0.16 + 0.62 * sqrt(float(i) / float(bits)))
+			Paper.bit(ci, c, r * (0.36 if bits == 5 else 0.24), ang * 1.7, Color(CONFETTI[i % CONFETTI.size()].lightened(0.1 * float(i % 3)), a))
+		ci.draw_circle(at + Vector2(-r * 0.36, -r * 0.42), r * 0.15, Color(1, 1, 1, 0.8 * a), true, -1.0, true)
+
+
+	## One scrap of paper, `s` long.
+	static func bit(ci: CanvasItem, at: Vector2, s: float, turn: float, col: Color) -> void:
+		var d := Vector2.from_angle(turn) * s * 0.5
+		ci.draw_line(at - d, at + d, col, maxf(s * 0.55, 1.5), true)
+
+
 ## Behind the whole screen: a cool wash over the paper, deepening toward the
-## top, and slow flakes drifting down.
+## top, and slow flakes drifting down -- or a violet one and falling confetti.
 class Snowfall extends Control:
+	var party := false
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
@@ -541,19 +577,24 @@ class Snowfall extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]),
-			PackedColorArray([Color(0.72, 0.84, 1.0, 0.42), Color(0.72, 0.84, 1.0, 0.42), Color(0.86, 0.92, 1.0, 0.18), Color(0.86, 0.92, 1.0, 0.18)]))
+		var high := Color(0.76, 0.68, 1.0, 0.45) if party else Color(0.72, 0.84, 1.0, 0.42)
+		var low := Color(1.0, 0.86, 0.94, 0.25) if party else Color(0.86, 0.92, 1.0, 0.18)
+		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), PackedColorArray([high, high, low, low]))
 		for i in 46:
 			var speed := 22.0 + float(i % 6) * 9.0
 			var x := fmod(float(i) * 83.7, size.x) + sin(_t * 0.6 + float(i) * 1.3) * 18.0
 			var y := fmod(float(i) * 141.3 + _t * speed, size.y + 20.0) - 10.0
 			var r := 2.0 + float(i % 4)
+			if party:
+				Paper.bit(self, Vector2(x, y), 9.0 + float(i % 4) * 2.0, _t * (0.8 + 0.3 * float(i % 5)) + float(i), Color(CONFETTI[i % CONFETTI.size()], 0.8))
+				continue
 			draw_circle(Vector2(x, y), r, Color(1, 1, 1, 0.75), true, -1.0, true)
 
 
 ## The snowball in the Giant Snowball button: small when it's ready, growing
 ## (and wobbling) with every mash, faded while it waits.
 class SnowFace extends Control:
+	var party := false
 	var grow := 0.0    # 0..1, how charged
 	var dim := false   # waiting out the cooldown
 	var _t := 0.0
@@ -582,6 +623,10 @@ class SnowFace extends Control:
 				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -s * 1.6), at + Vector2(s * 0.4, 0), at + Vector2(0, s * 1.6), at + Vector2(-s * 0.4, 0)]), Color(1, 1, 1, 0.95))
 				draw_colored_polygon(PackedVector2Array([at + Vector2(-s * 1.6, 0), at + Vector2(0, s * 0.4), at + Vector2(s * 1.6, 0), at + Vector2(0, -s * 0.4)]), Color(1, 1, 1, 0.95))
 		draw_circle(c + Vector2(0, r * 0.1), r, Color(0.3, 0.45, 0.8, 0.35 * a), true, -1.0, true)
+		if party:
+			Paper.ball(self, c, r, _t * (0.3 + 2.0 * grow), Color(1.0, 0.95, 0.86), a)
+			draw_circle(c, r, Color(TSUI.INK, a), false, 4.0, true)
+			return
 		draw_circle(c, r, Color(1, 1, 1, a), true, -1.0, true)
 		draw_circle(c, r, Color(TSUI.INK, a), false, 4.0, true)
 		for k in 2:
@@ -594,12 +639,13 @@ class SnowFace extends Control:
 ## snowball riding on it.
 class TugBar extends Control:
 	var red_share := 0.5
+	var look := "snow"
 
 	func _draw() -> void:
 		var r := Rect2(Vector2(0, 6), Vector2(size.x, size.y - 12))
 		var split := r.size.x * red_share
-		var red: Color = TSSnowball.TEAM_COLORS["red"]
-		var green: Color = TSSnowball.TEAM_COLORS["green"]
+		var red: Color = TSSnowball.team_color("red", look)
+		var green: Color = TSSnowball.team_color("green", look)
 		var back := StyleBoxFlat.new()
 		back.set_corner_radius_all(int(r.size.y * 0.5))
 		back.bg_color = green
@@ -612,6 +658,10 @@ class TugBar extends Control:
 		fore.corner_radius_bottom_left = int(r.size.y * 0.5)
 		draw_style_box(fore, Rect2(r.position + Vector2(3, 3), Vector2(maxf(split - 3.0, 0.0), r.size.y - 6)))
 		var c := Vector2(split, size.y * 0.5)
+		if look == "party":
+			Paper.ball(self, c, size.y * 0.5, 0.4, Color(1.0, 0.95, 0.86))
+			draw_circle(c, size.y * 0.5, TSUI.INK, false, 3.0, true)
+			return
 		draw_circle(c, size.y * 0.5, Color(0.97, 0.99, 1.0), true, -1.0, true)
 		draw_circle(c, size.y * 0.5, TSUI.INK, false, 3.0, true)
 		draw_arc(c, size.y * 0.32, 0.3, PI - 0.3, 12, Color(0.66, 0.8, 0.98), 3.0, true)
@@ -624,13 +674,12 @@ class TugBar extends Control:
 ## burst in a puff; snow falls. The Giant Snowball (charge, then launch)
 ## grows over the player's fort while they mash, then flies across and
 ## knocks the other squad tumbling out of their fort; they pop back in a
-## couple of seconds later.
+## couple of seconds later. The Confetti Clash (dress) plays the same way at a
+## night party: fireworks over city lights, walls of presents, confetti balls.
 class SnowBattle extends Control:
 	const SQUAD := 3
 	const THROW_TIME := 0.7       # pop up, wind back, release, duck
 	const RELEASE := 0.34         # the moment in it the ball leaves the hand
-	const GINGER := 3            # the Ginger critter (TSProfile.CRITTERS)
-	const SNOWMAN := 70          # and the Snowman
 	const SIZE := 116.0          # a squad member's sticker, across
 	const SNOW := Color(0.98, 0.99, 1.0)
 	const GIANT_FLIGHT := 1.0     # the Giant Snowball's flight, in seconds
@@ -641,6 +690,9 @@ class SnowBattle extends Control:
 	signal giant_landed
 
 	var mine := ""
+	var look := "snow"
+	var party := false
+	var _fighters := {}       # left (bool) -> its critter's sticker
 	## The Giant Snowball while it's being mashed: 0..1, how charged; -1 none.
 	var charge := -1.0
 	var _t := 0.0
@@ -649,6 +701,10 @@ class SnowBattle extends Control:
 	var _squads := {}         # left (bool) -> [{slot, wait, throw, thrown, aim, bob, (out, vx, vy, spin), (spawn)}]
 	var _giant := {}          # the Giant Snowball in flight: {t, from, to, left}
 	var _rng := RandomNumberGenerator.new()
+
+	func dress(l: String) -> void:
+		look = l
+		party = l == "party"
 
 	## The player's side: Team Gingerbread's ("red") is on the left.
 	func _mine_left() -> bool:
@@ -685,6 +741,7 @@ class SnowBattle extends Control:
 	func _ready() -> void:
 		_rng.randomize()
 		clip_contents = true
+		_fighters = {true: TSProfile.critter_art(TSSnowball.team_critter("red", look)), false: TSProfile.critter_art(TSSnowball.team_critter("green", look))}
 		for left in [true, false]:
 			var members: Array = []
 			for i in SQUAD:
@@ -718,7 +775,7 @@ class SnowBattle extends Control:
 				if not bool(m["thrown"]) and float(m["throw"]) >= RELEASE:
 					m["thrown"] = true
 					var to := _head(not left, int(m["aim"]), 0.3) + Vector2(_rng.randf_range(-18, 18), _rng.randf_range(-6, 20))
-					_balls.append({"from": _hand(left, m), "to": to, "t": 0.0, "dur": _rng.randf_range(0.8, 1.05)})
+					_balls.append({"from": _hand(left, m), "to": to, "t": 0.0, "dur": _rng.randf_range(0.8, 1.05), "left": left})
 				if float(m["throw"]) >= THROW_TIME:
 					m["throw"] = -1.0
 					m["wait"] = _rng.randf_range(0.9, 2.6)
@@ -777,6 +834,13 @@ class SnowBattle extends Control:
 		return _head(left, int(m["slot"]), _rise(m)) + Vector2((-26.0 if left else 26.0), -60.0)
 
 	func _draw() -> void:
+		if party:
+			_party_scene()
+		else:
+			_winter_scene()
+		_draw_action()
+
+	func _winter_scene() -> void:
 		# The sky, top to bottom; a pale winter sun; far hills with pines; the
 		# snowy ground with the forts' shadows on it and a twinkle here and there.
 		var sky_top := Color(0.55, 0.74, 0.98)
@@ -817,6 +881,9 @@ class SnowBattle extends Control:
 				var r := 5.0 * (glint - 0.4) / 0.6
 				draw_line(at - Vector2(r, 0), at + Vector2(r, 0), Color(0.7, 0.84, 1.0), 2.0, true)
 				draw_line(at - Vector2(0, r), at + Vector2(0, r), Color(0.7, 0.84, 1.0), 2.0, true)
+
+	## Both sides and everything in the air between them.
+	func _draw_action() -> void:
 		for left in [true, false]:
 			_draw_side(left)
 		# Knocked-out critters, tumbling up and away in front of everything.
@@ -831,6 +898,10 @@ class SnowBattle extends Control:
 			var a: Vector2 = ball["from"]
 			var b: Vector2 = ball["to"]
 			var p := a.lerp(b, u) + Vector2(0, -80.0 * sin(u * PI))
+			if party:
+				Paper.ball(self, p, 11.0, u * 7.0, _ball_color(bool(ball["left"])))
+				draw_circle(p, 11.0, TSUI.INK, false, 2.0, true)
+				continue
 			draw_circle(p + Vector2(0, 3), 9.0, Color(0.55, 0.68, 0.9, 0.5), true, -1.0, true)
 			draw_circle(p, 9.0, Color.WHITE, true, -1.0, true)
 			draw_circle(p, 9.0, TSUI.INK, false, 2.0, true)
@@ -842,6 +913,11 @@ class SnowBattle extends Control:
 			var at: Vector2 = puff["at"]
 			var reach := 60.0 if big else 26.0
 			var blob := 16.0 if big else 6.0
+			if party:   # a pop of confetti, spreading and drifting down
+				for j in (16 if big else 10):
+					var out := Vector2.from_angle(TAU * float(j) / (16.0 if big else 10.0) + float(j % 3) * 0.3) * (8.0 + reach * 1.3 * sqrt(k)) * (0.6 + 0.4 * float(j % 3) / 2.0)
+					Paper.bit(self, at + out + Vector2(0, 26.0 * k * k), 13.0 if big else 9.0, k * 6.0 + float(j), Color(CONFETTI[j % CONFETTI.size()], 1.0 - k * k))
+				continue
 			for j in 7:
 				var d := Vector2.from_angle(TAU * float(j) / 7.0 + (0.4 if big else 0.0)) * (8.0 + reach * k)
 				draw_circle(at + d, blob * (1.0 - k) + 1.0, Color(1, 1, 1, 1.0 - k), true, -1.0, true)
@@ -860,16 +936,22 @@ class SnowBattle extends Control:
 		for i in 40:
 			var sx := fmod(float(i) * 97.3 + sin(_t * 0.8 + float(i)) * 14.0, size.x)
 			var sy := fmod(float(i) * 53.1 + _t * (30.0 + float(i % 5) * 8.0), size.y)
+			if party:
+				Paper.bit(self, Vector2(sx, sy), 7.0 + float(i % 3), _t * 2.0 + float(i), Color(CONFETTI[i % CONFETTI.size()], 0.9))
+				continue
 			draw_circle(Vector2(sx, sy), 2.0 + float(i % 3), Color(1, 1, 1, 0.85), true, -1.0, true)
 
 	## A team's side: its squad (each popping up to throw), its fort in
 	## front, and its flag on a tall pole at the outer end.
 	func _draw_side(left: bool) -> void:
-		var col: Color = TSSnowball.TEAM_COLORS["red" if left else "green"]
+		var col: Color = TSSnowball.team_color("red" if left else "green", look)
 		for m: Dictionary in _squads.get(left, []):
 			if not m.has("out"):
 				_critter(_head(left, int(m["slot"]), _rise(m)), left, m)
-		_fort(left)
+		if party:
+			_present_fort(left)
+		else:
+			_fort(left)
 		var w := _fort_w()
 		var pole := Vector2(_fort_x(left) + (-w * 0.5 - 4.0 if left else w * 0.5 + 4.0), _wall_top())
 		draw_line(pole, pole + Vector2(0, -150), TSUI.INK, 4.0, true)
@@ -962,12 +1044,16 @@ class SnowBattle extends Control:
 		var tilt := 0.04 * sin(_t * 1.7 + float(m["bob"]))
 		if u >= 0.0:
 			tilt = lerpf(0.0, -0.3, minf(u / RELEASE, 1.0)) if u < RELEASE else lerpf(0.22, 0.0, minf((u - RELEASE) / (THROW_TIME - RELEASE), 1.0))
-		var tex: Texture2D = TSProfile.critter_art(GINGER if left else SNOWMAN)
+		var tex: Texture2D = _fighters[left]
 		draw_set_transform(at, tilt * dir + spin, Vector2(1.0 if left else -1.0, 1.0))
 		draw_texture_rect(tex, Rect2(Vector2(-SIZE, -SIZE) * 0.5, Vector2(SIZE, SIZE)), false)
 		draw_set_transform(Vector2.ZERO)
 		if u >= 0.0 and not bool(m["thrown"]):
 			var hand := _hand(left, m)
+			if party:
+				Paper.ball(self, hand, 12.0, 0.0, _ball_color(left))
+				draw_circle(hand, 12.0, TSUI.INK, false, 2.5, true)
+				return
 			draw_circle(hand, 10.0, Color.WHITE, true, -1.0, true)
 			draw_circle(hand, 10.0, TSUI.INK, false, 2.5, true)
 
@@ -975,9 +1061,118 @@ class SnowBattle extends Control:
 	## curved shading lines that turn with it.
 	func _giant_ball(at: Vector2, r: float, turn: float) -> void:
 		draw_circle(at + Vector2(0, r * 0.12), r, Color(0.55, 0.68, 0.9, 0.45), true, -1.0, true)
+		if party:
+			Paper.ball(self, at, r, turn, Color(1.0, 0.95, 0.86))
+			draw_circle(at, r, TSUI.INK, false, 3.5, true)
+			return
 		draw_circle(at, r, Color.WHITE, true, -1.0, true)
 		draw_circle(at, r, TSUI.INK, false, 3.5, true)
 		for k in 2:
 			var a := turn + PI * float(k)
 			draw_arc(at, r * 0.62, a, a + 1.1, 12, Color(0.7, 0.82, 0.98), 4.0, true)
 		draw_circle(at + Vector2(-r * 0.35, -r * 0.4), r * 0.16, Color(1, 1, 1, 0.9), true, -1.0, true)
+
+	# -- the Confetti Clash ----------------------------------------------------
+
+	func _ball_color(left: bool) -> Color:
+		return TSSnowball.team_color("red" if left else "green", look).lightened(0.35)
+
+	## New Year's night: a deep violet sky with stars and a moon, fireworks going
+	## off over far hills and lit-up houses, and the lilac ground of the season's
+	## planet, confetti lying on it.
+	func _party_scene() -> void:
+		var high := Color(0.2, 0.17, 0.44)
+		var low := Color(0.58, 0.42, 0.78)
+		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(0, size.y)]),
+			PackedColorArray([high, high, low, low]))
+		for i in 26:
+			var at := Vector2(fmod(float(i) * 137.3 + 20.0, size.x), fmod(float(i) * 61.7 + 8.0, size.y * 0.55))
+			draw_circle(at, 1.4 + 0.8 * float(i % 3), Color(1.0, 0.97, 0.85, 0.55 + 0.4 * sin(_t * 2.0 + float(i) * 1.7)), true, -1.0, true)
+		for i in 4:
+			_firework(Vector2(size.x * [0.12, 0.4, 0.62, 0.88][i], size.y * [0.3, 0.2, 0.32, 0.22][i]), [44.0, 60.0, 46.0, 54.0][i], 0.27 * float(i), CONFETTI[(i * 2) % CONFETTI.size()])
+		var far := PackedVector2Array()
+		for i in 25:
+			far.append(Vector2(size.x * float(i) / 24.0, _ground() - 66.0 - 20.0 * sin(float(i) * 0.45 + 1.0)))
+		far.append(Vector2(size.x, size.y))
+		far.append(Vector2(0, size.y))
+		draw_colored_polygon(far, Color(0.4, 0.32, 0.64))
+		for i in 11:   # houses on the hills, their windows lit
+			var w := 26.0 + 5.0 * float(i % 3)
+			var h := 30.0 + 11.0 * float((i * 5) % 4)
+			var x := size.x * (0.02 + 0.095 * float(i))
+			var y := _ground() - 34.0
+			draw_rect(Rect2(Vector2(x, y - h), Vector2(w, h)), Color(0.31, 0.25, 0.54))
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 4.0, y - h), Vector2(x + w + 4.0, y - h), Vector2(x + w * 0.5, y - h - 15.0)]), Color(0.27, 0.21, 0.48))
+			for k in 2:
+				if (i + k) % 4 != 3:
+					draw_rect(Rect2(Vector2(x + 5.0 + float(k) * (w - 17.0), y - h + 9.0), Vector2(7, 9)), Color(1.0, 0.86, 0.46, 0.95))
+		var hill := PackedVector2Array()
+		for i in 25:
+			hill.append(Vector2(size.x * float(i) / 24.0, _ground() - 34.0 - 14.0 * sin(float(i) * 0.7)))
+		hill.append(Vector2(size.x, size.y))
+		hill.append(Vector2(0, size.y))
+		draw_colored_polygon(hill, Color(0.6, 0.52, 0.84))
+		draw_rect(Rect2(Vector2(0, _ground()), Vector2(size.x, size.y)), Color(0.76, 0.69, 0.95))
+		for left in [true, false]:
+			draw_set_transform(Vector2(_fort_x(left), _ground() + 6.0), 0.0, Vector2(1.0, 0.16))
+			draw_circle(Vector2.ZERO, _fort_w() * 0.58, Color(0.36, 0.26, 0.62, 0.35), true, -1.0, true)
+			draw_set_transform(Vector2.ZERO)
+		for i in 26:
+			var at := Vector2(fmod(float(i) * 97.0 + 30.0, size.x), _ground() + 9.0 + fmod(float(i) * 23.0, maxf(size.y - _ground() - 14.0, 1.0)))
+			Paper.bit(self, at, 8.0, float(i) * 1.3, CONFETTI[i % CONFETTI.size()])
+
+	## A firework: up in a spark, then a burst that fades, over and over.
+	func _firework(at: Vector2, r: float, phase: float, col: Color) -> void:
+		var age := fposmod(_t * 0.42 + phase, 1.0)
+		if age < 0.25:
+			var u := age / 0.25
+			var p := Vector2(at.x, lerpf(_ground() - 70.0, at.y, 1.0 - (1.0 - u) * (1.0 - u)))
+			draw_line(p, p + Vector2(0, 14.0 * (1.0 - u) + 3.0), Color(col, 0.7), 3.0, true)
+			return
+		var u := (age - 0.25) / 0.75
+		var reach := r * (1.0 - pow(1.0 - u, 3.0))
+		for j in 12:
+			var d := Vector2.from_angle(TAU * float(j) / 12.0)
+			var drop := Vector2(0, 14.0 * u * u)
+			draw_line(at + d * reach * 0.55 + drop, at + d * reach + drop, Color(col, 1.0 - u), 3.0, true)
+			draw_circle(at + d * reach + drop, 3.0, Color(col.lightened(0.5), 1.0 - u), true, -1.0, true)
+
+	## The wall: two rows of wrapped presents, and a small one standing at each end
+	## and between the throwers, where the snow fort has its raised blocks.
+	func _present_fort(left: bool) -> void:
+		var x := _fort_x(left)
+		var w := _fort_w()
+		var g := _ground()
+		var team := TSSnowball.team_color("red" if left else "green", look)
+		var papers := [team, Color(1.0, 0.86, 0.45), team.lightened(0.4), Color(0.52, 0.84, 0.92)]
+		var bow := Color(1.0, 0.98, 0.92)
+		for row in 2:
+			var n := 4 - row % 2
+			var bw := w / float(n)
+			for c in n:
+				_present(Rect2(Vector2(x - w * 0.5 + bw * float(c), g - 33.0 * float(row + 1)), Vector2(bw, 33.0)), papers[(c * 3 + row * 2) % papers.size()], bow, false)
+		for i in 4:
+			var bw := w / 6.0
+			var cx := clampf(x + w * [-0.5, -0.16, 0.16, 0.5][i] - bw * 0.5, x - w * 0.5, x + w * 0.5 - bw)
+			_present(Rect2(Vector2(cx, g - 88.0), Vector2(bw, 22.0)), papers[(i + 1) % papers.size()], bow, true)
+
+	## A wrapped present: paper, a ribbon down the middle, and a bow if it's on top.
+	func _present(r: Rect2, paper: Color, ribbon: Color, bow: bool) -> void:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = paper
+		sb.set_corner_radius_all(5)
+		sb.border_color = TSUI.INK
+		sb.set_border_width_all(2)
+		draw_style_box(sb, r)
+		draw_line(r.position + Vector2(5, 4), Vector2(r.end.x - 5, r.position.y + 4), Color(1, 1, 1, 0.5), 2.5, true)
+		var rw := clampf(r.size.x * 0.16, 6.0, 11.0)
+		draw_rect(Rect2(Vector2(r.get_center().x - rw * 0.5, r.position.y + 2.0), Vector2(rw, r.size.y - 4.0)), ribbon)
+		if bow:
+			var top := Vector2(r.get_center().x, r.position.y - 2.0)
+			for side in [-1.0, 1.0]:
+				var loop := PackedVector2Array([top, top + Vector2(side * 11.0, -9.0), top + Vector2(side * 13.0, 1.0)])
+				draw_colored_polygon(loop, ribbon)
+				loop.append(top)
+				draw_polyline(loop, TSUI.INK, 2.0, true)
+			draw_circle(top, 3.5, ribbon, true, -1.0, true)
+			draw_circle(top, 3.5, TSUI.INK, false, 1.8, true)

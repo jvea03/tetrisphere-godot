@@ -749,6 +749,29 @@ Your team is behind -- throw more snowballs! | Tu equipo va perdiendo: ¡lanza m
 Snowball Fight Top Throwers | Mejores lanzadores de la guerra de nieve | Meilleurs lanceurs de la bataille de neige
 %s snowballs | %s bolas de nieve | %s boules de neige
 
+# -- confetti clash (the snowball fight in New Year's season)
+Confetti Clash | Guerra de confeti | Bataille de confettis
+Team Firework | Equipo Cohete | Équipe Fusée
+Team Party | Equipo Fiesta | Équipe Fête
+Firework | Cohete | Fusée
+Party | Fiesta | Fête
+The next Confetti Clash starts on Monday. Pop pieces Monday to Friday to throw confetti balls for your team! | La próxima guerra de confeti empieza el lunes. ¡Revienta piezas de lunes a viernes para lanzar bolas de confeti por tu equipo! | La prochaine bataille de confettis commence lundi. Fais éclater des blocs du lundi au vendredi pour lancer des boules de confettis pour ton équipe!
+That was the last Confetti Clash of the season. Thanks for playing! | Esa fue la última guerra de confeti de la temporada. ¡Gracias por jugar! | C'était la dernière bataille de confettis de la saison. Merci d'avoir joué!
+How to earn confetti balls | Cómo conseguir bolas de confeti | Comment gagner des boules de confettis
+Play any level: every piece you pop throws 1 confetti ball for your team. | Juega cualquier nivel: cada pieza que revientas lanza 1 bola de confeti por tu equipo. | Joue n'importe quel niveau : chaque bloc éclaté lance 1 boule de confettis pour ton équipe.
+Giant Confetti Ball: mash the Giant Confetti Ball button for %d-%d confetti balls, once every %d hours. | Bola de confeti gigante: toca el botón sin parar para lanzar de %d a %d bolas de confeti, una vez cada %d horas. | Boule de confettis géante : tape sur le bouton sans t'arrêter pour lancer de %d à %d boules, une fois toutes les %d heures.
+Giant Confetti Ball | Bola de confeti gigante | Boule de confettis géante
+Giant Confetti Ball! +%d confetti balls for %s | ¡Bola de confeti gigante! +%d bolas de confeti para el %s | Boule de confettis géante! +%d boules de confettis pour l'%s
+Tap, then mash as fast as you can for %d seconds: %d-%d confetti balls. | Toca y sigue tocando lo más rápido que puedas durante %d segundos: de %d a %d bolas de confeti. | Touche, puis tape le plus vite possible pendant %d secondes : de %d à %d boules de confettis.
+Stuffing a new one. You can throw a Giant Confetti Ball every %d hours. | Llenando otra. Puedes lanzar una bola de confeti gigante cada %d horas. | On en remplit une autre. Tu peux lancer une boule de confettis géante toutes les %d heures.
+Who's thrown the most confetti balls for each team this week. Each team's top 3 win coins when it ends! | Quién lanzó más bolas de confeti por cada equipo esta semana. ¡Los 3 mejores de cada equipo ganan monedas al terminar! | Qui a lancé le plus de boules de confettis pour chaque équipe cette semaine. Les 3 premiers de chaque équipe gagnent des pièces à la fin!
+Your confetti balls | Tus bolas de confeti | Tes boules de confettis
+Throw %d confetti balls by Friday night to join in. | Lanza %d bolas de confeti antes del viernes por la noche para participar. | Lance %d boules de confettis avant vendredi soir pour participer.
+%s won the Confetti Clash! | ¡El %s ganó la guerra de confeti! | L'%s a gagné la bataille de confettis!
+Your team is behind -- throw more confetti balls! | Tu equipo va perdiendo: ¡lanza más bolas de confeti! | Ton équipe est derrière : lance plus de boules de confettis!
+Confetti Clash Top Throwers | Mejores lanzadores de la guerra de confeti | Meilleurs lanceurs de la bataille de confettis
+%s confetti balls | %s bolas de confeti | %s boules de confettis
+
 # -- streaks
 Daily Streaks | Rachas diarias | Séries quotidiennes
 LOGIN STREAK | RACHA DE VISITAS | SÉRIE DE CONNEXION

@@ -19,7 +19,7 @@ and iOS work the same way, with no plugin.
   to fit the board's age; see "Who can write a score" below.
 - **Snowball Fight Top Throwers:** one board per team per Monday-to-Friday
   fight, `snowball_M2970_red` / `snowball_M2970_green` (the week index;
-  red is Team Gingerbread, green Team Snowman), `stars` holding the snowballs
+  red is Team Gingerbread, green Team Snowman; in New Year's Confetti Clash, Team Firework and Team Party), `stars` holding the snowballs
   thrown. The phone writes its row at most once a minute while it pops pieces,
   at once after a Giant Snowball and when the event screen opens. When the
   fight ends the board is placed like the others (`pending_board_results`,

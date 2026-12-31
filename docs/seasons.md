@@ -109,7 +109,7 @@ sticker maps out otherwise.
 | `hazard` | What hits the finished ship on the voyage: `kind` (`acorn`, `snowball`, `firework`, `heart`, or the fallback `asteroid`), the caption `name` and `hit`, and `tail` / `burst` colours | An asteroid |
 | `arrival` | Props on the ground when the ship lands: `trees`, and `leaves` or `snow`, plus `fireworks` at New Year | Trees and leaves |
 | `music` | `default` is the ordinary menu and level songs. `christmas` is the seasonal jingle (`TSSfx.SEASON_MUSIC`) | `default` |
-| `teams` | Leaderboard team id to display name. Christmas's Snowball Fight is `red` / `green`, Team Gingerbread and Team Snowman. `{}` means the season has no team event | No teams |
+| `teams` | Leaderboard team id to display name. Christmas's Snowball Fight is `red` / `green`, Team Gingerbread and Team Snowman; New Year's Confetti Clash (the same event, `TSSnowball.LOOKS`) is Team Firework and Team Party. `{}` means the season has no team event | No teams |
 
 Coins, materials, bombs and Pass Tickets are not in the pack. Every season pays
 those the same way (`battle_pass_free_reward` / `battle_pass_paid_reward`).
