@@ -78,6 +78,12 @@ have them). The recipe, for another platform:
 | Errors | `error` events: the game's own script errors (`TSErrorReporter`), once each per run, at most 25 | Bugs seen only on some phones |
 | Anything else sent with `TSAnalytics.event()` | `Event:<name>` | |
 
+Up to 1.4.4 (22), events that had waited on disk (the app closed before they were sent) came
+back from JSON as decimals and the server refused them, so the last moments of many
+sessions are missing, most of all on iOS, where a closed app is stopped at once. Read
+`Level:Quit:...:Background` and session lengths from those builds as too low. Compared with
+Firebase, 19 Dec 2026 - 1 Jan 2027, GameAnalytics had about three quarters of the iOS daily players.
+
 Every event carries `custom_01` = `free` / `payer` / `noads`, to split any chart by
 who sees ads. Keep `PRICE_CENTS` in step with the store prices. The No Ads pass
 stays 499 in that table: `price_cents()` reads `TSProfile.no_ads_price_cents()`

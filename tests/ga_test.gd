@@ -149,6 +149,22 @@ func _run() -> void:
 	_check("a win's coins are a source", _events("resource").size() > before and _has("resource", "Source:Coins:Level:Win"))
 	TSClock.offset = was_clock
 
+	# Events that waited on disk come back as the server takes them.
+	TSAnalytics.level_end(12, true, "level", 30.0, 9, 2)
+	GA._push({"category": "session_end", "length": 30})
+	var waited := JSON.stringify(GA._queue)
+	var count: int = GA._queue.size()
+	GA._save_queue()
+	GA._queue.clear()
+	GA._load_queue()
+	_check("saved events reload exactly as they were, whole numbers whole", GA._queue.size() == count and JSON.stringify(GA._queue) == waited)
+	GA._pending = "events"
+	GA._sending = count
+	GA._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), PackedByteArray())
+	GA._queue.clear()
+	GA._load_queue()
+	_check("and once sent they are not sent again at the next launch", GA._queue.is_empty())
+
 	# The UK and nearby: nothing until a yes.
 	GA.set_opt_out(true)
 	_check("opting out stops it and drops what waited", not GA.enabled and GA._queue.is_empty())

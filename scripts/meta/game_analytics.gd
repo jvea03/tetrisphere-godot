@@ -38,7 +38,7 @@ const API_LIVE := "https://api.gameanalytics.com/v2/"
 const API_SANDBOX := "https://sandbox-api.gameanalytics.com/v2/"
 const SDK_VERSION := "rest api v2"
 const SESSION_TIMEOUT := 30 # seconds in the background before a new session
-const FLUSH_SECONDS := 20.0
+const FLUSH_SECONDS := 10.0 # short, as what is waiting when the app is swiped away is only sent if the player comes back
 const BATCH_SIZE := 50
 const MAX_QUEUE := 400 # oldest are dropped past this, so a long offline stretch cannot grow without end
 const MAX_EVENT_AGE := 86400 # saved events older than this are not sent: the server refuses stale timestamps
@@ -511,6 +511,8 @@ func _on_request_completed(result: int, code: int, _headers: PackedStringArray, 
 			push_warning("[GA] a batch was refused (400): %s" % body.get_string_from_utf8().left(160))
 		_queue = _queue.slice(_sending)
 		_sending = 0
+		if FileAccess.file_exists(QUEUE_PATH):
+			_save_queue() # what was sent must not go again at the next launch
 		if not _queue.is_empty():
 			flush.call_deferred()
 
@@ -556,7 +558,17 @@ func _load_queue() -> void:
 		var cutoff := int(Time.get_unix_time_from_system()) - MAX_EVENT_AGE
 		for ev in data:
 			if ev is Dictionary and int(ev.get("client_ts", 0)) >= cutoff:
-				_queue.append(ev)
+				_queue.append(_whole(ev))
+
+
+## JSON reads every number back as a decimal, and the server refuses an event
+## whose session number (and so on) is "1.0" (wrong_type): up to 1.4.4 every
+## event that had waited on disk was lost.
+static func _whole(ev: Dictionary) -> Dictionary:
+	for key in ["v", "session_num", "client_ts", "length", "attempt_num", "score", "amount", "transaction_num"]:
+		if ev.has(key):
+			ev[key] = int(ev[key])
+	return ev
 
 
 # ------------------------------------------------------------------- helpers
